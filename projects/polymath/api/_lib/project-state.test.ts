@@ -23,3 +23,19 @@ describe('isGraveyarded', () => {
     expect(isGraveyarded({ state: 'mull' })).toBe(false)
   })
 })
+
+describe('the owner sort keeps drift-decay off', () => {
+  it('reads the four stages and nothing else', async () => {
+    const { readStage } = await import('./project-state.js')
+    expect(readStage({ stage: 'idea' })).toBe('idea')
+    expect(readStage({ stage: 'build' })).toBe('build')
+    expect(readStage({ stage: 'merged' })).toBeNull()
+    expect(readStage(null)).toBeNull()
+  })
+  it('never lets decay harvest a sorted project', async () => {
+    const { driftMayHarvest } = await import('./project-state.js')
+    expect(driftMayHarvest({ metadata: { stage: 'idea' } })).toBe(false)
+    expect(driftMayHarvest({ metadata: { stage: 'build' } })).toBe(false)
+    expect(driftMayHarvest({ metadata: {} })).toBe(true)
+  })
+})
