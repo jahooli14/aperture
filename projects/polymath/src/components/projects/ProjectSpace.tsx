@@ -21,6 +21,7 @@ import { PieceSheet } from '../made/PieceSheet'
 import { unitOf } from '../made/MadeShelf'
 import { SpaceAddSheet, type AddMode } from './SpaceAddSheet'
 import { SpacePhotoView } from './SpacePhotoView'
+import { ProjectNotes } from './ProjectNotes'
 import type { Project } from '../../types'
 
 const PHOTOS_SHOWN = 6
@@ -71,6 +72,9 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
     <section className="space-y-3" aria-label="Your notes, photos and links">
       <p className="eyebrow">Your notes, photos and links</p>
 
+      {/* Their own words come first: the project's free-writing page lives here, in the one space. */}
+      <ProjectNotes embedded projectId={project.id} notesDoc={project.notes_doc} />
+
       <div className="flex flex-wrap gap-2">
         <button className="quiet-pill min-h-[40px]" onClick={() => photoInput.current?.click()}><Camera size={13} /> Photo</button>
         <button className="quiet-pill min-h-[40px]" onClick={() => setAdding('link')}><Link2 size={13} /> Link</button>
@@ -87,7 +91,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
 
       {empty && (
         <p className="text-[13px] leading-relaxed" style={{ color: 'var(--brand-text-muted)' }}>
-          Nothing here yet. Add a photo, a link or a few words, and it stays with this project.
+          No photos or links yet. Add one and it stays with this project.
         </p>
       )}
 

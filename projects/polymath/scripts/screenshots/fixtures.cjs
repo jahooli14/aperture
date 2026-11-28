@@ -26,6 +26,9 @@ function yearFixture() {
 const now = new Date().toISOString()
 const daysAgo = n => new Date(Date.now() - n * 86400000).toISOString()
 
+const swatch = (a, b) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/><rect x="60" y="70" width="80" height="90" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="4"/></svg>`)
+
 const projects = [
   {
     id: 'p-book', user_id: 'u1', title: 'Going Analogue', type: 'creative', status: 'active', state: 'live',
@@ -42,7 +45,7 @@ const projects = [
   {
     id: 'p-toy', user_id: 'u1', title: "Oscar's wooden duck", type: 'creative', status: 'active', state: 'mull',
     description: "A wooden duck for Oscar's first birthday.", created_at: daysAgo(60), updated_at: now, last_active: daysAgo(10),
-    metadata: { stage: 'build', waiting: 'the wood to arrive', shape: 'quick', tags: ['woodwork'], next_move: { text: 'Cut the base to 30cm.\nDone when the base is cut.', kind: 'move', at: daysAgo(10) } },
+    metadata: { stage: 'build', waiting: 'the wood to arrive', shape: 'quick', tags: ['woodwork'], photos: [swatch('#6a8a4a', '#d9c27a')], next_move: { text: 'Cut the base to 30cm.\nDone when the base is cut.', kind: 'move', at: daysAgo(10) } },
   },
   {
     id: 'p-mixes', user_id: 'u1', title: 'DJ mixes', type: 'creative', status: 'active', state: 'mull',
@@ -73,9 +76,6 @@ const projects = [
 ]
 
 // Two small inline pictures, so the photo grid shows without a network.
-const swatch = (a, b) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/><rect x="60" y="70" width="80" height="90" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="4"/></svg>`)
-
 const houseMaterial = {
   notes: [
     { id: 'h1', text: 'The stairs creak on the third step. Every room should have one sound like that.', at: daysAgo(6), images: [swatch('#3a4a6b', '#c9a46a')], links: [], voice: true },

@@ -16,11 +16,13 @@ import { useProjectStore } from '../../stores/useProjectStore'
 interface ProjectNotesProps {
   projectId: string
   notesDoc?: string | null
+  /** Inside the project space: no header of its own, just the writing area and a quiet save mark. */
+  embedded?: boolean
 }
 
 type SaveState = 'idle' | 'saving' | 'saved'
 
-export function ProjectNotes({ projectId, notesDoc }: ProjectNotesProps) {
+export function ProjectNotes({ projectId, notesDoc, embedded }: ProjectNotesProps) {
   const { addToast } = useToast()
   const updateProject = useProjectStore(state => state.updateProject)
   const [saveState, setSaveState] = useState<SaveState>('idle')
@@ -65,9 +67,9 @@ export function ProjectNotes({ projectId, notesDoc }: ProjectNotesProps) {
   return (
     <div>
       {/* Header */}
-      <div className="flex items-center gap-2 mb-4">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-text-secondary)]">Notes</span>
-        <div className="h-px flex-grow" style={{ background: 'rgba(255,255,255,0.1)' }} />
+      <div className={`flex items-center gap-2 ${embedded ? 'mb-1 justify-end h-4' : 'mb-4'}`}>
+        {!embedded && <span className="eyebrow">Notes</span>}
+        {!embedded && <div className="h-px flex-grow" style={{ background: 'var(--edge)' }} />}
         <span className="flex items-center gap-1.5 text-[11px] tracking-wide" style={{ color: 'var(--brand-text-secondary)', opacity: saveState === 'idle' ? 0 : 0.55, transition: 'opacity 0.25s' }}>
           {saveState === 'saving' ? <><Loader2 className="h-3 w-3 animate-spin" /> Saving</> : saveState === 'saved' ? <><Check className="h-3 w-3" /> Saved</> : null}
         </span>
@@ -77,9 +79,9 @@ export function ProjectNotes({ projectId, notesDoc }: ProjectNotesProps) {
         value={notesDoc ?? ''}
         onChange={onChange}
         onBlurSave={onBlurSave}
-        placeholder="Drop text, links, or images for this project…"
+        placeholder={embedded ? "Write about it in your own words…" : "Drop text, links, or images for this project…"}
         enableImages
-        minHeight="8rem"
+        minHeight={embedded ? '6rem' : '8rem'}
       />
     </div>
   )

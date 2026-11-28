@@ -16,9 +16,9 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Loader2, MoreVertical, Sprout, ArrowLeft } from 'lucide-react'
+import { Loader2, MoreVertical, Sprout } from 'lucide-react'
 import { useProjectStore } from '../stores/useProjectStore'
-import { ProjectNotes } from '../components/projects/ProjectNotes'
+import { ProjectHeader } from '../components/projects/ProjectHeader'
 import { ProjectBrief } from '../components/projects/ProjectBrief'
 import { WhatItIs } from '../components/projects/WhatItIs'
 import { ProjectParts } from '../components/projects/ProjectParts'
@@ -226,23 +226,15 @@ export function ProjectDetailPage() {
   const hideMove = steering || !!blockedReason(project) || isIdea
   // Ideas and the build list lead with their own notes, photos and links;
   // the drafted sections sit under them. Active and done keep the brief on top.
-  const ownFirst = materialLeads(stageOf(project))
+  const isActive = stage === 'active'
+  const ownFirst = !isActive || materialLeads(stageOf(project))
   const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} />
 
   return (
     <div className="min-h-screen page-bottom relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
       <SubtleBackground />
-      <div className="max-w-2xl mx-auto px-5 sm:px-6 pb-4">
-        <header className="page-masthead mb-6">
-          <div className="page-masthead-text">
-            <button
-              onClick={() => navigate('/projects')}
-              className="back-link"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Your projects
-            </button>
-          </div>
+      <div className="max-w-2xl mx-auto px-5 sm:px-6 pb-4 pt-3 relative">
+        <header className="absolute right-[30px] top-6 z-20">
           <div className="page-masthead-actions">
             <div className="relative flex items-center gap-2">
               <button onClick={() => setShowMenu(!showMenu)} className="masthead-action press-spring" aria-label="More options">
@@ -294,52 +286,41 @@ export function ProjectDetailPage() {
           </div>
         </header>
 
-        <h1 className="page-hero mb-3">{project.title}</h1>
+        <ProjectHeader project={project} lastWorked={lastTouched && stage === 'active' ? lastWorkedOn(lastTouched) : null}>
+          <div className="flex flex-wrap items-center gap-2">
+            {!buried && <StagePicker project={project} />}
+            {stage === 'active' && project.status !== 'completed' && (() => {
+              const next = nextShape(shape)
+              const label = (s: typeof shape) => SHAPES.find(x => x.id === s)!.label
+              return (
+                <button
+                  type="button"
+                  className="quiet-pill transition-colors"
+                  title={`Tap to make it a ${label(next).toLowerCase()}`}
+                  onClick={() => { void useProjectStore.getState().updateProject(project.id, { metadata: { ...(project.metadata ?? {}), ...shapeMetadata(next) } }) }}
+                >
+                  {label(shape)}
+                </button>
+              )
+            })()}
+            {buried && <span className="quiet-pill">In the graveyard</span>}
+          </div>
+        </ProjectHeader>
 
-        {/* One quiet line of state, then the chips. */}
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          {!buried && <StagePicker project={project} />}
-          {!isRetired(project.status) && project.status !== 'completed' && !isIdea && (() => {
-            const next = nextShape(shape)
-            const label = (s: typeof shape) => SHAPES.find(x => x.id === s)!.label
-            return (
-              <button
-                type="button"
-                className="quiet-pill transition-colors"
-                title={`Tap to make it a ${label(next).toLowerCase()}`}
-                onClick={() => { void useProjectStore.getState().updateProject(project.id, { metadata: { ...(project.metadata ?? {}), ...shapeMetadata(next) } }) }}
-              >
-                {label(shape)}
-              </button>
-            )
-          })()}
-          {buried && <span className="quiet-pill">In the graveyard</span>}
-          {((project.metadata?.tags as string[] | undefined) ?? []).slice(0, 3).map((tag) => (
-            <span
-              key={tag}
-              className="quiet-pill"
-            >
-              {tag}
-            </span>
-          ))}
-          {lastTouched && !isIdea && (
-            <span className="text-[11px]" style={{ color: 'var(--brand-text-muted)' }}>
-              last worked on {lastWorkedOn(lastTouched)}
-            </span>
-          )}
-        </div>
-
+        {!isActive && project.description?.trim() && (
+          <p className="text-[15px] leading-relaxed mb-5" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
+        )}
         {ownFirst && <div className="mb-8">{space}</div>}
 
         {/* What it is now: drafted from your notes, or in your own words. */}
-        {shape === 'quick' ? (
+        {!isActive ? null : shape === 'quick' ? (
           project.description?.trim() ? (
             <p className="text-[15px] leading-relaxed mb-4" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
           ) : null
         ) : (
           <WhatItIs project={project} />
         )}
-        {shape === 'big' && !isIdea && <ProjectParts project={project} />}
+        {isActive && shape === 'big' && <ProjectParts project={project} />}
 
         {/* Where it came from. */}
         {sparkedByMemories.length > 0 && (
@@ -372,28 +353,22 @@ export function ProjectDetailPage() {
                   Bring it back
                 </button>
               </div>
-            ) : isIdea ? null : (
+            ) : !isActive ? null : (
               <ProjectBrief project={project} updates={updates} oneOff={oneOff} hideMove={hideMove} onUpdate={() => setUpdateOpen(true)} />
             )}
 
             {/* Their notes, photos, links and what they made (ProjectSpace). */}
             {!ownFirst && space}
 
-            {project.status !== 'completed' && !buried && !isIdea && (
+            {isActive && !buried && (
               <ProjectThemes project={project} quiet />
             )}
 
             <ProjectUpdates items={updates} />
 
-            {!isIdea && <FinishedItButton project={project} />}
+            {isActive && <FinishedItButton project={project} />}
 
-            {/* An idea's notes live in its space above; the old free-text box only
-                shows on an idea that already has something written in it. */}
-            {(!isIdea || !!project.notes_doc) ? (
-              <div data-notes-section className="pb-32 pt-2">
-                <ProjectNotes projectId={project.id} notesDoc={project.notes_doc} />
-              </div>
-            ) : <div className="pb-32" />}
+            <div className="pb-32" />
       </div>
 
       {confirmDialog}
