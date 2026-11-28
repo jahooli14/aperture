@@ -1,6 +1,7 @@
 import { getSupabaseClient } from './supabase.js'
 import { generateText } from './gemini-chat.js'
 import { PLAIN_ENGLISH_RULES } from './plain-english.js'
+import { readStage } from './project-state.js'
 
 const supabase = getSupabaseClient()
 
@@ -9,7 +10,7 @@ export async function identifyRottingProjects(userId: string): Promise<any[]> {
 
   const { data: projects, error } = await supabase
     .from('projects')
-    .select('id, title, description, last_active, created_at, status')
+    .select('id, title, description, last_active, created_at, status, metadata')
     .eq('user_id', userId)
     .in('status', ['active', 'dormant', 'upcoming']) // Only consider projects that are not yet buried/completed
 
@@ -18,7 +19,11 @@ export async function identifyRottingProjects(userId: string): Promise<any[]> {
     throw error
   }
 
+  // Ideas and the build list are never "rotting": they wait, and are never
+  // nagged about (the owner's sort, project-state.ts).
   const rottingProjects = projects.filter(p => {
+    const stage = readStage(p.metadata)
+    if (stage === 'idea' || stage === 'build') return false
     const lastActive = new Date(p.last_active || p.created_at)
     const now = new Date()
     const daysInactive = Math.floor((now.getTime() - lastActive.getTime()) / (1000 * 60 * 60 * 24))

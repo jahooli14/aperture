@@ -5,6 +5,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { mayHaveMove } from './project-stage.js'
 import {
   stageFor, readMove, readFeedback, writeNextMove,
   type MoveInput, type NextMove, type MoveFeedback,
@@ -155,6 +156,8 @@ export async function ensureMovesForUser(
     return { considered: 0, written: 0 }
   }
   const candidates = (data ?? [])
+    // An idea is a building block: never a next move (project-stage.ts).
+    .filter(p => mayHaveMove(p.metadata))
     .sort((a, b) => Number(!!b.is_priority) - Number(!!a.is_priority)
       || (a.up_next_position ?? 99) - (b.up_next_position ?? 99))
     .slice(0, NIGHTLY_MOVE_LIMIT)

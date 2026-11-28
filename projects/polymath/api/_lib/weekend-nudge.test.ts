@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pickWeekendProject, pickSmallFinish, smallFinishMessage, isSendTime, nudgeMessage, type NudgeProject } from './weekend-nudge'
+import { pickWeekendProject, pickSmallFinish, smallFinishMessage, isSendTime, nudgeMessage, mayOffer, type NudgeProject } from './weekend-nudge'
 
 const now = new Date('2026-10-17T10:30:00Z') // a Saturday
 const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString()
@@ -83,5 +83,27 @@ describe('nudgeMessage', () => {
   it('says how long in weeks, then months', () => {
     expect(nudgeMessage('Paint pouring', 35).body).toBe("Waiting 5 weeks. Here's where you got to.")
     expect(nudgeMessage('Paint pouring', 120).body).toBe("Waiting 4 months. Here's where you got to.")
+  })
+})
+
+describe('the owner sort', () => {
+  it('never offers an idea, something done, or a build-list thing still waiting', () => {
+    expect(mayOffer({ stage: 'idea' })).toBe(false)
+    expect(mayOffer({ stage: 'done' })).toBe(false)
+    expect(mayOffer({ stage: 'build', waiting: 'the wood' })).toBe(false)
+    expect(mayOffer({ stage: 'build' })).toBe(true)
+    expect(mayOffer({})).toBe(true)
+  })
+  it('skips an idea when picking the weekend project', () => {
+    const now = new Date('2026-10-17T10:30:00Z')
+    const ago = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString()
+    const list: NudgeProject[] = [
+      { id: 'i', title: 'Idea', status: 'dormant', state: 'mull', last_active: ago(20), metadata: { stage: 'idea' } },
+      { id: 'b', title: 'Build', status: 'active', state: 'mull', last_active: ago(40), metadata: { stage: 'build' } },
+    ]
+    expect(pickWeekendProject(list, null, now)?.project.id).toBe('b')
+  })
+  it('names a build-list thing without counting the wait', () => {
+    expect(nudgeMessage('Toy', 120, { stage: 'build' }).body).toBe("On your build list. Here's where you got to.")
   })
 })

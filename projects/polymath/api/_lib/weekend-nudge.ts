@@ -13,7 +13,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { isGraveyarded } from './project-state.js'
+import { isGraveyarded, readStage } from './project-state.js'
 import { UP_TO_SPEED_AFTER_DAYS } from './up-to-speed.js'
 import { inSeason, isBlocked, isoDay, readSeasonTag, type SeasonTag } from './season.js'
 
@@ -45,6 +45,18 @@ function quietDays(p: NudgeProject, now: Date): number | null {
 }
 
 /**
+ * The owner's sort (project-state.ts): an idea is a building block and is
+ * never pushed at them, nor is something finished, nor a build-list thing
+ * still waiting on something ("the wood").
+ */
+export function mayOffer(metadata: unknown): boolean {
+  const stage = readStage(metadata)
+  if (stage === 'idea' || stage === 'done') return false
+  const waiting = (metadata as { waiting?: unknown } | null | undefined)?.waiting
+  return !(stage === 'build' && typeof waiting === 'string' && waiting.trim())
+}
+
+/**
  * The one project worth naming: put down a while ago but not long gone,
  * not the one you're on, not last week's pick. The most recently touched
  * of those — the warmest of the cold ones is the likeliest to get picked up.
@@ -58,6 +70,7 @@ export function pickWeekendProject(
     .filter(p => !DONE_STATUSES.has(p.status ?? '') && !isGraveyarded(p))
     .filter(p => p.state !== 'live' && !p.is_priority)
     .filter(p => p.id !== lastPickedId)
+    .filter(p => mayOffer(p.metadata))
     .map(p => ({ project: p, days: quietDays(p, now) }))
     .filter((c): c is { project: NudgeProject; days: number } =>
       c.days != null && c.days >= UP_TO_SPEED_AFTER_DAYS && c.days <= MAX_QUIET_DAYS)
@@ -86,7 +99,7 @@ export function pickSmallFinish(
   const found: { project: NudgeProject; size: 'hours' | 'weekend'; tag: SeasonTag }[] = []
   for (const p of projects) {
     if (DONE_STATUSES.has(p.status ?? '') || isGraveyarded(p) || p.id === lastPickedId) continue
-    if (p.state === 'live' || p.is_priority) continue
+    if (p.state === 'live' || p.is_priority || !mayOffer(p.metadata)) continue
     const tag = readSeasonTag(p.metadata)
     if (!tag || tag.role !== 'also' || !inSeason(tag, now) || isBlocked(tag, now)) continue
     const size = tag.size ?? 'hours'
@@ -104,7 +117,9 @@ export function smallFinishMessage(title: string, size: 'hours' | 'weekend'): { 
   return { title, body: size === 'hours' ? "A few hours, and it's done." : 'A weekend job, and this one is free.' }
 }
 
-export function nudgeMessage(title: string, days: number): { title: string; body: string } {
+export function nudgeMessage(title: string, days: number, metadata?: unknown): { title: string; body: string } {
+  // A build-list thing waits without a count: no "Waiting 8 weeks".
+  if (readStage(metadata) === 'build') return { title, body: "On your build list. Here's where you got to." }
   const weeks = Math.floor(days / 7)
   const wait = weeks >= 8 ? `${Math.round(days / 30)} months` : `${weeks} weeks`
   return { title, body: `Waiting ${wait}. Here's where you got to.` }
@@ -177,7 +192,7 @@ export async function runWeekendNudges(
       console.error('[weekend-nudge] subscriptions failed:', subErr.message)
       continue
     }
-    const msg = small ? smallFinishMessage(small.project.title, small.size) : nudgeMessage(pick.project.title, pick.days)
+    const msg = small ? smallFinishMessage(small.project.title, small.size) : nudgeMessage(pick.project.title, pick.days, pick.project.metadata)
     const payload = JSON.stringify({ ...msg, url: `/projects/${pick.project.id}` })
     for (const sub of subs ?? []) {
       try {

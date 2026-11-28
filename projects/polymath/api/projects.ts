@@ -19,6 +19,7 @@ import { updateItemConnections } from './_lib/connection-logic.js'
 import { backfillProjectTags } from './_lib/project-tags.js'
 import { isGraveyarded } from './_lib/project-state.js'
 import { preserveServerOwned } from './_lib/server-owned-metadata.js'
+import { setProjectStage } from './_lib/project-stage.js'
 import { withErrorLog } from './_lib/error-log.js'
 
 // Validation schema for rating suggestions
@@ -63,6 +64,13 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
   const isCronResource = CRON_RESOURCES.includes(resource as string)
   const userId = isCronResource ? getCronUserId(req) : await getUserId(req)
   if (!userId) return res.status(401).json({ error: 'Sign in to access your data' })
+
+  // Idea / build list / active / done (api/_lib/project-stage.ts).
+  if (resource === 'stage') {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
+    const out = await setProjectStage(supabase, userId, req.body || {})
+    return res.status(out.status).json(out.body)
+  }
 
   // DEFAULT RESOURCE (Projects CRUD)
   if (!resource) {
@@ -1179,8 +1187,11 @@ Return JSON only:
         try {
           await generateProjectEmbeddingAndConnect(project.id, project.title, project.description, userId)
 
-          const { ensureProjectHasTasks } = await import('./_lib/project-repair.js')
-          await ensureProjectHasTasks(project.id, userId)
+          // An idea is a building block: no steps, no next move.
+          if (project.metadata?.stage !== 'idea') {
+            const { ensureProjectHasTasks } = await import('./_lib/project-repair.js')
+            await ensureProjectHasTasks(project.id, userId)
+          }
 
           try {
             const { seedSlotsForProject } = await import('./_lib/slot-seed.js')

@@ -31,6 +31,7 @@ import { splitDoneWhen } from '../../lib/moveText'
 import { haptic } from '../../utils/haptics'
 import { isActivelyWorked, readThemes } from '../../lib/projectThemes'
 import { projectShape, nextPart } from '../../lib/projectShape'
+import { mayNag } from '../../lib/projectStage'
 import { seasonLine } from '../../lib/season'
 import { ThemeList } from '../projects/ProjectThemes'
 import { ThemesUpdatedNote, useRefreshThemes } from '../projects/ThemesFollowNotes'
@@ -177,7 +178,10 @@ export function TodaysAnswerCard() {
   // The badge carries how long it's been; the card just warms slightly.
   // The badge is the signal, so it stays legible; the card's border is
   // only atmosphere and sits far softer.
-  const dormancyLabel = dormancyDays >= 28
+  // Only the live project can "go quiet": something from the build list put
+  // on the card here is never nagged (src/lib/projectStage.ts).
+  const dormancyLabel = !mayNag(focusProject) ? null
+    : dormancyDays >= 28
     ? 'long quiet'
     : dormancyDays >= 7
     ? 'going quiet'

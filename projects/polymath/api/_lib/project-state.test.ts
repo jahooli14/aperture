@@ -39,3 +39,18 @@ describe('the owner sort keeps drift-decay off', () => {
     expect(driftMayHarvest({ metadata: {} })).toBe(true)
   })
 })
+
+describe('isOutOfCorpus and the owner sort', () => {
+  it('keeps ideas and the build list in the Venn, dormant or not', async () => {
+    const { isOutOfCorpus } = await import('./project-state.js')
+    expect(isOutOfCorpus({ status: 'dormant', state: 'mull', metadata: { stage: 'idea' } })).toBe(false)
+    expect(isOutOfCorpus({ status: 'active', state: 'harvested', metadata: { stage: 'idea' } })).toBe(false)
+    expect(isOutOfCorpus({ status: 'abandoned', state: 'mull', metadata: { stage: 'build' } })).toBe(false)
+    expect(isOutOfCorpus({ status: 'completed', state: 'harvested', metadata: { stage: 'done' } })).toBe(false)
+  })
+  it('still drops an unsorted buried project', async () => {
+    const { isOutOfCorpus } = await import('./project-state.js')
+    expect(isOutOfCorpus({ status: 'abandoned', state: 'mull' })).toBe(true)
+    expect(isOutOfCorpus({ status: 'dormant', state: 'mull' })).toBe(false)
+  })
+})
