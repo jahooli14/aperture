@@ -13,9 +13,11 @@ interface Props {
   hasAudio: boolean
   /** "Play" next to the icon; off on a dense card. */
   label?: boolean
+  /** A round pastel button, for a list row. */
+  round?: boolean
 }
 
-export function NoteAudioButton({ memoryId, hasAudio, label = true }: Props) {
+export function NoteAudioButton({ memoryId, hasAudio, label = true, round = false }: Props) {
   const audio = useRef<HTMLAudioElement | null>(null)
   const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'gone'>('idle')
 
@@ -38,6 +40,19 @@ export function NoteAudioButton({ memoryId, hasAudio, label = true }: Props) {
   }
 
   const Icon = state === 'loading' ? Loader2 : state === 'playing' ? Pause : Play
+  if (round) {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        className="flex items-center justify-center rounded-full flex-shrink-0 press-spring"
+        style={{ width: 44, height: 44, background: 'var(--peach)', color: 'var(--ink)' }}
+        aria-label={state === 'playing' ? 'Pause the recording' : 'Play the recording'}
+      >
+        <Icon className={`h-5 w-5 ${state === 'loading' ? 'animate-spin' : ''}`} fill={state === 'playing' || state === 'loading' ? 'none' : 'currentColor'} />
+      </button>
+    )
+  }
   return (
     <button
       type="button"

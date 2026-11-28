@@ -3,13 +3,13 @@ import { useLocation } from 'react-router-dom'
 
 const TITLES: [RegExp, string][] = [
   [/^\/$/, 'Home'],
-  [/^\/memories/, 'Thoughts'],
+  [/^\/memories/, 'Notes'],
   [/^\/projects\/.+/, 'Project'],
   [/^\/projects/, 'Projects'],
   [/^\/reading\/.+/, 'Reading'],
-  [/^\/(reading|rss)/, 'Reading'],
+  [/^\/reading/, 'Reading'],
   [/^\/lists\/.+/, 'List'],
-  [/^\/(lists|favourites)/, 'Lists'],
+  [/^\/(lists|favourites)/, 'Taste'],
   [/^\/search/, 'Search'],
   [/^\/settings/, 'Settings'],
   [/^\/bedtime/, 'Bedtime'],

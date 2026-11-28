@@ -90,8 +90,14 @@ const houseMaterial = {
 
 const memories = [
   { id: 'm1', user_id: 'u1', title: 'Dazzle ships and zebras', body: 'Zebra stripes are like dazzle camouflage on ships. They might confuse where it is heading.', tags: [], memory_type: 'insight', created_at: daysAgo(2), audiopen_created_at: daysAgo(2), processed: true, audio_path: 'u1/notes/a.webm' },
+  { id: 'm3', user_id: 'u1', title: 'The kitchen as a kettle', body: 'The kitchen is a kettle. Every room should do one thing loudly.', orig_transcript: 'the kitchen is a kettle', tags: [], memory_type: 'insight', created_at: daysAgo(0), audiopen_created_at: daysAgo(0), processed: true, audio_path: 'u1/notes/b.webm', triage: { project_id: 'p-house' } },
   { id: 'm2', user_id: 'u1', title: 'The unnamed man', body: 'What if the narrator never gets a name until the last page.', tags: [], memory_type: 'quick-note', created_at: daysAgo(5), audiopen_created_at: daysAgo(5), processed: true },
 ]
+
+memories.push(
+  { id: 'm4', user_id: 'u1', title: 'Allotment doors', body: 'Walked past the allotments and every shed had a different door.', orig_transcript: 'walked past the allotments', tags: [], memory_type: 'insight', created_at: daysAgo(40), audiopen_created_at: daysAgo(40), processed: true },
+  { id: 'm9', user_id: 'u1', title: 'The door in the dream', body: 'There was a door at the end of the garden that I had never seen.', orig_transcript: 'a door at the end', tags: [], memory_type: 'insight', created_at: daysAgo(366), audiopen_created_at: daysAgo(366), processed: true, audio_path: 'u1/notes/c.webm' },
+)
 
 const yearAgo = {
   label: 'a year ago this week',
@@ -109,21 +115,37 @@ const lists = [
   { id: 'l2', user_id: 'u1', title: 'Books', type: 'book', created_at: daysAgo(90), updated_at: now, item_count: 1 },
 ]
 
-const art = (i, title, source, status = 'unread') => ({
-  id: 'a' + i, url: 'https://example.com/' + i, title, excerpt: 'A short teaser for the piece.', source,
-  favicon_url: null, thumbnail_url: null, published_date: daysAgo(i), read_time_minutes: 4 + i, status,
-  tags: ['rss'], created_at: daysAgo(i), pinned_at: null,
+const art = (i, title, url, mins, extra = {}) => ({
+  id: 'a' + i, url, title, excerpt: 'A short teaser for the piece.', source: null,
+  favicon_url: null, thumbnail_url: null, published_date: null, read_time_minutes: mins, status: 'unread',
+  tags: [], resonance: null, processed: true, created_at: daysAgo(i), pinned_at: null, ...extra,
 })
-const consuming = {
-  saved: [art(1, 'Why constraint makes better art', 'Aeon', 'reading')],
-  new: [art(2, 'The slow web, revisited', 'Kottke'), art(3, 'How a dazzle ship disappears', '99% Invisible')],
-  recently_dismissed: [], recently_archived: [], new_has_more: false, new_next_offset: null,
+const savedArticles = [
+  art(2, 'The sound of rural silence', 'https://longreads.com/rural-silence', 6),
+  art(3, 'Why zebras have stripes', 'https://example.com/zebras', null),
+]
+const goodArticles = [art(20, 'How a dazzle ship disappears', 'https://99percentinvisible.org/dazzle', 8, { resonance: 'good', status: 'archived' })]
+const readFind = {
+  find: {
+    id: 'f1', title: 'The ship that hid by being seen', host: 'theatlantic.com', url: 'https://www.theatlantic.com/dazzle',
+    why: 'Artists painted warships in clashing stripes in 1917, so U-boats could not tell which way they were going.',
+    lead: 'Because you said: “Zebra stripes are like dazzle camouflage on ships”',
+  },
 }
 const activeItems = [{ id: 'i1', list_id: 'l2', content: 'Flowers for Algernon', list: { title: 'Books', type: 'book' } }]
 
+const made = [
+  { id: 'o1', project_id: 'p-book', kind: 'image', title: 'Chapter 1 draft', note: null, link: null, link_meta: null, made_on: '2026-11-20', created_at: now, number: 1, url: swatch('#3a4a6b', '#c9a46a') },
+  { id: 'o2', project_id: 'p-book', kind: 'image', title: null, note: null, link: null, link_meta: null, made_on: '2026-11-25', created_at: now, number: 2, url: swatch('#22343c', '#7fb8b0') },
+  { id: 'o3', project_id: 'p-toy', kind: 'image', title: 'First cut', note: null, link: null, link_meta: null, made_on: '2026-11-10', created_at: now, number: 1, url: swatch('#5b3a3a', '#d9b38c') },
+]
+
 const routes = {
-  'lists?scope=items&resource=active-items&types=book&limit=3': activeItems,
-  'reading?resource=consuming': consuming,
+  'utilities?resource=outputs': { items: made },
+  'lists?scope=items&resource=active-items&limit=3': activeItems,
+  reading: { articles: [...savedArticles, ...goodArticles] },
+  'reading?resonance=good&limit=200': { articles: goodArticles },
+  'reading?resource=read-find': readFind,
   lists,
   projects,
   memories: { memories },

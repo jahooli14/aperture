@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useMemo, memo, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, Navigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Link as LinkIcon, BookOpen, Loader2, RefreshCw, Settings2, ToggleLeft, ToggleRight, Search, X } from 'lucide-react'
+import { ArrowLeft, Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X } from 'lucide-react'
 import {
     DndContext,
     DragOverlay,
@@ -22,8 +22,6 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { useListStore } from '../stores/useListStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
-import { useReadingStore } from '../stores/useReadingStore'
-import type { Article } from '../types/reading'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { RichTextEditor } from '../components/ui/RichTextEditor'
@@ -32,8 +30,6 @@ import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { ItemInsightStrip } from '../components/ItemInsightStrip'
 import { VoiceInput } from '../components/VoiceInput'
 import { OptimizedImage } from '../components/ui/optimized-image'
-import { ArticleCard } from '../components/reading/ArticleCard'
-import { CompactArticleRow } from '../components/reading/CompactArticleRow'
 import { listHasStatus, type ListItem, type ListType, type ListSettings } from '../types'
 import { useToast } from '../components/ui/toast'
 import { BottomSheet, BottomSheetContent, BottomSheetHeader, BottomSheetTitle } from '../components/ui/bottom-sheet'
@@ -1108,221 +1104,6 @@ function MasonryListGrid({
 }
 
 // ============================================================================
-// Article List Mode — renders when list.type === 'article'
-// Shows the reading queue with full reading infrastructure
-// ============================================================================
-
-interface ArticleListModeProps {
-    list: { id: string; title: string; type: ListType; description?: string | null }
-    navigate: ReturnType<typeof useNavigate>
-}
-
-function ArticleListMode({ list, navigate }: ArticleListModeProps) {
-    const { articles, loading, fetchArticles, saveArticle } = useReadingStore()
-    const { addToast } = useToast()
-    const [urlInput, setUrlInput] = useState('')
-    const [saving, setSaving] = useState(false)
-    const inputRef = useRef<HTMLInputElement>(null)
-    const processedSharesRef = useRef<Set<string>>(new Set())
-
-    // Show unread + in-progress articles (not archived)
-    const readingArticles = useMemo(
-        () => articles.filter(a => a.status !== 'archived').sort((a, b) =>
-            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        ),
-        [articles]
-    )
-
-    // Split saved reads (things you chose to keep) from feed items (RSS /
-    // auto-imported, which arrive in bulk). Saved reads get the full card and
-    // stand out; feed items render as quiet compact rows underneath.
-    const isFeedArticle = (a: Article) =>
-        !!a.tags?.some(t => t === 'rss' || t === 'auto-imported')
-    const savedArticles = useMemo(() => readingArticles.filter(a => !isFeedArticle(a)), [readingArticles])
-    const feedArticles = useMemo(() => readingArticles.filter(isFeedArticle), [readingArticles])
-
-    useEffect(() => {
-        fetchArticles(undefined, true)
-    }, [])
-
-    // Listen for pwa-share events when user is already on this page
-    useEffect(() => {
-        const handlePWAShare = async (event: CustomEvent) => {
-            const sharedUrl = event.detail?.shared
-            if (!sharedUrl || processedSharesRef.current.has(sharedUrl)) return
-            processedSharesRef.current.add(sharedUrl)
-
-            try {
-                addToast({ title: 'Saving shared article...', description: 'Extracting content from ' + new URL(sharedUrl).hostname, variant: 'default' })
-                await saveArticle({ url: sharedUrl })
-                await fetchArticles(undefined, true)
-                addToast({ title: 'Article saved!', description: 'Extracting content in background...', variant: 'success' })
-            } catch {
-                addToast({ title: 'Failed to save', description: 'Could not save the article. Try again.', variant: 'destructive' })
-            }
-        }
-
-        window.addEventListener('pwa-share', handlePWAShare as unknown as EventListener)
-        return () => window.removeEventListener('pwa-share', handlePWAShare as unknown as EventListener)
-    }, [saveArticle, fetchArticles, addToast])
-
-    const handleAddUrl = async (e: React.FormEvent) => {
-        e.preventDefault()
-        const url = urlInput.trim()
-        if (!url) return
-        if (!url.startsWith('http://') && !url.startsWith('https://')) {
-            addToast({ title: 'Invalid URL', description: 'Please enter a full URL starting with https://', variant: 'destructive' })
-            return
-        }
-        setSaving(true)
-        setUrlInput('')
-        try {
-            await saveArticle({ url })
-            await fetchArticles(undefined, true)
-            addToast({ title: 'Article saved', description: 'Added to your reading queue.', variant: 'success' })
-        } catch {
-            addToast({ title: 'Failed to save', description: 'Could not save the article. Try again.', variant: 'destructive' })
-        } finally {
-            setSaving(false)
-            inputRef.current?.focus()
-        }
-    }
-
-    return (
-        <div className="min-h-screen flex flex-col">
-            {/* Header */}
-            <div className="px-4 sm:px-6 lg:px-8 pb-4">
-                <header className="page-masthead">
-                    <div className="page-masthead-text">
-                        <button onClick={() => navigate('/lists')} className="back-link">
-                            <ArrowLeft className="h-3.5 w-3.5" /> All lists
-                        </button>
-
-                        <div className="flex items-center gap-3 mb-3">
-                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full"
-                                style={{ backgroundColor: 'rgba(251,191,36,0.1)', boxShadow: 'inset 0 0 0 1px rgba(251,191,36,0.2)' }}>
-                                <BookOpen className="h-3.5 w-3.5" style={{ color: 'rgb(251,191,36)' }} />
-                                <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: 'rgb(251,191,36)' }}>
-                                    Short Reads
-                                </span>
-                            </div>
-                            <div className="px-3 py-1.5 rounded-full bg-zinc-800/50 text-xs font-mono text-brand-text-muted"
-                                style={{ boxShadow: 'inset 0 0 0 1px var(--glass-surface)' }}>
-                                {readingArticles.length} {readingArticles.length === 1 ? 'article' : 'articles'}
-                            </div>
-                        </div>
-
-                        <h1 className="page-hero-sm mb-2">{list.title}</h1>
-                        {list.description && <MarkdownRenderer content={list.description} className="text-brand-text-muted text-sm max-w-xl mb-4" />}
-                    </div>
-                    <div className="page-masthead-actions">
-                        <button
-                            onClick={() => fetchArticles(undefined, true)}
-                            disabled={loading}
-                            className="masthead-action press-spring disabled:opacity-50"
-                            title="Refresh"
-                        >
-                            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                        </button>
-                    </div>
-                </header>
-
-                {/* URL Add Input */}
-                <div className="mt-4 mb-8 max-w-2xl">
-                    <motion.div
-                        className="backdrop-blur-2xl bg-zinc-900/60 rounded-2xl p-2 flex items-center gap-2 shadow-2xl"
-                        style={{ boxShadow: 'inset 0 0 0 1px rgba(251,191,36,0.15), 0 25px 50px rgba(0,0,0,0.5)' }}
-                    >
-                        <form onSubmit={handleAddUrl} className="flex-1 flex px-3 items-center gap-2">
-                            <LinkIcon className="h-4 w-4 text-[var(--brand-text-muted)] shrink-0" />
-                            <Input
-                                ref={inputRef}
-                                value={urlInput}
-                                onChange={e => setUrlInput(e.target.value)}
-                                placeholder="Paste a URL to save for reading..."
-                                className="border-0 bg-transparent focus-visible:ring-0 text-base text-[var(--brand-text-primary)] placeholder:text-[var(--brand-text-muted)] h-12"
-                                type="url"
-                                autoComplete="off"
-                            />
-                            <Button
-                                type="submit"
-                                disabled={!urlInput.trim() || saving}
-                                className="rounded-xl bg-white text-black hover:bg-zinc-200 h-10 px-4 gap-2 font-bold shrink-0 transition-all uppercase text-xs tracking-widest"
-                            >
-                                {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <><span>Save</span><Send className="h-3 w-3" /></>}
-                            </Button>
-                        </form>
-                    </motion.div>
-                </div>
-            </div>
-
-            {/* Articles List */}
-            <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-48 max-w-3xl">
-                {loading && readingArticles.length === 0 ? (
-                    <div className="space-y-3">
-                        {[1, 2, 3].map(i => (
-                            <div key={i} className="shimmer h-28 rounded-2xl" />
-                        ))}
-                    </div>
-                ) : readingArticles.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-24 px-6 text-center">
-                        <BookOpen className="h-12 w-12 mb-4" style={{ color: 'var(--brand-text-muted)' }} />
-                        <p className="font-medium text-lg mb-1" style={{ color: 'var(--brand-text-primary)' }}>Your queue is empty.</p>
-                        <p className="text-sm mb-5" style={{ color: 'var(--brand-text-secondary)' }}>Paste a link above, or pick something from your feeds.</p>
-                        <button
-                            type="button"
-                            onClick={() => navigate('/rss')}
-                            className="quiet-pill min-h-[44px] px-5"
-                        >
-                            Open your feeds
-                        </button>
-                    </div>
-                ) : (
-                    <div className="space-y-8">
-                        {/* Saved reads — full cards, the things you chose to keep */}
-                        {savedArticles.length > 0 && (
-                            <div className="space-y-3">
-                                {savedArticles.map(article => (
-                                    <ArticleCard
-                                        key={article.id}
-                                        article={article}
-                                        onClick={() => navigate(`/reading/${article.id}`)}
-                                    />
-                                ))}
-                            </div>
-                        )}
-
-                        {/* Feed items — quiet compact rows, much smaller weight */}
-                        {feedArticles.length > 0 && (
-                            <div>
-                                <div className="flex items-center gap-2 px-3 mb-2">
-                                    <span className="text-[11px] font-black uppercase tracking-widest text-brand-text-muted">
-                                        From your feeds
-                                    </span>
-                                    <span className="text-[11px] font-mono text-brand-text-muted opacity-80">
-                                        {feedArticles.length}
-                                    </span>
-                                </div>
-                                <div className="rounded-2xl overflow-hidden divide-y divide-white/[0.04]"
-                                    style={{ boxShadow: 'inset 0 0 0 1px var(--glass-surface)' }}>
-                                    {feedArticles.map(article => (
-                                        <CompactArticleRow
-                                            key={article.id}
-                                            article={article}
-                                            onClick={() => navigate(`/reading/${article.id}`)}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                )}
-            </div>
-        </div>
-    )
-}
-
-// ============================================================================
 // Main Page
 // ============================================================================
 
@@ -1644,9 +1425,9 @@ export default function ListDetailPage() {
         )
     }
 
-    // Article-type lists get the full reading experience
+    // Articles are Saved to read on the Taste page, not a list
     if (list.type === 'article') {
-        return <ArticleListMode list={list} navigate={navigate} />
+        return <Navigate to="/reading" replace />
     }
 
     return (

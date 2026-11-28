@@ -10,8 +10,7 @@
  *   3. Everything else (EverythingElseMini): one swipeable row of the other
  *      projects you're keeping warm, an arrow to put one on the card, ending in
  *      "Suggest a project".
- *   4. Now consuming (ConsumingWidget): what you're reading, watching, playing.
- *   5. Thought of the day (ThoughtOfTheDay): something you said, back to you.
+ *   4. Thought of the day (ThoughtOfTheDay): something you said, back to you.
  *
  */
 
@@ -26,7 +25,6 @@ import { SubtleBackground } from '../components/SubtleBackground'
 import { TodaysAnswerCard } from '../components/home/TodaysAnswerCard'
 import { EverythingElseMini } from '../components/home/EverythingElseMini'
 import { SpotlightCard } from '../components/home/SpotlightCard'
-import { ConsumingWidget } from '../components/home/ConsumingWidget'
 import { ThoughtOfTheDay } from '../components/home/ThoughtOfTheDay'
 import { YearAgo } from '../components/home/YearAgo'
 import { AttentionSlot } from '../components/session/AttentionSlot'
@@ -245,26 +243,6 @@ export function HomePage() {
                   avoid. */}
               {!deckOpen && (
                 <>
-              <div className="section-seam" aria-hidden />
-
-              {/* Section 3 — Now consuming. Identity layer.
-                  Non-article lists in the top strip; Saved reads + New reads
-                  dropdowns hold articles from the reading queue and RSS feeds.
-                  Deferred: it fetches the reading queue + RSS on mount, so we
-                  hold it back until it's near the viewport rather than letting
-                  it compete with the first paint.
-
-                  The section header lives inside the component now. It was
-                  here, above a widget that returns null when there's nothing
-                  being consumed — so an empty identity layer printed "now
-                  consuming" over blank page, the one thing every section on
-                  this stack is meant never to do. */}
-              <motion.div {...stackTransition(4)}>
-                <DeferMount minHeight={120}>
-                  <ConsumingWidget />
-                </DeferMount>
-              </motion.div>
-
               <div className="section-seam" aria-hidden />
 
               {/* Section 4 — Thought of the day. An earlier cut of the rebuild

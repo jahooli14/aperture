@@ -26,7 +26,7 @@ export const WHY_MAX_WORDS = 30
 const KINDS: readonly FindKind[] = ['technique', 'maker', 'work']
 
 // Roundups are the opposite of one specific thing.
-const LISTICLE = /\b(top|best)[-_ ]?\d+\b|\b\d+[-_ ](best|ways|tips|things|ideas)\b/i
+export const LISTICLE = /\b(top|best)[-_ ]?\d+\b|\b\d+[-_ ](best|ways|tips|things|ideas)\b/i
 
 /** Reads the model's answer. `null` for "nothing worth showing" or junk. */
 export function parseFind(text: string): { find: Find | null; reason: string } {
