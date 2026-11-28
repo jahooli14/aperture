@@ -243,19 +243,9 @@ class DataSynchronizer {
         // - Daily cron pre-generation
         // - On-demand refresh when user opens the page
         // Syncing it every 5 minutes was costing 13-15/month!
-
-        // RSS Feeds
-        fetchWithTimeout('/api/reading?resource=rss').then(async (res) => {
-          if (res.ok) {
-            const data = await res.json()
-            if (Array.isArray(data.feeds)) {
-              await readingDb.cacheDashboard('rss-feeds', data.feeds)
-            }
-          }
-        }).catch(err => logger.warn('[DataSynchronizer] RSS fetch failed:', err))
       ])
 
-      logger.debug('[DataSynchronizer] Dashboard data cached (inspiration, evolution, patterns, bedtime, rss)')
+      logger.debug('[DataSynchronizer] Dashboard data cached (inspiration, evolution, patterns, bedtime)')
     } catch (error) {
       logger.error('[DataSynchronizer] Dashboard sync failed:', error)
       // Silently fail - this is a background sync operation

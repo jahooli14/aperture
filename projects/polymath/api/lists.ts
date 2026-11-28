@@ -220,14 +220,13 @@ async function handleListItems(req: VercelRequest, res: VercelResponse) {
     try {
         // GET /api/lists?scope=items&resource=active-items&limit=N
         // Returns up to N active items across ALL lists in one query.
-        // Used by the home Consuming widget to avoid N serial fetches.
-        // Articles are excluded — they have their own surface in the same
-        // widget (Saved reads / New reads dropdowns) sourced from reading_queue.
+        // Used by Taste's "On now" to avoid N serial fetches.
+        // Articles are excluded — they are Saved to read, from reading_queue.
         if (req.method === 'GET' && resource === 'active-items') {
             const parsedLimit = req.query.limit ? parseInt(req.query.limit as string, 10) : 4
             const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 100) : 4
             // Optional ?types=book,film filters to only those list types.
-            // Default: exclude articles (they have their own widget surface).
+            // Default: exclude articles (they are Saved to read).
             const typesParam = typeof req.query.types === 'string' ? req.query.types : ''
             const includeTypes = typesParam
                 ? typesParam.split(',').map(s => s.trim()).filter(Boolean)

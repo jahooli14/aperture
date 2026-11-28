@@ -13,7 +13,6 @@ describe('headerFor', () => {
     expect(headerFor('/projects/abc')).toMatchObject({ label: 'Projects', backTo: '/projects' })
     expect(headerFor('/lists/xyz')).toMatchObject({ label: 'Taste', backTo: '/lists' })
     expect(headerFor('/reading')).toMatchObject({ label: 'Taste', backTo: '/lists' })
-    expect(headerFor('/made')).toMatchObject({ label: 'Notes', backTo: '/memories' })
   })
 
   it('hides in the reader, onboarding and login', () => {

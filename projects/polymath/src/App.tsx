@@ -44,7 +44,6 @@ const ProjectsPage = lazy(lazyRetry(() => import('./pages/ProjectsPage').then(m 
 const ProjectDetailPage = lazy(lazyRetry(() => import('./pages/ProjectDetailPage')))
 const OnboardingChatPage = lazy(lazyRetry(() => import('./pages/OnboardingChatPage').then(m => ({ default: m.OnboardingChatPage }))))
 const SettingsPage = lazy(lazyRetry(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage }))))
-const MadePage = lazy(lazyRetry(() => import('./pages/MadePage').then(m => ({ default: m.MadePage }))))
 const WhatItKnowsPage = lazy(lazyRetry(() => import('./pages/WhatItKnowsPage').then(m => ({ default: m.WhatItKnowsPage }))))
 const SearchPage = lazy(lazyRetry(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage }))))
 const BedtimePage = lazy(lazyRetry(() => import('./pages/BedtimePage').then(m => ({ default: m.BedtimePage }))))
@@ -52,7 +51,6 @@ const ListsPage = lazy(lazyRetry(() => import('./pages/ListsPage')))
 const ListDetailPage = lazy(lazyRetry(() => import('./pages/ListDetailPage')))
 const FavouritesPage = lazy(lazyRetry(() => import('./pages/FavouritesPage')))
 const LoginPage = lazy(lazyRetry(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage }))))
-const FeedsPage = lazy(lazyRetry(() => import('./pages/FeedsPage').then(m => ({ default: m.FeedsPage }))))
 
 // Loading fallback component with skeleton
 import { useBedtimeNotifications } from './hooks/useBedtimeNotifications'
@@ -355,12 +353,11 @@ export default function App() {
                       <Route path="/memories" element={<AnimatedPage page="thoughts"><MemoriesPage /></AnimatedPage>} />
                       <Route path="/reading" element={<AnimatedPage page="reading"><ReadingPage /></AnimatedPage>} />
                       <Route path="/reading/:id" element={<AnimatedPage page="reading"><ReaderPage /></AnimatedPage>} />
-                      <Route path="/rss" element={<AnimatedPage page="reading"><FeedsPage /></AnimatedPage>} />
                       {/* /suggestions route removed — content folded into home page carousel */}
                       <Route path="/projects" element={<AnimatedPage page="projects"><ProjectsPage /></AnimatedPage>} />
                       <Route path="/projects/:id" element={<AnimatedPage page="projects"><ProjectDetailPage /></AnimatedPage>} />
                       <Route path="/settings" element={<AnimatedPage page="settings"><SettingsPage /></AnimatedPage>} />
-                      <Route path="/made" element={<AnimatedPage page="settings"><MadePage /></AnimatedPage>} />
+                      <Route path="/made" element={<Navigate to="/memories?tab=made" replace />} />
                       <Route path="/you" element={<AnimatedPage page="settings"><WhatItKnowsPage /></AnimatedPage>} />
                       <Route path="/search" element={<AnimatedPage page="search"><SearchPage /></AnimatedPage>} />
                       <Route path="/bedtime" element={<AnimatedPage page="bedtime"><BedtimePage /></AnimatedPage>} />

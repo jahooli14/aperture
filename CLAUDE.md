@@ -66,7 +66,7 @@ Mid-2026 the home page was rebuilt around a different thesis: thinking time is u
 2. **Today's answer = a two-sided card** (`TodaysAnswerCard`, no props). Top: the standing question (`StandingQuestion`, baked nightly, now leaning toward the live project and your latest captures — `loadFocus` in `mull-generator.ts`). Bottom: the live project, its **one next move** (or its "Keep in mind" lines), the last note quote, **Update**, and "Not this — change it". Update opens a sheet: say or type where you got to (the old **Go** timer is gone — see Themes below). The Focus chat, steer chips and `FeelingPill` are deleted.
 3. **The attention slot** — `AttentionSlot`. At most one interruption per app open: a deferred close-out, else the monthly mirror. That's all. Re-ask, morph, composite and outside-in-the-slot were cut; the outside find now sits in the card.
 4. **Everything else** — `EverythingElseMini`, one swipeable row: still-warm projects then queued ones, always ending in a "suggest a project" card.
-5. **Now consuming** — `ConsumingWidget`, the identity layer. Active list items on top; Saved reads + New reads underneath.
+5. **Now consuming** — cut from Today (Dec 2026). The identity layer is Taste: "On now" (active list items), shelves, Saved to read, Good.
 6. **Thought of the day** — `ThoughtOfTheDay`. Deliberately kept (an earlier rebuild cut removed it as redundant with sparks, then reinstated it): a spark asks something and wants a voice answer back, this just shows something you said and asks nothing. Page's closer, not a competing interruption.
 
 > "Guide, not menu" — one statement, one action, one quiet way to redirect. Every section below the answer box is invisible when empty.
@@ -295,9 +295,11 @@ Excluded from: `loadCaptures` (one point, covering project timelines, joint memb
 
 Lists + reading queue + recent highlights are framing inputs. Same project surfaces with different framing depending on what the user has been reading. *Bed by Ten* after a minimalism book reads differently than *Bed by Ten* after a film about constraint.
 
-### Reading (RSS + the reader)
+### Reading (the reader)
 
-Feeds arrive as unread rows in `reading_queue` (tagged `rss`). Most of them are never opened. The reader is where an article either earns a place in the corpus or doesn't.
+**RSS is cut** (Dec 2026): no feeds, no New reads, no `/rss`, no background feed sync, no provocation; `20261128_cut_rss.sql` (run by hand) deletes subscriptions and never-opened, unvoted `rss` rows. Reading is chosen, not delivered. **Taste** (`/lists`) holds shelves, "Saved to read" (paste a link; `savedReads.ts`), "Good", and **"Find me something to read"** (`api/_lib/read-find*.ts`, `reading?resource=read-find`, on tap only): code picks ONE seed from the owner's own material (recent note, live project, list item; sensitive notes out), the model searches the web, the page must load and be about the thing (`checkPage`), and the card says "Because you said: “…”" (the quote is written in code, never by the model). Save uses the normal save flow; "Not useful" is stored in `read_finds` (`20261128_read_finds.sql`, falls back if not run) and handed to the next prompt. `/reading` is the full Saved / Good / Archived list and where shared links land (`useArticleIntake`). Notes (`/memories`) is one page with Notes / Made / Your year tabs; `/made` redirects to the Made tab.
+
+The reader is where an article earns a place in the corpus or doesn't.
 
 **Only a verdict lets an article into the corpus** (`api/_lib/reading-corpus.ts`, unit-tested). At the end of every article there are two buttons — **"This was good"** and **"Not for me"**. That answer is `reading_queue.resonance`, and it is the whole gate:
 - `good` — the article counts towards project ideas, syntheses and semantic search, and *only then* is it embedded. This is the only way in.
@@ -635,7 +637,7 @@ Every query in the mull channel (`api/_lib/mull-corpus.ts`, `api/_lib/mull-gener
 
 Besides the GitHub Actions table above, Vercel's own cron (`projects/polymath/vercel.json`, Hobby-tier limit of 1 cron) fires `/api/cron/jobs?job=daily` once a day at 21:30 UTC. That single request bundles several more Gemini-calling tasks: stuck-memory reprocessing, bedtime prompts, Power Hour plan, rotting-project detection, project labelling (untagged projects only, 40/run), embedding maintenance, and (Sundays) capability extraction. It used to also re-run project evolution (same prompt/table as the 08:00 UTC `projects?resource=evolve` above) — removed, since it meant every active project got evolved twice a day.
 
-Background sync calls (DataSynchronizer): `/api/memories?action=evolution`, `/api/projects?resource=bedtime`, `/api/reading?resource=rss` — these are triggered from the client on internal timers, not by cron, so they are not in the table above. Of those, only `bedtime` can call Gemini, and only if the Vercel daily cron hasn't already generated today's prompts.
+Background sync calls (DataSynchronizer): `/api/memories?action=evolution`, `/api/projects?resource=bedtime` — these are triggered from the client on internal timers, not by cron, so they are not in the table above. Of those, only `bedtime` can call Gemini, and only if the Vercel daily cron hasn't already generated today's prompts.
 
 ## Session start
 

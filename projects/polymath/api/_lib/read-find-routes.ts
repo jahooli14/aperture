@@ -1,0 +1,119 @@
+/**
+ * `reading?resource=read-find` -- "Find me something to read".
+ *
+ *   POST {}                         one article for one seed from their own material
+ *   POST { avoid?: string[] }       titles to skip this session (the table may not exist yet)
+ *   POST { id, verdict }            'saved' | 'dismissed'; dismissed ones go into the next prompt
+ *
+ * Saving the article is the client's job through the usual save flow, so
+ * the link lands in the reading queue and counts for nothing until voted.
+ * Needs 20261128_read_finds.sql; without it a find still works, it just
+ * can't remember what was turned down.
+ */
+
+import type { VercelRequest, VercelResponse } from '@vercel/node'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { askModel, checkPage } from './outside-find.js'
+import { userSaid, isElicitedAnswer } from './corpus-provenance.js'
+import { isSensitive } from './sensitive.js'
+import { buildReadFindPrompt, parseReadFind, pickSeed, seedLead, sameLink, shortQuote, type Seed, type SeedKind } from './read-find.js'
+
+const ATTEMPTS = 2
+
+interface Past { title: string; verdict: string | null; seed_text: string | null; seed_kind: string | null }
+interface NoteRow { title: string | null; body: string | null; tags: string[] | null; source_reference?: { type?: string } | string | null }
+interface ItemRow { content: string; lists: { title?: string } | { title?: string }[] | null }
+
+function interleave(groups: Seed[][]): Seed[] {
+  const out: Seed[] = []
+  for (let i = 0; groups.some(g => i < g.length); i++) for (const g of groups) if (i < g.length) out.push(g[i])
+  return out
+}
+
+/** Everything a seed could be, newest first within each kind, mixed across kinds. */
+async function loadSeeds(supabase: SupabaseClient, userId: string): Promise<Seed[]> {
+  const [notes, project, items] = await Promise.all([
+    supabase.from('memories').select('title, body, tags, created_at, source_reference')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(40),
+    supabase.from('projects').select('title, description').eq('user_id', userId).eq('state', 'live').maybeSingle(),
+    supabase.from('list_items').select('content, lists(title)')
+      .eq('user_id', userId).in('status', ['pending', 'active', 'completed'])
+      .order('created_at', { ascending: false }).limit(30),
+  ])
+
+  const noteSeeds: Seed[] = []
+  for (const m of userSaid((notes.data ?? []) as NoteRow[])) {
+    if (isElicitedAnswer(m.body) || isSensitive(`${m.title ?? ''} ${m.body ?? ''}`)) continue
+    if (typeof m.source_reference === 'object' && m.source_reference?.type === 'spark') continue
+    const text = shortQuote(m.body)
+    if (text) noteSeeds.push({ kind: 'note', text })
+  }
+
+  const projectSeeds: Seed[] = []
+  const p = project.data as { title?: string; description?: string | null } | null
+  if (p?.title && !isSensitive(`${p.title} ${p.description ?? ''}`)) projectSeeds.push({ kind: 'project', text: p.title })
+
+  const listSeeds: Seed[] = []
+  for (const i of (items.data ?? []) as unknown as ItemRow[]) {
+    const content = (i.content ?? '').replace(/\s+/g, ' ').trim()
+    if (!content || content.length > 90 || isSensitive(content)) continue
+    const list = Array.isArray(i.lists) ? i.lists[0] : i.lists
+    listSeeds.push({ kind: 'list', text: content, listTitle: list?.title })
+  }
+  return interleave([noteSeeds, listSeeds, projectSeeds])
+}
+
+async function loadPast(supabase: SupabaseClient, userId: string): Promise<Past[]> {
+  const { data, error } = await supabase.from('read_finds')
+    .select('title, verdict, seed_text, seed_kind').eq('user_id', userId)
+    .order('created_at', { ascending: false }).limit(30)
+  return error ? [] : ((data ?? []) as Past[])
+}
+
+async function savedUrls(supabase: SupabaseClient, userId: string): Promise<string[]> {
+  const { data } = await supabase.from('reading_queue').select('url').eq('user_id', userId).limit(300)
+  return ((data ?? []) as { url: string | null }[]).map(r => r.url ?? '').filter(Boolean)
+}
+
+export async function handleReadFind(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient, userId: string) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
+  const body = (req.body ?? {}) as { id?: unknown; verdict?: unknown; avoid?: unknown }
+
+  if (typeof body.id === 'string') {
+    if (body.verdict !== 'saved' && body.verdict !== 'dismissed') return res.status(400).json({ error: 'verdict must be saved or dismissed' })
+    await supabase.from('read_finds').update({ verdict: body.verdict }).eq('id', body.id).eq('user_id', userId)
+    return res.status(200).json({ ok: true })
+  }
+
+  const avoid = Array.isArray(body.avoid) ? body.avoid.filter((t): t is string => typeof t === 'string').slice(0, 20) : []
+  const [seeds, past, saved] = await Promise.all([loadSeeds(supabase, userId), loadPast(supabase, userId), savedUrls(supabase, userId)])
+  const pastForPrompt = [...past.map(p => ({ title: p.title, verdict: p.verdict })), ...avoid.map(title => ({ title, verdict: 'dismissed' as string | null }))]
+  const used = past.map(p => p.seed_text ?? '').filter(Boolean)
+  let lastKind = (past[0]?.seed_kind as SeedKind | undefined) ?? null
+  const tried: string[] = []
+
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const seed = pickSeed(seeds, [...used, ...tried], lastKind)
+    if (!seed) break
+    tried.push(seed.text)
+    lastKind = seed.kind
+    let answer: string
+    try {
+      answer = await askModel(buildReadFindPrompt(seed, pastForPrompt))
+    } catch {
+      continue
+    }
+    const { find } = parseReadFind(answer)
+    if (!find) continue
+    if (saved.some(u => sameLink(u, find.url)) || pastForPrompt.some(p => p.title.toLowerCase() === find.title.toLowerCase())) continue
+    if (await checkPage(find)) continue
+
+    const { data: row } = await supabase.from('read_finds')
+      .insert({ user_id: userId, seed_kind: seed.kind, seed_text: seed.text, title: find.title, why: find.why, url: find.url })
+      .select('id').maybeSingle()
+    return res.status(200).json({
+      find: { id: (row as { id?: string } | null)?.id ?? null, ...find, lead: seedLead(seed), host: new URL(find.url).hostname.replace(/^www\./, '') },
+    })
+  }
+  return res.status(200).json({ find: null })
+}

@@ -101,7 +101,7 @@ export async function checkPage(find: Pick<Find, 'title' | 'url'>, timeoutMs = P
   }
 }
 
-async function askModel(prompt: string): Promise<string> {
+export async function askModel(prompt: string): Promise<string> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   const response = await ai.models.generateContent({
     model: MODELS.SESSION_SHAPE_CHAT,
