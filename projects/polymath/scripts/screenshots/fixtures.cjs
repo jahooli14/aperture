@@ -16,7 +16,7 @@ function yearFixture() {
     projects: [
       { project_id: 'p-book', title: 'Going Analogue', days: 58, first: '', last: '' },
       { project_id: 'p-mixes', title: 'DJ mixes', days: 21, first: '', last: '' },
-      { project_id: 'p-toy', title: "Oscar's wooden train", days: 6, first: '', last: '' },
+      { project_id: 'p-toy', title: "Oscar's wooden duck", days: 6, first: '', last: '' },
     ],
     comebacks: [{ project_id: 'p-book', title: 'Going Analogue', day: '2026-10-03', gap: 52 }],
     busiest_month: { month: '2026-05', days: 17 },
@@ -40,8 +40,8 @@ const projects = [
     },
   },
   {
-    id: 'p-toy', user_id: 'u1', title: "Oscar's wooden train", type: 'creative', status: 'active', state: 'mull',
-    description: 'A push-along train from offcuts.', created_at: daysAgo(60), updated_at: now, last_active: daysAgo(10),
+    id: 'p-toy', user_id: 'u1', title: "Oscar's wooden duck", type: 'creative', status: 'active', state: 'mull',
+    description: 'A wooden duck for Oscar's first birthday.', created_at: daysAgo(60), updated_at: now, last_active: daysAgo(10),
     metadata: { stage: 'build', waiting: 'the wood to arrive', shape: 'quick', tags: ['woodwork'], next_move: { text: 'Cut the base to 30cm.\nDone when the base is cut.', kind: 'move', at: daysAgo(10) } },
   },
   {
@@ -136,7 +136,7 @@ const routes = {
   'utilities?resource=walk-episode': { available: true, status: 'ready', url: '/walk.wav', seconds: 190, carry: 'Ask where it is going, not where it is.' },
   'utilities?resource=spotlight': { spotlight: { id: 'p-memory', title: 'A memory house for the unnamed man', description: 'Walk through a house where every room is one thing he forgot.', image: null } },
   'utilities?resource=season': {
-    season: { main: { id: 'p-book', title: 'Going Analogue' }, also: [{ id: 'p-toy', title: "Oscar's wooden train", size: 'weekend' }], until: '2026-12-25', label: 'Christmas', active: true },
+    season: { main: { id: 'p-book', title: 'Going Analogue' }, also: [{ id: 'p-toy', title: "Oscar's wooden duck", size: 'weekend' }], until: '2026-12-25', label: 'Christmas', active: true },
     projects: projects.map(p => ({ id: p.id, title: p.title })),
   },
 }
