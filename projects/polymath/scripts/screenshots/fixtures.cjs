@@ -50,12 +50,7 @@ const projects = [
   {
     id: 'p-mixes', user_id: 'u1', title: 'DJ mixes', type: 'creative', status: 'active', state: 'mull',
     description: 'One mix a month.', created_at: daysAgo(400), updated_at: now, last_active: daysAgo(25),
-    metadata: { stage: 'build', up_next: true, shape: 'keep', tags: ['music'], cycle: { unit: 'mix', done: 4, history: [] } },
-  },
-  {
-    id: 'p-memhouse', user_id: 'u1', title: 'Memory house', type: 'creative', status: 'dormant', state: 'mull',
-    description: 'A house where every room holds one memory, and you walk it in order.', created_at: daysAgo(300), updated_at: daysAgo(300), last_active: daysAgo(300),
-    metadata: { stage: 'idea' },
+    metadata: { stage: 'build', up_next: true, shape: 'keep', tags: ['music'], themes: [{ text: 'Start from one record I love', at: daysAgo(30) }, { text: 'Keep the transitions slow', at: daysAgo(30) }], cycle: { unit: 'mix', done: 4, history: [] } },
   },
   {
     id: 'p-sleeves', user_id: 'u1', title: 'Record sleeves from receipts', type: 'creative', status: 'dormant', state: 'mull',
@@ -65,7 +60,7 @@ const projects = [
   {
     id: 'p-zine', user_id: 'u1', title: 'Lewes walk map', type: 'creative', status: 'completed', state: 'harvested',
     description: 'A hand-drawn map.', created_at: daysAgo(500), updated_at: daysAgo(40), last_active: daysAgo(40),
-    metadata: { stage: 'done' },
+    metadata: { stage: 'done', shape: 'quick', tags: ['art'] },
   },
   {
     id: 'p-house', user_id: 'u1', title: 'Memory house', type: 'creative', status: 'dormant', state: 'mull',
@@ -85,6 +80,18 @@ const houseMaterial = {
     { id: 'h4', text: 'Start in the kitchen. The fridge door has the whole family on it.', at: daysAgo(30), images: [], links: [], voice: false },
   ],
   made: [],
+  made_available: true,
+}
+
+const madeAt = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10)
+const zineMaterial = {
+  notes: [
+    { id: 'z1', text: 'Printed forty copies and left ten at the bookshop.', at: daysAgo(40), images: [], links: [], voice: true },
+  ],
+  made: [
+    { id: 'mo1', project_id: 'p-zine', kind: 'image', title: 'The finished map', note: 'Hand-drawn, folded into eight.', link: null, link_meta: null, made_on: madeAt(41), created_at: daysAgo(41), number: 1, url: swatch('#7a9a6b', '#e3c97a') },
+    { id: 'mo2', project_id: 'p-zine', kind: 'image', title: 'The cover', note: null, link: null, link_meta: null, made_on: madeAt(50), created_at: daysAgo(50), number: 2, url: swatch('#3a4a6b', '#c9a46a') },
+  ],
   made_available: true,
 }
 
@@ -130,6 +137,7 @@ const routes = {
   'utilities?resource=today': { spark },
   'utilities?resource=mirror&span=year&tz=0': { year: yearFixture() },
   'projects?resource=material&id=p-house': houseMaterial,
+  'projects?resource=material&id=p-zine': zineMaterial,
   // A project page asks for its one project by id.
   ...Object.fromEntries(projects.map(p => [`projects?id=${p.id}`, { project: p }])),
   'memories?action=year-ago': yearAgo,

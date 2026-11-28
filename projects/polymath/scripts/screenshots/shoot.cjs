@@ -15,7 +15,7 @@ const PORT = Number(process.env.SHOTS_PORT) || 5199
 const BASE = `http://localhost:${PORT}`
 const PAGES = {
   home: '/', projects: '/projects', 'project-big': '/projects/p-book', 'project-quick': '/projects/p-toy',
-  'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-memhouse', thoughts: '/memories', reading: '/reading', lists: '/lists',
+  'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-sleeves', 'project-done': '/projects/p-zine', thoughts: '/memories', reading: '/reading', lists: '/lists',
   settings: '/settings', search: '/search', you: '/you', made: '/made', 'nav-sheet': '/',
 }
 

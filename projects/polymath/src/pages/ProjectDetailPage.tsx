@@ -360,7 +360,7 @@ export function ProjectDetailPage() {
             {/* Their notes, photos, links and what they made (ProjectSpace). */}
             {!ownFirst && space}
 
-            {isActive && !buried && (
+            {(isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried && (
               <ProjectThemes project={project} quiet />
             )}
 
