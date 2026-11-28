@@ -280,6 +280,9 @@ body::before { display: none !important; }
 /* Section heading: a quiet label in the page voice, no rule, no glow. */
 .section-heading,
 .section-header {
+  /* Block, not flex: the base rule is a flex row with a gap, which pulled the
+     accent span a full gap away from the word before it. */
+  display: block;
   font-family: var(--brand-font-body);
   font-size: 11px;
   font-weight: 700;

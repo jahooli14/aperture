@@ -42,6 +42,9 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
   const [piece, setPiece] = useState<ProjectOutput | null>(null)
   const [allPhotos, setAllPhotos] = useState(false)
   const [allEntries, setAllEntries] = useState(false)
+  // An empty editor never sits above real content. Decided once the space has
+  // loaded, so typing into it doesn't make it jump.
+  const [editorBelow, setEditorBelow] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
   const unit = unitOf(project)
 
@@ -49,11 +52,17 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
     let cancelled = false
     setData(EMPTY)
     setLoaded(false)
+    setEditorBelow(false)
     loadSpace(project.id)
-      .then(d => { if (!cancelled) setData(d) })
+      .then(d => {
+        if (cancelled) return
+        setData(d)
+        setEditorBelow(!project.notes_doc?.trim() && (photosOf(d).length > 0 || entriesOf(d).length > 0))
+      })
       .catch(() => { /* a failed read shows the empty space, not an error card */ })
       .finally(() => { if (!cancelled) setLoaded(true) })
     return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id])
 
   const reload = () => { loadSpace(project.id, true).then(setData).catch(() => {}) }
@@ -73,7 +82,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
       <p className="eyebrow">Your notes, photos and links</p>
 
       {/* Their own words come first: the project's free-writing page lives here, in the one space. */}
-      <ProjectNotes embedded projectId={project.id} notesDoc={project.notes_doc} />
+      {!editorBelow && <ProjectNotes embedded projectId={project.id} notesDoc={project.notes_doc} />}
 
       <div className="flex flex-wrap gap-2">
         <button className="quiet-pill min-h-[40px]" onClick={() => photoInput.current?.click()}><Camera size={13} /> Photo</button>
@@ -122,6 +131,8 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
           Show all {entries.length}
         </button>
       )}
+
+      {editorBelow && <ProjectNotes embedded projectId={project.id} notesDoc={project.notes_doc} />}
 
       {adding && (
         <SpaceAddSheet

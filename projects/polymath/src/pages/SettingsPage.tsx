@@ -191,13 +191,7 @@ export function SettingsPage() {
       transition={{ duration: 0.1 }}
     >
       <div className="min-h-screen page-bottom">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <header className="page-masthead">
-            <div className="page-masthead-text">
-              <h1 className="page-hero">Settings</h1>
-            </div>
-          </header>
-        </div>
+        <div className="pt-3" />
 
         {/* What matters for a stretch of time. */}
         <section id="set-now" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
@@ -233,13 +227,7 @@ export function SettingsPage() {
               Tell the "suggest a project" button what kind of idea you want and what to steer clear of. Leave it blank and it uses the default.
             </p>
 
-            <div
-              className="rounded-xl p-1"
-              style={{
-                background: 'var(--glass-surface)',
-                border: briefDirty ? '1px solid rgba(var(--brand-primary-rgb), 0.4)' : '1px solid var(--glass-surface-hover)',
-              }}
-            >
+            <div>
               <textarea
                 value={draftBrief}
                 onChange={(e) => setDraftBrief(e.target.value)}
@@ -247,9 +235,10 @@ export function SettingsPage() {
                 placeholder={briefLoaded ? 'e.g. Something I can finish in a weekend, with my hands. Nothing that needs an app.' : 'Loading…'}
                 spellCheck={false}
                 rows={7}
-                className="w-full p-3 rounded-lg text-sm leading-relaxed font-mono resize-y outline-none bg-transparent"
+                className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y outline-none glass-card-subtle"
                 style={{
                   color: 'var(--brand-text-primary)',
+                  ...(briefDirty ? { borderColor: 'var(--peach)' } : {}),
                   minHeight: '200px',
                 }}
               />

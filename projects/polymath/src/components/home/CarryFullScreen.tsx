@@ -64,8 +64,8 @@ export function CarryFullScreen({ text, form, label, from, onClose, onCarry }: P
           <button
             type="button"
             onClick={() => setAskShown(true)}
-            className="mt-8 self-start min-h-[48px] px-6 rounded-2xl text-[16px] font-semibold"
-            style={{ background: 'var(--peach)', color: 'var(--ink)' }}
+            className="mt-8 self-start min-h-[48px] px-6 rounded-2xl text-[16px] font-semibold border"
+            style={{ borderColor: 'var(--peach)', color: 'var(--peach)' }}
           >
             Hold that. Now the question
           </button>
