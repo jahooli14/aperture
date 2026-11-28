@@ -36,3 +36,20 @@ export function isFinished(project: { status?: string | null }): boolean {
 export function isOutOfCorpus(project: { state?: string | null; status?: string | null }): boolean {
   return isGraveyarded(project) && !isFinished(project)
 }
+
+/**
+ * The owner's own sort (Nov 2026): every project is an idea, on the build
+ * list, active, or done. Ideas are building blocks that feed the Venn and are
+ * never nagged; the build list waits quietly. Neither goes quiet in a way
+ * that means "dead", so drift-decay must never harvest a project the owner
+ * has sorted. Before this, decay had pushed half their ideas out of the
+ * takes (harvested = out of the corpus). Pure.
+ */
+export type Stage = 'idea' | 'build' | 'active' | 'done'
+export function readStage(metadata: unknown): Stage | null {
+  const s = (metadata as { stage?: unknown } | null | undefined)?.stage
+  return s === 'idea' || s === 'build' || s === 'active' || s === 'done' ? s : null
+}
+export function driftMayHarvest(project: { metadata?: unknown }): boolean {
+  return readStage(project.metadata) === null
+}
