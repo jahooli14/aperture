@@ -183,6 +183,7 @@ async function handleGenerate(res: VercelResponse) {
         title: ideaResponse.title,
         description: ideaResponse.description,
         reasoning: ideaResponse.reasoning,
+        try_it: ideaResponse.try_it,
         domain_pair: [domainA, domainB],
         frontier_mode: mode,
       },
@@ -206,6 +207,7 @@ async function handleGenerate(res: VercelResponse) {
         generation_number: generationNumber,
         parent_idea_id: parentIdeaId,
         source_frontier_block_id: sourceBlockId,
+        ...(ideaResponse.try_it ? { metadata: { try_it: ideaResponse.try_it } } : {}),
       },
       embedding
     );
