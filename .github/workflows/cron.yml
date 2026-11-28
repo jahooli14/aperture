@@ -176,9 +176,6 @@ jobs:
           # Run sequentially (no &) so the digest sees ideas the review just
           # approved.
           if [ "$SCHEDULE" = "0 9 * * *" ] || [ "$FORCE" = "true" ]; then
-            # The walk episode on the take the 08:00 bake left standing, so
-            # it's ready before the first walk. Once per take.
-            hit "/api/utilities?resource=walk-episode" &
             hit "/api/idea-engine?action=review"
             hit "/api/idea-engine?action=send-digest"
           fi
