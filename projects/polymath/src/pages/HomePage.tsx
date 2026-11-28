@@ -33,7 +33,7 @@ import { AttentionSlot } from '../components/session/AttentionSlot'
 import { DeferMount } from '../components/DeferMount'
 import { UnauthHome } from '../components/onboarding/UnauthHome'
 import { ease, stagger } from '../lib/motion'
-import { AlertCircle, Search, BookOpen, Moon, Settings } from 'lucide-react'
+import { AlertCircle, Moon } from 'lucide-react'
 
 export function HomePage() {
   const { isAuthenticated } = useAuthContext()
@@ -70,6 +70,9 @@ export function HomePage() {
     const id = window.setInterval(tick, 60_000)
     return () => window.clearInterval(id)
   }, [])
+
+  const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+  const greeting = isAfterBedtime ? 'Before bed' : 'Before the walk'
 
   useEffect(() => {
     if (!isAuthenticated) return
@@ -160,7 +163,6 @@ export function HomePage() {
       <div className="min-h-screen page-bottom relative">
         {/* Vertical time-of-day wash — warm-top to cool-bottom. The trick
             that makes "now → later" feel like a real axis on the page. */}
-        <div className="home-atmosphere" aria-hidden />
 
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 relative" style={{ zIndex: 1 }}>
 
@@ -169,42 +171,23 @@ export function HomePage() {
               so the page reads as one editorial stack. No streak counter —
               creative work isn't a daily-login habit. */}
           <motion.div {...stackTransition(0)}>
-            <header className="page-masthead">
-              <div className="page-masthead-text" style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
-                <h1 className="page-hero">Aperture.</h1>
+            <header className="page-masthead" style={{ paddingTop: 4 }}>
+              <div className="page-masthead-text">
+                <p className="eyebrow mb-1">{todayLabel}</p>
+                <h1 className="page-hero">{greeting}</h1>
               </div>
-              <div className="page-masthead-actions">
-                {isAfterBedtime && (
+              {isAfterBedtime && (
+                <div className="page-masthead-actions">
                   <button
                     onClick={() => navigate('/bedtime')}
                     aria-label="Bedtime — wind down"
                     className="masthead-action press-spring"
                     title="Bedtime — wind down"
-                    style={{
-                      background: 'rgba(var(--brand-primary-rgb), 0.12)',
-                      borderColor: 'rgba(var(--brand-primary-rgb), 0.35)',
-                    }}
                   >
                     <Moon className="h-5 w-5" />
                   </button>
-                )}
-                <button
-                  onClick={() => navigate('/reading')}
-                  aria-label="Reading"
-                  className="masthead-action press-spring"
-                  title="Reading"
-                >
-                  <BookOpen className="h-5 w-5" />
-                </button>
-                <button
-                  onClick={() => navigate('/search')}
-                  aria-label="Search everything"
-                  className="masthead-action press-spring"
-                  title="Search everything"
-                >
-                  <Search className="h-5 w-5" />
-                </button>
-              </div>
+                </div>
+              )}
             </header>
           </motion.div>
 
@@ -302,21 +285,6 @@ export function HomePage() {
               </DeferMount>
             </>
           )}
-
-          {/* Quiet exit to Settings — small, centred, low-contrast. Lives
-              at the very bottom so it never competes with content. */}
-          <motion.div {...stackTransition(6)}>
-            <div className="pt-10 pb-2 flex justify-center">
-              <button
-                onClick={() => navigate('/settings')}
-                className="flex items-center gap-2 text-[13px] py-3 px-4 press-spring"
-                style={{ color: 'var(--brand-text-muted)' }}
-              >
-                <Settings className="h-3.5 w-3.5" />
-                Settings
-              </button>
-            </div>
-          </motion.div>
 
         </div>
 

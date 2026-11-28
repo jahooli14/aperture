@@ -36,9 +36,7 @@ import { seasonLine } from '../../lib/season'
 import { ThemeList } from '../projects/ProjectThemes'
 import { ThemesUpdatedNote, useRefreshThemes } from '../projects/ThemesFollowNotes'
 import { UpdateSheet } from '../projects/UpdateSheet'
-import { getTheme } from '../../lib/projectTheme'
-
-const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`
+import { useProjectPastel } from '../../hooks/useProjectPastel'
 
 export function TodaysAnswerCard() {
   const navigate = useNavigate()
@@ -65,6 +63,7 @@ export function TodaysAnswerCard() {
   // which sets an override rather than re-starring — the same project
   // appeared in both places.
   const focusProject = useFocusProject()
+  const pastel = useProjectPastel(focusProject ?? { title: '' })
   useRefreshThemes(focusProject)
 
   // Drop the override the moment the REAL priority changes to something
@@ -187,8 +186,6 @@ export function TodaysAnswerCard() {
     ? 'going quiet'
     : null
 
-  const theme = getTheme(focusProject.type || 'other', focusProject.title, focusProject.metadata?.tags)
-
   // What the project half says under its title: your Keep in mind lines
   // while you're on it, else the move, a fork, or where you left off. All
   // plain text on the card itself -- no panel inside a panel.
@@ -209,7 +206,7 @@ export function TodaysAnswerCard() {
         </>
       )}
       <p className={label} style={muted}>threads</p>
-      <ThemeList themes={themes} rgb={theme.rgb} />
+      <ThemeList themes={themes} rgb={pastel.rgb} />
       <ThemesUpdatedNote project={focusProject} />
     </>
   ) : nextMove ? (
@@ -231,76 +228,33 @@ export function TodaysAnswerCard() {
     </>
   ) : null
 
-  const BASE = '#0c1322'
-  // "Where you left off" sits beside Go when the lines lead; in the move and
-  // fork layouts it is already part of the readout.
+  // "Where you left off" sits beside Update when the lines lead; in the move
+  // and fork layouts it is already part of the readout.
   const stopped = steering ? reEntry : null
 
   return (
-    // One card, two halves: the thought above, the work below, and a slow
-    // swell between them where a bead of light rides the curve. The wrapper
-    // carries the breathing glow because the card clips its overflow.
-    <div className="relative isolate rounded-[22px] neon-breathe" style={{ ['--neon-rgb' as string]: theme.rgb }}>
+    // Two flat panels: the thing to carry (butter), then the project in play
+    // in its own pastel, sampled from its photo when it has one.
+    <div>
+      <div className="pastel-panel on-pastel" style={{ background: 'var(--butter)' }}>
+        <StandingQuestion />
+      </div>
+
       <div
-        className="rounded-[22px] overflow-hidden relative neon-edge"
-        style={{
-          background: BASE,
-          border: `1px solid rgba(${theme.rgb},0.16)`,
-          boxShadow: `0 0 40px rgba(${theme.rgb},0.18), 0 16px 44px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.07)`,
-        }}
+        className="pastel-panel on-pastel"
+        style={{ background: pastel.bg }}
       >
-        {/* The work's own light, from the bottom corner. */}
-        <span
-          aria-hidden
-          className="absolute inset-0 pointer-events-none"
-          style={{ background: `radial-gradient(120% 55% at 100% 100%, rgba(${theme.rgb},0.28) 0%, transparent 70%)` }}
-        />
-        {/* A little grain so the glass feels like a surface, not a gradient. */}
-        <span
-          aria-hidden
-          className="absolute inset-0 pointer-events-none"
-          style={{ opacity: 0.07, mixBlendMode: 'overlay', backgroundImage: GRAIN }}
-        />
-
-        {/* The thought: lit cyan from above, and its lower edge is the swell. */}
-        <div className="relative" style={{ background: 'linear-gradient(180deg, rgba(var(--brand-primary-rgb),0.26) 0%, rgba(var(--brand-primary-rgb),0.10) 100%)' }}>
-          <div className="px-5 pt-5 pb-9">
-            <StandingQuestion />
-          </div>
-          <svg
-            aria-hidden
-            className="absolute bottom-0 left-0 w-full block"
-            style={{ height: 30 }}
-            viewBox="0 0 400 30"
-            preserveAspectRatio="none"
-          >
-            <defs>
-              <linearGradient id="seamline" x1="0" x2="1" y1="0" y2="0">
-                <stop offset="0" stopColor="rgb(var(--brand-primary-rgb))" />
-                <stop offset="0.6" stopColor={`rgb(${theme.rgb})`} stopOpacity="0.6" />
-                <stop offset="1" stopColor={`rgb(${theme.rgb})`} stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d="M0 30 L0 12 C 90 30 230 30 400 5 L400 30 Z" fill={BASE} />
-            <path d="M0 12 C 90 30 230 30 400 5" fill="none" stroke="url(#seamline)" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
-          </svg>
-          <span
-            aria-hidden
-            className="absolute w-[6px] h-[6px] rounded-full"
-            style={{ left: 17, bottom: 17, background: '#fff', boxShadow: `0 0 12px 3px rgba(${theme.rgb},0.9), 0 0 3px 1px rgba(255,255,255,0.85)` }}
-          />
-        </div>
-
         <div
-          className="relative px-5 pt-1 pb-5 cursor-pointer"
+          className="cursor-pointer"
           role="link"
           tabIndex={0}
           aria-label={`Open ${focusProject.title}`}
           onClick={() => navigate(`/projects/${focusProject!.id}`)}
           onKeyDown={e => { if (e.target === e.currentTarget && e.key === 'Enter') navigate(`/projects/${focusProject!.id}`) }}
         >
+          <p className="eyebrow mb-1.5">making now</p>
           <div className="flex items-start justify-between gap-2">
-            <h3 className="card-title-lg line-clamp-2 flex-1">{focusProject.title}</h3>
+            <h3 className="font-display text-[26px] leading-[1.15] line-clamp-2 flex-1" style={{ fontWeight: 600 }}>{focusProject.title}</h3>
             {dormancyLabel && (
               <span className="text-[13px] flex-shrink-0 mt-0.5" style={muted}>{dormancyLabel}</span>
             )}
@@ -328,7 +282,7 @@ export function TodaysAnswerCard() {
             ) : <span />}
             <button
               onClick={() => { haptic.medium(); setUpdateOpen(true) }}
-              className="neon-button flex-shrink-0 px-6 py-2.5 rounded-full font-semibold text-[15px] flex items-center gap-2"
+              className="neon-button flex-shrink-0 px-5 min-h-[48px] rounded-[12px] font-bold text-[15px] flex items-center gap-2"
             >
               <Mic className="h-4 w-4" />
               {fork && !steering ? 'Answer it' : 'Update'}

@@ -596,7 +596,7 @@
 
   /* Padding to clear the Floating Navigation bar */
   .pb-floating-nav {
-    padding-bottom: 120px;
+    padding-bottom: 104px;
   }
 
   /* When a project is pinned, the overlay covers the bottom half of the

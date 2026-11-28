@@ -5,6 +5,7 @@ import { ToastProvider } from './components/ui/toast'
 import { OfflineIndicator } from './components/OfflineIndicator'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FloatingNav } from './components/FloatingNav'
+import { AppHeader } from './components/nav/AppHeader'
 import { isCaptureLaunch, requestCapture } from './lib/launchCapture'
 import { PWAInstallBanner } from './components/PWAInstallBanner'
 import { AuthProvider } from './contexts/AuthContext'
@@ -343,6 +344,7 @@ export default function App() {
               {/* In the page flow (sticky), so it pushes content down instead of covering headers */}
               <OfflineIndicator />
               <PWAInstallBanner />
+              <AppHeader />
 
               <main className="flex-1 pb-floating-nav">
                 <ErrorBoundary>

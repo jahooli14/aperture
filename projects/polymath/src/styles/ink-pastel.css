@@ -1,0 +1,404 @@
+/**
+ * Ink & Pastel — the one look for all of Polymath.
+ *
+ * Flat, hard pastels on ink navy. Crisp edges. No glow, no blur, no
+ * gradients. Colour carries feeling; everything else gets out of the way.
+ *
+ * Loaded LAST (see main.tsx) so it redefines the old neon-glass class
+ * names in one place: .glass-card, .neon-button and friends keep their
+ * names, so every screen changes at once. New code should still reach
+ * for those names until a later pass renames them.
+ *
+ * Rules: nothing under 11px, never fade text with opacity (quieter means
+ * --brand-text-muted), every animation stops under reduced motion.
+ */
+
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-latin-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/jakarta-latin.woff2') format('woff2');
+}
+
+:root {
+  /* Ink */
+  --ink: #11152a;
+  --raised: #1a1f3c;
+  --raised-2: #222850;
+  --edge: #343c6a;
+  --edge-bold: #4a5388;
+  --txt: #f1f2fa;
+  --mut: #a9b0d0;
+
+  /* Pastels (all take ink text at AA or better) */
+  --peach: #f7c9a3;
+  --mint: #bde8cf;
+  --lilac: #d4c6f0;
+  --butter: #f6e3a0;
+  --lime: #c2e08f;
+  --sky: #b8d8f2;
+  --rose: #f2bccb;
+
+  /* Map the old tokens onto the new ones */
+  --brand-bg: var(--ink);
+  --brand-bg-rgb: 17, 21, 42;
+  --premium-surface-base: var(--ink);
+  --brand-primary-rgb: 247, 201, 163;
+  --bg-accent-rgb: 26, 31, 60;
+  --color-accent-rgb: 247, 201, 163;
+  --color-accent-light-rgb: 250, 217, 190;
+  --color-accent-dark-rgb: 224, 168, 124;
+  --color-info-rgb: 247, 201, 163;
+  --color-success-rgb: 189, 232, 207;
+  --color-warning-rgb: 246, 227, 160;
+  --color-error-rgb: 242, 150, 150;
+
+  --brand-text-primary: var(--txt);
+  --brand-text-secondary: #d6dbf0;
+  --brand-text-muted: var(--mut);
+  --text-primary: var(--txt);
+  --text-secondary: #d6dbf0;
+  --text-tertiary: var(--mut);
+  --text-muted: var(--mut);
+  --premium-text-primary: var(--txt);
+
+  --glass-surface: var(--raised);
+  --glass-surface-hover: var(--raised-2);
+  --glass-surface-active: #2a3160;
+  --glass-border: var(--edge);
+  --glass-border-bold: var(--edge-bold);
+  --glass-card-bg: var(--raised);
+  --glass-card-border: var(--edge);
+  --glass-card-highlight: none;
+  --glass-card-shadow: none;
+  --soft-surface: var(--raised);
+  --soft-surface-hover: var(--raised-2);
+  --soft-border: var(--edge);
+  --soft-border-focus: var(--peach);
+  --brand-glass-bg: var(--raised);
+  --brand-glass-blur: none;
+  --glass-highlight: none;
+  --glass-edge: none;
+  --glass-shadow: none;
+  --glass-shadow-lifted: none;
+
+  --brand-radius: 14px;
+  --brand-radius-lg: 18px;
+  --brand-radius-sm: 12px;
+  --soft-radius: 14px;
+  --soft-radius-sm: 12px;
+  --soft-radius-input: 12px;
+
+  --brand-font-header: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --brand-font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --premium-font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --premium-font-display: 'Fraunces', Georgia, serif;
+  --brand-font-display: 'Fraunces', Georgia, serif;
+  --brand-font-serif: 'Fraunces', Georgia, serif;
+  /* The reader keeps its own long-form face. */
+  --brand-font-reading: 'Literata', Charter, Georgia, serif;
+
+  --hero-weight: 600;
+  --hero-letter-spacing: -0.01em;
+  --hero-line-height: 1.1;
+  --eyebrow-color: var(--mut);
+  --section-heading-color: var(--txt);
+  --section-heading-tracking: -0.01em;
+  --nav-clearance: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+
+html,
+body { background-color: var(--ink); }
+body {
+  background-image: none !important;
+  color: var(--txt);
+  font-family: var(--brand-font-body);
+  font-weight: 500;
+}
+body::before { display: none !important; }
+.subtle-background,
+.home-atmosphere,
+.calm-wash::before { display: none !important; }
+
+:focus-visible { outline: 2px solid var(--peach); outline-offset: 2px; }
+::selection { background: var(--peach); color: var(--ink); }
+::-webkit-scrollbar-thumb { background: var(--edge); }
+
+/* ─── Surfaces: flat, crisp, no blur ─────────────────────────────── */
+.glass-card,
+.glass-card-strong,
+.glass-card-subtle,
+.attention-card,
+.aperture-hero-card,
+.neon-card,
+.neon-edge {
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.glass-card-strong { border-color: var(--edge-bold); }
+.glass-card-subtle { background: transparent; }
+.glass-card::before,
+.neon-edge::before,
+.neon-breathe::after { content: none; display: none; }
+.attention-card:hover,
+.glass-card-hover:hover,
+.neon-card:hover {
+  transform: none;
+  background: var(--raised-2);
+  border-color: var(--edge-bold);
+  box-shadow: none;
+}
+.glass-sheet,
+.sheet-surface {
+  background: var(--raised);
+  border-top: 1px solid var(--edge);
+  border-radius: 22px 22px 0 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.dialog-surface {
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  box-shadow: none;
+}
+.modal-backdrop { background: rgba(10, 12, 28, 0.78); }
+.glass-button {
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--txt);
+}
+.glass-button:hover { background: var(--raised-2); border-color: var(--edge-bold); box-shadow: none; }
+.glass-button:active { background: var(--glass-surface-active); transform: none; }
+
+.field {
+  background: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.field:focus { background: var(--ink); border-color: var(--peach); }
+.soft-input { font-family: var(--brand-font-body); font-style: normal; background: var(--ink); }
+.soft-input:focus { border-color: var(--peach); }
+.post-it { background: var(--raised); border: 1px solid var(--edge); transform: none; box-shadow: none; border-radius: 14px; }
+
+.brand-gradient { background: var(--peach); }
+.brand-gradient-text { background: none; -webkit-text-fill-color: currentColor; color: var(--peach); }
+
+/* ─── The one lit action: a solid pastel button ─────────────────── */
+.neon-button {
+  position: relative;
+  background: var(--peach);
+  color: var(--ink);
+  font-weight: 700;
+  border: 1px solid var(--peach);
+  box-shadow: none;
+  overflow: visible;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+.neon-button::after { content: none; display: none; }
+.neon-button:hover { filter: brightness(1.04); }
+.neon-button:active { transform: scale(0.98); }
+
+/* ─── Text styles ────────────────────────────────────────────────── */
+.eyebrow,
+.meta-caps {
+  font-family: var(--brand-font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.type-lead {
+  font-family: var(--brand-font-body);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--txt);
+}
+.quiet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  min-height: 24px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--txt);
+  background: transparent;
+  border: 1px solid var(--edge);
+}
+.quiet-pill[data-on='true'] { color: var(--ink); background: var(--peach); border-color: var(--peach); }
+
+.mull-text {
+  font-family: var(--brand-font-display);
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: inherit;
+  text-shadow: none;
+  text-wrap: pretty;
+}
+.mull-line { display: inline; opacity: 0; filter: none; animation: mull-fade 0.9s ease-out forwards; }
+@keyframes mull-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.page-hero,
+.page-hero-sm { font-family: var(--brand-font-display); font-weight: 600; letter-spacing: -0.01em; }
+.section-title { font-family: var(--brand-font-display); font-weight: 600; }
+.card-title,
+.card-title-lg { font-family: var(--brand-font-display); font-weight: 600; letter-spacing: -0.005em; }
+.aperture-header { text-transform: none; letter-spacing: -0.01em; font-weight: 700; }
+.meta-serif,
+.section-subtitle { font-family: var(--brand-font-body); font-style: normal; color: var(--brand-text-secondary); }
+
+/* Section heading: a quiet label in the page voice, no rule, no glow. */
+.section-heading,
+.section-header {
+  font-family: var(--brand-font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mut);
+  margin: 24px 0 10px;
+}
+.section-heading::before,
+.section-header::before { display: none; }
+.section-heading .accent,
+.section-header .accent,
+.section-header span { color: var(--mut); text-shadow: none; }
+
+.page-eyebrow { color: var(--mut); font-weight: 700; }
+.page-eyebrow::before,
+.page-eyebrow-line { background: var(--edge); }
+.section-break-kicker { color: var(--mut); font-weight: 700; }
+.section-break-rule { background: var(--edge); }
+.section-seam { background: var(--edge); }
+.aperture-shelf { border-top-color: var(--edge); }
+.back-link { font-weight: 700; color: var(--mut); }
+.back-link:hover { color: var(--txt); }
+
+.masthead-action {
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  color: var(--txt);
+  border-radius: 12px;
+}
+.masthead-action:hover { background: var(--raised-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mull-line { animation: none; opacity: 1; }
+}
+
+/* ─── Navigation: page-name pill, switcher sheet ─────────────────── */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 12px 0 10px;
+  background: var(--ink);
+}
+.nav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  color: var(--txt);
+  font-weight: 700;
+  font-size: 17px;
+}
+.nav-pill:hover { background: var(--raised-2); }
+.nav-block {
+  display: flex;
+  flex-direction: column;
+  min-height: 170px;
+  padding: 16px;
+  border-radius: 18px;
+  color: var(--ink);
+}
+.nav-record {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  border-radius: 18px;
+  background: var(--peach);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 17px;
+}
+.masthead-action { min-width: 44px; min-height: 44px; }
+
+/* ─── On a pastel panel ──────────────────────────────────────────────
+   Put .on-pastel (and a background) on a panel and everything inside it
+   switches to ink text, so existing components read correctly on butter,
+   mint or a sampled colour without being edited one by one. */
+.on-pastel {
+  --brand-text-primary: #11152a;
+  --brand-text-secondary: #1d2243;
+  --brand-text-muted: #343a63;
+  --text-primary: #11152a;
+  --text-secondary: #1d2243;
+  --text-muted: #343a63;
+  --mut: #343a63;
+  --txt: #11152a;
+  --brand-primary-rgb: 17, 21, 42;
+  --edge: rgba(17, 21, 42, 0.45);
+  color: #11152a;
+}
+.on-pastel .neon-button {
+  background: #11152a;
+  color: #f1f2fa;
+  border-color: #11152a;
+}
+.on-pastel .quiet-pill,
+.on-pastel .glass-card,
+.on-pastel .glass-card-subtle {
+  color: #11152a;
+  background: transparent;
+  border-color: rgba(17, 21, 42, 0.45);
+}
+.on-pastel .quiet-pill[data-on='true'] { background: #11152a; color: #f1f2fa; border-color: #11152a; }
+.on-pastel .field { background: rgba(255, 255, 255, 0.45); color: #11152a; border-color: rgba(17, 21, 42, 0.45); }
+.on-pastel .field::placeholder { color: #343a63; }
+.on-pastel .field:focus { border-color: #11152a; background: rgba(255, 255, 255, 0.6); }
+.on-pastel .eyebrow { color: #343a63; }
+
+.pastel-panel {
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 12px;
+  position: relative;
+}

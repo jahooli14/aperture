@@ -399,10 +399,10 @@ export function StandingQuestion() {
   return reveal(
     <div>
       <p
-        className="text-[11px] font-medium uppercase tracking-[0.14em] mb-1 truncate"
+        className="text-[11px] font-medium uppercase tracking-[0.14em] mb-1.5 leading-snug"
         style={{ color: 'var(--brand-text-muted)' }}
       >
-        {FORM_LABELS[spark.form ?? ''] ?? 'to mull'}{projectTitle ? ` · ${projectTitle}` : ''}
+        one thing to carry · {FORM_LABELS[spark.form ?? ''] ?? 'to mull'}{projectTitle ? ` · ${projectTitle}` : ''}
         {typeof spark.score === 'number' && (
           <span className="ml-2 normal-case tracking-normal" title="How strongly the check backed this one">{spark.score}%</span>
         )}

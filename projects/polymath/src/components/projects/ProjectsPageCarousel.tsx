@@ -5,7 +5,8 @@ import { Star, CheckCircle2, Clock, Snowflake, Archive, Sprout, Loader2, ListOrd
 import type { Project } from '../../types'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
-import { PROJECT_COLORS, getTheme } from '../../lib/projectTheme'
+import { PROJECT_COLORS, themeFromPastel } from '../../lib/projectTheme'
+import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { getNextTask } from '../../lib/taskUtils'
 import { api } from '../../lib/apiClient'
 import { useToast } from '../ui/toast'
@@ -53,7 +54,7 @@ function ProjectCard({ project, prominent = false }: { project: Project, promine
   const progress = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0
 
 
-  const theme = getTheme(project.type || 'other', project.title, project.metadata?.tags)
+  const theme = themeFromPastel(useProjectPastel(project))
 
   // Long-press reveal for the favourite + up-next buttons. The card is
   // a Link, so we have to suppress the click that follows a long press

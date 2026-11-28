@@ -16,7 +16,7 @@ const BASE = `http://localhost:${PORT}`
 const PAGES = {
   home: '/', projects: '/projects', 'project-big': '/projects/p-book', 'project-quick': '/projects/p-toy',
   'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-memhouse', thoughts: '/memories', reading: '/reading', lists: '/lists',
-  settings: '/settings', search: '/search', you: '/you', made: '/made',
+  settings: '/settings', search: '/search', you: '/you', made: '/made', 'nav-sheet': '/',
 }
 
 function fakeSession() {
@@ -66,6 +66,7 @@ async function main() {
       page.on('pageerror', e => failed.push(`${name}: ${e.message}`))
       await page.goto(BASE + url, { waitUntil: 'networkidle' }).catch(() => {})
       await page.waitForTimeout(1200)
+      if (name === 'nav-sheet') { await page.click('button[aria-haspopup=dialog]'); await page.waitForTimeout(300) }
       // Size the window to the page instead of using fullPage, so the floating
       // nav sits at the bottom like it does in the app, not in the middle.
       const h = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight))

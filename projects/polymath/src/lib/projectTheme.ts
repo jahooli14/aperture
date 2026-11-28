@@ -3,6 +3,7 @@
  * Shared color/theme utilities for project cards and components
  */
 
+import type { Pastel } from './pastel'
 import {
   PenLine, Cpu, Palette, Music, Briefcase, Compass, Wand2, BookOpen, Box,
   type LucideIcon,
@@ -83,5 +84,22 @@ export function getTheme(type: string, title: string, tags?: string[]) {
     text: `rgb(${rgb})`,
     textColor: `rgb(${rgb})`,
     rgb: rgb
+  }
+}
+
+/**
+ * The same shape as getTheme, but from a pastel (sampled from the project's
+ * photo, or hashed from its label). Cards use this so accents are the hard
+ * pastels of the Ink & Pastel look rather than the old per-type colours.
+ */
+export function themeFromPastel(p: Pastel) {
+  return {
+    border: `rgba(${p.rgb}, 0.5)`,
+    borderColor: `rgba(${p.rgb}, 0.5)`,
+    bg: `rgba(${p.rgb}, 0.12)`,
+    backgroundColor: `rgba(${p.rgb}, 0.12)`,
+    text: p.bg,
+    textColor: p.bg,
+    rgb: p.rgb,
   }
 }

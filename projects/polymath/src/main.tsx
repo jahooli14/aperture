@@ -32,6 +32,7 @@ import '@fontsource/literata/latin-700.css'
 
 import './styles/premium-dark.css'
 import './styles/ripple.css'
+import './styles/ink-pastel.css'
 
 // Register service worker for PWA support
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

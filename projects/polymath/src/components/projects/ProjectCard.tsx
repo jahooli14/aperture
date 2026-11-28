@@ -8,7 +8,8 @@ import type { Project } from '../../types'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useToast } from '../ui/toast'
 import { handleInputFocus } from '../../utils/keyboard'
-import { getTheme, PROJECT_COLORS } from '../../lib/projectTheme'
+import { themeFromPastel } from '../../lib/projectTheme'
+import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { getNextTask } from '../../lib/taskUtils'
 
 interface Task {
@@ -46,7 +47,7 @@ export function ProjectCard({ project, prominent = false }: { project: Project, 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const didLongPress = useRef(false)
 
-  const theme = getTheme(project.type ?? '', project.title, project.metadata?.tags)
+  const theme = themeFromPastel(useProjectPastel(project))
 
   const handleTouchStart = () => {
     didLongPress.current = false

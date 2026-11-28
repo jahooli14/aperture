@@ -11,7 +11,8 @@ import { Reorder, motion, AnimatePresence, useDragControls } from 'framer-motion
 import { useNavigate } from 'react-router-dom'
 import { GripVertical, X } from 'lucide-react'
 import { useUpNextProjects, useProjectStore } from '../../stores/useProjectStore'
-import { getTheme } from '../../lib/projectTheme'
+import { themeFromPastel } from '../../lib/projectTheme'
+import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { haptic } from '../../utils/haptics'
 import type { Project } from '../../types'
 
@@ -50,7 +51,7 @@ const MOVE_TOLERANCE_PX = 8
  * leaves the scroll alone.
  */
 function ShelfRow({ project, position, onOpen, onUnpin, onDragEnd }: ShelfRowProps) {
-  const theme = getTheme(project.type || 'other', project.title, project.metadata?.tags)
+  const theme = themeFromPastel(useProjectPastel(project))
   const dragControls = useDragControls()
   const holdTimer = useRef<number | null>(null)
   const pressOrigin = useRef<{ x: number; y: number } | null>(null)
