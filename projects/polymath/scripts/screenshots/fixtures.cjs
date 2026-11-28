@@ -41,7 +41,7 @@ const projects = [
   },
   {
     id: 'p-toy', user_id: 'u1', title: "Oscar's wooden duck", type: 'creative', status: 'active', state: 'mull',
-    description: 'A wooden duck for Oscar's first birthday.', created_at: daysAgo(60), updated_at: now, last_active: daysAgo(10),
+    description: "A wooden duck for Oscar's first birthday.", created_at: daysAgo(60), updated_at: now, last_active: daysAgo(10),
     metadata: { stage: 'build', waiting: 'the wood to arrive', shape: 'quick', tags: ['woodwork'], next_move: { text: 'Cut the base to 30cm.\nDone when the base is cut.', kind: 'move', at: daysAgo(10) } },
   },
   {
