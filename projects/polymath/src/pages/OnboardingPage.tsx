@@ -249,7 +249,7 @@ export function OnboardingPage() {
                 ? (loves > 0 ? 'Your picks are saved.' : 'You can add these any time.')
                 : ready ? 'Your first thing to carry is ready.' : giveUp ? 'It is taking a while. It will be there soon.' : 'This takes about a minute.'}
             </p>
-            <div className="mt-2"><Dots at={2} /></div>
+            <div className="mt-5"><Dots at={2} /></div>
           </div>
         </>
       )}

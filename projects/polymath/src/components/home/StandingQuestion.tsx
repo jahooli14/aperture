@@ -23,6 +23,8 @@ import { splitSentences } from '../../lib/takeText'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { MAX_THEMES, readThemes } from '../../lib/projectThemes'
 import { WalkEpisode } from './WalkEpisode'
+import { CarryFullScreen } from './CarryFullScreen'
+import { CarryExtras, readCarrying, setCarrying } from './CarryExtras'
 
 const FORM_LABELS: Record<string, string> = {
   thought_experiment: 'A thought experiment',
@@ -73,8 +75,9 @@ const quietActionStyle = { color: 'rgb(var(--brand-primary-rgb))' }
 export function StandingQuestion() {
   const [spark, setSpark] = useState<StandingQuestionSpark | null>(null)
   const [answering, setAnswering] = useState(false)
-  // Where the take came from stays out of sight until you tap the take.
-  const [showSources, setShowSources] = useState(false)
+  // Tap the item to read it full screen: the one calm view (CarryFullScreen).
+  const [fullScreen, setFullScreen] = useState(false)
+  const [, setCarryTick] = useState(0)
   const [text, setText] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [rerolling, setRerolling] = useState(false)
@@ -223,7 +226,7 @@ export function StandingQuestion() {
   /** Clear everything about the take on the card before the next one. */
   const resetFor = (next: StandingQuestionSpark) => {
     setSpark(next)
-    setShowSources(false)
+    setFullScreen(false)
     setAnswering(false)
     setText('')
     setStance(null)
@@ -315,7 +318,7 @@ export function StandingQuestion() {
           className="text-[11px] font-medium uppercase tracking-[0.14em] mb-1.5"
           style={{ color: 'var(--brand-text-muted)' }}
         >
-          to mull
+          one thing to carry
         </p>
         <button
           className="text-[15px] font-medium py-1 transition-opacity hover:opacity-80 disabled:opacity-50"
@@ -393,7 +396,6 @@ export function StandingQuestion() {
   // Where it came from (their notes), and the page that backs its fact.
   const origin = (spark.sources ?? []).filter(x => x.kind !== 'link')
   const link = (spark.sources ?? []).find(x => x.kind === 'link' && x.url)
-  const hasSources = origin.length >= 1
   const freshNote = freshNoteLabel(spark.sources)
 
   return reveal(
@@ -424,12 +426,12 @@ export function StandingQuestion() {
 
       <p
         key={spark.id}
-        className={`mull-text text-[16px] leading-[1.45] mt-0.5 ${hasSources ? 'cursor-pointer' : ''}`}
-        {...(hasSources ? {
-          role: 'button', tabIndex: 0, 'aria-expanded': showSources,
-          onClick: () => setShowSources(v => !v),
-          onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowSources(v => !v) } },
-        } : {})}
+        className="mull-text text-[16px] leading-[1.45] mt-0.5 cursor-pointer"
+        role="button"
+        tabIndex={0}
+        aria-label="Read it full screen"
+        onClick={() => setFullScreen(true)}
+        onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFullScreen(true) } }}
       >
         {splitSentences(spark.text).map((line, i) => (
           <span key={i} className="mull-line" style={{ animationDelay: `${0.2 + i * 0.9}s` }}>
@@ -440,15 +442,6 @@ export function StandingQuestion() {
 
       {freshNote && (
         <p className="text-[13px] mt-1" style={{ color: 'var(--brand-text-secondary)' }}>{freshNote}</p>
-      )}
-
-      {hasSources && showSources && (
-        <p className="text-[13px] mt-1 leading-snug line-clamp-1" style={{ color: 'var(--brand-text-secondary)' }}>
-          <span className="text-[11px] uppercase tracking-[0.14em] font-medium mr-1.5" style={{ color: 'var(--brand-text-muted)' }}>
-            from
-          </span>
-          {origin.map(x => x.title).filter(Boolean).join(' + ')}
-        </p>
       )}
 
       {link && (
@@ -510,7 +503,19 @@ export function StandingQuestion() {
           </button>
         </div>
         <WalkEpisode sparkId={spark.id} />
+        <CarryExtras key={spark.id} sparkId={spark.id} carrying={readCarrying() === spark.id} />
         </div>
+      )}
+
+      {fullScreen && (
+        <CarryFullScreen
+          text={spark.text}
+          form={spark.form}
+          label={`one thing to carry · ${FORM_LABELS[spark.form ?? ''] ?? 'to mull'}`}
+          from={origin.map(x => x.title).filter(Boolean).join(' + ')}
+          onClose={() => setFullScreen(false)}
+          onCarry={() => { setCarrying(spark.id); setFullScreen(false); setCarryTick(t => t + 1) }}
+        />
       )}
 
       {note && (

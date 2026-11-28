@@ -30,6 +30,7 @@ import { GoogleGenAI } from '@google/genai'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseClient } from './_lib/supabase.js'
 import { getUserId } from './_lib/auth.js'
+import { recordCarrySignal } from './_lib/carry-signal.js'
 import { generateText } from './_lib/gemini-chat.js'
 import { MODELS } from './_lib/models.js'
 import { PLAIN_ENGLISH_RULES } from './_lib/plain-english.js'
@@ -67,7 +68,7 @@ const EXECUTION_SESSIONS_RESOURCES = new Set([
   'harvest', 'mirror', 'book',
   'next-cycle', 'move',
 ])
-const EXECUTION_SPARKS_RESOURCES = new Set(['bake', 'today', 'spotlight', 'respond', 'spark-followup', 'dismiss-spark', 'reroll-spark', 'spark-further', 'retire-and-rebake', 'topup-bank', 'take-brief', 'prompt-preview', 'project-update', 'project-updates', 'catch-up'])
+const EXECUTION_SPARKS_RESOURCES = new Set(['bake', 'today', 'spotlight', 'respond', 'spark-followup', 'dismiss-spark', 'reroll-spark', 'spark-further', 'retire-and-rebake', 'topup-bank', 'take-brief', 'prompt-preview', 'carry-signal', 'project-update', 'project-updates', 'catch-up'])
 const EXECUTION_PROPOSALS_RESOURCES = new Set([
   'drift-decay', 'reembed-articles', 'backfill-embeddings', 'reprocess-backlog',
 ])
@@ -102,8 +103,8 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json(await findOutside(getSupabaseClient(), userId))
   }
 
-  // The walk episode on the day's take (walk-episode.ts). The cron makes
-  // tonight's with the cron secret; the home card makes one on demand.
+  // The walk episode on the day's take (walk-episode.ts). Made on tap only,
+  // never nightly; job=walk-episode runs one by hand.
   if (resource === 'walk-episode') {
     const userId = getCronUserId(req) ?? await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
@@ -2190,6 +2191,20 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
   }
 
   // ─── RESPOND ────────────────────────────────────────────────────────
+  // "That landed" and "it showed up while I was out" on the daily item:
+  // counted for its form so the next ones lean the way that works (carry-signal.ts).
+  if (resource === 'carry-signal') {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { spark_id, signal } = req.body || {}
+    if (typeof spark_id !== 'string' || (signal !== 'landed' && signal !== 'showed_up')) {
+      return res.status(400).json({ error: 'spark_id and signal (landed or showed_up) required' })
+    }
+    const out = await recordCarrySignal(supabase, userId, spark_id, signal)
+    return res.status(out.ok ? 200 : 500).json(out)
+  }
+
   if (resource === 'respond') {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
     const userId = await getUserId(req)
@@ -2224,6 +2239,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
         ;({ error: tapErr } = await mark(false))
       }
       if (tapErr) return res.status(500).json({ error: tapErr.message })
+      if (stance) await recordCarrySignal(supabase, userId, spark_id, stance)
       return res.status(200).json({ success: true, processed: false })
     }
 
@@ -2302,6 +2318,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
       console.error('[utilities/sparks] respond spark update failed:', updateErr)
       return res.status(500).json({ error: updateErr.message })
     }
+    if (stance) await recordCarrySignal(supabase, userId, spark_id, stance)
 
     // Process it BEFORE returning. This was fire-and-forget, and a Vercel
     // function has no obligation to finish work started after the response is
