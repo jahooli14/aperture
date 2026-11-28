@@ -23,6 +23,13 @@ import { splitSentences } from '../../lib/takeText'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { MAX_THEMES, readThemes } from '../../lib/projectThemes'
 
+const FORM_LABELS: Record<string, string> = {
+  thought_experiment: 'A thought experiment',
+  constraint: 'Try this',
+  fact: 'A fact',
+  idea: "An idea only you'd make",
+}
+
 export interface StandingQuestionSpark {
   id: string
   type: string
@@ -35,6 +42,8 @@ export interface StandingQuestionSpark {
   stake?: string | null
   /** How strongly the judge backed it, 0-100. Shown quietly. */
   score?: number | null
+  /** Which form the daily item takes (take-form.ts); null on older ones. */
+  form?: 'thought_experiment' | 'constraint' | 'fact' | 'idea' | null
   /** The lines of the thread before this one, oldest first (mull-thread.ts). */
   earlier?: string[] | null
 }
@@ -392,7 +401,7 @@ export function StandingQuestion() {
         className="text-[11px] font-medium uppercase tracking-[0.14em] mb-1 truncate"
         style={{ color: 'var(--brand-text-muted)' }}
       >
-        {projectTitle ? `to mull · ${projectTitle}` : 'to mull'}
+        {FORM_LABELS[spark.form ?? ''] ?? 'to mull'}{projectTitle ? ` · ${projectTitle}` : ''}
         {typeof spark.score === 'number' && (
           <span className="ml-2 normal-case tracking-normal" title="How strongly the check backed this one">{spark.score}%</span>
         )}

@@ -25,6 +25,7 @@ import { useAuthContext } from '../contexts/AuthContext'
 import { SubtleBackground } from '../components/SubtleBackground'
 import { TodaysAnswerCard } from '../components/home/TodaysAnswerCard'
 import { EverythingElseMini } from '../components/home/EverythingElseMini'
+import { SpotlightCard } from '../components/home/SpotlightCard'
 import { ConsumingWidget } from '../components/home/ConsumingWidget'
 import { ThoughtOfTheDay } from '../components/home/ThoughtOfTheDay'
 import { AttentionSlot } from '../components/session/AttentionSlot'
@@ -229,6 +230,8 @@ export function HomePage() {
               <motion.div {...stackTransition(2)}>
                 <AttentionSlot />
               </motion.div>
+
+              <SpotlightCard />
 
               {/* Section 2 — Everything else. Still warm projects then queued
                   ones, one swipeable row, ending in "suggest a project" —

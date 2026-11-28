@@ -39,8 +39,8 @@ const memories = [
 
 const spark = {
   id: 's1', type: 'mull', project_id: null, projects: null,
-  text: 'You noted zebras are like dazzle ships. Dazzle never hid ships, it distorted their heading. Do stripes hide where a zebra is, or where it is going?',
-  score: 84, sources: [{ kind: 'note', title: 'Dazzle ships and zebras' }],
+  text: 'Dazzle paint never hid a ship. It hid which way it was heading. Imagine your book told only by what the narrator gets wrong about direction. Where does chapter 2 start?',
+  form: 'thought_experiment', score: 84, sources: [{ kind: 'note', title: 'Dazzle ships and zebras' }],
 }
 
 const lists = [
@@ -53,6 +53,7 @@ const routes = {
   projects,
   memories: { memories },
   'utilities?resource=today': { spark },
+  'utilities?resource=spotlight': { spotlight: { id: 'p-memory', title: 'A memory house for the unnamed man', description: 'Walk through a house where every room is one thing he forgot.', image: null } },
   'utilities?resource=season': {
     season: { main: { id: 'p-book', title: 'Going Analogue' }, also: [{ id: 'p-toy', title: "Oscar's wooden train", size: 'weekend' }], until: '2026-12-25', label: 'Christmas', active: true },
     projects: projects.map(p => ({ id: p.id, title: p.title })),

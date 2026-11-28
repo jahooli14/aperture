@@ -67,7 +67,7 @@ describe('a real name the draft forgot to cite', () => {
   const FRIEND = row('N9', 'Mocked Alex Foley for wearing all black again, then felt bad.', { meta: '3 May 2025' })
   const rows = [...ROWS, FRIEND]
   const corpus: Corpus = { rows, byRef: new Map(rows.map(r => [r.ref, r])), projectIdByTitle: new Map(), text: '' }
-  const take = 'You said one take, and the book swaps characters out. You mocked Alex Foley for all black.'
+  const take = 'One take, and the book swaps characters out. You mocked Alex Foley for all black.'
 
   it('adds the one row that holds the name, so the judge can read it', () => {
     const r = checkCandidate(candidate(take), corpus)
@@ -110,8 +110,8 @@ describe('pickSeeds', () => {
 
 describe('question shape', () => {
   it('a yes/no question is closed; an open one is not', () => {
-    expect(isClosed('You said one take. Should the book be one take too?')).toBe(true)
-    expect(isClosed('You said one take. What would the book look like in one take?')).toBe(false)
+    expect(isClosed('One take. Should the book be one take too?')).toBe(true)
+    expect(isClosed('One take. What would the book look like in one take?')).toBe(false)
   })
   it('offersAChoice needs the opener and the alternative', () => {
     expect(offersAChoice('Does it stay, or does it go?')).toBe(true)
@@ -121,7 +121,7 @@ describe('question shape', () => {
 
 describe('checkCandidate', () => {
   it('passes an honest two-row open question', () => {
-    const r = checkCandidate(candidate("You said it only works if it's one take. The book swaps its characters out partway through. What would one take look like for the book?"), CORPUS)
+    const r = checkCandidate(candidate("It only works if it's one take. The book swaps its characters out partway through. What would one take look like for the book?"), CORPUS)
     expect(r.ok).toBe(true)
   })
   it('counts dates and titles from the rows it cites as evidence', () => {
@@ -147,52 +147,52 @@ describe('checkCandidate', () => {
     expect(checkCandidate(candidate(take, ev), CORPUS).ok).toBe(false)
   })
   it('refuses the model explaining its own pattern', () => {
-    const r = checkCandidate(candidate("You said one take, which mirrors how the book swaps characters. What would that look like?"), CORPUS)
+    const r = checkCandidate(candidate("One take, which mirrors how the book swaps characters. What would that look like?"), CORPUS)
     expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(/explains the pattern/) })
   })
   it('passes a take: facts, then one committed claim, no question mark', () => {
-    const r = checkCandidate(candidate("You said it only works if it's one take. The book swaps its characters out partway through. I think the book is not one take."), CORPUS)
+    const r = checkCandidate(candidate("It only works if it's one take. The book swaps its characters out partway through. I think the book is not one take."), CORPUS)
     expect(r.ok).toBe(true)
   })
   it('refuses a take that hedges its claim', () => {
-    const r = checkCandidate(candidate("You said it only works if it's one take. The book swaps its characters out partway through. Maybe the book could be one take."), CORPUS)
+    const r = checkCandidate(candidate("It only works if it's one take. The book swaps its characters out partway through. Maybe the book could be one take."), CORPUS)
     expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(/hedges/) })
   })
   it('does not blame a hedge that is only in their own quoted words', () => {
-    const r = checkCandidate(candidate("You said it only works if it's one take, maybe. The book swaps its characters out partway through. I think the book is not one take."), CORPUS)
+    const r = checkCandidate(candidate("It only works if it's one take, maybe. The book swaps its characters out partway through. I think the book is not one take."), CORPUS)
     expect(r.ok).toBe(true)
   })
   it('refuses a take that reads a feeling off the evidence, even when loose', () => {
-    const t = "You said it only works if it's one take. The book swaps its characters out partway through. I think you're afraid of one take."
+    const t = "It only works if it's one take. The book swaps its characters out partway through. I think you're afraid of one take."
     expect(checkCandidate(candidate(t), CORPUS).ok).toBe(false)
     expect(checkCandidate(candidate(t), CORPUS, true).ok).toBe(false)
   })
   it('refuses "but secretly" -- the app cannot see what they secretly want', () => {
-    const t = "You said it only works if it's one take. The book swaps its characters out partway through. I think you preach one take but secretly want a labyrinth."
+    const t = "It only works if it's one take. The book swaps its characters out partway through. I think you preach one take but secretly want a labyrinth."
     expect(checkCandidate(candidate(t), CORPUS).ok).toBe(false)
   })
   it('refuses a take that says what they value -- the live overreach', () => {
-    const t = "You said it only works if it's one take. The book swaps its characters out partway through. I think you value starting things far more than finishing them."
+    const t = "It only works if it's one take. The book swaps its characters out partway through. I think you value starting things far more than finishing them."
     expect(checkCandidate(candidate(t), CORPUS)).toMatchObject({ ok: false, reason: expect.stringMatching(/feel or value/) })
     expect(checkCandidate(candidate(t), CORPUS, true).ok).toBe(false)
   })
   it('refuses "let yourself" -- permission is a motive', () => {
-    const t = "You said it only works if it's one take. The book swaps its characters out partway through. I think you only let yourself do one take."
+    const t = "It only works if it's one take. The book swaps its characters out partway through. I think you only let yourself do one take."
     expect(checkCandidate(candidate(t), CORPUS).ok).toBe(false)
   })
   it('refuses opening on a plan, as the live "For Going Analogue, you planned..." did', () => {
-    const t = "For the book, you planned to swap characters out partway through. You said it only works if it's one take. I think the book is not one take."
+    const t = "For the book, you planned to swap characters out partway through. It only works if it's one take. I think the book is not one take."
     expect(checkCandidate(candidate(t), CORPUS)).toMatchObject({ ok: false, reason: 'opens by reciting a plan' })
   })
   it('refuses "probably" in the claim, and a claim long enough to be a theory', () => {
-    const base = "You said it only works if it's one take. The book swaps its characters out partway through. "
+    const base = "It only works if it's one take. The book swaps its characters out partway through. "
     expect(checkCandidate(candidate(`${base}I think the book is probably not one take.`), CORPUS).ok).toBe(false)
     const long = `${base}I think the book is the one place where you keep going back and changing what you already did before anyone reads it.`
     expect(checkCandidate(candidate(long), CORPUS)).toMatchObject({ ok: false, reason: expect.stringMatching(/theory/) })
   })
   it('loose skips the shape gates but never the honesty ones', () => {
-    expect(checkCandidate(candidate('You said one take. Should the book be one take?'), CORPUS, true).ok).toBe(true)
-    expect(checkCandidate(candidate('You said one take at Abbey Road. Should the book be one take?'), CORPUS, true).ok).toBe(false)
+    expect(checkCandidate(candidate('One take. Should the book be one take?'), CORPUS, true).ok).toBe(true)
+    expect(checkCandidate(candidate('One take at Abbey Road. Should the book be one take?'), CORPUS, true).ok).toBe(false)
   })
 })
 
