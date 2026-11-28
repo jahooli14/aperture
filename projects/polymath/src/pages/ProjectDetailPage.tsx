@@ -387,9 +387,13 @@ export function ProjectDetailPage() {
 
             {!isIdea && <FinishedItButton project={project} />}
 
-            <div data-notes-section className="pb-32 pt-2">
-              <ProjectNotes projectId={project.id} notesDoc={project.notes_doc} />
-            </div>
+            {/* An idea's notes live in its space above; the old free-text box only
+                shows on an idea that already has something written in it. */}
+            {(!isIdea || !!project.notes_doc) ? (
+              <div data-notes-section className="pb-32 pt-2">
+                <ProjectNotes projectId={project.id} notesDoc={project.notes_doc} />
+              </div>
+            ) : <div className="pb-32" />}
       </div>
 
       {confirmDialog}
