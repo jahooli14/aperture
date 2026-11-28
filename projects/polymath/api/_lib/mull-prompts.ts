@@ -111,6 +111,16 @@ ${ctx.lines.map(l => `- ${l.name}: ${l.refs.join(', ')}`).join('\n')}
   question. An idea is one sentence saying what the thing is.
 - Never end on a choice of two ("X, or Y?"). Ask which day, how many, what would
   change, where it stops. Either/or takes are thrown away.
+- SEED, THEN QUESTION. For a thought experiment or a constraint, the first
+  sentence or two set the scene with one concrete thing (a seed to hold in mind),
+  and the LAST sentence alone is the question or the instruction. Never run the
+  two together in one sentence, so the seed can be read first and the question
+  after.
+- IMAGES MUST BE CONCRETE. Any picture you use is a real object, place or work
+  from their notebook or one they named. Never stock nature imagery.
+  BAD: "Like footprints in fresh snow." "Waves returning to the shore."
+  "A seed waiting to grow."
+  GOOD: "Like the tide tables pinned above your Lewes walk map."
 
 BANNED OPENING -- the notebook read back. Never start with "You noted", "You said",
 "You wrote", "You mentioned", "You spend", and never a sentence like "In your

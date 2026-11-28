@@ -1,7 +1,7 @@
 {
-  "name": "Aperture - Personal Knowledge Graph",
-  "short_name": "Aperture",
-  "description": "Voice-to-memory personal knowledge graph & creative project tracker. Capture thoughts, track projects, and build your second brain.",
+  "name": "Theseus",
+  "short_name": "Theseus",
+  "description": "Capture what you think. Get one thing to carry, and the next step on what you are making.",
   "start_url": "/?v=7",
   "scope": "/",
   "display": "standalone",
@@ -37,7 +37,7 @@
     {
       "name": "Record a thought",
       "short_name": "Record",
-      "description": "Start recording straight away",
+      "description": "Capture what you think. Get one thing to carry, and the next step on what you are making.",
       "url": "/?capture=voice",
       "icons": [
         {
@@ -50,14 +50,14 @@
     {
       "name": "Search",
       "short_name": "Search",
-      "description": "Search all your content with voice or text",
+      "description": "Capture what you think. Get one thing to carry, and the next step on what you are making.",
       "url": "/search",
       "icons": []
     },
     {
       "name": "Reading Queue",
       "short_name": "Reading",
-      "description": "Access your saved articles and reading queue",
+      "description": "Capture what you think. Get one thing to carry, and the next step on what you are making.",
       "url": "/reading",
       "icons": []
     }

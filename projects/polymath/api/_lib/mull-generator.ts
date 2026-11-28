@@ -43,7 +43,8 @@ import { draftPrompt, judgePrompt } from './mull-prompts.js'
 import { checkFactSafely } from './fact-check.js'
 import { loadPortrait, type Portrait } from './portrait.js'
 import { MODELS } from './models.js'
-import { readForm, leadFormFor, formSpread, orderByForm, circlesOf, ONE_CIRCLE_PENALTY, type TakeForm } from './take-form.js'
+import { loadFormStats, loadLandedLines } from './carry-signal.js'
+import { readForm, chooseLeadForm, formSpread, orderByForm, circlesOf, ONE_CIRCLE_PENALTY, type TakeForm } from './take-form.js'
 import { loadSpotlight, type Spotlight } from './spotlight-load.js'
 
 /**
@@ -170,7 +171,7 @@ export interface EchoContext {
  * that worked on them.
  */
 async function loadResonance(supabase: SupabaseClient, userId: string): Promise<string> {
-  const [{ data: answered }, { data: ignored }, { data: tapped, error: tapErr }] = await Promise.all([
+  const [{ data: answered }, { data: ignored }, { data: tapped, error: tapErr }, breakthroughs] = await Promise.all([
     supabase
       .from('sparks')
       .select('text, response_memory_id')
@@ -202,6 +203,7 @@ async function loadResonance(supabase: SupabaseClient, userId: string): Promise<
       .is('response_memory_id', null)
       .order('answered_at', { ascending: false })
       .limit(8),
+    loadLandedLines(supabase, userId),
   ])
 
   const memoryIds = (answered ?? []).map((s: any) => s.response_memory_id).filter(Boolean)
@@ -229,10 +231,10 @@ async function loadResonance(supabase: SupabaseClient, userId: string): Promise<
 
   const missed = (ignored ?? []).map((s: any) => `  - "${s.text}"`)
   const taps = tapErr ? [] : tapLines(tapped ?? [])
-  if (landed.length === 0 && missed.length === 0 && taps.length === 0) return ''
+  if (landed.length === 0 && missed.length === 0 && taps.length === 0 && breakthroughs.length === 0) return ''
 
   return `
-${landed.length > 0 ? `THESE ONES WORKED — they stopped and answered out loud:\n${landed.join('\n\n')}\n` : ''}${missed.length > 0 ? `\nTHESE ONES DIDN'T — read, and left to expire without a word:\n${missed.join('\n')}\n` : ''}${taps.length > 0 ? `\nTHEY TAPPED AN ANSWER, NO WORDS. "no" means the claim was wrong about them -- don't make it again in new words:\n${taps.join('\n')}\n` : ''}
+${breakthroughs.length > 0 ? `THESE LANDED -- they marked each one a breakthrough, the strongest sign there is. Do more of what they did, never the same subject twice:\n${breakthroughs.join('\n')}\n\n` : ''}${landed.length > 0 ? `THESE ONES WORKED — they stopped and answered out loud:\n${landed.join('\n\n')}\n` : ''}${missed.length > 0 ? `\nTHESE ONES DIDN'T — read, and left to expire without a word:\n${missed.join('\n')}\n` : ''}${taps.length > 0 ? `\nTHEY TAPPED AN ANSWER, NO WORDS. "no" means the claim was wrong about them -- don't make it again in new words:\n${taps.join('\n')}\n` : ''}
 Whatever made the first group worth answering is what matters. Not their
 subject or their wording -- what they put in front of the person, and how sharp
 the claim was.
@@ -589,7 +591,7 @@ export async function generateMull(
   reach = false,
 ): Promise<BakedSpark[]> {
   const corpusStart = Date.now()
-  const [corpus, echo] = await Promise.all([loadCorpus(supabase, userId, trace), echoIn])
+  const [corpus, echo, formStats] = await Promise.all([loadCorpus(supabase, userId, trace), echoIn, loadFormStats(supabase, userId)])
   if (corpus.rows.length === 0) {
     trace.push('corpus: nothing to draw from -- no project, note, fragment, list item or article qualified')
     return []
@@ -605,7 +607,7 @@ export async function generateMull(
   const parallel = !reach && deadline - Date.now() >= PARALLEL_DRAFT_MIN_MS
   // Today's lead form, and the forms each draft is asked for (take-form.ts):
   // every form is asked for somewhere, the lead one first.
-  const lead = leadFormFor(new Date(Date.now()))
+  const lead = chooseLeadForm(new Date(Date.now()), formStats)
   const spread = formSpread(lead, PARALLEL_CALLS, parallel ? CANDIDATES_PER_CALL : CANDIDATES_PER_RUN)
   const promptFor = (call: number, lens?: 'live' | 'elsewhere', seedRef?: string, linePair?: [string, string]) => buildDraftPrompt(corpus, echo, recentIds, recentTexts, {
     // The first draft written leans one candidate on the spotlight.

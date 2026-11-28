@@ -43,6 +43,31 @@ export function leadFormFor(now: Date): TakeForm {
   return TAKE_FORMS[((day % 4) + 4) % 4]
 }
 
+/** What taps have said about each form (prompt_type_scores, keyed by form). */
+export type FormStats = Partial<Record<TakeForm, { shown: number; hits: number }>>
+
+/** A form is only set aside after this many showings with almost nothing back. */
+export const FORM_MIN_SHOWN = 6
+/** Hit rate under this, after FORM_MIN_SHOWN showings, sets a form aside for the lead. */
+export const FORM_MIN_RATE = 0.1
+
+/**
+ * Today's lead form, rotating as before, except a form that has been shown
+ * plenty and never landed is skipped for the lead (it is still asked for
+ * lower down, so it can win back its place). If every form has been set
+ * aside, the plain rotation stands. Pure; the stats are the person's own taps.
+ */
+export function chooseLeadForm(now: Date, stats: FormStats = {}): TakeForm {
+  const rotation = leadFormFor(now)
+  const start = TAKE_FORMS.indexOf(rotation)
+  for (let k = 0; k < TAKE_FORMS.length; k++) {
+    const f = TAKE_FORMS[(start + k) % TAKE_FORMS.length]
+    const st = stats[f]
+    if (!st || st.shown < FORM_MIN_SHOWN || st.hits / st.shown >= FORM_MIN_RATE) return f
+  }
+  return rotation
+}
+
 /** The forms each parallel draft is asked for, starting from today's lead,
  *  so every form is asked for and the lead is asked for first. */
 export function formSpread(lead: TakeForm, calls: number, perCall: number): TakeForm[][] {

@@ -17,6 +17,7 @@ const PAGES = {
   home: '/', projects: '/projects', 'project-big': '/projects/p-book', 'project-quick': '/projects/p-toy',
   'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-sleeves', 'project-done': '/projects/p-zine', thoughts: '/memories', 'notes-made': '/memories?tab=made', 'notes-year': '/memories?tab=year', reading: '/reading', lists: '/lists',
   settings: '/settings', search: '/search', you: '/you', 'nav-sheet': '/', 'taste-find': '/lists',
+  onboarding: '/onboarding', 'onboarding-2': '/onboarding', 'carry-full': '/', 'login': '/login', 'login-code': '/login',
 }
 
 function fakeSession() {
@@ -47,25 +48,37 @@ async function main() {
   try {
     await waitForServer()
     const browser = await chromium.launch()
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' })
-    await ctx.addInitScript(s => { localStorage.setItem('sb-localhost-auth-token', s) }, JSON.stringify(fakeSession()))
-    await ctx.route('**/localhost:54321/**', r => {
-      const m = new URL(r.request().url()).pathname.match(/\/rest\/v1\/(\w+)/)
-      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify((m && tables[m[1]]) || []) })
-    })
-    await ctx.route('**/api/**', route => {
-      const u = new URL(route.request().url())
-      const key = u.pathname.replace(/^\/api\//, '') + u.search
-      const hit = routes[key] ?? routes[u.pathname.replace(/^\/api\//, '')]
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(hit ?? {}) })
-    })
+    const makeCtx = async (withSession) => {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' })
+      if (withSession) await c.addInitScript(sess => { localStorage.setItem('sb-localhost-auth-token', sess) }, JSON.stringify(fakeSession()))
+      await c.route('**/localhost:54321/**', r => {
+        const m = new URL(r.request().url()).pathname.match(/\/rest\/v1\/(\w+)/)
+        r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify((m && tables[m[1]]) || []) })
+      })
+      await c.route('**/api/**', route => {
+        const u = new URL(route.request().url())
+        const key = u.pathname.replace(/^\/api\//, '') + u.search
+        const hit = routes[key] ?? routes[u.pathname.replace(/^\/api\//, '')]
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(hit ?? {}) })
+      })
+      return c
+    }
+    const ctx = await makeCtx(true)
+    const anonCtx = await makeCtx(false)
     const failed = []
     for (const [name, url] of Object.entries(PAGES)) {
       if (only.length && !only.includes(name)) continue
-      const page = await ctx.newPage()
+      const page = await (name.startsWith('login') ? anonCtx : ctx).newPage()
       page.on('pageerror', e => failed.push(`${name}: ${e.message}`)); page.on('console', m => { if (m.type() === 'error') failed.push(`${name} console: ${m.text().slice(0, 200)}`) })
       await page.goto(BASE + url, { waitUntil: 'networkidle' }).catch(() => {})
       await page.waitForTimeout(1200)
+      if (name === 'onboarding-2') { await page.click('text=Skip for now'); await page.waitForTimeout(300) }
+      if (name === 'carry-full') { await page.click('[aria-label="Read it full screen"]'); await page.waitForTimeout(400) }
+      if (name === 'login-code') {
+        await page.fill('input[name=email]', 'test@example.com')
+        await page.route('**/localhost:54321/auth/v1/otp**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
+        await page.click('button[type=submit]'); await page.waitForTimeout(500)
+      }
       if (name === 'nav-sheet') { await page.click('button[aria-haspopup=dialog]'); await page.waitForTimeout(300) }
       if (name === 'taste-find') { await page.click('text=Find me something to read'); await page.waitForTimeout(600) }
       // Size the window to the page instead of using fullPage, so the floating

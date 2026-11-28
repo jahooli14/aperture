@@ -109,7 +109,7 @@ export function UnauthHome() {
           letterSpacing: '-0.04em',
         }}
       >
-        aperture
+        Theseus
       </motion.h1>
 
       {/* Hero hook — the outcome they're here for, in one breath. */}

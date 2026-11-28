@@ -163,7 +163,8 @@ const routes = {
   // A project page asks for its one project by id.
   ...Object.fromEntries(projects.map(p => [`projects?id=${p.id}`, { project: p }])),
   'memories?action=year-ago': yearAgo,
-  'utilities?resource=walk-episode': { available: true, status: 'ready', url: '/walk.wav', seconds: 190, carry: 'Ask where it is going, not where it is.' },
+  'utilities?resource=walk-episode&spark_id=s1': { available: true, status: 'none' },
+  'utilities?resource=walk-episode_ready': { available: true, status: 'ready', url: '/walk.wav', seconds: 190, carry: 'Ask where it is going, not where it is.' },
   'utilities?resource=spotlight': { spotlight: { id: 'p-memory', title: 'A memory house for the unnamed man', description: 'Walk through a house where every room is one thing he forgot.', image: null } },
   'utilities?resource=season': {
     season: { main: { id: 'p-book', title: 'Going Analogue' }, also: [{ id: 'p-toy', title: "Oscar's wooden duck", size: 'weekend' }], until: '2026-12-25', label: 'Christmas', active: true },

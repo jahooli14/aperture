@@ -4,8 +4,8 @@
  *
  *   GET  ?spark_id=…  → { available, status: 'none'|'making'|'ready'|'failed', url?, seconds?, carry? }
  *   POST { spark_id? } → makes it (or returns the one already made). With no
- *        spark_id it takes the standing spark, which is what the cron path
- *        (job=walk-episode, cron-authenticated) does.
+ *        spark_id it takes the standing spark, which is what the by-hand job
+ *        (job=walk-episode, cron-authenticated) does; nothing makes one overnight.
  *
  * One request does the whole thing: script (Flash, ~10s), then TTS in
  * parallel chunks (walk-tts.ts), then a private upload, inside the 90s the

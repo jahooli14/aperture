@@ -96,7 +96,6 @@
     --page-reading-rgb: 56, 189, 248;      /* Cyan */
     --page-search-rgb: 156, 163, 175;      /* Silver — neutral */
     --page-settings-rgb: 107, 114, 128;    /* Slate — utility */
-    --page-bedtime-rgb: 56, 189, 248;      /* Cyan */
     --page-timeline-rgb: 56, 189, 248;     /* Cyan */
     --page-suggestions-rgb: 56, 189, 248;  /* Cyan */
     --page-fixes-rgb: 56, 189, 248;        /* Cyan */
@@ -467,7 +466,6 @@ h6 {
 [data-page="reading"]   { --page-accent-rgb: var(--page-reading-rgb); }
 [data-page="search"]    { --page-accent-rgb: var(--page-search-rgb); }
 [data-page="settings"]  { --page-accent-rgb: var(--page-settings-rgb); }
-[data-page="bedtime"]   { --page-accent-rgb: var(--page-bedtime-rgb); }
 [data-page="timeline"]  { --page-accent-rgb: var(--page-timeline-rgb); }
 [data-page="suggestions"] { --page-accent-rgb: var(--page-suggestions-rgb); }
 [data-page="fixes"]     { --page-accent-rgb: var(--page-fixes-rgb); }

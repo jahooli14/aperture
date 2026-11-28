@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 
 const TITLES: [RegExp, string][] = [
-  [/^\/$/, 'Home'],
+  [/^\/$/, 'Today'],
   [/^\/memories/, 'Notes'],
   [/^\/projects\/.+/, 'Project'],
   [/^\/projects/, 'Projects'],
@@ -12,7 +12,6 @@ const TITLES: [RegExp, string][] = [
   [/^\/(lists|favourites)/, 'Taste'],
   [/^\/search/, 'Search'],
   [/^\/settings/, 'Settings'],
-  [/^\/bedtime/, 'Bedtime'],
 ]
 
 /** Keeps the browser tab and task-switcher title in step with the page. */
@@ -20,7 +19,7 @@ export function RouteTitle() {
   const { pathname } = useLocation()
   useEffect(() => {
     const hit = TITLES.find(([re]) => re.test(pathname))
-    document.title = hit ? `${hit[1]} · Aperture` : 'Aperture'
+    document.title = hit ? `${hit[1]} · Theseus` : 'Theseus'
   }, [pathname])
   return null
 }

@@ -229,14 +229,6 @@ class DataSynchronizer {
           }
         }).catch(err => logger.warn('[DataSynchronizer] Evolution fetch failed:', err)),
 
-        // Bedtime prompts
-        fetchWithTimeout('/api/projects?resource=bedtime').then(async (res) => {
-          if (res.ok) {
-            const data = await res.json()
-            await readingDb.cacheDashboard('bedtime', data)
-          }
-        }).catch(err => logger.warn('[DataSynchronizer] Bedtime fetch failed:', err)),
-
         // COST OPTIMIZATION: Removed Power Hour from auto-sync
         // Power Hour is expensive (~18K tokens/call) and already has:
         // - 20-hour cache
@@ -245,7 +237,7 @@ class DataSynchronizer {
         // Syncing it every 5 minutes was costing 13-15/month!
       ])
 
-      logger.debug('[DataSynchronizer] Dashboard data cached (inspiration, evolution, patterns, bedtime)')
+      logger.debug('[DataSynchronizer] Dashboard data cached (inspiration, evolution, patterns)')
     } catch (error) {
       logger.error('[DataSynchronizer] Dashboard sync failed:', error)
       // Silently fail - this is a background sync operation

@@ -42,18 +42,16 @@ const ReadingPage = lazy(lazyRetry(() => import('./pages/ReadingPage').then(m =>
 const ReaderPage = lazy(lazyRetry(() => import('./pages/ReaderPage').then(m => ({ default: m.ReaderPage }))))
 const ProjectsPage = lazy(lazyRetry(() => import('./pages/ProjectsPage').then(m => ({ default: m.ProjectsPage }))))
 const ProjectDetailPage = lazy(lazyRetry(() => import('./pages/ProjectDetailPage')))
-const OnboardingChatPage = lazy(lazyRetry(() => import('./pages/OnboardingChatPage').then(m => ({ default: m.OnboardingChatPage }))))
+const OnboardingPage = lazy(lazyRetry(() => import('./pages/OnboardingPage').then(m => ({ default: m.OnboardingPage }))))
 const SettingsPage = lazy(lazyRetry(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage }))))
 const WhatItKnowsPage = lazy(lazyRetry(() => import('./pages/WhatItKnowsPage').then(m => ({ default: m.WhatItKnowsPage }))))
 const SearchPage = lazy(lazyRetry(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage }))))
-const BedtimePage = lazy(lazyRetry(() => import('./pages/BedtimePage').then(m => ({ default: m.BedtimePage }))))
 const ListsPage = lazy(lazyRetry(() => import('./pages/ListsPage')))
 const ListDetailPage = lazy(lazyRetry(() => import('./pages/ListDetailPage')))
 const FavouritesPage = lazy(lazyRetry(() => import('./pages/FavouritesPage')))
 const LoginPage = lazy(lazyRetry(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage }))))
 
 // Loading fallback component with skeleton
-import { useBedtimeNotifications } from './hooks/useBedtimeNotifications'
 
 function PageLoader() {
   return (
@@ -172,9 +170,6 @@ export default function App() {
   // scrolling — see the hook for why. This is what makes scroll smooth on
   // card-heavy pages (notes, projects); see theme.css for the CSS side.
   useScrollPerformance()
-
-  // Schedule bedtime/morning notifications on native platforms
-  useBedtimeNotifications()
 
   // Warm nav-destination chunks during idle for instant tab switches
   useIdleRoutePrefetch()
@@ -349,7 +344,7 @@ export default function App() {
                   <Suspense fallback={<PageLoader />}>
                     <Routes>
                       <Route path="/" element={<AnimatedPage page="home"><HomePage /></AnimatedPage>} />
-                      <Route path="/onboarding" element={<OnboardingChatPage />} />
+                      <Route path="/onboarding" element={<OnboardingPage />} />
                       <Route path="/memories" element={<AnimatedPage page="thoughts"><MemoriesPage /></AnimatedPage>} />
                       <Route path="/reading" element={<AnimatedPage page="reading"><ReadingPage /></AnimatedPage>} />
                       <Route path="/reading/:id" element={<AnimatedPage page="reading"><ReaderPage /></AnimatedPage>} />
@@ -360,7 +355,6 @@ export default function App() {
                       <Route path="/made" element={<Navigate to="/memories?tab=made" replace />} />
                       <Route path="/you" element={<AnimatedPage page="settings"><WhatItKnowsPage /></AnimatedPage>} />
                       <Route path="/search" element={<AnimatedPage page="search"><SearchPage /></AnimatedPage>} />
-                      <Route path="/bedtime" element={<AnimatedPage page="bedtime"><BedtimePage /></AnimatedPage>} />
                       <Route path="/lists" element={<AnimatedPage page="lists"><ListsPage /></AnimatedPage>} />
                       <Route path="/lists/:id" element={<AnimatedPage page="lists"><ListDetailPage /></AnimatedPage>} />
                       <Route path="/favourites" element={<AnimatedPage page="lists"><FavouritesPage /></AnimatedPage>} />
