@@ -4,7 +4,6 @@
  * Handles:
  * - Daily job (runs at 21:30 UTC / 9:30pm GMT):
  *   - Process stuck memories
- *   - Generate bedtime prompts
  *   - Weekly synthesis (Mondays only)
  * - Manual triggers for individual jobs
  *
@@ -20,7 +19,6 @@ import { getSupabaseClient } from '../_lib/supabase.js'
 import { getUserId } from '../_lib/auth.js'
 import { runSynthesis } from '../_lib/synthesis.js'
 import { processMemory } from '../_lib/process-memory.js'
-import { generateBedtimePrompts } from '../_lib/bedtime-ideas.js'
 import { maintainEmbeddings } from '../_lib/embeddings-maintenance.js'
 import { backfillFragments } from '../_lib/fragments.js'
 import { extractCapabilities } from '../_lib/capabilities-extraction.js'
@@ -173,69 +171,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      // 3. Generate bedtime prompts (runs once daily)
-      try {
-        const prompts = await generateBedtimePrompts(userId)
-        results.tasks.bedtime = {
-          success: true,
-          prompts_generated: prompts?.length || 0
-        }
-        console.log(`[cron/jobs/daily] Generated ${prompts?.length || 0} bedtime prompts`)
-      } catch (error) {
-        results.tasks.bedtime = {
-          success: false,
-          error: error instanceof Error ? error.message : 'Unknown error'
-        }
-        console.error('[cron/jobs/daily] Bedtime prompts failed:', error)
-      }
-
       // 3b. was "Generate Power Hour Plan (pre-calculation for instant
       // load)" -- a nightly Gemini call per user writing `daily_power_hour`,
       // a table read only by power-hour-cache.ts, which was read only by
       // /api/power-hour, which nothing in the app called any more. The
       // Power Hour overlay it served was replaced by the session contract
       // (SPEC.md). Removed with the rest of that subsystem.
-
-      // 4. Send Bedtime Push Notifications (if enabled).
-      // Gate only on VAPID config — the daily job is itself scheduled for
-      // 21:30 UTC, so re-checking the wall clock here just meant a delayed
-      // cron run (common, per CLAUDE.md) silently skipped the push. Also the
-      // env var must match the one configured above (NEXT_PUBLIC_VAPID_PUBLIC_KEY);
-      // the old VAPID_PUBLIC_KEY was always undefined, so this never ran.
-      if (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
-        try {
-          const { data: subscriptions, error: subError } = await supabase
-            .from('push_subscriptions')
-            .select('*')
-            .eq('user_id', userId) // Assuming subscriptions are tied to user_id
-
-          if (subError) throw subError
-
-          console.log(`[cron/jobs/daily] Sending bedtime pushes to ${subscriptions.length} subscriptions...`)
-
-          for (const sub of subscriptions) {
-            await webpush.sendNotification({
-              endpoint: sub.endpoint,
-              keys: {
-                p256dh: sub.p256dh,
-                auth: sub.auth,
-              },
-            }, JSON.stringify({
-              title: "🌙 Bedtime Ideas Ready",
-              body: "Your subconscious is ready to work. Tap to see tonight's prompts.",
-              url: "/bedtime"
-            }))
-            console.log(`[cron/jobs/daily] Sent push to ${sub.endpoint.slice(0, 30)}...`)
-          }
-          results.tasks.push_notifications = { success: true, sent_count: subscriptions.length }
-        } catch (error) {
-          console.error('[cron/jobs/daily] Failed to send push notifications:', error)
-          results.tasks.push_notifications = {
-            success: false,
-            error: error instanceof Error ? error.message : 'Unknown error'
-          }
-        }
-      }
 
       // 5. Identify Rotting Projects
       try {
@@ -661,6 +602,5 @@ function getUserLocalHour(date: Date, timezone: string): number {
 }
 Note: Hobby accounts limited to 1 cron/day. Daily job runs at 21:30 UTC (9:30pm GMT / 8:30pm BST):
 - Stuck memory processing (every day)
-- Bedtime prompts generation (every day)
 - Synthesis (Mondays only)
 */

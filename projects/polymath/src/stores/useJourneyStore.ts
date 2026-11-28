@@ -2,7 +2,7 @@
  * Journey Store — Post-onboarding engagement flywheel
  *
  * The north star loop:
- *   Data in → Polymath knows you → suggests projects → chat builds it out
+ *   Data in → Theseus knows you → suggests projects → chat builds it out
  *   → encourages more data → better suggestions → repeat
  *
  * This store tracks:
@@ -36,32 +36,32 @@ export interface DayChallenge {
  * Day 3: See the connections → proof the loop works
  * Day 4: Complete a task → project moves forward
  * Day 5: Add more data (voice) → see how suggestions improve
- * Day 6: Explore what Polymath learned → visible learning
+ * Day 6: Explore what Theseus learned → visible learning
  * Day 7: Power Hour → full loop in action
  */
 export const JOURNEY_CHALLENGES: DayChallenge[] = [
   {
     day: 1,
-    title: 'Tell Polymath more',
+    title: 'Tell Theseus more',
     description: 'Record a voice note — the more you share, the better your suggestions get.',
     action: 'voice_note',
-    reward: 'Polymath is learning what you care about',
+    reward: 'Theseus is learning what you care about',
     celebrationText: 'Got it. That thought\'s saved.',
   },
   {
     day: 2,
     title: 'Feed it something you read',
-    description: 'Save an article — Polymath will connect it to your project and thoughts.',
+    description: 'Save an article — Theseus will connect it to your project and thoughts.',
     action: 'read_article',
     reward: 'New connections forming with your project',
-    celebrationText: 'Polymath just linked that to what you\'ve been thinking about.',
+    celebrationText: 'Theseus just linked that to what you\'ve been thinking about.',
   },
   {
     day: 3,
     title: 'See the connections',
     description: 'Your thoughts and reading are linking together. Check the Insights page.',
     action: 'check_connections',
-    reward: 'You can see how Polymath thinks about you',
+    reward: 'You can see how Theseus thinks about you',
     celebrationText: 'This is what happens when ideas talk to each other.',
   },
   {
@@ -74,7 +74,7 @@ export const JOURNEY_CHALLENGES: DayChallenge[] = [
   },
   {
     day: 5,
-    title: 'Teach Polymath something new',
+    title: 'Teach Theseus something new',
     description: 'Record another thought — watch how your suggestions sharpen.',
     action: 'voice_note',
     reward: 'Your suggestions just got more specific',
@@ -82,16 +82,16 @@ export const JOURNEY_CHALLENGES: DayChallenge[] = [
   },
   {
     day: 6,
-    title: 'See what Polymath learned',
+    title: 'See what Theseus learned',
     description: 'Visit Insights — your patterns, themes, and the connections you can\'t see.',
     action: 'explore_insights',
     reward: 'You can see your own thinking patterns',
-    celebrationText: 'Polymath mapped your mind. Keep feeding it.',
+    celebrationText: 'Theseus mapped your mind. Keep feeding it.',
   },
   {
     day: 7,
     title: 'Run a Power Hour',
-    description: 'Polymath plans your session from everything it knows. You just do the work.',
+    description: 'Theseus plans your session from everything it knows. You just do the work.',
     action: 'power_hour',
     reward: 'The full loop is yours',
     celebrationText: 'Data in, projects out. You own the loop now.',
@@ -135,12 +135,12 @@ interface JourneyStore {
 }
 
 const TOMORROW_TEASERS: Record<number, string> = {
-  1: 'Tomorrow: save something you\'ve been reading. Polymath will connect it to your project.',
+  1: 'Tomorrow: save something you\'ve been reading. Theseus will connect it to your project.',
   2: 'Tomorrow: see the connections forming between your thoughts, your reading, and your project.',
   3: 'Tomorrow: ship a task on your project. Small wins make the suggestions sharper.',
-  4: 'Tomorrow: teach Polymath something new. One more thought makes every suggestion better.',
-  5: 'Tomorrow: see what Polymath learned about how you think.',
-  6: 'Tomorrow: your first Power Hour. Everything Polymath knows, focused into one session.',
+  4: 'Tomorrow: teach Theseus something new. One more thought makes every suggestion better.',
+  5: 'Tomorrow: see what Theseus learned about how you think.',
+  6: 'Tomorrow: your first Power Hour. Everything Theseus knows, focused into one session.',
   7: 'The loop is yours. Keep adding, keep building.',
 }
 

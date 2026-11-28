@@ -18,12 +18,10 @@ import { Button } from '../components/ui/button'
 import { useToast } from '../components/ui/toast'
 import { PremiumTabs } from '../components/ui/premium-tabs'
 import { SkeletonCard } from '../components/ui/skeleton-card'
-import { Brain, Mic, Zap, Search, X, Wind, Moon } from 'lucide-react'
+import { Brain, Mic, Zap, Search, X } from 'lucide-react'
 import { SubtleBackground } from '../components/SubtleBackground'
 import type { Memory } from '../types'
 import { MemoryDetailModal } from '../components/memories/MemoryDetailModal' // Import MemoryDetailModal
-import { DriftMode } from '../components/bedtime/DriftMode'
-import { MorningFollowUp } from '../components/bedtime/MorningFollowUp'
 
 
 // Helper for Google Keep style masonry (Across then Down)
@@ -146,39 +144,6 @@ function MemoriesPageInner() {
   // Search state (tag filtering has been removed from this page)
   const [searchQuery, setSearchQuery] = useState('')
 
-  // Drift Mode state — after 9pm, Drift Mode flips into Bedtime (sleep) mode
-  // and pulls bedtime prompts; otherwise it stays as the daytime mental reset.
-  const [driftModeOpen, setDriftModeOpen] = useState(false)
-  const [driftPrompts, setDriftPrompts] = useState<any[]>([])
-  const [driftVariant, setDriftVariant] = useState<'sleep' | 'break'>('break')
-  const [showMorningFollowUp, setShowMorningFollowUp] = useState(true)
-  const { createMemory } = useMemoryStore()
-
-  // Re-evaluate whether bedtime mode should be the main option every minute
-  // so it kicks in at 9pm without needing a page reload.
-  const [isAfterBedtime, setIsAfterBedtime] = useState(() => new Date().getHours() >= 21)
-  useEffect(() => {
-    const check = () => setIsAfterBedtime(new Date().getHours() >= 21)
-    check()
-    const id = window.setInterval(check, 60_000)
-    return () => window.clearInterval(id)
-  }, [])
-
-  const handleOpenDrift = async () => {
-    const variant: 'sleep' | 'break' = isAfterBedtime ? 'sleep' : 'break'
-    setDriftVariant(variant)
-    setDriftModeOpen(true)
-    const endpoint = variant === 'sleep'
-      ? '/api/projects?resource=bedtime'
-      : '/api/projects?resource=break'
-    try {
-      const response = await fetch(endpoint)
-      const data = await response.json()
-      if (data.prompts) setDriftPrompts(data.prompts)
-    } catch (e) {
-      console.error(`Failed to fetch ${variant} prompts`, e)
-    }
-  }
 
   // Effect to handle deep linking via ID
   useEffect(() => {
@@ -453,46 +418,6 @@ function MemoriesPageInner() {
             </div>
           </header>
 
-          {/* Morning Follow-Up */}
-          {showMorningFollowUp && (
-            <MorningFollowUp
-              onDismiss={() => setShowMorningFollowUp(false)}
-              onCapture={(text) => {
-                createMemory({ title: 'Morning insight', body: text, memory_type: 'insight', tags: ['morning-followup', 'bedtime-synthesis'] }).catch(console.error)
-              }}
-            />
-          )}
-
-          {/* Drift Mode button — after 9pm becomes Bedtime Mode (sleep variant).
-              Sentence-case labels; the previous uppercase pills shouted at
-              the reader from the top of the page. */}
-          <div className="flex items-center gap-3 mb-3">
-            <button
-              onClick={handleOpenDrift}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-all hover:scale-[1.02]"
-              style={{ background: 'rgba(var(--brand-primary-rgb),0.06)', border: '1px solid rgba(var(--brand-primary-rgb),0.12)', color: 'rgba(var(--brand-primary-rgb),0.8)' }}
-            >
-              {isAfterBedtime ? (
-                <>
-                  <Moon className="h-3.5 w-3.5" />
-                  Wind down for bed
-                </>
-              ) : (
-                <>
-                  <Wind className="h-3.5 w-3.5" />
-                  Clear your head
-                </>
-              )}
-            </button>
-            {/* The separate "bedtime" link that used to sit here is gone.
-                After 21:30 the button on its left already SAYS "Bedtime mode
-                — wind down" with the same moon on it, so the page offered
-                two moons side by side pointing at nearly the same thing —
-                exactly the "one statement, one action" rule the home is
-                built on, broken on the page next door. The /bedtime route is
-                reachable from the home masthead's moon at the same hour. */}
-          </div>
-
           <div className="flex items-center gap-3 [&>*]:flex-1 [&>*]:min-w-0">
             {/* View Toggle */}
             <PremiumTabs
@@ -707,11 +632,6 @@ function MemoriesPageInner() {
         />
       )}
 
-      {/* Drift Mode Overlay — guard on prompts so an empty/failed fetch can't
-          drop the user into a dead-end session (DriftMode does % prompts.length). */}
-      {driftModeOpen && driftPrompts.length > 0 && (
-        <DriftMode mode={driftVariant} prompts={driftPrompts} onClose={() => setDriftModeOpen(false)} />
-      )}
     </>
   )
 }

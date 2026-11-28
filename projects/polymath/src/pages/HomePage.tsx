@@ -16,7 +16,6 @@
  */
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
@@ -33,11 +32,10 @@ import { AttentionSlot } from '../components/session/AttentionSlot'
 import { DeferMount } from '../components/DeferMount'
 import { UnauthHome } from '../components/onboarding/UnauthHome'
 import { ease, stagger } from '../lib/motion'
-import { AlertCircle, Moon } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 
 export function HomePage() {
   const { isAuthenticated } = useAuthContext()
-  const navigate = useNavigate()
   const fetchProjects = useProjectStore(s => s.fetchProjects)
   const projects = useProjectStore(s => s.projects)
   const fetchMemories = useMemoryStore(s => s.fetchMemories)
@@ -55,24 +53,7 @@ export function HomePage() {
 
   const [error, setError] = useState<string | null>(null)
 
-  // After 9:30pm, surface the bedtime affordance up in the masthead
-  // instead of as a floating FAB. Re-evaluates each minute so it
-  // appears without a reload.
-  const [isAfterBedtime, setIsAfterBedtime] = useState(() => {
-    const n = new Date(); return n.getHours() > 21 || (n.getHours() === 21 && n.getMinutes() >= 30)
-  })
-  useEffect(() => {
-    const tick = () => {
-      const n = new Date()
-      setIsAfterBedtime(n.getHours() > 21 || (n.getHours() === 21 && n.getMinutes() >= 30))
-    }
-    tick()
-    const id = window.setInterval(tick, 60_000)
-    return () => window.clearInterval(id)
-  }, [])
-
   const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
-  const greeting = isAfterBedtime ? 'Before bed' : 'Before the walk'
 
   useEffect(() => {
     if (!isAuthenticated) return
@@ -166,7 +147,7 @@ export function HomePage() {
 
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 relative" style={{ zIndex: 1 }}>
 
-          {/* Masthead: bedtime/search actions (right). The mode label lives
+          {/* Masthead: the date and a plain heading. The mode label lives
               with each section header below ("today's answer", "still warm")
               so the page reads as one editorial stack. No streak counter —
               creative work isn't a daily-login habit. */}
@@ -174,20 +155,8 @@ export function HomePage() {
             <header className="page-masthead" style={{ paddingTop: 4 }}>
               <div className="page-masthead-text">
                 <p className="eyebrow mb-1">{todayLabel}</p>
-                <h1 className="page-hero">{greeting}</h1>
+                <h1 className="page-hero">Today</h1>
               </div>
-              {isAfterBedtime && (
-                <div className="page-masthead-actions">
-                  <button
-                    onClick={() => navigate('/bedtime')}
-                    aria-label="Bedtime — wind down"
-                    className="masthead-action press-spring"
-                    title="Bedtime — wind down"
-                  >
-                    <Moon className="h-5 w-5" />
-                  </button>
-                </div>
-              )}
             </header>
           </motion.div>
 

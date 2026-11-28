@@ -1,0 +1,268 @@
+/**
+ * Onboarding: two screens.
+ *   1. What are you making, or want to make? Said or typed, one sentence.
+ *   2. A few things you love (a film, a book, a record, a place).
+ * Start then waits until the first thing to carry is ready, so home opens
+ * on something instead of an empty card. startThingsMoving does the work:
+ * the project becomes the live one, its first move is written, the first
+ * take is baked. Everything is skippable; nothing here needs a login-free
+ * guest path, so signed-out visitors go to sign in first.
+ */
+
+import { useEffect, useRef, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { Mic, Pencil, WifiOff, Loader2 } from 'lucide-react'
+import { useAuthContext } from '../contexts/AuthContext'
+import { useProjectStore } from '../stores/useProjectStore'
+import { useMemoryStore } from '../stores/useMemoryStore'
+import { useMediaRecorderVoice } from '../hooks/useMediaRecorderVoice'
+import { startThingsMoving } from '../lib/startThingsMoving'
+import { titleFromWords } from '../lib/onboardingWords'
+import { LovesStep } from '../components/onboarding/LovesStep'
+
+const STARTER = "I'm writing a novel."
+/** Stop waiting for the first take after this long and let them in anyway. */
+const WAIT_FOR_TAKE_MS = 45_000
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
+  }, [])
+  return online
+}
+
+export function OnboardingPage() {
+  const navigate = useNavigate()
+  const { isAuthenticated, loading: authLoading } = useAuthContext()
+  const createProject = useProjectStore(s => s.createProject)
+  const createMemory = useMemoryStore(s => s.createMemory)
+  const online = useOnline()
+
+  const [step, setStep] = useState<1 | 2>(1)
+  const [words, setWords] = useState('')
+  const [typing, setTyping] = useState(false)
+  const [voiceNote, setVoiceNote] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [loves, setLoves] = useState(0)
+  const [ready, setReady] = useState(false)
+  const [started, setStarted] = useState(false)
+  const [giveUp, setGiveUp] = useState(false)
+  const moving = useRef<Promise<void> | null>(null)
+
+  const voice = useMediaRecorderVoice({
+    onTranscript: t => { setWords(w => (w ? `${w} ${t}` : t).trim()); setTyping(true); setVoiceNote(null) },
+    onError: () => { setTyping(true); setVoiceNote('Could not catch that. Type it instead, or try again.') },
+    maxDuration: 120,
+  })
+
+  // Already onboarded: go home. A failed probe just lets them carry on.
+  useEffect(() => {
+    if (!isAuthenticated) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const res = await fetch('/api/memories')
+        if (!res.ok) return
+        const { memories = [] } = await res.json() as { memories?: { memory_type?: string; tags?: string[] }[] }
+        const done = memories.some(m => m.memory_type === 'foundational' && Array.isArray(m.tags) && m.tags.includes('onboarding'))
+        if (!cancelled && done) navigate('/', { replace: true })
+      } catch { /* let them onboard */ }
+    })()
+    return () => { cancelled = true }
+  }, [isAuthenticated, navigate])
+
+  // On screen 2, give up waiting after a while rather than trapping them.
+  useEffect(() => {
+    if (!started || ready) return
+    const id = window.setTimeout(() => setGiveUp(true), WAIT_FOR_TAKE_MS)
+    return () => window.clearTimeout(id)
+  }, [started, ready])
+
+  if (authLoading) return <div className="min-h-screen" style={{ background: 'var(--brand-bg)' }} />
+  if (!isAuthenticated) return <Navigate to="/login?next=/onboarding" replace />
+
+  const hasWords = words.trim().length > 1
+
+  const saveWordsAndContinue = async () => {
+    if (!hasWords || saving) return
+    if (!online) { setError('You are offline. Connect to carry on.'); return }
+    setSaving(true)
+    setError(null)
+    try {
+      const said = words.trim()
+      const project = await createProject({
+        title: titleFromWords(said),
+        description: said,
+        status: 'active',
+        metadata: { stage: 'active', is_shaped: false, source: 'onboarding' } as Record<string, unknown>,
+      })
+      // What they said is also a note, so it counts as their own words.
+      try {
+        await createMemory({ title: titleFromWords(said), body: said, memory_type: 'foundational', tags: ['onboarding'] })
+      } catch (e) { console.warn('[onboarding] note not saved', e) }
+      moving.current = startThingsMoving([project.id]).catch(() => undefined)
+      setStarted(true)
+      void moving.current.then(() => setReady(true))
+      setStep(2)
+    } catch {
+      setError('That did not save. Check your connection and try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const skipFirst = () => {
+    // Nothing to make live; the first take comes the normal way.
+    setReady(true)
+    setStep(2)
+  }
+
+  const finish = () => navigate('/', { replace: true })
+  const canStart = ready || giveUp || !started
+
+  const pill = (on: boolean): React.CSSProperties => on
+    ? { background: 'var(--peach)', color: 'var(--ink)' }
+    : { background: 'var(--raised-2)', color: 'var(--mut)', border: '1px solid var(--edge)', cursor: 'not-allowed' }
+
+  return (
+    <div className="min-h-screen flex flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] max-w-xl mx-auto w-full" style={{ background: 'var(--brand-bg)' }}>
+      <p className="eyebrow mt-4">Welcome · {step} of 2</p>
+
+      {step === 1 ? (
+        <>
+          <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em' }}>
+            What are you making, or want to make?
+          </h1>
+          <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
+            Something of your own, not work. One sentence is plenty. Say it, or type it.
+          </p>
+
+          {!online && (
+            <p role="status" className="mt-4 flex items-center gap-2 text-[14px]" style={{ color: 'rgb(var(--color-warning-rgb))' }}>
+              <WifiOff className="h-4 w-4" /> You are offline. You need a connection to start.
+            </p>
+          )}
+
+          {voice.isSupported && (
+            <button
+              type="button"
+              onClick={() => void voice.toggleRecording()}
+              disabled={voice.isProcessing}
+              aria-label={voice.isRecording ? 'Stop recording' : 'Tap and talk'}
+              className="on-pastel mt-6 w-full rounded-3xl px-6 py-8 flex flex-col items-center text-center"
+              style={{ background: 'var(--peach)' }}
+            >
+              <span className="h-[88px] w-[88px] rounded-full flex items-center justify-center" style={{ background: 'var(--ink)' }}>
+                {voice.isProcessing
+                  ? <Loader2 className="h-9 w-9 animate-spin" style={{ color: 'var(--peach)' }} />
+                  : <Mic className="h-9 w-9" style={{ color: 'var(--peach)' }} />}
+              </span>
+              <span className="mt-4 text-[24px]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600 }}>
+                {voice.isProcessing ? 'Writing it down…' : voice.isRecording ? 'Listening. Tap to stop.' : 'Tap and talk'}
+              </span>
+              <span className="mt-1 text-[15px]">
+                {voice.isRecording ? `${Math.max(0, voice.timeLeft)}s left` : 'Nothing is saved until you stop.'}
+              </span>
+            </button>
+          )}
+          {voiceNote && <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--brand-text-secondary)' }}>{voiceNote}</p>}
+
+          {!typing && !hasWords ? (
+            <button
+              type="button"
+              onClick={() => setTyping(true)}
+              className="mt-3 w-full min-h-[52px] rounded-2xl px-5 flex items-center gap-3 text-left border text-[16px]"
+              style={{ borderColor: 'var(--edge)', color: 'var(--brand-text-secondary)' }}
+            >
+              <Pencil className="h-4 w-4" /> Or type it here
+            </button>
+          ) : (
+            <textarea
+              value={words}
+              onChange={e => setWords(e.target.value)}
+              rows={3}
+              autoFocus={!voice.isSupported}
+              placeholder="What you are making, in a sentence"
+              aria-label="What you are making, or want to make"
+              className="field mt-3 w-full px-4 py-3 rounded-2xl text-[16px] resize-none"
+            />
+          )}
+
+          {!hasWords && (
+            <p className="mt-4 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
+              Not sure yet? Start with:{' '}
+              <button type="button" className="font-semibold underline underline-offset-2" style={{ color: 'var(--brand-text-primary)' }} onClick={() => { setWords(STARTER); setTyping(true) }}>
+                "{STARTER}"
+              </button>
+            </p>
+          )}
+          {error && <p role="alert" className="mt-3 text-[14px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>}
+
+          <div className="mt-auto pt-8">
+            {hasWords && (
+              <button
+                type="button"
+                onClick={() => void saveWordsAndContinue()}
+                disabled={saving || !online}
+                className="w-full min-h-[56px] rounded-2xl text-[17px] font-bold mb-4"
+                style={pill(!saving && online)}
+              >
+                {saving ? 'Saving…' : 'Next'}
+              </button>
+            )}
+            <div className="flex items-center justify-between">
+              <Dots at={1} />
+              <button type="button" onClick={skipFirst} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--brand-text-muted)' }}>
+                Skip for now
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em' }}>
+            A few things you love
+          </h1>
+          <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
+            A film, a book, a record. They shape what you get to think about.
+          </p>
+          <div className="mt-6"><LovesStep onAdded={setLoves} /></div>
+
+          <div className="mt-auto pt-8">
+            <button
+              type="button"
+              onClick={finish}
+              disabled={!canStart}
+              className="w-full min-h-[56px] rounded-2xl text-[17px] font-bold"
+              style={pill(canStart)}
+            >
+              {canStart ? 'Start' : 'Getting your first thing ready…'}
+            </button>
+            <p role="status" className="text-center text-[15px] mt-3" style={{ color: 'var(--brand-text-secondary)' }}>
+              {!started
+                ? (loves > 0 ? 'Your picks are saved.' : 'You can add these any time.')
+                : ready ? 'Your first thing to carry is ready.' : giveUp ? 'It is taking a while. It will be there soon.' : 'This takes about a minute.'}
+            </p>
+            <div className="mt-2"><Dots at={2} /></div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Dots({ at }: { at: 1 | 2 }) {
+  return (
+    <div className="flex gap-2" aria-hidden>
+      {[1, 2].map(n => (
+        <span key={n} className="h-3 rounded-full" style={{ width: n === at ? 56 : 52, background: n === at ? 'var(--peach)' : 'transparent', border: n === at ? 'none' : '2px solid var(--edge)' }} />
+      ))}
+    </div>
+  )
+}

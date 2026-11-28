@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.clandestined.app',
-  appName: 'Aperture',
+  appName: 'Theseus',
   webDir: 'dist',
   server: {
     androidScheme: 'https'
