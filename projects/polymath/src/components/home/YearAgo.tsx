@@ -29,7 +29,7 @@ export function YearAgo() {
   return (
     <section className="pb-6">
       <h2 className="section-header">{first} <span>{rest.join(' ')}</span></h2>
-      <div className="glass-card p-4">
+      <div className="pastel-panel on-pastel" style={{ background: 'var(--lilac)', marginBottom: 0 }}>
         {note.title && <p className="eyebrow mb-1.5">{note.title}</p>}
         <p className="text-[15px] leading-[1.5] line-clamp-8" style={{ color: 'var(--brand-text-primary)' }}>{note.body}</p>
         <div className="flex items-center gap-3 mt-3">
