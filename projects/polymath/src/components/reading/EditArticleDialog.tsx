@@ -105,7 +105,7 @@ export function EditArticleDialog({ article, open, onOpenChange }: EditArticleDi
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               onFocus={handleInputFocus}
               required
-              className="text-xl h-14 font-bold bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-brand-primary focus:ring-0"
+              className="text-xl h-14 font-bold bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] focus:ring-0"
               autoComplete="off"
             />
           </div>
@@ -119,7 +119,7 @@ export function EditArticleDialog({ article, open, onOpenChange }: EditArticleDi
               onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
               onFocus={handleInputFocus}
               rows={3}
-              className="bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-brand-primary placeholder:text-[var(--brand-text-muted)]"
+              className="bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
             />
           </div>
 
@@ -131,7 +131,7 @@ export function EditArticleDialog({ article, open, onOpenChange }: EditArticleDi
               value={formData.tags}
               onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
               onFocus={handleInputFocus}
-              className="h-14 bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-brand-primary placeholder:text-[var(--brand-text-muted)]"
+              className="h-14 bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
               autoComplete="off"
             />
             <p className="text-[11px] text-[var(--brand-text-muted)]">Comma-separated tags</p>

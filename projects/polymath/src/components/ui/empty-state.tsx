@@ -44,14 +44,13 @@ export function EmptyState({
         transition={{ duration: 0.5, delay: 0.1, ease: [0.34, 1.56, 0.64, 1] }}
         className="mb-6 rounded-2xl p-5 relative"
         style={{
-          backgroundColor: 'rgba(var(--page-accent-rgb, var(--brand-primary-rgb)), 0.08)',
-          border: '1px solid rgba(var(--page-accent-rgb, var(--brand-primary-rgb)), 0.15)',
-          boxShadow: '0 0 30px rgba(var(--page-accent-rgb, var(--brand-primary-rgb)), 0.1)',
+          backgroundColor: 'var(--raised-2)',
+          border: '1px solid var(--raised-2)',
         }}
       >
         <Icon
           className="w-8 h-8"
-          style={{ color: 'rgb(var(--page-accent-rgb, var(--brand-primary-rgb)))' }}
+          style={{ color: 'var(--peach)' }}
         />
       </motion.div>
 

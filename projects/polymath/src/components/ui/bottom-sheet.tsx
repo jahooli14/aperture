@@ -81,7 +81,7 @@ const BottomSheetOverlay = React.forwardRef<
         // Solid dim, no backdrop blur: a full-screen blur re-rendered under
         // the page on every frame of the fade is the single most expensive
         // thing a phone can be asked to do while a sheet opens.
-        'bg-black/75',
+        'modal-backdrop',
         className
       )}
       onClick={() => {
@@ -191,14 +191,13 @@ const SheetPanel = React.forwardRef<
           transition: 'bottom 0.2s ease-out',
           // Solid panel. A blurred, translucent one cost a repaint on every
           // frame of the slide and visibly popped when it "settled".
-          background: 'rgb(15, 22, 36)',
-          borderTop: '1px solid rgba(255, 255, 255, 0.18)',
-          boxShadow: '0 -28px 80px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.10)',
+          background: 'var(--raised)',
+          borderTop: '1px solid var(--edge)',
         }}
         className={cn(
           'fixed inset-x-0 bottom-0 z-[10001]',
           'max-h-[88vh]',
-          'rounded-t-3xl',
+          'rounded-t-[22px]',
           'overflow-hidden',
           'flex flex-col',
           'will-change-transform',
@@ -213,7 +212,7 @@ const SheetPanel = React.forwardRef<
         >
           <div
             className="w-12 h-1.5 rounded-full"
-            style={{ backgroundColor: 'rgba(255, 255, 255, 0.3)' }}
+            style={{ backgroundColor: 'var(--raised-2)' }}
           />
         </div>
 
@@ -227,14 +226,14 @@ const SheetPanel = React.forwardRef<
             'absolute right-4 top-4',
             'h-11 w-11',
             'flex items-center justify-center',
-            'rounded-full border-2',
-            'focus:outline-none focus:ring-2 focus:ring-brand-primary',
+            'rounded-full',
+            'focus:outline-none focus:ring-2 focus:ring-[var(--peach)]',
             'z-10',
             'touch-manipulation active:scale-95 transition-transform'
           )}
           style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
-            borderColor: 'rgba(255, 255, 255, 0.2)',
+            backgroundColor: 'var(--raised-2)',
+            borderColor: 'var(--raised-2)',
             color: 'var(--brand-text-primary)'
           }}
         >
@@ -280,8 +279,8 @@ const BottomSheetFooter = ({
       className
     )}
     style={{
-      backgroundColor: 'rgb(15, 22, 36)',
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      backgroundColor: 'var(--raised)',
+      borderColor: 'var(--edge)',
     }}
     {...props}
   />
@@ -295,7 +294,7 @@ const BottomSheetTitle = React.forwardRef<
   <h2
     ref={ref}
     className={cn(
-      'text-xl sm:text-2xl font-bold leading-tight tracking-tight',
+      'page-hero-sm text-2xl leading-tight',
       className
     )}
     style={{ color: 'var(--brand-text-primary)' }}

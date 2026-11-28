@@ -84,15 +84,13 @@ export function PromptModal({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col" style={{
-      backgroundColor: 'rgba(10, 14, 26, 0.95)',
-      backdropFilter: 'blur(20px) saturate(180%)',
-      WebkitBackdropFilter: 'blur(20px) saturate(180%)'
+      backgroundColor: 'var(--ink)',
     }}>
       {/* Header */}
-      <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)' }}>
+      <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid var(--edge)' }}>
         <button
           onClick={handleSkip}
-          className="p-2 rounded-full transition-colors active:bg-[rgba(255,255,255,0.1)]"
+          className="p-2 rounded-full transition-colors active:bg-[var(--raised-2)]"
           style={{ color: "var(--brand-primary)" }}
           disabled={submitting}
         >
@@ -127,7 +125,7 @@ export function PromptModal({
               {bullets.length > 3 && (
                 <button
                   onClick={() => handleRemoveBullet(index)}
-                  className="p-2 rounded-full transition-colors mt-2 active:bg-[rgba(255,255,255,0.1)]"
+                  className="p-2 rounded-full transition-colors mt-2 active:bg-[var(--raised-2)]"
                   style={{ color: "var(--brand-primary)" }}
                   disabled={submitting}
                 >
@@ -171,10 +169,10 @@ export function PromptModal({
       </div>
 
       {/* Sticky Footer */}
-      <div className="fixed left-0 right-0 p-4 shadow-lg" style={{
+      <div className="fixed left-0 right-0 p-4" style={{
         bottom: '80px',
         backgroundColor: 'var(--brand-glass-bg)',
-        borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+        borderTop: '1px solid var(--edge)',
         zIndex: 60
       }}>
         <Button
@@ -182,8 +180,8 @@ export function PromptModal({
           disabled={submitting}
           className="w-full py-6 text-lg"
           style={{
-            background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary))',
-            color: 'white'
+            background: 'var(--peach)',
+            color: 'var(--ink)'
           }}
         >
           {submitting ? 'Saving…' : 'Save '}

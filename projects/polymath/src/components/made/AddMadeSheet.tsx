@@ -130,7 +130,7 @@ export function AddMadeSheet({ projectId, projectTitle, unit, onAdded, onClose }
 function Choice({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
     <button onClick={onClick} className="glass-card-subtle flex flex-col items-center gap-2 py-4 rounded-xl text-[13px]" style={{ color: 'var(--brand-text-primary)' }}>
-      <span style={{ color: 'rgb(var(--brand-primary-rgb))' }}>{icon}</span>
+      <span style={{ color: 'var(--peach)' }}>{icon}</span>
       {label}
     </button>
   )

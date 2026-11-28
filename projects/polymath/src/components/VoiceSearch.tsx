@@ -151,8 +151,8 @@ export function VoiceSearch({
       initial={{ opacity: 0, y: -20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -20 }}
-      className="glass-card-strong border rounded-2xl p-6 shadow-2xl"
-      style={{ borderColor: 'rgba(var(--brand-primary-rgb), 0.3)' }}
+      className="glass-card-strong border rounded-2xl p-6"
+      style={{ borderColor: 'var(--edge-bold)' }}
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
@@ -179,7 +179,7 @@ export function VoiceSearch({
         className="min-h-[100px] p-4 rounded-xl mb-4 border"
         style={{
           backgroundColor: 'var(--glass-surface)',
-          borderColor: 'rgba(255, 255, 255, 0.1)'
+          borderColor: 'var(--edge)'
         }}
       >
         {displayText ? (
@@ -208,18 +208,14 @@ export function VoiceSearch({
             isListening ? 'animate-pulse' : ''
           }`}
           style={{
-            background: isListening
-              ? 'linear-gradient(135deg, rgb(var(--color-error-rgb)), rgb(var(--color-error-rgb)))'
-              : 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary))',
-            boxShadow: isListening
-              ? '0 0 20px rgba(var(--color-error-rgb), 0.5)'
-              : '0 4px 12px rgba(var(--brand-primary-rgb), 0.3)'
+            background: isListening ? 'var(--rose)' : 'var(--peach)',
+            color: 'var(--ink)',
           }}
         >
           {isListening ? (
-            <MicOff className="h-6 w-6 text-[var(--brand-text-primary)]" />
+            <MicOff className="h-6 w-6 text-[var(--ink)]" />
           ) : (
-            <Mic className="h-6 w-6 text-[var(--brand-text-primary)]" />
+            <Mic className="h-6 w-6 text-[var(--ink)]" />
           )}
         </button>
 
@@ -229,7 +225,7 @@ export function VoiceSearch({
             onClick={handleClear}
             className="px-4 py-2 rounded-lg border transition-colors"
             style={{
-              borderColor: 'rgba(255, 255, 255, 0.1)',
+              borderColor: 'var(--edge)',
               color: 'var(--brand-text-secondary)'
             }}
           >
@@ -243,9 +239,9 @@ export function VoiceSearch({
             onClick={handleSearch}
             className="px-6 py-2 rounded-lg font-medium transition-all"
             style={{
-              background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary))',
-              color: 'white',
-              boxShadow: '0 4px 12px rgba(var(--brand-primary-rgb), 0.3)'
+              background: 'var(--peach)',
+              color: 'var(--ink)',
+              fontWeight: 700,
             }}
           >
             Search

@@ -13,14 +13,14 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border-2 border-white/20 bg-transparent hover:bg-brand-surface hover:border-white/30 text-brand-text-primary",
+          "border-2 border-[var(--edge)] bg-transparent hover:bg-brand-surface hover:border-[var(--edge-bold)] text-brand-text-primary",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-brand-surface text-brand-text-primary/70 hover:text-brand-text-primary",
         link: "text-primary underline-offset-4 hover:underline",
-        // The accent-tinted save button every edit sheet ends on.
+        // The solid pastel save button every edit sheet ends on.
         tinted:
-          "bg-[rgba(var(--brand-primary-rgb),0.15)] border border-[rgba(var(--brand-primary-rgb),0.45)] text-[rgb(var(--brand-primary-rgb))] font-semibold hover:bg-[rgba(var(--brand-primary-rgb),0.22)]",
+          "bg-[var(--peach)] text-[var(--ink)] font-bold hover:brightness-105",
       },
       size: {
         default: "h-12 px-6 py-3",

@@ -52,14 +52,14 @@ export function WeekendNudgeRow() {
           aria-label={enabled ? 'Turn off Saturday pick-up' : 'Turn on Saturday pick-up'}
           aria-pressed={enabled}
           className="relative h-7 w-12 rounded-full transition-all flex-shrink-0"
-          style={{ background: enabled ? 'rgba(var(--brand-primary-rgb), 0.65)' : 'var(--glass-surface-hover)', opacity: busy ? 0.7 : 1 }}
+          style={{ background: enabled ? 'var(--peach)' : 'var(--edge-bold)', opacity: busy ? 0.7 : 1 }}
         >
-          <div className="absolute top-1 h-5 w-5 rounded-full bg-white transition-all" style={{ left: enabled ? '26px' : '4px' }} />
+          <div className="absolute top-1 h-5 w-5 rounded-full bg-[var(--txt)] transition-all" style={{ left: enabled ? '26px' : '4px' }} />
         </button>
       </div>
       {error && (
         <div className="px-4 pb-3.5">
-          <p className="text-[13px]" style={{ color: 'rgba(var(--color-error-rgb), 1)' }}>{error}</p>
+          <p className="text-[13px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>
         </div>
       )}
     </div>

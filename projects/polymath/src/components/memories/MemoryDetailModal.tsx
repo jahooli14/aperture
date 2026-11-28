@@ -171,7 +171,7 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
             >
               <button
                 onClick={onClose}
-                className="absolute top-3 right-3 h-11 w-11 flex items-center justify-center rounded-full hover:bg-[rgba(255,255,255,0.1)] bg-white/5 transition-colors"
+                className="absolute top-3 right-3 h-11 w-11 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] bg-[var(--raised-2)] transition-colors"
                 style={{ color: 'var(--brand-text-primary)' }}
                 aria-label="Close"
               >
@@ -216,7 +216,7 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                 <div className="relative">
                   <button
                     onClick={() => setMenuOpen(v => !v)}
-                    className="h-10 w-10 flex items-center justify-center rounded-full hover:bg-[rgba(255,255,255,0.08)] transition-colors text-[var(--brand-text-secondary)]"
+                    className="h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] transition-colors text-[var(--brand-text-secondary)]"
                     aria-label="More options"
                     aria-expanded={menuOpen}
                   >
@@ -282,13 +282,13 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                         className="flex items-start gap-3 text-left w-full group py-0.5"
                       >
                         {item.checked
-                          ? <CheckSquare className="h-5 w-5 flex-shrink-0 mt-0.5" style={{ color: 'rgba(var(--brand-primary-rgb),0.8)' }} />
-                          : <Square className="h-5 w-5 flex-shrink-0 mt-0.5" style={{ color: 'rgba(255,255,255,0.25)' }} />
+                          ? <CheckSquare className="h-5 w-5 flex-shrink-0 mt-0.5" style={{ color: 'var(--peach)' }} />
+                          : <Square className="h-5 w-5 flex-shrink-0 mt-0.5" style={{ color: 'var(--mut)' }} />
                         }
                         <span
                           className="text-base"
                           style={{
-                            color: item.checked ? 'rgba(255,255,255,0.35)' : '#ffffff',
+                            color: item.checked ? 'var(--mut)' : 'var(--txt)',
                             textDecoration: item.checked ? 'line-through' : 'none',
                           }}
                         >
@@ -301,7 +301,7 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                   <MarkdownRenderer
                     content={memory.body}
                     className="text-base"
-                    style={{ color: "#ffffff" }}
+                    style={{ color: 'var(--txt)' }}
                   />
                 )}
                 {memory.audio_path && (
@@ -310,7 +310,7 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                 {memory.image_urls && memory.image_urls.length > 0 && (
                   <div className={`mt-4 grid gap-4 ${memory.image_urls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
                     {memory.image_urls.map((url, i) => (
-                      <div key={i} className="rounded-xl overflow-hidden" style={{ boxShadow: 'inset 0 0 0 1px var(--glass-surface-hover), 0 4px 12px rgba(0,0,0,0.3)' }}>
+                      <div key={i} className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--edge)' }}>
                         <img src={url} alt={`Attachment ${i + 1}`} className="w-full h-auto object-cover" />
                       </div>
                     ))}
@@ -332,7 +332,7 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                     <span className="text-xs font-medium" style={{ color: 'var(--brand-text-secondary)' }}>
                       Connected Thoughts
                     </span>
-                    <span className="text-[11px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(var(--brand-primary-rgb),0.1)', color: 'var(--brand-text-muted)' }}>
+                    <span className="text-[11px] px-1.5 py-0.5 rounded-full" style={{ background: 'var(--raised-2)', color: 'var(--brand-text-muted)' }}>
                       {bridges.length}
                     </span>
                   </div>
@@ -348,10 +348,10 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                         <button
                           key={bridge.id}
                           onClick={() => handleMemoryClick(connectedMemory.id)}
-                          className="flex items-start gap-3 w-full text-left px-3 py-2.5 rounded-xl transition-all hover:bg-[rgba(255,255,255,0.04)] active:scale-[0.98]"
+                          className="flex items-start gap-3 w-full text-left px-3 py-2.5 rounded-xl transition-all hover:bg-[var(--raised-2)] active:scale-[0.98]"
                           style={{
-                            background: 'rgba(255,255,255,0.02)',
-                            border: '1px solid rgba(255,255,255,0.06)',
+                            background: 'var(--raised-2)',
+                            border: '1px solid var(--edge)',
                           }}
                         >
                           <div className="flex-1 min-w-0">
@@ -365,9 +365,9 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                           <span
                             className="flex-shrink-0 px-1.5 py-0.5 rounded-md text-[11px] font-medium mt-0.5"
                             style={{
-                              background: 'rgba(148,163,184,0.08)',
-                              border: '1px solid rgba(148,163,184,0.15)',
-                              color: 'rgba(148,163,184,0.6)',
+                              background: 'var(--raised-2)',
+                              border: '1px solid var(--edge)',
+                              color: 'var(--mut)',
                             }}
                           >
                             {bridgeTypeLabels[bridge.bridge_type] || bridge.bridge_type}

@@ -97,7 +97,7 @@ export function OptimizedImage({
           style={{
             background: blurhash
               ? `url(data:image/svg+xml;base64,${blurhash})`
-              : 'linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.02) 100%)',
+              : 'var(--raised-2)',
             backgroundSize: 'cover',
           }}
         />
@@ -107,7 +107,7 @@ export function OptimizedImage({
       {hasError && (
         <div
           className="absolute inset-0"
-          style={{ background: 'linear-gradient(145deg, #0f172a, #1e293b)' }}
+          style={{ background: 'var(--raised)' }}
         />
       )}
 
@@ -159,7 +159,7 @@ export function Avatar({ src, alt, size = 'md', className, fallback }: AvatarPro
       <div
         className={cn(
           'rounded-full flex items-center justify-center font-semibold',
-          'bg-gradient-to-br from-brand-primary to-brand-primary text-[var(--brand-text-primary)]',
+          'bg-[var(--peach)] text-[var(--ink)]',
           sizeClasses[size],
           className
         )}
@@ -208,7 +208,7 @@ export function Thumbnail({
     return (
       <div
         className={cn(
-          'relative overflow-hidden bg-gradient-to-br from-neutral-100 to-neutral-200',
+          'relative overflow-hidden bg-[var(--raised-2)]',
           className
         )}
         style={{ aspectRatio: aspectRatio === 'auto' ? 'auto' : aspectRatio }}

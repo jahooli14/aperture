@@ -35,10 +35,10 @@ const TYPE_ICONS: Record<string, typeof Layers> = {
 }
 
 const TYPE_COLORS: Record<string, string> = {
-  project: 'rgb(var(--brand-primary-rgb))',
-  thought: 'rgb(var(--brand-primary-rgb))',
-  memory: 'rgb(var(--brand-primary-rgb))',
-  article: 'rgb(var(--brand-primary-rgb))',
+  project: 'var(--peach)',
+  thought: 'var(--peach)',
+  memory: 'var(--peach)',
+  article: 'var(--peach)',
 }
 
 type Phase = 'tracing' | 'revealing' | 'complete'
@@ -192,35 +192,34 @@ export function ConnectionRevealOverlay({
           transition={{ type: 'spring', damping: 30, stiffness: 400 }}
           className="relative w-full max-w-2xl max-h-[85vh] mx-4 rounded-2xl overflow-hidden flex flex-col"
           style={{
-            background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.98) 0%, rgba(10, 14, 26, 0.99) 100%)',
-            border: '1px solid rgba(255,255,255,0.08)',
-            boxShadow: '0 32px 100px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.1)',
+            background: 'var(--raised)',
+            border: '1px solid var(--edge)',
           }}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-white/5">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--edge)]">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-brand-primary" />
               <span className="text-sm font-semibold text-[var(--brand-text-secondary)]">Connection path</span>
             </div>
             <button
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-white/5 transition-colors"
+              className="p-2 rounded-lg hover:bg-[var(--raised-2)] transition-colors"
             >
               <X className="w-4 h-4 text-[var(--brand-text-muted)]" />
             </button>
           </div>
 
           {/* Path visualization — stepping stones */}
-          <div className="px-6 py-5 border-b border-white/5">
+          <div className="px-6 py-5 border-b border-[var(--edge)]">
             <div className="flex items-center justify-between relative">
               {/* Connecting line */}
-              <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-px bg-white/10 mx-6" />
+              <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-px bg-[var(--raised-2)] mx-6" />
 
               {path.length > 0 ? (
                 path.map((node, i) => {
                   const Icon = TYPE_ICONS[node.type] || Layers
-                  const color = TYPE_COLORS[node.type] || 'rgb(var(--brand-primary-rgb))'
+                  const color = TYPE_COLORS[node.type] || 'var(--peach)'
                   const isActive = i <= activeNodeIndex
                   const isCurrentStep = i === activeNodeIndex
 
@@ -239,12 +238,12 @@ export function ConnectionRevealOverlay({
                         <div
                           className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-500"
                           style={{
-                            backgroundColor: isActive ? `${color}20` : 'rgba(255,255,255,0.05)',
-                            border: `2px solid ${isActive ? color : 'rgba(255,255,255,0.1)'}`,
-                            boxShadow: isCurrentStep ? `0 0 20px ${color}40` : 'none',
+                            backgroundColor: isActive ? `${color}20` : 'var(--raised-2)',
+                            border: `2px solid ${isActive ? color : 'var(--edge)'}`,
+                            
                           }}
                         >
-                          <Icon className="w-4 h-4" style={{ color: isActive ? color : 'rgba(255,255,255,0.2)' }} />
+                          <Icon className="w-4 h-4" style={{ color: isActive ? color : 'var(--mut)' }} />
                         </div>
 
                         {/* Pulse on active step */}
@@ -277,7 +276,7 @@ export function ConnectionRevealOverlay({
                 // Placeholder dots while tracing
                 Array.from({ length: 3 }).map((_, i) => (
                   <div key={i} className="relative flex flex-col items-center z-10" style={{ flex: 1 }}>
-                    <div className="w-10 h-10 rounded-full bg-white/5 border-2 border-white/10 animate-pulse" />
+                    <div className="w-10 h-10 rounded-full bg-[var(--raised-2)] border-2 border-[var(--edge)] animate-pulse" />
                   </div>
                 ))
               )}
@@ -297,7 +296,7 @@ export function ConnectionRevealOverlay({
                 className="flex flex-col items-center justify-center h-full gap-4 py-12"
               >
                 <div className="relative">
-                  <div className="h-8 w-8 border-2 border-brand-primary/30 border-t-brand-primary animate-spin rounded-full" />
+                  <div className="h-8 w-8 border-2 border-[var(--edge-bold)] border-t-brand-primary animate-spin rounded-full" />
                 </div>
                 <p className="text-sm text-[var(--brand-text-muted)] text-center">
                   Tracing the path between your ideas...
@@ -335,14 +334,14 @@ export function ConnectionRevealOverlay({
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="px-6 py-4 border-t border-white/5 flex items-center justify-between"
+              className="px-6 py-4 border-t border-[var(--edge)] flex items-center justify-between"
             >
               <p className="text-xs text-[var(--brand-text-muted)]">
                 {Math.max(0, path.length - 2)} stepping stone{path.length - 2 !== 1 ? 's' : ''} between these ideas
               </p>
               <button
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-brand-primary/10 text-brand-primary text-sm font-medium border border-brand-primary/20 hover:bg-brand-primary/20 transition-all"
+                className="px-4 py-2 rounded-xl neon-button text-sm font-bold"
               >
                 Done
               </button>
