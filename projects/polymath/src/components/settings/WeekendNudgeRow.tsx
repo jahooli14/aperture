@@ -50,11 +50,12 @@ export function WeekendNudgeRow() {
           onClick={() => { void toggle() }}
           disabled={busy}
           aria-label={enabled ? 'Turn off Saturday pick-up' : 'Turn on Saturday pick-up'}
-          aria-pressed={enabled}
-          className="relative h-7 w-12 rounded-full transition-all flex-shrink-0"
-          style={{ background: enabled ? 'rgba(var(--brand-primary-rgb), 0.65)' : 'var(--glass-surface-hover)', opacity: busy ? 0.7 : 1 }}
+          className="switch"
+          data-on={enabled}
+          role="switch"
+          aria-checked={enabled}
         >
-          <div className="absolute top-1 h-5 w-5 rounded-full bg-white transition-all" style={{ left: enabled ? '26px' : '4px' }} />
+          <span />
         </button>
       </div>
       {error && (

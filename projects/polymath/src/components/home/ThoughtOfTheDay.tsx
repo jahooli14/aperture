@@ -54,7 +54,8 @@ export function ThoughtOfTheDay() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, ease: 'easeOut' }}
-        className="glass-card p-5"
+        className="pastel-panel on-pastel"
+        style={{ background: 'var(--rose)', padding: 20, marginBottom: 0 }}
       >
         <p
           className="mb-4 leading-[1.4] text-[20px] font-display"

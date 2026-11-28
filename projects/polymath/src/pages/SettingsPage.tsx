@@ -191,13 +191,7 @@ export function SettingsPage() {
       transition={{ duration: 0.1 }}
     >
       <div className="min-h-screen page-bottom">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <header className="page-masthead">
-            <div className="page-masthead-text">
-              <h1 className="page-hero">Settings</h1>
-            </div>
-          </header>
-        </div>
+        <div className="pt-3" />
 
         {/* What matters for a stretch of time. */}
         <section id="set-now" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
@@ -233,13 +227,7 @@ export function SettingsPage() {
               Tell the "suggest a project" button what kind of idea you want and what to steer clear of. Leave it blank and it uses the default.
             </p>
 
-            <div
-              className="rounded-xl p-1"
-              style={{
-                background: 'var(--glass-surface)',
-                border: briefDirty ? '1px solid rgba(var(--brand-primary-rgb), 0.4)' : '1px solid var(--glass-surface-hover)',
-              }}
-            >
+            <div>
               <textarea
                 value={draftBrief}
                 onChange={(e) => setDraftBrief(e.target.value)}
@@ -247,9 +235,10 @@ export function SettingsPage() {
                 placeholder={briefLoaded ? 'e.g. Something I can finish in a weekend, with my hands. Nothing that needs an app.' : 'Loading…'}
                 spellCheck={false}
                 rows={7}
-                className="w-full p-3 rounded-lg text-sm leading-relaxed font-mono resize-y outline-none bg-transparent"
+                className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y outline-none glass-card"
                 style={{
                   color: 'var(--brand-text-primary)',
+                  ...(briefDirty ? { boxShadow: '0 0 0 2px var(--peach)' } : {}),
                   minHeight: '200px',
                 }}
               />
@@ -265,12 +254,7 @@ export function SettingsPage() {
                 <button
                   onClick={handleResetBrief}
                   disabled={!briefLoaded || briefSaving || briefIsDefault}
-                  className="px-4 py-2 rounded-lg text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{
-                    background: 'var(--glass-surface)',
-                    color: 'var(--brand-text-secondary)',
-                    border: '1px solid var(--glass-surface-hover)',
-                  }}
+                  className="soft-button !min-h-[40px] !text-[14px]"
                   title="Throw away your changes and go back to the default brief"
                 >
                   Reset to default
@@ -278,11 +262,7 @@ export function SettingsPage() {
                 <button
                   onClick={handleSaveBrief}
                   disabled={!briefLoaded || briefSaving || !briefDirty}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{
-                    background: briefDirty ? 'rgb(var(--brand-primary-rgb))' : 'var(--glass-surface)',
-                    color: briefDirty ? 'white' : 'var(--brand-text-secondary)',
-                  }}
+                  className="solid-button !min-h-[40px] !text-[14px]"
                 >
                   {briefSaving ? 'Saving…' : 'Save'}
                 </button>
@@ -305,14 +285,17 @@ export function SettingsPage() {
                   </div>
                   <button
                     onClick={() => toggleVoiceNote(!voiceNoteEnabled)}
-                    className="relative h-7 w-12 rounded-full transition-all flex-shrink-0"
-                    style={{ background: voiceNoteEnabled ? 'rgba(var(--brand-primary-rgb), 0.65)' : 'var(--glass-surface-hover)' }}
+                    className="switch"
+                    data-on={voiceNoteEnabled}
+                    role="switch"
+                    aria-checked={voiceNoteEnabled}
+                    aria-label="Daily voice note"
                   >
-                    <div className="absolute top-1 h-5 w-5 rounded-full bg-white transition-all" style={{ left: voiceNoteEnabled ? '26px' : '4px' }} />
+                    <span />
                   </button>
                 </div>
                 {voiceNoteEnabled && (
-                  <div className="px-4 pb-3.5 flex items-center gap-3 border-t border-[var(--glass-surface)] pt-3">
+                  <div className="px-4 pb-3.5 flex items-center gap-3 pt-1">
                     <span className="text-[12px]" style={{ color: "var(--brand-text-muted)" }}>Time</span>
                     <select
                       value={voiceNoteHour}
@@ -363,11 +346,8 @@ export function SettingsPage() {
                 <button
                   key={option.value}
                   onClick={() => setFontSize(option.value)}
-                  className="min-h-[44px] p-3 rounded-xl text-center border font-medium"
+                  className={`min-h-[44px] p-3 rounded-xl text-center font-bold ${isSelected ? 'solid-button' : 'soft-button'}`}
                   style={{
-                    background: isSelected ? 'rgba(var(--brand-primary-rgb), 0.12)' : 'var(--glass-surface)',
-                    borderColor: isSelected ? 'var(--brand-primary)' : 'var(--glass-surface)',
-                    color: isSelected ? 'var(--brand-primary)' : 'var(--brand-text-primary)',
                     fontSize: option.value === 'small' ? '14px' : option.value === 'large' ? '18px' : '16px',
                   }}
                 >
@@ -399,14 +379,10 @@ export function SettingsPage() {
               <button
                 onClick={handleRegenerateConnections}
                 disabled={regenerating}
-                className="w-full flex items-center gap-4 p-4 rounded-xl backdrop-blur-xl transition-all text-left group hover:bg-brand-primary/5 hover:border-brand-primary/20 border"
-                style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.05)',
-                  borderColor: 'rgba(var(--brand-primary-rgb), 0.15)'
-                }}
+                className="glass-card w-full flex items-center gap-4 p-4 text-left"
               >
                 <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.15)'
+                  background: 'var(--raised-2)'
                 }}>
                   <RefreshCw className={`w-5 h-5 ${regenerating ? 'animate-spin' : ''}`} style={{ color: "var(--brand-primary)" }} />
                 </div>
@@ -424,14 +400,10 @@ export function SettingsPage() {
               <button
                 onClick={handleTidyThoughts}
                 disabled={tidying}
-                className="w-full flex items-center gap-4 p-4 rounded-xl backdrop-blur-xl transition-all text-left group hover:bg-brand-primary/5 hover:border-brand-primary/20 border"
-                style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.05)',
-                  borderColor: 'rgba(var(--brand-primary-rgb), 0.15)'
-                }}
+                className="glass-card w-full flex items-center gap-4 p-4 text-left"
               >
                 <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.15)'
+                  background: 'var(--raised-2)'
                 }}>
                   <RefreshCw className={`w-5 h-5 ${tidying ? 'animate-spin' : ''}`} style={{ color: "var(--brand-primary)" }} />
                 </div>
@@ -451,14 +423,10 @@ export function SettingsPage() {
               <button
                 onClick={handleRescanTags}
                 disabled={rescanningTags}
-                className="w-full flex items-center gap-4 p-4 rounded-xl backdrop-blur-xl transition-all text-left group hover:bg-brand-primary/5 hover:border-brand-primary/20 border"
-                style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.05)',
-                  borderColor: 'rgba(var(--brand-primary-rgb), 0.15)'
-                }}
+                className="glass-card w-full flex items-center gap-4 p-4 text-left"
               >
                 <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.15)'
+                  background: 'var(--raised-2)'
                 }}>
                   <RefreshCw className={`w-5 h-5 ${rescanningTags ? 'animate-spin' : ''}`} style={{ color: "var(--brand-primary)" }} />
                 </div>
@@ -479,8 +447,7 @@ export function SettingsPage() {
         <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
           <button
             onClick={handleSignOut}
-            className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-[15px] font-medium transition-all"
-            style={{ background: 'var(--glass-surface)', border: '1px solid var(--glass-surface-hover)', color: 'var(--brand-text-secondary)' }}
+            className="soft-button w-full"
           >
             <LogOut className="h-4 w-4" />
             Sign out

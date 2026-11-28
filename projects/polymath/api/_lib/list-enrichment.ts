@@ -21,8 +21,7 @@ export async function enrichListItem(userId: string, listId: string, itemId: str
         const supabase = getSupabaseClient()
 
         // Preserve caller-set metadata tags (e.g. `origin: 'onboarding'`)
-        // across the enrichment overwrite so reset-onboarding can find these
-        // items later.
+        // across the enrichment overwrite, so these items stay traceable.
         const { data: existingRow } = await supabase
             .from('list_items')
             .select('metadata')

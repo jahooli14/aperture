@@ -140,7 +140,7 @@ export function LoginPage() {
   // Never faded with opacity: faded text on pastel is what failed contrast.
   const ready = (on: boolean): React.CSSProperties => on && !loading
     ? { background: 'rgb(var(--brand-primary-rgb))', color: 'var(--ink)' }
-    : { background: 'var(--raised-2)', color: 'var(--mut)', border: '1px solid var(--edge)', cursor: 'not-allowed' }
+    : { background: '#b59c8c', color: 'var(--ink)', border: '1px solid transparent', cursor: 'not-allowed' }
 
   return (
     <div
@@ -209,8 +209,8 @@ export function LoginPage() {
                 Check your email.
               </h2>
               <p
-                className="mb-8 text-[15px] leading-relaxed italic"
-                style={{ fontFamily: 'var(--brand-font-serif)', color: 'var(--brand-text-secondary)' }}
+                className="mb-8 text-[15px] leading-relaxed"
+                style={{ color: 'var(--brand-text-secondary)' }}
               >
                 We sent a six-digit code to <span style={{ color: 'rgb(var(--brand-primary-rgb))', fontStyle: 'normal' }}>{email}</span>.
               </p>
@@ -226,15 +226,15 @@ export function LoginPage() {
                   onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   className="w-full px-5 py-4 rounded-2xl text-center text-xl tracking-[0.14em] outline-none transition-all min-h-[56px]"
                   style={{
-                    background: 'var(--raised)',
+                    background: 'var(--raised-2)',
                     color: 'var(--brand-text-primary)',
-                    border: '1px solid var(--edge)',
+                    border: '1px solid transparent',
                     fontFamily: 'var(--brand-font-body)',
                     fontWeight: 500,
                     caretColor: 'rgb(var(--brand-primary-rgb))',
                   }}
                   onFocus={e => { e.currentTarget.style.borderColor = 'rgb(var(--brand-primary-rgb))' }}
-                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--edge)' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'transparent' }}
                   autoFocus
                 />
                 {error && (
@@ -292,8 +292,8 @@ export function LoginPage() {
                 Welcome.
               </h2>
               <p
-                className="mb-9 text-[15px] leading-relaxed italic"
-                style={{ fontFamily: 'var(--brand-font-serif)', color: 'var(--brand-text-secondary)' }}
+                className="mb-9 text-[15px] leading-relaxed"
+                style={{ color: 'var(--brand-text-secondary)' }}
               >
                 We will email you a six-digit sign-in code.
               </p>
@@ -303,8 +303,8 @@ export function LoginPage() {
                 <div
                   className="flex items-center gap-3 px-5 py-3.5 rounded-2xl transition-colors"
                   style={{
-                    background: 'var(--raised)',
-                    border: '1px solid var(--edge)',
+                    background: 'var(--raised-2)',
+                    border: '1px solid transparent',
                   }}
                 >
                   <Mail className="h-4 w-4 flex-shrink-0" style={{ color: 'var(--brand-text-muted)' }} />
@@ -341,14 +341,14 @@ export function LoginPage() {
 
               {/* Divider */}
               <div className="flex items-center gap-3 mb-5">
-                <div className="flex-1 h-px" style={{ background: 'var(--edge)' }} />
+                <div className="flex-1 h-px" style={{ background: 'transparent' }} />
                 <span
                   className="text-[11px] uppercase tracking-[0.14em]"
                   style={{ color: 'var(--brand-text-muted)' }}
                 >
                   or
                 </span>
-                <div className="flex-1 h-px" style={{ background: 'var(--edge)' }} />
+                <div className="flex-1 h-px" style={{ background: 'transparent' }} />
               </div>
 
               {/* Google — secondary, lower weight */}
@@ -357,9 +357,9 @@ export function LoginPage() {
                 disabled={loading}
                 className="flex items-center justify-center gap-3 w-full min-h-[52px] rounded-2xl text-[14px] font-medium transition-all"
                 style={{
-                  background: 'transparent',
+                  background: 'var(--raised-2)',
                   color: 'var(--brand-text-primary)',
-                  border: '1px solid var(--edge-bold)',
+                  border: '1px solid transparent',
                 }}
               >
                 {loading ? (

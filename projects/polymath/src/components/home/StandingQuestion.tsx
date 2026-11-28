@@ -84,6 +84,7 @@ export function StandingQuestion() {
   // "Go further": the next step of this thread, written and fact-checked
   // on the spot (mull-thread.ts). What they said back, if anything, steers it.
   const [furthering, setFurthering] = useState(false)
+  const [more, setMore] = useState(false)
   const [lastAnswer, setLastAnswer] = useState('')
   // A take is a claim, so the first reaction is a stance, tapped. Saying why
   // is optional and comes second.
@@ -139,7 +140,7 @@ export function StandingQuestion() {
         // actually goes over the network.
         const data = await api.get('utilities?resource=today') as { spark: StandingQuestionSpark | null }
         if (cancelled) return
-        if (isStandingQuestion(data.spark)) setSpark(data.spark)
+        if (data.spark && isStandingQuestion(data.spark)) { setSpark(data.spark); setMore(readCarrying() === data.spark.id) }
         setLoaded(true)
       } catch {
         // Offline or slow: show the "give me something to think about"
@@ -477,15 +478,6 @@ export function StandingQuestion() {
           </div>
         ) : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {/* A line of a rabbit hole: the one thing to do is pull it. */}
-          <button
-            className="quiet-pill min-h-[40px] px-4 text-[14px] font-medium transition-opacity hover:opacity-90 disabled:opacity-40"
-            style={quietActionStyle}
-            disabled={furthering || rerolling}
-            onClick={() => { haptic.light(); void further() }}
-          >
-            {furthering ? 'following it…' : 'go further'}
-          </button>
           <button
             className="text-[13px] min-h-[40px] px-2 transition-opacity hover:opacity-90"
             style={quietActionStyle}
@@ -501,9 +493,32 @@ export function StandingQuestion() {
           >
             {rerolling ? 'thinking…' : 'something else'}
           </button>
+          {/* A line of a rabbit hole: the one thing to do is pull it. */}
+          <button
+            className="quiet-pill min-h-[40px] px-4 text-[14px] font-medium transition-opacity hover:opacity-90 disabled:opacity-40"
+            style={quietActionStyle}
+            disabled={furthering || rerolling}
+            onClick={() => { haptic.light(); void further() }}
+          >
+            {furthering ? 'following it…' : 'go further'}
+          </button>
         </div>
-        <WalkEpisode sparkId={spark.id} />
-        <CarryExtras key={spark.id} sparkId={spark.id} carrying={readCarrying() === spark.id} />
+        {/* The rest is one quiet row, so the card stays calm before a walk. */}
+        <button
+          type="button"
+          className="text-[13px] min-h-[40px] px-2"
+          style={{ color: 'var(--brand-text-muted)' }}
+          aria-expanded={more}
+          onClick={() => setMore(m => !m)}
+        >
+          {more ? 'less' : 'more: walk episode, that landed'}
+        </button>
+        {more && (
+          <>
+            <WalkEpisode sparkId={spark.id} />
+            <CarryExtras key={spark.id} sparkId={spark.id} carrying={readCarrying() === spark.id} />
+          </>
+        )}
         </div>
       )}
 

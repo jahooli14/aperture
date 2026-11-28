@@ -71,7 +71,7 @@ async function main() {
       const page = await (name.startsWith('login') ? anonCtx : ctx).newPage()
       page.on('pageerror', e => failed.push(`${name}: ${e.message}`)); page.on('console', m => { if (m.type() === 'error') failed.push(`${name} console: ${m.text().slice(0, 200)}`) })
       await page.goto(BASE + url, { waitUntil: 'networkidle' }).catch(() => {})
-      await page.waitForTimeout(1200)
+      await page.waitForTimeout(3400)
       if (name === 'onboarding-2') { await page.click('text=Skip for now'); await page.waitForTimeout(300) }
       if (name === 'carry-full') { await page.click('[aria-label="Read it full screen"]'); await page.waitForTimeout(400) }
       if (name === 'login-code') {

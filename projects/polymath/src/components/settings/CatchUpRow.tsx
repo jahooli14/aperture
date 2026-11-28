@@ -89,8 +89,7 @@ export function CatchUpRow() {
 
   return (
     <div
-      className="w-full p-4 rounded-xl border"
-      style={{ background: 'var(--glass-surface)', borderColor: 'var(--glass-surface)' }}
+      className="glass-card w-full p-4"
     >
       <p className="text-sm font-semibold text-[var(--brand-text-primary)] mb-1">Catch the corpus up</p>
       <p className="text-[12px] mb-3" style={{ color: 'var(--brand-text-secondary)', opacity: 0.87 }}>
@@ -103,12 +102,7 @@ export function CatchUpRow() {
       <button
         onClick={run}
         disabled={running}
-        className="px-3.5 py-2 rounded-lg text-[12px] font-medium disabled:opacity-50"
-        style={{
-          background: 'rgba(var(--brand-primary-rgb), 0.12)',
-          border: '1px solid rgba(var(--brand-primary-rgb), 0.32)',
-          color: 'rgb(var(--brand-primary-rgb))',
-        }}
+        className="soft-button !min-h-[40px] !text-[14px]"
       >
         {running ? 'Working…' : finished ? 'Run it again' : 'Catch up'}
       </button>
