@@ -43,6 +43,8 @@ import { draftPrompt, judgePrompt } from './mull-prompts.js'
 import { checkFactSafely } from './fact-check.js'
 import { loadPortrait, type Portrait } from './portrait.js'
 import { MODELS } from './models.js'
+import { readForm, leadFormFor, formSpread, orderByForm, circlesOf, ONE_CIRCLE_PENALTY, type TakeForm } from './take-form.js'
+import { loadSpotlight, type Spotlight } from './spotlight-load.js'
 
 /**
  * Four days.
@@ -126,6 +128,8 @@ export interface BakedSpark {
   score?: number
   /** Written now, shown later. */
   banked?: boolean
+  /** Which of the four forms (take-form.ts); `sparks.form`. */
+  form?: TakeForm
 }
 
 /** Why a run produced what it did. See the header. */
@@ -153,6 +157,8 @@ export interface EchoContext {
   live?: { id: string; title: string } | null
   /** What matters this stretch (season.ts): the main project, the others, the date. */
   season?: Season | null
+  /** This week's spotlight idea (spotlight.ts); one draft leans on it. */
+  spotlight?: Spotlight | null
 }
 
 /**
@@ -417,8 +423,11 @@ export async function loadTakeBrief(supabase: SupabaseClient, userId: string): P
  *  overrides the corpus for a small slice. */
 export function buildDraftPrompt(
   corpus: Corpus, echo: EchoContext, recentIds: Set<string>, recentTexts: string[],
-  o: { howMany: number; lens?: 'live' | 'elsewhere'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string] },
+  o: { howMany: number; lens?: 'live' | 'elsewhere'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string]; forms?: TakeForm[]; withSpotlight?: boolean },
 ): string {
+  const spotRef = o.withSpotlight && echo.spotlight
+    ? corpus.rows.find(r => r.kind === 'project' && r.id === echo.spotlight!.id)?.ref
+    : undefined
   const refById = new Map(corpus.rows.map(r => [r.id, r.ref]))
   const lines = (echo.lines ?? [])
     .map(l => ({ name: l.name, refs: l.rowIds.map(id => refById.get(id)).filter((x): x is string => !!x) }))
@@ -426,6 +435,8 @@ export function buildDraftPrompt(
   return draftPrompt({
     lines,
     linePair: o.linePair,
+    forms: o.forms,
+    spotlight: spotRef && echo.spotlight ? { title: echo.spotlight.title, ref: spotRef } : undefined,
     corpusText: o.corpusText ?? corpus.text,
     howMany: o.howMany,
     lens: o.lens,
@@ -447,7 +458,7 @@ export function buildDraftPrompt(
 export async function loadEchoContext(
   supabase: SupabaseClient, userId: string,
 ): Promise<EchoContext> {
-  const [recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, season, brief, saidNo, portrait] = await Promise.all([
+  const [recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, season, brief, saidNo, portrait, spotlight] = await Promise.all([
     fetchRecentSparkTexts(supabase, userId),
     fetchRecentSparkProjectIds(supabase, userId),
     fetchRecentSparkSubjectIds(supabase, userId),
@@ -458,9 +469,10 @@ export async function loadEchoContext(
     loadTakeBrief(supabase, userId),
     loadSaidNo(supabase, userId),
     loadPortrait(supabase, userId).catch(() => null),
+    loadSpotlight(supabase, userId),
   ])
   const lines = portrait ? linesFrom(portrait) : undefined
-  return { recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, brief, saidNo, lines, live: season?.main ?? null, season }
+  return { recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, brief, saidNo, lines, live: season?.main ?? null, season, spotlight }
 }
 
 function expiresAt(hours: number): string {
@@ -482,6 +494,7 @@ export function readCandidates(raw: unknown): Candidate[] {
     stake: str(c?.stake),
     project: str(c?.project) || null,
     outside: str(c?.outside) || undefined,
+    form: readForm(c?.form),
     evidence: Array.isArray(c?.evidence)
       ? c.evidence.map((e: any) => ({ ref: str(e?.ref), quote: str(e?.quote) })).filter((e: { quote: string }) => e.quote)
       : [],
@@ -590,7 +603,14 @@ export async function generateMull(
   const recentTexts = creative ? [] : echo.recentTexts
 
   const parallel = !reach && deadline - Date.now() >= PARALLEL_DRAFT_MIN_MS
-  const promptFor = (lens?: 'live' | 'elsewhere', seedRef?: string, linePair?: [string, string]) => buildDraftPrompt(corpus, echo, recentIds, recentTexts, {
+  // Today's lead form, and the forms each draft is asked for (take-form.ts):
+  // every form is asked for somewhere, the lead one first.
+  const lead = leadFormFor(new Date(Date.now()))
+  const spread = formSpread(lead, PARALLEL_CALLS, parallel ? CANDIDATES_PER_CALL : CANDIDATES_PER_RUN)
+  const promptFor = (call: number, lens?: 'live' | 'elsewhere', seedRef?: string, linePair?: [string, string]) => buildDraftPrompt(corpus, echo, recentIds, recentTexts, {
+    // The first draft written leans one candidate on the spotlight.
+    forms: spread[call % spread.length],
+    withSpotlight: call === 0,
     // Never more, season or not: every extra candidate is output the model
     // has to write inside the ceiling.
     howMany: parallel ? CANDIDATES_PER_CALL : CANDIDATES_PER_RUN,
@@ -598,8 +618,8 @@ export async function generateMull(
     seedRef,
     linePair,
   })
-  const prompt = promptFor(reach ? 'elsewhere' : parallel && echo.live ? 'live' : undefined)
-  trace.push(`draft prompt: ${prompt.length} chars`)
+  const prompt = promptFor(0, reach ? 'elsewhere' : parallel && echo.live ? 'live' : undefined)
+  trace.push(`draft prompt: ${prompt.length} chars; lead form ${lead}${echo.spotlight ? `; spotlight "${echo.spotlight.title}"` : ''}`)
 
   const draftBudget = deadline - Date.now() - MIN_JUDGE_MS - TAIL_MS
   if (draftBudget < 1_000) {
@@ -620,10 +640,10 @@ export async function generateMull(
   const seeds = parallel && pairs.length === 0 ? pickSeeds(corpus, recentIds, callsWanted - (echo.live ? 1 : 0)) : []
   const drafted = parallel
     ? (await Promise.all(pairs.length
-        ? pairs.map(p => draft(promptFor(undefined, undefined, p), draftBudget, trace))
+        ? pairs.map((p, i) => draft(promptFor(i, undefined, undefined, p), draftBudget, trace))
         : [
             ...(echo.live ? [draft(prompt, draftBudget, trace)] : []),
-            ...seeds.map(r => draft(promptFor('elsewhere', r.ref), draftBudget, trace)),
+            ...seeds.map((r, i) => draft(promptFor(i + (echo.live ? 1 : 0), 'elsewhere', r.ref), draftBudget, trace)),
           ])).flat()
     : await draft(prompt, draftBudget, trace)
   if (pairs.length) trace.push(`crossing lines: ${pairs.map(p => `${p[0]} × ${p[1]}`).join('; ')}`)
@@ -706,7 +726,10 @@ export async function generateMull(
       .map(x => {
         const d = depthOf(x.g, x.s)
         depths.set(x.g, d)
-        const rank = judgeRank(x.s) + bonus(d)
+        // At least two circles of theirs (take-form.ts); one alone is shown
+        // only when nothing better exists.
+        const oneCircle = circlesOf(x.g.rows, new Date(Date.now())).size < 2
+        const rank = judgeRank(x.s) + bonus(d) - (oneCircle ? ONE_CIRCLE_PENALTY : 0)
         ranks.set(x.g, rank)
         percents.set(x.g, judgePercent(x.s))
         return { ...x, rank }
@@ -755,6 +778,9 @@ export async function generateMull(
   } else if (!echo.season) {
     trace.push('season: no live project found, so nothing is aimed at')
   }
+  // Today's form leads, then the forms vary -- never over quality.
+  ranked = orderByForm(ranked, g => g.form, lead, g => ranks.get(g) ?? 0, CROSSING_BONUS)
+  trace.push(`forms: ${ranked.map(g => g.form ?? '?').join(' > ') || 'none'} (lead ${lead})`)
   if (liveId) {
     const n = (d: number) => ranked.filter(g => (depths.get(g) ?? 0) >= d).length
     trace.push(`crossing: ${n(1)} of ${ranked.length} shipped candidates cross "${echo.season?.main?.title ?? echo.live?.title}" (${n(2)} with a note and a list item)`)
@@ -784,6 +810,7 @@ export async function generateMull(
       sources: [...sourcesOf(g.rows), ...(checked.sources.get(g) ? [{ kind: 'link', ...checked.sources.get(g)! }] : [])],
       score: percents.get(g),
       banked: baked.length > 0,
+      form: g.form,
     })
   }
   if (baked.length === 0) trace.push('the judge shipped nothing')

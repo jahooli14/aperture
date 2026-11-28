@@ -81,7 +81,7 @@ const EXECUTION_SESSIONS_RESOURCES = new Set([
   'harvest', 'mirror', 'book',
   'next-cycle', 'move',
 ])
-const EXECUTION_SPARKS_RESOURCES = new Set(['bake', 'today', 'respond', 'spark-followup', 'dismiss-spark', 'reroll-spark', 'spark-further', 'retire-and-rebake', 'topup-bank', 'take-brief', 'prompt-preview', 'project-update', 'project-updates', 'catch-up'])
+const EXECUTION_SPARKS_RESOURCES = new Set(['bake', 'today', 'spotlight', 'respond', 'spark-followup', 'dismiss-spark', 'reroll-spark', 'spark-further', 'retire-and-rebake', 'topup-bank', 'take-brief', 'prompt-preview', 'project-update', 'project-updates', 'catch-up'])
 const EXECUTION_PROPOSALS_RESOURCES = new Set([
   'drift-decay', 'reembed-articles', 'backfill-embeddings', 'reprocess-backlog',
 ])
@@ -1676,6 +1676,13 @@ async function insertSparks(
   if (!missing(first.error)) return first as any
   const withSelect = (payload: Record<string, unknown>[], sel: string | undefined) =>
     supabase.from('sparks').insert(payload).select(sel || 'id')
+  // Stage -1: only `form` (20261128_spark_form.sql) is likely missing.
+  const noForm = rows.map(({ form: _form, ...rest }) => rest)
+  const formless = (select ?? '').replace(/,\s*form\b/, '')
+  const minus = await withSelect(noForm, formless)
+  if (!missing(minus.error)) return minus as any
+  rows = noForm
+  select = formless
   // Stage 0: only `score` (20261016) is likely missing.
   const noScore = rows.map(({ score: _score, ...rest }) => rest)
   const scoreless = (select ?? '').replace(/,\s*score\b/, '')
@@ -2302,9 +2309,10 @@ async function retireAndRebake(
       subject_kind: spark.subject_kind ?? null,
       sources: spark.sources ?? null,
       score: spark.score ?? null,
+      form: spark.form ?? null,
       shown_at: i === 0 ? nowIso : null,
     })),
-    'id, type, text, project_id, shown_at, sources, score, projects(title)',
+    'id, type, text, project_id, shown_at, sources, score, form, projects(title)',
   )
 
   if (insertErr) {
@@ -2360,6 +2368,7 @@ async function topUpBank(
       subject_kind: spark.subject_kind ?? null,
       sources: spark.sources ?? null,
       score: spark.score ?? null,
+      form: spark.form ?? null,
       shown_at: null,
     })),
     'id',
@@ -2486,6 +2495,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
       subject_kind: spark.subject_kind ?? null,
       sources: spark.sources ?? null,
       score: spark.score ?? null,
+      form: spark.form ?? null,
     }))
 
     const { error: insertErr } = await insertSparks(supabase, rows)
@@ -2495,6 +2505,15 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     }
 
     return res.status(200).json({ baked: true, count: rows.length, type: baked[0].type })
+  }
+
+  // ─── SPOTLIGHT (this week's idea, spotlight.ts) ─────────────────────
+  if (resource === 'spotlight') {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'GET required' })
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { loadSpotlight } = await import('./_lib/spotlight-load.js')
+    return res.status(200).json({ spotlight: await loadSpotlight(supabase, userId) })
   }
 
   // ─── TODAY ──────────────────────────────────────────────────────────
@@ -2527,7 +2546,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     // isn't there yet.
     let data: any[] | null = null
     let error: { code?: string; message: string } | null = null
-    for (const cols of [`${BASE_COLS}, sources, stake, score`, `${BASE_COLS}, sources, stake`, `${BASE_COLS}, sources`, BASE_COLS]) {
+    for (const cols of [`${BASE_COLS}, sources, stake, score, form`, `${BASE_COLS}, sources, stake, score`, `${BASE_COLS}, sources, stake`, `${BASE_COLS}, sources`, BASE_COLS]) {
       ;({ data, error } = (await standing(cols)) as { data: any[] | null; error: { code?: string; message: string } | null })
       if (error?.code !== '42703') break
     }

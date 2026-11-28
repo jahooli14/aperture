@@ -115,7 +115,7 @@ const ONE_TAKE = {
     { ref: 'N2', quote: 'It only works if it is one take' },
     { ref: 'F1', quote: 'rewrote chapter nine for the fourth time' },
   ],
-  question: "You said a recording only works if it is one take. You rewrote chapter nine for the fourth time. What would the book look like written in one take?",
+  question: "A recording only works if it is one take. You rewrote chapter nine for the fourth time. What would the book look like written in one take?",
   stake: 'Chapter ten gets drafted in one sitting and left alone.',
   project: 'The book',
 }
@@ -127,7 +127,7 @@ const GREENHOUSE = {
     { ref: 'N1', quote: 'we spend them on the greenhouse' },
     { ref: 'L1', quote: 'Learn to solder properly' },
   ],
-  question: "You spend the conversations with dad on the greenhouse. Learning to solder properly has sat on your list for years. Who would you learn it from?",
+  question: "The conversations with dad get spent on the greenhouse. Learning to solder properly has sat on your list for years. Who would you learn it from?",
   stake: 'They ask dad to teach them in the greenhouse.',
   project: null,
 }
@@ -210,14 +210,14 @@ describe('the mull channel, end to end', () => {
 
   it('ships a thought that starts from one note and adds a fact from outside', async () => {
     const one = { ...ONE_TAKE, evidence: [ONE_TAKE.evidence[0]], outside: 'Glenn Gould spliced his records from many takes.',
-      question: 'You said a recording only works if it is one take. Glenn Gould spliced his records from many takes. Is one take a rule or a mood?' }
+      question: 'A recording only works if it is one take. Glenn Gould spliced his records from many takes. Is one take a rule or a mood?' }
     respond({ draft: [one], judge: [ship(1)] })
     expect((await bakeMull(fakeSupabase(corpus()).client, 'u1')).map(b => b.text)).toEqual([one.question])
   })
 
   it('a true outside fact ships with its source link', async () => {
     const one = { ...ONE_TAKE, evidence: [ONE_TAKE.evidence[0]], outside: 'Glenn Gould spliced his records from many takes.',
-      question: 'You said a recording only works if it is one take. Glenn Gould spliced his records from many takes. Is one take a rule or a mood?' }
+      question: 'A recording only works if it is one take. Glenn Gould spliced his records from many takes. Is one take a rule or a mood?' }
     respond({ draft: [one], judge: [ship(1)] })
     const baked = await bakeMull(fakeSupabase(corpus()).client, 'u1')
     expect(baked[0].sources).toContainEqual({ kind: 'link', title: 'Glenn Gould', url: 'https://en.wikipedia.org/wiki/Glenn_Gould' })
@@ -226,7 +226,7 @@ describe('the mull channel, end to end', () => {
   it('a false or unsure outside fact never ships', async () => {
     checkFactSafely.mockResolvedValueOnce({ verdict: 'false' } as never)
     const one = { ...ONE_TAKE, evidence: [ONE_TAKE.evidence[0]], outside: 'Glenn Gould only ever recorded in one take.',
-      question: 'You said a recording only works if it is one take. Glenn Gould only ever recorded in one take. Was he right?' }
+      question: 'A recording only works if it is one take. Glenn Gould only ever recorded in one take. Was he right?' }
     respond({ draft: [one, GREENHOUSE], judge: [ship(1), ship(2)] })
     const trace: string[] = []
     const baked = await bakeMull(fakeSupabase(corpus()).client, 'u1', undefined, trace)
@@ -258,14 +258,14 @@ describe('the mull channel, end to end', () => {
   })
 
   it('checks the question against the FULL cited rows -- a real quote with an invented detail fails', async () => {
-    respond({ draft: [{ ...ONE_TAKE, question: 'You said a recording only works if it is one take. You rewrote chapter nine at Abbey Road. What would one take look like?' }], judge: [ship(1)] })
+    respond({ draft: [{ ...ONE_TAKE, question: 'A recording only works if it is one take. You rewrote chapter nine at Abbey Road. What would one take look like?' }], judge: [ship(1)] })
     const trace: string[] = []
     expect(await bakeMull(fakeSupabase(corpus()).client, 'u1', undefined, trace)).toEqual([])
     expect(trace.join('\n')).toMatch(/names something its evidence doesn't: abbey, road/)
   })
 
   it('reads a take from the "take" key, and still reads the old "question" key', async () => {
-    const take = 'You said a recording only works if it is one take. You rewrote chapter nine for the fourth time. I think the book is not one take.'
+    const take = 'A recording only works if it is one take. You rewrote chapter nine for the fourth time. I think the book is not one take.'
     const { question: _q, ...rest } = ONE_TAKE
     respond({ draft: [{ ...rest, take }], judge: [ship(1)] })
     const baked = await bakeMull(fakeSupabase(corpus()).client, 'u1', undefined, [])
@@ -273,7 +273,7 @@ describe('the mull channel, end to end', () => {
   })
 
   it('lets an open yes/no question through -- they picked several in a blind test', async () => {
-    const q = 'You said a recording only works if it is one take. You rewrote chapter nine for the fourth time. Should the book be one take too?'
+    const q = 'A recording only works if it is one take. You rewrote chapter nine for the fourth time. Should the book be one take too?'
     respond({ draft: [{ ...ONE_TAKE, question: q }], judge: [ship(1)] })
     expect((await bakeMull(fakeSupabase(corpus()).client, 'u1')).map(b => b.text)).toEqual([q])
   })
@@ -343,7 +343,7 @@ describe('the mull channel, end to end', () => {
           { ref: 'N1', quote: 'we spend them on the greenhouse' },
           { ref: 'L1', quote: 'Learn to solder properly' },
         ],
-        question: 'You rewrote chapter nine for the fourth time. You spend the conversations with dad on the greenhouse. Learning to solder properly has sat on your list for years. I think chapter nine needs one slow sitting, not a fifth rewrite.',
+        question: 'You rewrote chapter nine for the fourth time. The conversations with dad get spent on the greenhouse. Learning to solder properly has sat on your list for years. I think chapter nine needs one slow sitting, not a fifth rewrite.',
         stake: 'Chapter nine gets one slow sitting.',
         project: null,
       }
@@ -388,7 +388,7 @@ describe('the mull channel, end to end', () => {
         { ref: 'N1', quote: 'the only tidy room in a messy house' },
         { ref: 'F2', quote: 'sanded the wheel arches twice' },
       ],
-      question: "You said the greenhouse is the only tidy room in a messy house. You sanded the wheel arches twice. I think Oscar's toy needs one clear room, not a messy bench.",
+      question: "The greenhouse is the only tidy room in a messy house. You sanded the wheel arches twice. I think Oscar's toy needs one clear room, not a messy bench.",
       stake: 'The toy gets made on a cleared table.',
       project: null,
     }
@@ -463,7 +463,7 @@ describe('the mull channel, end to end', () => {
           { ref: 'N1', quote: 'the only tidy room in a messy house' },
           { ref: 'N2', quote: 'The second take is always worse' },
         ],
-        question: 'You said the greenhouse is the only tidy room in a messy house. You said the second take is always worse. I think the toy should be made in one take.',
+        question: 'The greenhouse is the only tidy room in a messy house. The second take is always worse. I think the toy should be made in one take.',
         stake: 'The toy is made in one sitting.',
         project: "Oscar's toy",
       }
@@ -487,7 +487,7 @@ describe('the mull channel, end to end', () => {
           { ref: 'N3', quote: 'The glue never sets when it is cold' },
           { ref: 'F3', quote: 'masked the stencil edges twice' },
         ],
-        question: 'You said the glue never sets when it is cold. You masked the stencil edges twice. I think the stencil wants a warm room.',
+        question: 'The glue never sets when it is cold. You masked the stencil edges twice. I think the stencil wants a warm room.',
         stake: 'The stencil gets done in a warm room.',
         project: null,
       }
@@ -508,7 +508,7 @@ describe('the mull channel, end to end', () => {
           { ref: 'N2', quote: 'It only works if it is one take' },
           { ref: 'L1', quote: 'Learn to solder properly' },
         ],
-        question: 'You said it only works if it is one take. Learning to solder properly has sat on your list for years. I think you start the things you can finish in one go.',
+        question: 'It only works if it is one take. Learning to solder properly has sat on your list for years. I think you start the things you can finish in one go.',
         stake: 'Solder one thing in one sitting.',
         project: null,
       }
@@ -716,7 +716,7 @@ describe('creative mode ("get more creative")', () => {
   beforeEach(() => { generateText.mockReset() })
 
   it('lets recent ground and a yes/no shape through, on the loose judge bar', async () => {
-    const closed = { ...ONE_TAKE, question: 'You said a recording only works if it is one take. You rewrote chapter nine for the fourth time. Should the book be one take too?' }
+    const closed = { ...ONE_TAKE, question: 'A recording only works if it is one take. You rewrote chapter nine for the fourth time. Should the book be one take too?' }
     respond({ draft: [closed], judge: [ship(1, { verdict: 'kill', revelation: 4, truth: 7, answerable: 6 })] })
     const baked = await generateMull(fakeSupabase(corpus()).client, 'u1', { ...noEcho, recentSubjectIds: new Set(['m2']) }, [], true)
     expect(baked).toHaveLength(1)
@@ -742,12 +742,78 @@ describe('the prompts Settings shows', () => {
     const p = previewTakePrompts('Leave my dad out of it.')
     expect(p.draft).toContain('Leave my dad out of it.')
     expect(p.draft).toContain('YOUR CORPUS GOES HERE')
-    expect(p.draft).toContain('WHAT TO GIVE THEM')
+    expect(p.draft).toContain('THE FOUR FORMS')
     expect(p.judge).toContain('revelation')
   })
   it('the idea prompt carries the brief in its slot', async () => {
     const { previewFastIdeaPrompt } = await import('./project-ideas/generator.js')
     expect(previewFastIdeaPrompt('Only woodwork.')).toContain('Only woodwork.')
     expect(previewFastIdeaPrompt(null)).toContain('THE REJECTED LIST IS YOUR MAP')
+  })
+})
+
+const { leadFormFor } = await import('./take-form.js')
+
+describe('one thing to carry: four forms and the spotlight', () => {
+  beforeEach(() => { generateText.mockReset() })
+
+  const withIdea = () => {
+    const data = corpus() as any
+    data.projects.push({ user_id: 'u1', id: 'p-house', title: 'Memory house', description: 'A house where every room holds one remembered day', state: 'mull', status: 'dormant', is_priority: false, metadata: { stage: 'idea' }, created_at: ago(100), last_active: ago(100) })
+    return data
+  }
+
+  it('carries the form the draft declared through to the stored spark', async () => {
+    respond({ draft: [{ ...ONE_TAKE, form: 'thought_experiment' }], judge: [ship(1)] })
+    const baked = await bakeMull(fakeSupabase(corpus()).client, 'u1', noEcho)
+    expect(baked[0].form).toBe('thought_experiment')
+  })
+
+  it('a form that is not one of the four is left off, not guessed', async () => {
+    respond({ draft: [{ ...ONE_TAKE, form: 'riddle' }], judge: [ship(1)] })
+    expect((await bakeMull(fakeSupabase(corpus()).client, 'u1', noEcho))[0].form).toBeUndefined()
+  })
+
+  it('throws away the notebook read back, even when getting more creative', async () => {
+    const riddle = { ...ONE_TAKE, question: 'You noted a recording only works if it is one take. In your book, you rewrote chapter nine. Is the book one take?' }
+    respond({ draft: [riddle], judge: [ship(1)] })
+    const trace: string[] = []
+    expect(await generateMull(fakeSupabase(corpus()).client, 'u1', noEcho, trace, true)).toEqual([])
+    expect(trace.join('\n')).toMatch(/reads their notebook back/)
+  })
+
+  it("asks each draft for its forms, today's lead first", async () => {
+    respond({ draft: [ONE_TAKE], judge: [ship(1)] })
+    await bakeMull(fakeSupabase(corpus()).client, 'u1', noEcho)
+    const lead = leadFormFor(new Date())
+    expect(draftPromptSent()).toMatch(new RegExp(`FORMS FOR THIS DRAFT, in this order: "${lead}"`))
+    expect(draftPromptSent()).toMatch(/THE FOUR FORMS/)
+  })
+
+  it("today's form goes first when it is close on score", async () => {
+    const lead = leadFormFor(new Date())
+    const other = lead === 'fact' ? 'idea' : 'fact'
+    respond({ draft: [{ ...GREENHOUSE, form: other }, { ...ONE_TAKE, form: lead }], judge: [ship(1, { revelation: 9 }), ship(2, { revelation: 8 })] })
+    const baked = await bakeMull(fakeSupabase(corpus()).client, 'u1', noEcho)
+    expect(baked.map(b => b.form)).toEqual([lead, other])
+  })
+
+  it("tells one draft this week's spotlight idea, by its ref", async () => {
+    respond({ draft: [ONE_TAKE], judge: [ship(1)] })
+    await bakeMull(fakeSupabase(withIdea()).client, 'u1', undefined, [], false, 30_000)
+    const drafts = generateText.mock.calls.map(c => c[0] as string).filter(p => !p.includes('You are the last check'))
+    expect(drafts.length).toBeGreaterThan(1)
+    expect(drafts.filter(p => /THIS WEEK'S SPOTLIGHT is their idea "Memory house" \[P2\]/.test(p))).toHaveLength(1)
+  })
+
+  it('a take resting on one circle only goes behind one that crosses two', async () => {
+    // Two old notes (one circle) vs an old note and a list item (two).
+    const data = corpus() as any
+    data.memories[1].created_at = ago(380)
+    const sameCircle = { ...GREENHOUSE, evidence: [{ ref: 'N1', quote: 'we spend them on the greenhouse' }, { ref: 'N2', quote: 'It only works if it is one take' }],
+      question: 'The greenhouse is the only tidy room. What if it had to be cleared in one take?' }
+    respond({ draft: [sameCircle, GREENHOUSE], judge: [ship(1, { revelation: 9 }), ship(2, { revelation: 8 })] })
+    const baked = await bakeMull(fakeSupabase(data).client, 'u1', noEcho)
+    expect(baked[0].text).toBe(GREENHOUSE.question)
   })
 })

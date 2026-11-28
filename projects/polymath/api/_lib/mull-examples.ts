@@ -29,36 +29,37 @@ export interface MullExample {
 
 export const GOOD_EXAMPLES: readonly MullExample[] = [
   {
-    move: 'a line meets a project -- who it is for',
+    move: 'thought_experiment -- a "what if" on one of their things, with no right answer',
     evidence: [
-      { where: 'note, 2 April 2025', text: 'the quilt got done because Nan was coming at Easter' },
-      { where: 'project "Rag rug", started January 2025, never touched since', text: 'just something to have around' },
+      { where: 'note, 2 April 2025', text: "I've replaced every string on the cello at least once" },
+      { where: 'project "Cello recordings"', text: 'one piece a month, same cello' },
     ],
-    question: 'The quilt only got finished because Nan was coming at Easter. The rag rug is just something to have around. Who is the rug for?',
+    question: 'Every string on the cello has been swapped at least once. Keep going: the bridge, the pegs, then the body. Which swap makes next month a different cello?',
   },
   {
-    move: 'two lines cross -- the same move, opposite directions',
+    move: 'constraint -- a small exercise for a walk, with one odd rule',
     evidence: [
-      { where: 'project "Ferry play"', text: 'every scene ends back at the harbour' },
-      { where: 'project "Lighthouse stories"', text: 'each story starts one island further out' },
+      { where: 'note, 14 January 2026', text: 'the market is loudest at seven, before the stalls are up' },
+      { where: 'on their "Music" list, rated 5', text: 'Music for Airports' },
     ],
-    question: 'Every scene of the ferry play ends back at the harbour. Each lighthouse story starts one island further out. Are they one story told in opposite directions?',
+    question: 'Next time through the market, keep only the sounds that could sit on Music for Airports. Count them before seven.',
   },
   {
-    move: 'a line meets a project -- taste against what they make',
-    evidence: [
-      { where: 'on their "Films" list, rated 5', text: 'Rear Window' },
-      { where: 'note, 14 January 2026, about "Ferry play"', text: 'the second act keeps explaining itself' },
-    ],
-    question: "Rear Window is your five-star film, and nobody in it explains anything. The ferry play's second act keeps explaining itself. What would the captain do if she couldn't speak?",
-  },
-  {
-    move: 'two lines cross -- what they say about one thing, against another',
+    move: 'fact -- one true, well-known fact that opens one of their things up',
     evidence: [
       { where: 'note, 5 April 2024', text: 'a good map is one that leaves things out' },
-      { where: 'note, 20 August 2025', text: 'I want every recipe written down exactly, no guessing' },
+      { where: 'project "Walking guide"', text: 'every route on one folded sheet' },
     ],
-    question: 'A good map leaves things out. Every recipe has to be written down exactly, no guessing. Is a recipe a map, or the opposite of one?',
+    outside: "Harry Beck's 1933 London Underground (Tube) map kept the order of the stations and dropped the real distances.",
+    question: "Harry Beck's 1933 Tube map kept the order of the stations and dropped the distances. The walking guide could keep the turns and lose the miles.",
+  },
+  {
+    move: "idea -- a project only they would make, where two of their things meet",
+    evidence: [
+      { where: 'note, 20 August 2025', text: 'the kettle never sounds the same twice' },
+      { where: 'project "Cello recordings"', text: 'one piece a month, same cello' },
+    ],
+    question: 'A year of the morning kettle, one recording a day, with the cello tuned to whatever note it boils on.',
   },
 ]
 
@@ -69,6 +70,10 @@ export interface BadExample {
 
 /** The shapes that fail, on foreign subjects. */
 export const BAD_EXAMPLES: readonly BadExample[] = [
+  {
+    question: 'You noted the market is loudest at seven. In your music list you have Music for Airports. Does a morning need noise, or silence?',
+    why: 'A note read back, then another, then a riddle. They already know what they said; start from the thing itself.',
+  },
   {
     question: "You wondered where a snake's tail starts. It starts at the vent, where the organs end.",
     why: 'The obvious fact. It answers their riddle and kills it -- there is nothing left to think about.',
