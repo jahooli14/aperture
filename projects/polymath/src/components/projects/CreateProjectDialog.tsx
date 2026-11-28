@@ -39,6 +39,7 @@ import { api } from '../../lib/apiClient'
 import { VoiceInput } from '../VoiceInput'
 import { useVoicePreference } from '../../stores/useVoicePreference'
 import type { ChatTurn } from '../../types'
+import { QuickIdeaForm } from './QuickIdeaForm'
 
 interface ConversationMessage {
   role: 'user' | 'model'
@@ -68,7 +69,7 @@ interface ShapedProject {
   cycle: { unit: string; done: number; history: [] } | null
 }
 
-type DialogMode = 'chat' | 'shaping' | 'commit'
+type DialogMode = 'chat' | 'shaping' | 'commit' | 'idea'
 
 export interface CreateProjectDialogProps {
   isOpen?: boolean
@@ -268,13 +269,14 @@ export function CreateProjectDialog({
   }
 
   // ── Save ──────────────────────────────────────────────────────────
-  const handleCreate = async () => {
+  // `asIdea`: keep it as a building block (stage idea), no steps, no plan.
+  const handleCreate = async (asIdea = false) => {
     if (!title.trim() || saving) return
     setSaving(true)
     const now = new Date().toISOString()
 
     try {
-      const tasks = draftTasks
+      const tasks = asIdea ? [] : draftTasks
         .map(t => ({ ...t, text: t.text.trim() }))
         .filter(t => t.text)
         .map((t, order) => ({
@@ -293,8 +295,9 @@ export function CreateProjectDialog({
       const created = await createProject({
         title: title.trim(),
         description: shaped?.summary || initialDescription || '',
-        status: 'active',
+        status: asIdea ? 'dormant' : 'active',
         metadata: {
+          stage: asIdea ? 'idea' as const : 'build' as const,
           tasks,
           progress: 0,
           is_shaped: true,
@@ -326,8 +329,8 @@ export function CreateProjectDialog({
       })
 
       addToast({
-        title: tasks.length > 0 ? `Ready — ${tasks.length} step${tasks.length === 1 ? '' : 's'}` : 'Project saved',
-        description: tasks.length > 0
+        title: asIdea ? 'Filed under ideas' : tasks.length > 0 ? `Ready — ${tasks.length} step${tasks.length === 1 ? '' : 's'}` : 'Project saved',
+        description: asIdea ? `"${title.trim()}"` : tasks.length > 0
           ? `"${title.trim()}" is ready to work on.`
           : `"${title.trim()}" saved. Say more and it'll plan the steps.`,
         variant: 'success',
@@ -381,6 +384,16 @@ export function CreateProjectDialog({
                 className="flex flex-col pb-[4.5rem]"
                 style={{ minHeight: '260px', maxHeight: '70vh' }}
               >
+                {/* An idea needs no chat and no plan: one tap to just file it. */}
+                {!hasPrefill && !seedConversation && !hasSaidSomething && (
+                  <button
+                    type="button"
+                    onClick={() => setMode('idea')}
+                    className="quiet-pill self-start mb-3 min-h-[36px]"
+                  >
+                    Just file an idea
+                  </button>
+                )}
                 <div
                   ref={threadRef}
                   className="flex-1 overflow-y-auto space-y-4 pb-2 scroll-minimal"
@@ -523,6 +536,16 @@ export function CreateProjectDialog({
                     </button>
                   )}
                 </div>
+              </motion.div>
+            )}
+
+            {mode === 'idea' && (
+              <motion.div key="idea" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+                <QuickIdeaForm
+                  initialWords={saidByUser().join(' ')}
+                  onDone={(id) => { if (onCreated && id) onCreated(id); resetAll(); setOpen(false) }}
+                  onBuildInstead={() => setMode('chat')}
+                />
               </motion.div>
             )}
 
@@ -730,7 +753,7 @@ export function CreateProjectDialog({
 
                 <button
                   type="button"
-                  onClick={() => void handleCreate()}
+                  onClick={() => void handleCreate(false)}
                   disabled={saving || !title.trim()}
                   className="w-full h-12 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 flex-shrink-0"
                   style={{
@@ -741,6 +764,15 @@ export function CreateProjectDialog({
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {saving ? 'Saving…' : 'Start with this'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCreate(true)}
+                  disabled={saving || !title.trim()}
+                  className="text-[13px] mx-auto mt-3 flex-shrink-0 disabled:opacity-40"
+                  style={{ color: 'var(--brand-text-muted)' }}
+                >
+                  Keep it as an idea for now
                 </button>
               </motion.div>
             )}

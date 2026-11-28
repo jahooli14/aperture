@@ -32,8 +32,14 @@ export function isFinished(project: { status?: string | null }): boolean {
   return project.status === 'completed'
 }
 
-/** Out of the mull corpus: buried, but not merely finished. */
-export function isOutOfCorpus(project: { state?: string | null; status?: string | null }): boolean {
+/**
+ * Out of the mull corpus: buried, but not merely finished. A project the
+ * owner has sorted into a stage (idea / build / active / done) is always in:
+ * ideas are building blocks for the Venn, whatever an old drift-decay or a
+ * stale status says about them.
+ */
+export function isOutOfCorpus(project: { state?: string | null; status?: string | null; metadata?: unknown }): boolean {
+  if (readStage(project.metadata) !== null) return false
   return isGraveyarded(project) && !isFinished(project)
 }
 

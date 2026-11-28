@@ -16,7 +16,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Loader2, MoreVertical, Star, Sprout, ArrowLeft } from 'lucide-react'
+import { Loader2, MoreVertical, Sprout, ArrowLeft } from 'lucide-react'
 import { useProjectStore } from '../stores/useProjectStore'
 import { ProjectNotes } from '../components/projects/ProjectNotes'
 import { ProjectBrief } from '../components/projects/ProjectBrief'
@@ -36,13 +36,14 @@ import { blockedReason } from '../lib/season'
 import { FinishedItButton } from '../components/projects/FinishedItButton'
 import { ProjectCompletionModal } from '../components/projects/ProjectCompletionModal'
 import { CompletionRitual } from '../components/projects/CompletionRitual'
+import { StagePicker } from '../components/projects/StagePicker'
+import { projectStage } from '../lib/projectStage'
 import type { Project, Memory } from '../types'
 import { supabase } from '../lib/supabase'
 import { fetchWithTimeout } from '../lib/network'
 import { isRetired, isGraveyard, GRAVEYARD_STATUS } from '../utils/projectStatus'
 
 import { SubtleBackground } from '../components/SubtleBackground'
-import { ApiError } from '../lib/apiClient'
 
 /** A date, not "3 months ago": the date is a fact about the project, the
  *  count of months reads as an accusation (SPEC.md: never show time since
@@ -57,7 +58,7 @@ export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
 
-  const { fetchProjects, deleteProject, updateProject, syncProject, setPriority } = useProjectStore()
+  const { fetchProjects, deleteProject, updateProject, syncProject } = useProjectStore()
   const [updateOpen, setUpdateOpen] = useState(false)
   const [addingMade, setAddingMade] = useState(false)
 
@@ -180,26 +181,6 @@ export function ProjectDetailPage() {
   // Which one project is live: the one the home card is built around. The
   // old "priority" star and the live state are the same thing now; only the
   // wording was out of date.
-  const handleToggleLive = async () => {
-    if (!project) return
-    try {
-      await setPriority(project.id)
-    } catch (err: unknown) {
-      const isCapReached = err instanceof ApiError && (err.details as { error?: string } | undefined)?.error === 'focus_cap_reached'
-      addToast(isCapReached
-        ? {
-            title: 'You already have a live project',
-            description: 'Take the current one off live first, then make this one live.',
-            variant: 'destructive',
-          }
-        : {
-            title: "Couldn't change that",
-            description: err instanceof Error ? err.message : 'Try again in a moment.',
-            variant: 'destructive',
-          })
-    }
-  }
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: 'var(--brand-bg)' }}>
@@ -222,7 +203,6 @@ export function ProjectDetailPage() {
     )
   }
 
-  const parked = project.status === 'dormant'
   const buried = isGraveyard(project.status)
   const lastTouched = project.last_active || project.updated_at || null
   // An ongoing project being worked on, with threads: they lead and the move
@@ -238,7 +218,11 @@ export function ProjectDetailPage() {
   // A one-off leads with its next move; an ongoing one leads with its
   // threads. A blocked small finish gets thinking, never a move.
   const oneOff = shape === 'quick'
-  const hideMove = steering || !!blockedReason(project)
+  // An idea is a building block: no next move, no "finished", no date
+  // since it was last touched (src/lib/projectStage.ts).
+  const stage = projectStage(project)
+  const isIdea = stage === 'idea'
+  const hideMove = steering || !!blockedReason(project) || isIdea
 
   return (
     <div className="min-h-screen page-bottom relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
@@ -273,13 +257,6 @@ export function ProjectDetailPage() {
                     </button>
                     {!isRetired(project.status) && (
                       <>
-                        <button
-                          onClick={() => { setShowMenu(false); handleStatusChange(parked ? 'active' : 'dormant') }}
-                          className="w-full px-3.5 py-3 text-left text-[14px] font-medium transition-colors hover:bg-white/[0.05] rounded-xl min-h-[44px]"
-                          style={{ color: 'var(--brand-text-primary)', opacity: 0.9 }}
-                        >
-                          {parked ? 'Pick this back up' : 'Park it'}
-                        </button>
                         <button
                           onClick={async () => {
                             setShowMenu(false)
@@ -316,19 +293,8 @@ export function ProjectDetailPage() {
 
         {/* One quiet line of state, then the chips. */}
         <div className="flex flex-wrap items-center gap-2 mb-4">
-          {!isRetired(project.status) && (
-            <button
-              onClick={handleToggleLive}
-              title={project.is_priority ? 'Take this off live' : 'Make this your live project'}
-              className="quiet-pill min-h-[36px] transition-colors"
-              aria-pressed={!!project.is_priority}
-              data-on={project.is_priority ? 'true' : 'false'}
-            >
-              <Star className={`h-3 w-3 ${project.is_priority ? 'fill-current' : ''}`} />
-              {project.is_priority ? 'Live' : 'Make it live'}
-            </button>
-          )}
-          {!isRetired(project.status) && project.status !== 'completed' && (() => {
+          {!buried && <StagePicker project={project} />}
+          {!isRetired(project.status) && project.status !== 'completed' && !isIdea && (() => {
             const next = nextShape(shape)
             const label = (s: typeof shape) => SHAPES.find(x => x.id === s)!.label
             return (
@@ -342,11 +308,7 @@ export function ProjectDetailPage() {
               </button>
             )
           })()}
-          {(parked || buried || project.status === 'completed') && (
-            <span className="quiet-pill">
-              {buried ? 'In the graveyard' : parked ? 'Parked' : 'Finished'}
-            </span>
-          )}
+          {buried && <span className="quiet-pill">In the graveyard</span>}
           {((project.metadata?.tags as string[] | undefined) ?? []).slice(0, 3).map((tag) => (
             <span
               key={tag}
@@ -355,7 +317,7 @@ export function ProjectDetailPage() {
               {tag}
             </span>
           ))}
-          {lastTouched && (
+          {lastTouched && !isIdea && (
             <span className="text-[11px]" style={{ color: 'var(--brand-text-muted)' }}>
               last worked on {lastWorkedOn(lastTouched)}
             </span>
@@ -370,7 +332,7 @@ export function ProjectDetailPage() {
         ) : (
           <WhatItIs project={project} />
         )}
-        {shape === 'big' && <ProjectParts project={project} />}
+        {shape === 'big' && !isIdea && <ProjectParts project={project} />}
 
         {/* Where it came from. */}
         {sparkedByMemories.length > 0 && (
@@ -403,7 +365,7 @@ export function ProjectDetailPage() {
                   Bring it back
                 </button>
               </div>
-            ) : (
+            ) : isIdea ? null : (
               <ProjectBrief project={project} updates={updates} oneOff={oneOff} hideMove={hideMove} onUpdate={() => setUpdateOpen(true)} />
             )}
 
@@ -413,17 +375,17 @@ export function ProjectDetailPage() {
               <MadeShelf project={project} adding={addingMade} onAddingChange={setAddingMade} />
             )}
 
-            {project.status !== 'completed' && !buried && (
+            {project.status !== 'completed' && !buried && !isIdea && (
               <ProjectThemes project={project} quiet />
             )}
 
             <ProjectUpdates items={updates} />
 
-            {shape !== 'ongoing' && (
+            {shape !== 'ongoing' && !isIdea && (
               <MadeShelf project={project} adding={addingMade} onAddingChange={setAddingMade} />
             )}
 
-            <FinishedItButton project={project} />
+            {!isIdea && <FinishedItButton project={project} />}
 
             <div data-notes-section className="pb-32 pt-2">
               <ProjectNotes projectId={project.id} notesDoc={project.notes_doc} />

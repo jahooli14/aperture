@@ -4,14 +4,15 @@ import { motion } from 'framer-motion'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
-import { ProjectsPageCarousel } from '../components/projects/ProjectsPageCarousel'
+import { StagedProjects } from '../components/projects/StagedProjects'
+import { groupByStage } from '../lib/projectStage'
 import { CreateProjectDialog } from '../components/projects/CreateProjectDialog'
 import { Search, Check, ArrowLeft, Skull, Sprout } from 'lucide-react'
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { SubtleBackground } from '../components/SubtleBackground'
 import { EmptyState } from '../components/ui/empty-state'
 import { useToast } from '../components/ui/toast'
-import { isGraveyard, isRetired } from '../utils/projectStatus'
+import { isGraveyard } from '../utils/projectStatus'
 import type { Project } from '../types'
 
 // ============================================================================
@@ -225,37 +226,10 @@ function ProjectsPageInner() {
   // masthead handles look-ups.
   const projects = React.useMemo(() => Array.isArray(allProjects) ? allProjects : [], [allProjects])
 
-  const FOCUS_CAP = 3
-  const { activeList, drawerList } = React.useMemo(() => {
-    // Exclude completed/graveyard projects from active and drawer sections
-    const nonCompleted = projects.filter(p => !isRetired(p.status))
-
-    const priorityProjects = nonCompleted
-      .filter(p => p.is_priority)
-      .slice(0, FOCUS_CAP)
-    const priorityIds = new Set(priorityProjects.map(p => p.id))
-
-    // Active Focus excludes Up Next pinned projects — they have their own
-    // section right below this one (rendered by ProjectsPageCarousel) so
-    // showing them in both is duplication.
-    const recentActiveNonPriority = [...nonCompleted]
-      .sort((a, b) =>
-        new Date(b.last_active || b.created_at).getTime() - new Date(a.last_active || a.created_at).getTime()
-      )
-      .filter(p => !p.is_priority && !priorityIds.has(p.id) && p.up_next_position == null)
-      // "Asking for your attention" can't include something you parked or
-      // put on hold; those wait in the drawer below.
-      .filter(p => p.status !== 'dormant' && p.status !== 'on-hold')
-      .slice(0, Math.max(0, FOCUS_CAP - priorityProjects.length))
-
-    const activeList = [...priorityProjects, ...recentActiveNonPriority] as Project[]
-    const activeIds = new Set(activeList.map(p => p.id))
-    // Drawer is everything that isn't Active Focus and isn't pinned to
-    // Up Next. Up-next projects render in their own shelf in the carousel.
-    const drawerList = nonCompleted.filter(p => !activeIds.has(p.id) && p.up_next_position == null)
-
-    return { activeList, drawerList }
-  }, [projects])
+  // Idea / build list / active / done (src/lib/projectStage.ts). The
+  // graveyard stays under "What you've built".
+  const staged = React.useMemo(() => projects.filter(p => !isGraveyard(p.status)), [projects])
+  const counts = React.useMemo(() => groupByStage(staged), [staged])
 
   const handleRevive = async (project: Project) => {
     try {
@@ -286,7 +260,7 @@ function ProjectsPageInner() {
                 <div className="page-eyebrow">
                   {view === 'completed'
                     ? `${projects.filter(p => p.status === 'completed').length} finished`
-                    : `${projects.filter(p => !isRetired(p.status) && p.status !== 'dormant' && p.status !== 'on-hold').length} on the go`}
+                    : `${counts.build.length} to build · ${counts.idea.length} ideas`}
                 </div>
               </div>
             </div>
@@ -345,13 +319,7 @@ function ProjectsPageInner() {
                     removed. The top-right search icon goes to the global
                     search; the tab itself is a focused dashboard. */}
 
-                {/* Masonry Dashboard */}
-                <ProjectsPageCarousel
-                  activeProjects={activeList}
-                  drawerProjects={drawerList}
-                  archiveSpotlight={null}
-                  loading={loading}
-                />
+                <StagedProjects projects={staged} loading={loading} />
               </div>
             </div>
           </div>

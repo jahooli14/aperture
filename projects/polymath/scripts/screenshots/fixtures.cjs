@@ -32,7 +32,7 @@ const projects = [
     description: 'A novel about an insomniac who drops off the internet to finally sleep.',
     created_at: daysAgo(200), updated_at: now, last_active: daysAgo(3),
     metadata: {
-      shape: 'big', tags: ['writing'],
+      stage: 'active', shape: 'big', tags: ['writing'],
       themes: [{ text: 'Every chapter in the new voice', at: daysAgo(3) }, { text: 'Keep the town small', at: daysAgo(3) }],
       parts: [{ id: 'c1', label: 'Chapter 1', done: true }, { id: 'c2', label: 'Chapter 2', done: false }, { id: 'c3', label: 'Chapter 3', done: false }],
       summary: 'He leaves the city for a town with no signal. The twist is that he is the unnamed man.',
@@ -40,14 +40,29 @@ const projects = [
     },
   },
   {
-    id: 'p-toy', user_id: 'u1', title: "Oscar's wooden train", type: 'creative', status: 'active', state: 'warm',
+    id: 'p-toy', user_id: 'u1', title: "Oscar's wooden train", type: 'creative', status: 'active', state: 'mull',
     description: 'A push-along train from offcuts.', created_at: daysAgo(60), updated_at: now, last_active: daysAgo(10),
-    metadata: { shape: 'quick', tags: ['woodwork'], next_move: { text: 'Cut the base to 30cm.\nDone when the base is cut.', kind: 'move', at: daysAgo(10) } },
+    metadata: { stage: 'build', waiting: 'the wood to arrive', shape: 'quick', tags: ['woodwork'], next_move: { text: 'Cut the base to 30cm.\nDone when the base is cut.', kind: 'move', at: daysAgo(10) } },
   },
   {
-    id: 'p-mixes', user_id: 'u1', title: 'DJ mixes', type: 'creative', status: 'active', state: 'warm',
+    id: 'p-mixes', user_id: 'u1', title: 'DJ mixes', type: 'creative', status: 'active', state: 'mull',
     description: 'One mix a month.', created_at: daysAgo(400), updated_at: now, last_active: daysAgo(25),
-    metadata: { shape: 'keep', tags: ['music'], cycle: { unit: 'mix', done: 4, history: [] } },
+    metadata: { stage: 'build', up_next: true, shape: 'keep', tags: ['music'], cycle: { unit: 'mix', done: 4, history: [] } },
+  },
+  {
+    id: 'p-memhouse', user_id: 'u1', title: 'Memory house', type: 'creative', status: 'dormant', state: 'mull',
+    description: 'A house where every room holds one memory, and you walk it in order.', created_at: daysAgo(300), updated_at: daysAgo(300), last_active: daysAgo(300),
+    metadata: { stage: 'idea' },
+  },
+  {
+    id: 'p-sleeves', user_id: 'u1', title: 'Record sleeves from receipts', type: 'creative', status: 'dormant', state: 'mull',
+    description: 'Fold old receipts into sleeves for a mix.', created_at: daysAgo(150), updated_at: daysAgo(150), last_active: daysAgo(150),
+    metadata: { stage: 'idea' },
+  },
+  {
+    id: 'p-zine', user_id: 'u1', title: 'Lewes walk map', type: 'creative', status: 'completed', state: 'harvested',
+    description: 'A hand-drawn map.', created_at: daysAgo(500), updated_at: daysAgo(40), last_active: daysAgo(40),
+    metadata: { stage: 'done' },
   },
 ]
 
