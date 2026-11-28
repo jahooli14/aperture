@@ -15,6 +15,7 @@ import { thinkingFragment } from './_lib/gemini-thinking.js'
 import { CaptureMemoryBody, CaptureTitleResponse, validate, tryValidate } from './_lib/schemas.js'
 import { PLAIN_ENGLISH_RULES } from './_lib/plain-english.js'
 import { withErrorLog } from './_lib/error-log.js'
+import { handleVoiceAudio, VOICE_AUDIO_ACTIONS } from './_lib/voice-audio.js'
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!)
 
@@ -178,6 +179,11 @@ async function route(req: VercelRequest, res: VercelResponse) {
     const userId = await getUserId(req)
     if (!userId) {
       return res.status(401).json({ error: 'Sign in to access your data' })
+    }
+
+    // Kept voice audio and "a year ago today" (voice-audio.ts).
+    if (typeof action === 'string' && VOICE_AUDIO_ACTIONS.has(action)) {
+      return await handleVoiceAudio(req, res, supabase, userId, action)
     }
 
     // POST: Submit foundational thought response

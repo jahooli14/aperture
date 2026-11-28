@@ -66,6 +66,8 @@ export interface Memory {
 
   // Attachments
   image_urls: string[] | null
+  /** The kept recording, in the private voice bucket (20261128_voice_audio.sql). */
+  audio_path?: string | null
 
   // Quick access
   is_pinned?: boolean

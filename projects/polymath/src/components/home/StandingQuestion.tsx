@@ -22,6 +22,7 @@ import { api } from '../../lib/apiClient'
 import { splitSentences } from '../../lib/takeText'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { MAX_THEMES, readThemes } from '../../lib/projectThemes'
+import { WalkEpisode } from './WalkEpisode'
 
 export interface StandingQuestionSpark {
   id: string
@@ -499,6 +500,7 @@ export function StandingQuestion() {
             {rerolling ? 'thinking…' : 'something else'}
           </button>
         </div>
+        <WalkEpisode sparkId={spark.id} />
         </div>
       )}
 

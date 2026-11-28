@@ -9,6 +9,7 @@ import { ContextMenu, type ContextMenuItem } from './ui/context-menu'
 import { useConfirmDialog } from './ui/confirm-dialog'
 import { motion } from 'framer-motion'
 import { NEVER_SHOWN_AS_TAG } from '../lib/internalTags'
+import { NoteAudioButton } from './memories/NoteAudioButton'
 
 /**
  * Collapse markdown into a single readable prose string for card previews.
@@ -300,6 +301,7 @@ export const MemoryCard = memo(function MemoryCard({ memory, onEdit, onDelete }:
           >
             {memory.title}
           </p>
+          {memory.audio_path && <NoteAudioButton memoryId={memory.id} hasAudio label={false} />}
         </div>
 
         {/* Source reference badge */}
