@@ -8,13 +8,8 @@ import type {
 import type { MutationType } from './block-sampler.js';
 import { MODELS } from './models.js';
 import { thinkingFragment } from '../gemini-thinking.js';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const frontierModes = JSON.parse(readFileSync(join(__dirname, 'frontier-modes.json'), 'utf-8'));
+import { readIdeaDraft, ideaVoiceProblems, type IdeaDraft } from './idea-voice.js';
+import { buildIdeaPrompt, buildSpawnPrompt, retryNote, modeSpec } from './idea-prompts.js';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -65,8 +60,52 @@ async function retryWithBackoff<T>(
   throw lastError || new Error('Max retries exceeded');
 }
 
+async function draftOnce(prompt: string, temperature: number): Promise<IdeaDraft> {
+  return retryWithBackoff(async () => {
+    const result = await getAgentModel().generateContent({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature,
+        maxOutputTokens: 1200,
+        responseMimeType: 'application/json',
+        // Flash with no level is slower than `low` and no better (CLAUDE.md).
+        ...thinkingFragment('low', MODELS.GENERATE),
+      },
+      systemInstruction: 'You are a JSON API. Return only valid JSON with no additional text, explanations, or formatting.',
+    });
+    return readIdeaDraft(result.response.text());
+  });
+}
+
 /**
- * Generate an idea using Gemini Flash-Lite
+ * Draft, check the voice, and if anything is wrong ("we", a long sentence,
+ * a lab-only try-it line) redraft once with the problems named. Keeps
+ * whichever draft has fewer problems; the reviewer has the final say.
+ */
+async function draftChecked(prompt: string, temperature: number, domains: string[]): Promise<GeminiResponse> {
+  const first = await draftOnce(prompt, temperature);
+  const firstProblems = ideaVoiceProblems(first, domains);
+  let best = first;
+  if (firstProblems.length > 0) {
+    console.log('[IdeaEngine] Redrafting for:', firstProblems.join(' | '));
+    try {
+      const second = await draftOnce(prompt + retryNote(firstProblems), temperature);
+      if (ideaVoiceProblems(second, domains).length < firstProblems.length) best = second;
+    } catch (err) {
+      console.warn('[IdeaEngine] Redraft failed, keeping first draft:', err);
+    }
+  }
+  return {
+    title: best.title,
+    description: best.description,
+    try_it: best.try_it || undefined,
+    reasoning: best.reasoning,
+    tractability_estimate: best.tractability_estimate || '3',
+  };
+}
+
+/**
+ * Generate a fresh idea for a domain pair in one frontier mode.
  */
 export async function generateIdea(
   domainA: string,
@@ -75,90 +114,9 @@ export async function generateIdea(
   feedbackContext?: string,
   frontierGravity?: string
 ): Promise<GeminiResponse> {
-  const mode = frontierModes.modes.find((m: { id: string }) => m.id === frontierMode);
-
-  if (!mode) {
-    throw new Error(`Unknown frontier mode: ${frontierMode}`);
-  }
-
-  // Build prompt from template
-  let prompt = mode.prompt_template
-    .replace(/{domain_a}/g, domainA)
-    .replace(/{domain_b}/g, domainB);
-
-  // Inject feedback context if provided
-  if (feedbackContext) {
-    prompt += `\n\n**Learned Context (from past reviews):**\n${feedbackContext}\n\nUse this context to avoid patterns that have been rejected before.`;
-  }
-
-  // Inject frontier gravity: top proven patterns the new idea should either
-  // extend or deliberately break from — never retread.
-  if (frontierGravity) {
-    prompt += `\n\n**Current frontier (already-proven patterns):**\n${frontierGravity}\n\nYour idea must either (a) extend one of these patterns into new ground, or (b) break genuinely new territory they don't touch. Do NOT restate them in different words.`;
-  }
-
-  // Add clarity instructions - PLAIN ENGLISH IS THE NORTH STAR
-  prompt += `\n\n**CRITICAL - PLAIN ENGLISH ONLY (YOU WILL BE REJECTED FOR JARGON):**
-
-BANNED WORDS (do not use ANY of these): modular, paradigm, leverage, utilize, synergy, framework, cascading, systemic, polymorphic, entropy, robust, optimization, schema, methodology, holistic, utilize, facilitate, implement, infrastructure, architecture, ecosystem, metric, dynamic, strategic, innovative, scalable, iterative, synthesis, multifaceted
-
-WRITE LIKE THIS:
-- "How bee colonies decide where to build their hive - and what it means for how our brains pick restaurants"
-- "Plants can't run away from danger, so they built a chemical alarm system. Can we copy it for cybersecurity?"
-- "Why your immune system is terrible at specialization - and why that's actually genius"
-
-NOT LIKE THIS:
-- "Inverting [Complexity Requires Specialization] in evolutionary biology"
-- "Leveraging phylogenetic stochasticity for neural architecture optimization"
-- "Applying robust control theory to modular biological systems"
-
-RULES:
-1. Title must use words a 10-year-old knows
-2. No square brackets or colons in titles
-3. Use active voice and concrete examples
-4. Sound excited, not academic
-5. If you can't explain it simply, you don't understand it well enough
-6. Name a concrete first step — a specific dataset, tool, experiment, or thing to build. "Use the 2.5M-row Stack Overflow dataset" beats "analyze programming data". "Test on 50 volunteer participants" beats "conduct user research". No "build a system that…" or "explore how…"`;
-
-  // Call Gemini with retry logic
-  const response = await retryWithBackoff(async () => {
-    const result = await getAgentModel().generateContent({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: mode.temperature,
-        maxOutputTokens: 800,
-        responseMimeType: 'application/json',
-      },
-      systemInstruction: 'You are a JSON API. Return only valid JSON with no additional text, explanations, or formatting.',
-    });
-
-    const text = result.response.text();
-
-    // Strip any text before first { and after last }
-    const startIdx = text.indexOf('{');
-    const endIdx = text.lastIndexOf('}');
-
-    if (startIdx === -1 || endIdx === -1) {
-      throw new Error(`Response does not contain JSON object: ${text.substring(0, 200)}`);
-    }
-
-    const jsonText = text.substring(startIdx, endIdx + 1);
-    const parsed = JSON.parse(jsonText);
-
-    // Validate required fields
-    if (!parsed.title || !parsed.description || !parsed.reasoning) {
-      throw new Error('Response missing required fields');
-    }
-
-    return {
-      title: parsed.title,
-      description: parsed.description,
-      reasoning: parsed.reasoning,
-      tractability_estimate: parsed.tractability_estimate || '3',
-    };
-  });
-
-  return response;
+  const mode = modeSpec(frontierMode);
+  const prompt = buildIdeaPrompt(domainA, domainB, frontierMode, feedbackContext, frontierGravity);
+  return draftChecked(prompt, mode.temperature, [domainA, domainB]);
 }
 
 /**
@@ -173,87 +131,10 @@ export async function generateIdeaFromBlock(
   childDomainB: string,
   feedbackContext?: string
 ): Promise<GeminiResponse> {
-  const parentPattern =
-    parent.abstracted_pattern || parent.concept_description;
-  const parentPair = parent.domain_pair.join(' × ');
-
-  const mutationInstruction =
-    mutation === 'domain_shift'
-      ? `**Mutation: domain shift.** The parent pattern was proven on ${parentPair}. Port it to ${childDomainA} × ${childDomainB}. Does the same structural move land here? Show the specific mechanism in the new domains — not a restatement of the parent.`
-      : mutation === 'expansion'
-        ? `**Mutation: expansion.** The parent pattern is already proven on ${parentPair}. Go one level deeper. What's the sharper, more specific follow-up that the parent points to but doesn't spell out? Don't restate — extend.`
-        : `**Mutation: inversion.** The parent claims the pattern above holds. Flip it: what if the opposite were true in ${parentPair}? Find the concrete counter-case or symmetric move the parent missed.`;
-
-  let prompt = `You are generating a follow-up idea from a proven parent idea. Build on it — don't restart from scratch.
-
-**Parent idea:** ${parent.concept_name}
-**Parent pattern (generalizable):** ${parentPattern}
-**Parent domain pair:** ${parentPair}
-
-${mutationInstruction}
-
-**The description must name a concrete first move** — a real thing someone could build, run, or measure on day one (a dataset, an experiment, a prototype). Not "build a system that…" or "explore how…". If you can't name what you'd actually do first, the spawn isn't ready.
-
-**Output a JSON object with this exact shape:**
-{
-  "title": "Short, punchy title in plain English",
-  "description": "3-4 short sentences: what the new idea is, then the concrete first thing you'd build/run/measure, then why it's interesting if it works",
-  "reasoning": "1-2 sentences on how it extends/mutates the parent",
-  "tractability_estimate": "1-5 (5 = buildable this quarter)"
-}`;
-
-  if (feedbackContext) {
-    prompt += `\n\n**Learned Context (from past reviews):**\n${feedbackContext}\n\nUse this context to avoid patterns that have been rejected before.`;
-  }
-
-  prompt += `\n\n**CRITICAL - PLAIN ENGLISH ONLY (YOU WILL BE REJECTED FOR JARGON):**
-
-BANNED WORDS (do not use ANY of these): modular, paradigm, leverage, utilize, synergy, framework, cascading, systemic, polymorphic, entropy, robust, optimization, schema, methodology, holistic, utilize, facilitate, implement, infrastructure, architecture, ecosystem, metric, dynamic, strategic, innovative, scalable, iterative, synthesis, multifaceted
-
-RULES:
-1. Title must use words a 10-year-old knows
-2. No square brackets or colons in titles
-3. Use active voice and concrete examples
-4. Sound excited, not academic
-5. The child must be genuinely different from the parent, not a rephrase`;
-
-  const response = await retryWithBackoff(async () => {
-    const result = await getAgentModel().generateContent({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        // Slightly hotter than fresh generation: spawns should feel
-        // surprising, not safe extrapolations of the parent.
-        temperature: 1.1,
-        maxOutputTokens: 500,
-        responseMimeType: 'application/json',
-      },
-      systemInstruction:
-        'You are a JSON API. Return only valid JSON with no additional text, explanations, or formatting.',
-    });
-
-    const text = result.response.text();
-    const startIdx = text.indexOf('{');
-    const endIdx = text.lastIndexOf('}');
-
-    if (startIdx === -1 || endIdx === -1) {
-      throw new Error(`Spawn response does not contain JSON: ${text.substring(0, 200)}`);
-    }
-
-    const parsed = JSON.parse(text.substring(startIdx, endIdx + 1));
-
-    if (!parsed.title || !parsed.description || !parsed.reasoning) {
-      throw new Error('Spawn response missing required fields');
-    }
-
-    return {
-      title: parsed.title,
-      description: parsed.description,
-      reasoning: parsed.reasoning,
-      tractability_estimate: parsed.tractability_estimate || '3',
-    };
-  });
-
-  return response;
+  const prompt = buildSpawnPrompt(parent, mutation, childDomainA, childDomainB, feedbackContext);
+  // Slightly hotter than fresh generation: spawns should feel surprising,
+  // not safe extrapolations of the parent.
+  return draftChecked(prompt, 1.1, [childDomainA, childDomainB]);
 }
 
 /**
@@ -264,6 +145,7 @@ export async function scoreIdea(
     title: string;
     description: string;
     reasoning: string;
+    try_it?: string;
     domain_pair: [string, string];
     frontier_mode: FrontierMode;
   },
@@ -274,6 +156,7 @@ export async function scoreIdea(
 **Idea:**
 Title: ${idea.title}
 Description: ${idea.description}
+Try it: ${idea.try_it || 'N/A'}
 Reasoning: ${idea.reasoning}
 Domain Pair: ${idea.domain_pair.join(' × ')}
 Frontier Mode: ${idea.frontier_mode}
@@ -284,7 +167,7 @@ ${existingIdeas.slice(0, 10).map((e) => `- ${e.title}`).join('\n')}
 **Score on:**
 1. **Novelty** (0-1): How different is this from existing ideas? Look for conceptual distance, not just wording.
 2. **Cross-Domain Distance** (0-1): How far apart are the domains being connected? Higher = more unexpected connection.
-3. **Tractability** (0-1): Can this be built/tested within 1 year without requiring new fundamental discoveries?
+3. **Tractability** (0-1): Can a curious person try a small version, or clearly picture it, this week without a lab? Lab-only ideas score below 0.3.
 
 **IMPORTANT: Respond with ONLY the JSON object below, no additional text:**
 {
