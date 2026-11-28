@@ -7,24 +7,8 @@ import App from './App'
 // Patch global fetch to auto-attach auth tokens to /api/ requests
 setupAuthFetch()
 
-// Import Inter font (Latin subset only — the app is English, so shipping the
-// cyrillic/greek/vietnamese subsets just bloats the PWA precache and CSS).
-import '@fontsource/inter/latin-400.css' // Regular
-import '@fontsource/inter/latin-500.css' // Medium
-import '@fontsource/inter/latin-600.css' // Semibold
-import '@fontsource/inter/latin-700.css' // Bold
-
-// Import Playfair Display serif font (for typography contrast)
-import '@fontsource/playfair-display/latin-400.css'
-import '@fontsource/playfair-display/latin-400-italic.css'
-import '@fontsource/playfair-display/latin-600.css'
-import '@fontsource/playfair-display/latin-700.css'
-
-// Literata — the READING face, used for article body text in the reader.
-// Playfair is a display serif: gorgeous at 44px on a headline, and the
-// wrong tool for 3000 words on a dark screen, where its hairline strokes
-// thin out to nothing. Literata was drawn for e-readers — even weight,
-// low stroke contrast, tall x-height — so it holds up at body size.
+// Literata: the READING face, for article body text in the reader. The rest
+// of the app is Bricolage Grotesque (self-hosted, styles/ink-pastel.css).
 import '@fontsource/literata/latin-400.css'
 import '@fontsource/literata/latin-400-italic.css'
 import '@fontsource/literata/latin-600.css'

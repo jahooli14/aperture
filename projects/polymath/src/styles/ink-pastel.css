@@ -14,25 +14,12 @@
  */
 
 @font-face {
-  font-family: 'Fraunces';
+  font-family: 'Bricolage Grotesque';
   font-style: normal;
-  font-weight: 500 700;
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
   font-display: swap;
-  src: url('/fonts/fraunces-latin.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Fraunces';
-  font-style: italic;
-  font-weight: 500 700;
-  font-display: swap;
-  src: url('/fonts/fraunces-latin-italic.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Plus Jakarta Sans';
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  src: url('/fonts/jakarta-latin.woff2') format('woff2');
+  src: url('/fonts/bricolage-latin.woff2') format('woff2');
 }
 
 :root {
@@ -104,12 +91,12 @@
   --soft-radius-sm: 12px;
   --soft-radius-input: 12px;
 
-  --brand-font-header: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --brand-font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --premium-font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --premium-font-display: 'Fraunces', Georgia, serif;
-  --brand-font-display: 'Fraunces', Georgia, serif;
-  --brand-font-serif: 'Fraunces', Georgia, serif;
+  --brand-font-header: 'Bricolage Grotesque', system-ui, sans-serif;
+  --brand-font-body: 'Bricolage Grotesque', system-ui, sans-serif;
+  --premium-font-body: 'Bricolage Grotesque', system-ui, sans-serif;
+  --premium-font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --brand-font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --brand-font-serif: 'Bricolage Grotesque', system-ui, sans-serif;
   /* The reader keeps its own long-form face. */
   --brand-font-reading: 'Literata', Charter, Georgia, serif;
 

@@ -8,8 +8,9 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        serif: ['Fraunces', 'Literata', 'Charter', 'Iowan Old Style', 'Georgia', 'serif'],
-        display: ['Fraunces', 'Playfair Display', 'Georgia', 'Times New Roman', 'serif'],
+        serif: ['Bricolage Grotesque', 'system-ui', 'sans-serif'],
+        display: ['Bricolage Grotesque', 'system-ui', 'sans-serif'],
+        sans: ['Bricolage Grotesque', 'system-ui', 'sans-serif'],
       },
       spacing: {
         'space-1': '8px',
