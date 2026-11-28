@@ -1015,6 +1015,12 @@ Return JSON only:
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
+  // MATERIAL: everything on a project in their own words (api/_lib/project-space.ts)
+  if (resource === 'material') {
+    const { handleProjectSpace } = await import('./_lib/project-space.js')
+    return handleProjectSpace(req, res, supabase, userId)
+  }
+
   // NOTES RESOURCE
   if (resource === 'notes') {
     if (req.method === 'POST') {

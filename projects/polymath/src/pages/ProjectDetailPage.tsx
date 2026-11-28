@@ -22,7 +22,8 @@ import { ProjectNotes } from '../components/projects/ProjectNotes'
 import { ProjectBrief } from '../components/projects/ProjectBrief'
 import { WhatItIs } from '../components/projects/WhatItIs'
 import { ProjectParts } from '../components/projects/ProjectParts'
-import { MadeShelf } from '../components/made/MadeShelf'
+import { ProjectSpace } from '../components/projects/ProjectSpace'
+import { stageOf, materialLeads } from '../lib/projectSpaceOps'
 import { ProjectThemes } from '../components/projects/ProjectThemes'
 import { UpdateSheet } from '../components/projects/UpdateSheet'
 import { ProjectUpdates, useProjectUpdates } from '../components/projects/ProjectUpdates'
@@ -223,6 +224,10 @@ export function ProjectDetailPage() {
   const stage = projectStage(project)
   const isIdea = stage === 'idea'
   const hideMove = steering || !!blockedReason(project) || isIdea
+  // Ideas and the build list lead with their own notes, photos and links;
+  // the drafted sections sit under them. Active and done keep the brief on top.
+  const ownFirst = materialLeads(stageOf(project))
+  const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} />
 
   return (
     <div className="min-h-screen page-bottom relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
@@ -324,6 +329,8 @@ export function ProjectDetailPage() {
           )}
         </div>
 
+        {ownFirst && <div className="mb-8">{space}</div>}
+
         {/* What it is now: drafted from your notes, or in your own words. */}
         {shape === 'quick' ? (
           project.description?.trim() ? (
@@ -369,21 +376,14 @@ export function ProjectDetailPage() {
               <ProjectBrief project={project} updates={updates} oneOff={oneOff} hideMove={hideMove} onUpdate={() => setUpdateOpen(true)} />
             )}
 
-            {/* Something you keep at is its pieces (each painting, each mix):
-                they sit high. Everything else keeps them under its history. */}
-            {shape === 'ongoing' && (
-              <MadeShelf project={project} adding={addingMade} onAddingChange={setAddingMade} />
-            )}
+            {/* Their notes, photos, links and what they made (ProjectSpace). */}
+            {!ownFirst && space}
 
             {project.status !== 'completed' && !buried && !isIdea && (
               <ProjectThemes project={project} quiet />
             )}
 
             <ProjectUpdates items={updates} />
-
-            {shape !== 'ongoing' && !isIdea && (
-              <MadeShelf project={project} adding={addingMade} onAddingChange={setAddingMade} />
-            )}
 
             {!isIdea && <FinishedItButton project={project} />}
 

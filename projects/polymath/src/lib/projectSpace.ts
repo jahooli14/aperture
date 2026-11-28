@@ -1,0 +1,80 @@
+/**
+ * A project's space, client side: read everything on it in one call
+ * (`projects?resource=material`, api/_lib/project-space.ts), and add to it.
+ *
+ * Everything added here is an ordinary note filed under the project
+ * (source_reference {type:'project', id}), so it also counts everywhere a
+ * project's notes are read: the takes, "what it is now", the days touched.
+ * Photos go through the usual note path (useMemoryStore.createMemory), which
+ * uploads them and queues the note offline if the connection drops.
+ */
+
+import { api } from './apiClient'
+import { useMemoryStore } from '../stores/useMemoryStore'
+import { PHOTO_ONLY_BODY, type SpaceData, type SpaceNote } from './projectSpaceOps'
+import type { Memory } from '../types'
+
+export async function loadSpace(projectId: string, fresh = false): Promise<SpaceData> {
+  const r = await api.get(`projects?resource=material&id=${encodeURIComponent(projectId)}${fresh ? `&t=${Date.now()}` : ''}`) as Partial<SpaceData>
+  return {
+    notes: Array.isArray(r.notes) ? r.notes : [],
+    made: Array.isArray(r.made) ? r.made : [],
+    made_available: !!r.made_available,
+  }
+}
+
+/** The link cleaned and its page title, if the page gives one. Never throws. */
+async function readLink(url: string): Promise<{ link: string; title?: string }> {
+  try {
+    const r = await api.post('projects?resource=material', { action: 'link-meta', url }, { timeout: 8000 }) as { link?: string; meta?: { title?: string } | null }
+    return { link: r.link ?? url, title: r.meta?.title }
+  } catch {
+    return { link: url }
+  }
+}
+
+/** What the page shows for a note it has just saved, before the server is asked again. */
+function asSpaceNote(m: Memory, links: SpaceNote['links'] = []): SpaceNote {
+  const body = (m.body ?? '').trim()
+  return {
+    id: m.id,
+    text: body === PHOTO_ONLY_BODY ? '' : body.replace(/https?:\/\/\S+/g, '').trim(),
+    at: m.created_at,
+    images: m.image_urls ?? [],
+    links,
+    voice: false,
+  }
+}
+
+const ref = (projectId: string) => ({ type: 'project' as const, id: projectId })
+
+export async function addNote(projectId: string, words: string): Promise<SpaceNote> {
+  const m = await useMemoryStore.getState().createMemory({ body: words.trim(), source_reference: ref(projectId) })
+  return asSpaceNote(m)
+}
+
+export async function addPhotos(projectId: string, files: File[], words: string): Promise<SpaceNote> {
+  const m = await useMemoryStore.getState().createMemory({
+    body: words.trim() || PHOTO_ONLY_BODY,
+    image_files: files,
+    source_reference: ref(projectId),
+  })
+  return asSpaceNote(m)
+}
+
+/** Returns null when the text isn't a full https:// link. */
+export async function addLink(projectId: string, rawUrl: string, words: string): Promise<SpaceNote | null> {
+  const typed = rawUrl.trim()
+  const url = /^https:\/\//i.test(typed) ? typed : /^[\w-]+(\.[\w-]+)+(\/|$)/.test(typed) ? `https://${typed}` : ''
+  if (!url) return null
+  const { link, title } = await readLink(url)
+  // The link goes in the body so it stays with the note wherever it's read;
+  // the page's title rides in source_reference, which processing never rewrites.
+  const m = await useMemoryStore.getState().createMemory({
+    body: words.trim() ? `${words.trim()}\n${link}` : link,
+    source_reference: { ...ref(projectId), url: link, ...(title ? { title } : {}) },
+  })
+  let domain = ''
+  try { domain = new URL(link).hostname.replace(/^www\./, '') } catch { /* keep it blank */ }
+  return asSpaceNote(m, [{ url: link, domain, ...(title ? { title } : {}) }])
+}

@@ -64,7 +64,29 @@ const projects = [
     description: 'A hand-drawn map.', created_at: daysAgo(500), updated_at: daysAgo(40), last_active: daysAgo(40),
     metadata: { stage: 'done' },
   },
+  {
+    id: 'p-house', user_id: 'u1', title: 'Memory house', type: 'creative', status: 'dormant', state: 'mull',
+    description: 'A short story told room by room through what one family left behind.',
+    created_at: daysAgo(120), updated_at: now, last_active: daysAgo(6),
+    metadata: { stage: 'idea', shape: 'big', tags: ['writing'] },
+  },
 ]
+
+// Two small inline pictures, so the photo grid shows without a network.
+const swatch = (a, b) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/><rect x="60" y="70" width="80" height="90" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="4"/></svg>`)
+
+const houseMaterial = {
+  notes: [
+    { id: 'h1', text: 'The stairs creak on the third step. Every room should have one sound like that.', at: daysAgo(6), images: [swatch('#3a4a6b', '#c9a46a')], links: [], voice: true },
+    { id: 'h2', text: '', at: daysAgo(9), images: [swatch('#22343c', '#7fb8b0')], links: [], voice: false },
+    { id: 'h3', text: 'Like how this one is told through objects.', at: daysAgo(14), images: [], voice: false,
+      links: [{ url: 'https://www.example.com/stories/the-house-that-remembers', domain: 'example.com', title: 'The house that remembers' }] },
+    { id: 'h4', text: 'Start in the kitchen. The fridge door has the whole family on it.', at: daysAgo(30), images: [], links: [], voice: false },
+  ],
+  made: [],
+  made_available: true,
+}
 
 const memories = [
   { id: 'm1', user_id: 'u1', title: 'Dazzle ships and zebras', body: 'Zebra stripes are like dazzle camouflage on ships. They might confuse where it is heading.', tags: [], memory_type: 'insight', created_at: daysAgo(2), audiopen_created_at: daysAgo(2), processed: true },
@@ -102,6 +124,9 @@ const routes = {
   memories: { memories },
   'utilities?resource=today': { spark },
   'utilities?resource=mirror&span=year&tz=0': { year: yearFixture() },
+  'projects?resource=material&id=p-house': houseMaterial,
+  // A project page asks for its one project by id.
+  ...Object.fromEntries(projects.map(p => [`projects?id=${p.id}`, { project: p }])),
   'utilities?resource=season': {
     season: { main: { id: 'p-book', title: 'Going Analogue' }, also: [{ id: 'p-toy', title: "Oscar's wooden train", size: 'weekend' }], until: '2026-12-25', label: 'Christmas', active: true },
     projects: projects.map(p => ({ id: p.id, title: p.title })),
