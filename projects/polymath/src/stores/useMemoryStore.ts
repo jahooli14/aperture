@@ -7,6 +7,7 @@ import { useOfflineStore } from './useOfflineStore'
 import { CACHE_TTL } from '../lib/cacheConfig'
 import { fetchWithTimeout, NetworkError } from '../lib/network'
 import { uploadImageFile } from '../lib/imageUpload'
+import { attachHeldAudio, NOTE_AUDIO_EVENT } from '../lib/voiceAudio'
 
 interface CreateMemoryInput {
   title?: string
@@ -473,6 +474,9 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
 
       logger.debug('[MemoryStore] Memory created successfully:', data.id)
 
+      // A voice note keeps its recording (never blocks the save).
+      attachHeldAudio(data?.id, input.body)
+
       // Non-blocking: poll for extraction summary
       pollProcessing(data.id).catch(() => {})
 
@@ -869,3 +873,16 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
     }
   },
 }))
+
+// A note's recording finishes uploading after the note is on screen; patch
+// it in so the play button appears without a refetch.
+if (typeof window !== 'undefined') {
+  window.addEventListener(NOTE_AUDIO_EVENT, (e) => {
+    const { id, path } = (e as CustomEvent<{ id: string; path: string }>).detail
+    useMemoryStore.setState((state) => ({
+      memories: Array.isArray(state.memories)
+        ? state.memories.map((m) => (m.id === id ? { ...m, audio_path: path } : m))
+        : state.memories,
+    }))
+  })
+}

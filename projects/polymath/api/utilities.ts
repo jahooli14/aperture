@@ -116,6 +116,15 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json(await findOutside(getSupabaseClient(), userId))
   }
 
+  // The walk episode on the day's take (walk-episode.ts). The cron makes
+  // tonight's with the cron secret; the home card makes one on demand.
+  if (resource === 'walk-episode') {
+    const userId = getCronUserId(req) ?? await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { handleWalkEpisode } = await import('./_lib/walk-episode.js')
+    return handleWalkEpisode(req, res, getSupabaseClient(), userId)
+  }
+
   if (resource === 'outside-find') {
     const userId = await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })

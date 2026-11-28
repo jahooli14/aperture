@@ -1,0 +1,106 @@
+/**
+ * Two voices out of a walk script, through Gemini TTS on the native API
+ * (@google/genai generateContent with a multi-speaker voice config). The
+ * OpenAI-compatible endpoint has no audio output, so this is the one place
+ * the app needs the native one.
+ *
+ * The script is split into chunks of about a minute (chunkTurns) that are
+ * spoken in parallel and joined in order, so three minutes of audio fits
+ * inside the function's time limit. Every failure says which model, which
+ * chunk and why, into the trace, so a bad night can be read from
+ * job=walk-episode without the Vercel dashboard.
+ *
+ * Models: GEMINI_TTS_MODEL if set, else gemini-3.8-flash-tts, else
+ * gemini-2.5-flash-preview-tts. The first is tried; a model the API
+ * refuses outright (404 / 400 unsupported) falls through to the next.
+ */
+
+import { GoogleGenAI, Modality } from '@google/genai'
+import { chunkTurns, ttsTranscript, HOSTS, type WalkTurn } from './walk-script.js'
+import { pcmFromAudio, pcmToWav, pcmSeconds, TTS_SAMPLE_RATE } from './wav.js'
+
+export const VOICES = { A: 'Leda', B: 'Charon' } as const
+
+export function ttsModels(): string[] {
+  const pinned = process.env.GEMINI_TTS_MODEL?.trim()
+  return [...new Set([pinned, 'gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts'].filter((m): m is string => !!m))]
+}
+
+interface InlineAudio { data?: string; mimeType?: string }
+interface TtsResponse { candidates?: { content?: { parts?: { inlineData?: InlineAudio }[] } }[] }
+
+/** The audio bytes in a generateContent response, or why there are none. Pure. */
+export function audioFromResponse(res: TtsResponse): { bytes: Buffer; mime?: string } | { error: string } {
+  const parts = res.candidates?.[0]?.content?.parts ?? []
+  const audio = parts.map(p => p.inlineData).filter((d): d is InlineAudio => !!d?.data)
+  if (!audio.length) return { error: res.candidates?.length ? 'no audio in the response' : 'no candidates (blocked or empty)' }
+  return { bytes: Buffer.concat(audio.map(a => Buffer.from(a.data!, 'base64'))), mime: audio[0].mimeType }
+}
+
+function isModelRefusal(message: string): boolean {
+  return /\b404\b|not found|is not supported|unsupported|does not support/i.test(message)
+}
+
+async function speakChunk(ai: GoogleGenAI, model: string, turns: WalkTurn[], signal: AbortSignal): Promise<{ pcm: Buffer; sampleRate: number }> {
+  const res = await ai.models.generateContent({
+    model,
+    contents: [{ role: 'user', parts: [{ text: ttsTranscript(turns) }] }],
+    config: {
+      abortSignal: signal,
+      responseModalities: [Modality.AUDIO],
+      speechConfig: {
+        multiSpeakerVoiceConfig: {
+          speakerVoiceConfigs: [
+            { speaker: HOSTS.A, voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES.A } } },
+            { speaker: HOSTS.B, voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES.B } } },
+          ],
+        },
+      },
+    },
+  })
+  const audio = audioFromResponse(res as TtsResponse)
+  if ('error' in audio) throw new Error(audio.error)
+  return pcmFromAudio(audio.bytes, audio.mime)
+}
+
+/**
+ * The whole episode as one WAV. Throws with a readable message; every step
+ * is also pushed to `trace`.
+ */
+export async function speakScript(turns: WalkTurn[], budgetMs: number, trace: string[]): Promise<{ wav: Buffer; seconds: number; model: string }> {
+  const key = process.env.GEMINI_API_KEY
+  if (!key) throw new Error('GEMINI_API_KEY is not set')
+  const ai = new GoogleGenAI({ apiKey: key })
+  const chunks = chunkTurns(turns)
+  const deadline = Date.now() + budgetMs
+  let lastError = 'no TTS model to try'
+
+  for (const model of ttsModels()) {
+    const left = deadline - Date.now()
+    if (left < 15_000) { trace.push(`tts: ${Math.round(left / 1000)}s left, not trying ${model}`); break }
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), left)
+    const t0 = Date.now()
+    try {
+      const parts = await Promise.all(chunks.map((c, i) => speakChunk(ai, model, c, ctrl.signal).catch((e: unknown) => {
+        throw new Error(`chunk ${i + 1}/${chunks.length}: ${e instanceof Error ? e.message : String(e)}`)
+      })))
+      const rate = parts[0].sampleRate
+      if (parts.some(p => p.sampleRate !== rate)) throw new Error('chunks came back at different sample rates')
+      const pcm = Buffer.concat(parts.map(p => p.pcm))
+      const seconds = pcmSeconds(pcm, rate)
+      trace.push(`tts ${model}: ${chunks.length} chunks, ${seconds.toFixed(0)}s of audio in ${((Date.now() - t0) / 1000).toFixed(1)}s`)
+      return { wav: pcmToWav(pcm, rate || TTS_SAMPLE_RATE), seconds, model }
+    } catch (e) {
+      lastError = `${model}: ${ctrl.signal.aborted ? 'timed out' : e instanceof Error ? e.message : String(e)}`
+      trace.push(`tts FAILED ${lastError}`)
+      ctrl.abort()
+      // Only a model the API doesn't know or can't do this with is worth
+      // falling through for; a quota or safety failure would fail again.
+      if (!isModelRefusal(lastError)) break
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  throw new Error(lastError)
+}

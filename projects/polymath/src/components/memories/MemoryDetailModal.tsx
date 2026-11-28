@@ -13,6 +13,7 @@ import { EditMemoryDialog } from './EditMemoryDialog'
 import { TagEditor } from './TagEditor'
 import { GlassCard } from '../ui/GlassCard'
 import { CACHE_TTL } from '../../lib/cacheConfig'
+import { NoteAudioButton } from './NoteAudioButton'
 
 
 interface MemoryDetailModalProps {
@@ -302,6 +303,9 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                     className="text-base"
                     style={{ color: "#ffffff" }}
                   />
+                )}
+                {memory.audio_path && (
+                  <div className="mt-3"><NoteAudioButton memoryId={memory.id} hasAudio /></div>
                 )}
                 {memory.image_urls && memory.image_urls.length > 0 && (
                   <div className={`mt-4 grid gap-4 ${memory.image_urls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>

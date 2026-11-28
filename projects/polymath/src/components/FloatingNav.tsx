@@ -17,6 +17,7 @@ import { useModalOpen } from '../hooks/useModalOpen'
 import { useToast } from './ui/toast'
 import { useAuthContext } from '../contexts/AuthContext'
 import { CAPTURE_EVENT, CAPTURE_PARAM, isCaptureLaunch, requestCapture, takePendingCapture } from '../lib/launchCapture'
+import { attachHeldAudio } from '../lib/voiceAudio'
 
 // Schema colors for each section — unique per page to reduce blue monotony
 const SCHEMA_COLORS = {
@@ -195,6 +196,8 @@ export function FloatingNav() {
 
         // Replace optimistic memory with real one
         replaceOptimisticMemory(tempId, data.memory)
+        // Keep the recording with it, in the background.
+        attachHeldAudio(data.memory?.id, rawText)
 
         // If we're on a project page, create a connection
         if (projectId && data.memory?.id) {

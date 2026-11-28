@@ -89,9 +89,14 @@ const houseMaterial = {
 }
 
 const memories = [
-  { id: 'm1', user_id: 'u1', title: 'Dazzle ships and zebras', body: 'Zebra stripes are like dazzle camouflage on ships. They might confuse where it is heading.', tags: [], memory_type: 'insight', created_at: daysAgo(2), audiopen_created_at: daysAgo(2), processed: true },
+  { id: 'm1', user_id: 'u1', title: 'Dazzle ships and zebras', body: 'Zebra stripes are like dazzle camouflage on ships. They might confuse where it is heading.', tags: [], memory_type: 'insight', created_at: daysAgo(2), audiopen_created_at: daysAgo(2), processed: true, audio_path: 'u1/notes/a.webm' },
   { id: 'm2', user_id: 'u1', title: 'The unnamed man', body: 'What if the narrator never gets a name until the last page.', tags: [], memory_type: 'quick-note', created_at: daysAgo(5), audiopen_created_at: daysAgo(5), processed: true },
 ]
+
+const yearAgo = {
+  label: 'a year ago this week',
+  note: { id: 'm9', title: 'The door in the dream', body: 'There was a door at the end of the garden that I had never seen. It opened onto the house I grew up in, but smaller.', created_at: daysAgo(366), has_audio: true },
+}
 
 const spark = {
   id: 's1', type: 'mull', project_id: null, projects: null,
@@ -127,6 +132,8 @@ const routes = {
   'projects?resource=material&id=p-house': houseMaterial,
   // A project page asks for its one project by id.
   ...Object.fromEntries(projects.map(p => [`projects?id=${p.id}`, { project: p }])),
+  'memories?action=year-ago': yearAgo,
+  'utilities?resource=walk-episode': { available: true, status: 'ready', url: '/walk.wav', seconds: 190, carry: 'Ask where it is going, not where it is.' },
   'utilities?resource=season': {
     season: { main: { id: 'p-book', title: 'Going Analogue' }, also: [{ id: 'p-toy', title: "Oscar's wooden train", size: 'weekend' }], until: '2026-12-25', label: 'Christmas', active: true },
     projects: projects.map(p => ({ id: p.id, title: p.title })),
