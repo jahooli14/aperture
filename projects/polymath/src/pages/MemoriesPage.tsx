@@ -493,16 +493,16 @@ function MemoriesPageInner() {
                 reachable from the home masthead's moon at the same hour. */}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 [&>*]:flex-1 [&>*]:min-w-0">
             {/* View Toggle */}
             <PremiumTabs
               tabs={[
                 { id: 'recent', label: `Thoughts (${memories.length})` },
-                { id: 'resurfacing', label: `Resurface (${resurfacing.length})` },
+                { id: 'resurfacing', label: `Old ones (${resurfacing.length})` },
               ]}
               activeTab={view}
               onChange={(tabId) => setView(tabId as typeof view)}
-              className="flex-nowrap"
+              className="flex-nowrap [&>button]:flex-1 [&>button]:justify-center"
             />
           </div>
         </div>
@@ -525,7 +525,7 @@ function MemoriesPageInner() {
                 <div className="mb-8">
                   <div className="page-eyebrow mt-0 mb-2">Worth a second look</div>
                   <p className="meta-serif">
-                    Older thoughts surfacing again. Mark them reviewed when you're done.
+                    Older thoughts, brought back. Mark each one when you've had another look.
                   </p>
                 </div>
               )}

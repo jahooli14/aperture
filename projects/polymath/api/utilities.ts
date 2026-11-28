@@ -1858,6 +1858,9 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       return res.status(200).json({ move })
     }
 
+    const ctx = await loadMoveContext(supabase, userId, project_id)
+    if (!ctx) return res.status(404).json({ error: 'project not found' })
+    // Only once the project is known to be theirs: the fragment names project_id.
     if (action === 'answer' && said) {
       // The answer is theirs and it's about the project, so it's kept the
       // same way the planner's own questions always kept answers.
@@ -1867,8 +1870,6 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       if (fragErr) console.warn('[utilities/move] could not keep the answer as a note:', fragErr.message)
     }
 
-    const ctx = await loadMoveContext(supabase, userId, project_id)
-    if (!ctx) return res.status(404).json({ error: 'project not found' })
     if (action === 'get' && ctx.current) return res.status(200).json({ move: ctx.current })
 
     let feedback = ctx.input.feedback
@@ -2037,7 +2038,9 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
     const { aggregateMonthlyMirror, monthStart } = await import('./_lib/mirror.js')
     const { isAppAuthored } = await import('./_lib/corpus-provenance.js')
     const { explicitProjectId } = await import('./_lib/explicit-project.js')
-    const start = monthStart(new Date())
+    // `span=year` lays the same days out over twelve months (year-ledger.ts).
+    const wantYear = req.query.span === 'year'
+    const start = wantYear ? new Date(Date.now() - 366 * 86_400_000) : monthStart(new Date())
     // Days, not minutes: nobody remembers to press start and stop. A day
     // counts when something you did leaves a trace on the project: a session
     // or close-out, or a note filed under it (not one the app prompted).
@@ -2056,7 +2059,10 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
         .select('created_at, tags, triage, source_reference')
         .eq('user_id', userId)
         .gte('created_at', start.toISOString()),
-      supabase.from('projects').select('id, title, state').eq('user_id', userId).neq('state', 'harvested'),
+      // The year keeps finished projects: the work on them still happened.
+      wantYear
+        ? supabase.from('projects').select('id, title, state').eq('user_id', userId)
+        : supabase.from('projects').select('id, title, state').eq('user_id', userId).neq('state', 'harvested'),
       // Something made on it that day (a painting, a mix), dated by the day made.
       supabase
         .from('project_outputs')
@@ -2082,6 +2088,10 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
         .map(m => ({ project_id: explicitProjectId(m.source_reference) ?? m.triage?.project_id ?? '', at: m.created_at }))
         .filter(t => t.project_id),
     ]
+    if (wantYear) {
+      const { buildYear } = await import('./_lib/year-ledger.js')
+      return res.status(200).json({ year: buildYear(traces, (projectsData ?? []) as any, new Date(), tzOffsetMin) })
+    }
     const rows = aggregateMonthlyMirror(traces, (projectsData ?? []) as any, tzOffsetMin)
     return res.status(200).json({ month: start.toISOString().slice(0, 7), rows })
   }
