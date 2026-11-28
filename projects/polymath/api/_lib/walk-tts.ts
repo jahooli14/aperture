@@ -10,9 +10,11 @@
  * chunk and why, into the trace, so a bad night can be read from
  * job=walk-episode without the Vercel dashboard.
  *
- * Models: GEMINI_TTS_MODEL if set, else gemini-3.8-flash-tts, else
- * gemini-2.5-flash-preview-tts. The first is tried; a model the API
- * refuses outright (404 / 400 unsupported) falls through to the next.
+ * Models: GEMINI_TTS_MODEL if set, then gemini-2.5-flash-preview-tts
+ * (verified live 28 Nov 2026: 85s of two-voice audio in 26s). Not
+ * gemini-3.8-flash-tts: it rejects this request shape (it wants
+ * speech_metadata.speaker on every part). A model the API refuses
+ * outright falls through to the next.
  */
 
 import { GoogleGenAI, Modality } from '@google/genai'
@@ -23,7 +25,7 @@ export const VOICES = { A: 'Leda', B: 'Charon' } as const
 
 export function ttsModels(): string[] {
   const pinned = process.env.GEMINI_TTS_MODEL?.trim()
-  return [...new Set([pinned, 'gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts'].filter((m): m is string => !!m))]
+  return [...new Set([pinned, 'gemini-2.5-flash-preview-tts'].filter((m): m is string => !!m))]
 }
 
 interface InlineAudio { data?: string; mimeType?: string }
