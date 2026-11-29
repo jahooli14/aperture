@@ -39,6 +39,7 @@ import { CompletionRitual } from '../components/projects/CompletionRitual'
 import { StagePicker } from '../components/projects/StagePicker'
 import { projectStage, isUpNext, waitingLine, STAGES } from '../lib/projectStage'
 import { useProjectPastel, projectPhoto } from '../hooks/useProjectPastel'
+import { useProjectCover, regenerateProjectCover } from '../hooks/useProjectCover'
 import { loadSpace } from '../lib/projectSpace'
 import { photosOf } from '../lib/projectSpaceOps'
 import type { Project, Memory } from '../types'
@@ -169,6 +170,7 @@ export function ProjectDetailPage() {
   // Local-first: only block on a loader when the project isn't in the store.
   const [loading, setLoading] = useState(!project)
   const [showMenu, setShowMenu] = useState(false)
+  const [regeneratingCover, setRegeneratingCover] = useState(false)
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [showCompletionModal, setShowCompletionModal] = useState(false)
   const [showRetroRitual, setShowRetroRitual] = useState(false)
@@ -277,7 +279,8 @@ export function ProjectDetailPage() {
     }
   }
 
-  const heroPhoto = useHeroPhoto(project)
+  const noteHeroPhoto = useHeroPhoto(project)
+  const heroPhoto = useProjectCover(project, noteHeroPhoto)
   const pastel = useProjectPastel(project ?? { title: '' }, heroPhoto)
 
   // Which one project is live: the one the home card is built around. The
@@ -474,6 +477,34 @@ export function ProjectDetailPage() {
                         style={{ color: 'var(--txt)' }}
                       >
                         Edit details
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!project || regeneratingCover) return
+                          setShowMenu(false)
+                          setRegeneratingCover(true)
+                          try {
+                            const url = await regenerateProjectCover(project.id)
+                            if (url) {
+                              addToast({ title: 'Cover regenerated', variant: 'success' })
+                            } else {
+                              addToast({ title: 'Could not regenerate cover', variant: 'destructive' })
+                            }
+                          } catch (error) {
+                            addToast({
+                              title: 'Failed to regenerate cover',
+                              description: error instanceof Error ? error.message : 'Try again in a moment.',
+                              variant: 'destructive',
+                            })
+                          } finally {
+                            setRegeneratingCover(false)
+                          }
+                        }}
+                        disabled={regeneratingCover}
+                        className="w-full px-3.5 py-3 text-left text-[14px] font-semibold transition-colors hover:bg-black/10 rounded-xl min-h-[44px] disabled:opacity-50"
+                        style={{ color: 'var(--txt)' }}
+                      >
+                        {regeneratingCover ? 'Regenerating cover…' : 'Regenerate cover'}
                       </button>
                       {!isRetired(project.status) && (
                         <button

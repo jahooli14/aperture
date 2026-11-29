@@ -1,0 +1,194 @@
+/**
+ * Automatic AI-generated Risograph cover illustrations for projects.
+ *
+ * Generates a cohesive Risograph Studio Print / Editorial Zine cover image
+ * tailored to the project's title and description, stores it in Supabase
+ * Storage (VOICE_BUCKET at `${userId}/covers/${projectId}.png`), persists
+ * `metadata.cover_path` on the `projects` row, and returns a 3600s signed URL.
+ */
+
+import type { VercelRequest, VercelResponse } from '@vercel/node'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { GoogleGenAI } from '@google/genai'
+import { VOICE_BUCKET } from './voice-audio.js'
+
+const SIGNED_URL_TTL_SECONDS = 3600
+
+interface ProjectRow {
+  id: string
+  title: string
+  description: string | null
+  metadata: Record<string, unknown> | null
+}
+
+function buildCoverPrompt(title: string, description: string | null): string {
+  const desc = description?.trim()
+    ? ` Project context: ${description.trim().slice(0, 300)}.`
+    : ''
+  return [
+    `Editorial zine cover illustration in authentic Risograph studio print style for a creative project titled "${title}".${desc}`,
+    'Visual palette and texture: Warm Archival Paper (#f7f3ea) background, Deep Ink (#11152a) bold linework and stipple shading, and layered flat Risograph Pastels in peach (#f7c9a3), mint (#bde8cf), butter (#f5e59c), and lilac (#d4c6f0) with subtle halftone grain and slight print overprint.',
+    'Composition: minimalist symbolic object or studio scene representing the project, centered with generous margins, 16:9 horizontal framing.',
+    'Strict constraint: NO text, NO words, NO letters, NO numbers, NO typography anywhere in the image.',
+  ].join(' ')
+}
+
+async function createCoverSignedUrl(
+  supabase: SupabaseClient,
+  path: string,
+): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from(VOICE_BUCKET)
+    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS)
+  if (error || !data?.signedUrl) {
+    throw new Error(error?.message || 'Failed to create signed cover URL')
+  }
+  return data.signedUrl
+}
+
+async function generateRisographCover(
+  title: string,
+  description: string | null,
+): Promise<{ buffer: Buffer; mimeType: string }> {
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured')
+  }
+
+  const ai = new GoogleGenAI({ apiKey })
+  const prompt = buildCoverPrompt(title, description)
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash-image',
+      contents: prompt,
+      config: {
+        responseModalities: ['IMAGE'],
+      },
+    })
+
+    const parts = response.candidates?.[0]?.content?.parts ?? []
+    for (const part of parts) {
+      const inline = part.inlineData
+      if (inline?.data) {
+        return {
+          buffer: Buffer.from(inline.data, 'base64'),
+          mimeType: inline.mimeType || 'image/png',
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[project-cover] gemini-2.5-flash-image failed, falling back to imagen-3.0-generate-002:', err)
+  }
+
+  const fallback = await ai.models.generateImages({
+    model: 'imagen-3.0-generate-002',
+    prompt,
+    config: {
+      numberOfImages: 1,
+      aspectRatio: '16:9',
+      outputMimeType: 'image/png',
+    },
+  })
+
+  const imageBytes = fallback.generatedImages?.[0]?.image?.imageBytes
+  if (!imageBytes) {
+    throw new Error('Image generation returned no image data')
+  }
+
+  return {
+    buffer: Buffer.from(imageBytes, 'base64'),
+    mimeType: 'image/png',
+  }
+}
+
+export async function handleProjectCover(
+  req: VercelRequest,
+  res: VercelResponse,
+  supabase: SupabaseClient,
+  userId: string,
+) {
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return res.status(405).json({ error: 'GET or POST required' })
+  }
+
+  const projectId = req.method === 'GET' ? req.query.project_id : req.body?.project_id
+  if (typeof projectId !== 'string' || !projectId) {
+    return res.status(400).json({ error: 'project_id required' })
+  }
+
+  const { data: project, error: fetchError } = await supabase
+    .from('projects')
+    .select('id, title, description, metadata')
+    .eq('id', projectId)
+    .eq('user_id', userId)
+    .single<ProjectRow>()
+
+  if (fetchError || !project) {
+    return res.status(404).json({ error: 'Project not found' })
+  }
+
+  const existingPath = typeof project.metadata?.cover_path === 'string' && project.metadata.cover_path
+    ? project.metadata.cover_path
+    : null
+
+  if (req.method === 'GET') {
+    if (!existingPath) {
+      return res.status(200).json({ url: null })
+    }
+    try {
+      const url = await createCoverSignedUrl(supabase, existingPath)
+      return res.status(200).json({ url })
+    } catch (err) {
+      return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+
+  const force = Boolean(req.body?.force)
+
+  if (existingPath && !force) {
+    try {
+      const url = await createCoverSignedUrl(supabase, existingPath)
+      return res.status(200).json({ url })
+    } catch (err) {
+      console.warn('[project-cover] Failed to sign existing cover, regenerating:', err)
+    }
+  }
+
+  try {
+    const { buffer, mimeType } = await generateRisographCover(project.title, project.description)
+    const storagePath = `${userId}/covers/${projectId}.png`
+
+    const { error: uploadError } = await supabase.storage
+      .from(VOICE_BUCKET)
+      .upload(storagePath, buffer, {
+        contentType: mimeType,
+        upsert: true,
+      })
+
+    if (uploadError) {
+      throw new Error(uploadError.message)
+    }
+
+    const nextMetadata = {
+      ...(project.metadata && typeof project.metadata === 'object' ? project.metadata : {}),
+      cover_path: storagePath,
+    }
+
+    const { error: updateError } = await supabase
+      .from('projects')
+      .update({ metadata: nextMetadata })
+      .eq('id', projectId)
+      .eq('user_id', userId)
+
+    if (updateError) {
+      throw new Error(updateError.message)
+    }
+
+    const url = await createCoverSignedUrl(supabase, storagePath)
+    return res.status(200).json({ url })
+  } catch (err) {
+    console.error('[project-cover] Generation failed:', err)
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+}

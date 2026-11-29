@@ -16,6 +16,7 @@ import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 import { groupByStage, ideaLine, isUpNext, noteProjectId, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
 import { nextPart } from '../../lib/projectShape'
 import { useProjectPastel } from '../../hooks/useProjectPastel'
+import { useProjectCover } from '../../hooks/useProjectCover'
 import { CardStack } from '../ui/CardStack'
 import { GraveyardSection } from './GraveyardSection'
 
@@ -159,13 +160,14 @@ function MediumRisographMotif({ medium, label, compact = false }: { medium: Medi
 }
 
 function ActiveCard({ project, thumb }: { project: Project; thumb: Thumb }) {
+  const cover = useProjectCover(project, thumb)
   const upNext = nextPart(project.metadata)
   const line = ideaLine(project)
   const medium = inferProjectMedium(project)
   return (
-    <Pastel project={project} thumb={thumb} className="">
-      {thumb ? (
-        <img src={thumb} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />
+    <Pastel project={project} thumb={cover} className="">
+      {cover ? (
+        <img src={cover} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />
       ) : (
         <MediumRisographMotif medium={medium.kind} label={medium.label} />
       )}
@@ -207,16 +209,17 @@ function BuildUpNextCard({
   noteCount: number
   onPutOnToday: (projectId: string) => void
 }) {
+  const cover = useProjectCover(project, thumb)
   const waiting = waitingLine(project)
   const line = ideaLine(project)
   const medium = inferProjectMedium(project)
   const metaLabel = noteCount > 0 ? `${medium.label} · ${noteCount} ${noteCount === 1 ? 'NOTE' : 'NOTES'}` : medium.label
 
   return (
-    <Pastel project={project} thumb={thumb} className="">
-      {thumb ? (
+    <Pastel project={project} thumb={cover} className="">
+      {cover ? (
         <img
-          src={thumb}
+          src={cover}
           alt=""
           loading="lazy"
           className="w-full aspect-[16/9] object-cover border-b"
@@ -352,9 +355,10 @@ function BuildLaterCard({ project, thumb }: { project: Project; thumb: Thumb }) 
 }
 
 function IdeaBlock({ project, thumb }: { project: Project; thumb: Thumb }) {
+  const cover = useProjectCover(project, thumb)
   return (
-    <Pastel project={project} thumb={thumb} className="">
-      {thumb && <img src={thumb} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />}
+    <Pastel project={project} thumb={cover} className="">
+      {cover && <img src={cover} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />}
       <div className="p-3.5 flex items-start justify-between gap-2">
         <h3 className="card-title text-[17px] leading-snug line-clamp-4">{project.title}</h3>
         <span

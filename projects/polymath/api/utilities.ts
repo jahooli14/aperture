@@ -201,6 +201,13 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return handleProjectOutputs(req, res, getSupabaseClient(), userId)
   }
 
+  if (resource === 'project-cover') {
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { handleProjectCover } = await import('./_lib/project-cover.js')
+    return handleProjectCover(req, res, getSupabaseClient(), userId)
+  }
+
   if (req.method === 'POST' && resource === 'upload-image') {
     return handleUploadImage(req, res)
   }

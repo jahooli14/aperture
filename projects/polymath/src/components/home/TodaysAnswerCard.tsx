@@ -37,6 +37,7 @@ import { ThemeList } from '../projects/ProjectThemes'
 import { ThemesUpdatedNote, useRefreshThemes } from '../projects/ThemesFollowNotes'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
+import { useProjectCover } from '../../hooks/useProjectCover'
 
 export function TodaysAnswerCard() {
   const navigate = useNavigate()
@@ -63,7 +64,9 @@ export function TodaysAnswerCard() {
   // which sets an override rather than re-starring — the same project
   // appeared in both places.
   const focusProject = useFocusProject()
-  const pastel = useProjectPastel(focusProject ?? { title: '' })
+  const noteThumb = projectPhoto(focusProject ?? null)
+  const coverUrl = useProjectCover(focusProject, noteThumb)
+  const pastel = useProjectPastel(focusProject ?? { title: '' }, coverUrl)
   useRefreshThemes(focusProject)
 
   // Drop the override the moment the REAL priority changes to something
@@ -231,7 +234,7 @@ export function TodaysAnswerCard() {
   // "Where you left off" sits beside Update when the lines lead; in the move
   // and fork layouts it is already part of the readout.
   const stopped = steering ? reEntry : null
-  const photoUrl = projectPhoto(focusProject)
+  const photoUrl = coverUrl
 
   return (
     <div className="space-y-5">

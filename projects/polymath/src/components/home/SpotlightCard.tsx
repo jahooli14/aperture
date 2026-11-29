@@ -13,6 +13,12 @@ interface Spotlight {
   title: string
   description: string
   image: string | null
+  collision?: string | null
+  withProject?: string | null
+}
+
+function normalizeSpotlightText(value: string): string {
+  return value.trim().replace(/[.!?\s]+$/g, '').toLowerCase()
 }
 
 export function SpotlightCard() {
@@ -30,6 +36,14 @@ export function SpotlightCard() {
   }, [])
 
   if (!spot) return null
+
+  const showDescription = Boolean(
+    spot.description && normalizeSpotlightText(spot.description) !== normalizeSpotlightText(spot.title),
+  )
+  const hasCollision = Boolean(spot.collision?.trim())
+  const pillLabel = hasCollision
+    ? (spot.withProject?.trim() ? `BUILDING BLOCK × ${spot.withProject.trim().toUpperCase()}` : 'VENN COLLISION')
+    : 'building block'
 
   return (
     <section className="my-2">
@@ -56,16 +70,27 @@ export function SpotlightCard() {
         )}
         <div className="p-4 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mb-1">
-              building block
-            </span>
+            {hasCollision ? (
+              <span className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-[#11152a] bg-white/60 border border-[#11152a]/40 rounded-full px-2.5 py-0.5 mb-2 max-w-full truncate">
+                {pillLabel}
+              </span>
+            ) : (
+              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mb-1">
+                {pillLabel}
+              </span>
+            )}
             <span className="font-display text-[22px] leading-tight block text-[#11152a]" style={{ fontWeight: 600 }}>
               {spot.title}
             </span>
-            {spot.description && spot.description.trim().toLowerCase() !== spot.title.trim().toLowerCase() && (
+            {showDescription && (
               <span className="block text-[14px] leading-snug mt-1.5 line-clamp-3 text-[#1d2243]">
                 {spot.description}
               </span>
+            )}
+            {hasCollision && (
+              <p className="mull-text font-serif text-[15px] leading-[1.45] mt-2 text-[#11152a]">
+                {spot.collision}
+              </p>
             )}
           </div>
           <span
