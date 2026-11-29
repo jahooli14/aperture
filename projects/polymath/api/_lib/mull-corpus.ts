@@ -20,7 +20,7 @@ import { userSaid, isElicitedAnswer } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
 import { readParts, partsLine } from './project-parts.js'
 import { madeSummary } from './made.js'
-import { isOutOfCorpus } from './project-state.js'
+import { isOutOfCorpus, readStage } from './project-state.js'
 import { isCorpusEligible, type CorpusArticle } from './reading-corpus.js'
 import { articleBody } from './article-text.js'
 
@@ -55,6 +55,12 @@ export interface CorpusRow {
   /** When the thought was had (ISO), for notes and fragments only. Lets the
    *  card say "built from what you said yesterday". */
   at?: string
+  /** Project lifecycle stage (e.g. 'idea' | 'build' | 'active' | 'done'), when kind === 'project'. */
+  stage?: string | null
+  /** 1-5 user rating on list_item rows, used to weight 5★ taste signals higher. */
+  userRating?: number | null
+  /** User reaction on list_item rows ('make' | 'sparked' | 'off'). */
+  reaction?: string | null
 }
 
 export interface Corpus {
@@ -192,7 +198,9 @@ export async function loadCorpus(
     .map(a => ({ ...a, body: articleBody(a as any) }))
     .filter(a => a.body.length > MIN_ARTICLE_CHARS)
 
-  const listItems = ((listItemsRes.data ?? []) as any[]).filter(l => typeof l.content === 'string' && l.content.trim())
+  const listItems = ((listItemsRes.data ?? []) as any[])
+    .filter(l => typeof l.content === 'string' && l.content.trim() && l.metadata?.reaction !== 'off')
+    .sort((a, b) => listItemWeight(b) - listItemWeight(a))
 
   const dateOf = (row: { created_at?: string; memory_id?: string | null }) =>
     // When the thought was had, not when the row was written -- fragments
@@ -201,14 +209,23 @@ export async function loadCorpus(
     readableDate((row.memory_id && memoryDateById.get(row.memory_id)) || row.created_at || '')
 
   const rows: CorpusRow[] = [
-    ...projects.map((p: any, i: number): CorpusRow => ({
-      kind: 'project', id: p.id, captureId: p.id, ref: `P${i + 1}`, projectId: p.id,
-      // An app-suggested project keeps its title (they took it up) but not
-      // the app's own prose: "You keep trying to build complex knowledge
-      // systems..." was being quoted back as theirs.
-      title: p.title ?? '', text: [summaryText(p) ?? (isAppSuggested(p) ? '' : p.description ?? ''), partsLine(readParts(p.metadata)), madeSummary(madeByProject.get(p.id) ?? [])].filter(Boolean).join(' '),
-      meta: `${p.status ?? ''}, started ${readableDate(p.created_at)}, last touched ${readableDate(p.last_active) || 'never'}${isAppSuggested(p) ? ', an idea the app suggested' : ''}`,
-    })),
+    ...projects.map((p: any, i: number): CorpusRow => {
+      const stage = readStage(p.metadata)
+      const stageLabel = stage === 'idea'
+        ? ', [STAGE: IDEA — building block, not yet started]'
+        : stage
+          ? `, stage: ${stage}`
+          : ''
+      return {
+        kind: 'project', id: p.id, captureId: p.id, ref: `P${i + 1}`, projectId: p.id,
+        stage,
+        // An app-suggested project keeps its title (they took it up) but not
+        // the app's own prose: "You keep trying to build complex knowledge
+        // systems..." was being quoted back as theirs.
+        title: p.title ?? '', text: [summaryText(p) ?? (isAppSuggested(p) ? '' : p.description ?? ''), partsLine(readParts(p.metadata)), madeSummary(madeByProject.get(p.id) ?? [])].filter(Boolean).join(' '),
+        meta: `${p.status ?? ''}${stageLabel}, started ${readableDate(p.created_at)}, last touched ${readableDate(p.last_active) || 'never'}${isAppSuggested(p) ? ', an idea the app suggested' : ''}`,
+      }
+    }),
     ...memories.map((m: any, i: number): CorpusRow => {
       const pid = filedUnder(m)
       return {
@@ -232,11 +249,17 @@ export async function loadCorpus(
     ...listItems.map((l: any, i: number): CorpusRow => {
       const note = typeof l.metadata?.note === 'string' ? l.metadata.note.trim() : ''
       const reaction = typeof l.metadata?.reaction === 'string' ? l.metadata.reaction : ''
+      const userRating = typeof l.user_rating === 'number' ? l.user_rating : null
+      const ratingTag = userRating !== null
+        ? (userRating >= 5 ? ', 5★ FAVOURITE (high-weight taste signal)' : `, rated ${userRating}★`)
+        : ''
       return {
         kind: 'list_item', id: l.id, captureId: l.id, ref: `L${i + 1}`, projectId: null,
+        userRating,
+        reaction: reaction || null,
         title: l.lists?.title ?? 'a list',
         text: note ? `${l.content} — their note: "${note}"` : l.content,
-        meta: `on their "${l.lists?.title ?? 'list'}" list, ${l.status}${l.user_rating ? `, rated ${l.user_rating}` : ''}${reaction ? `, reaction: ${reaction}` : ''}, added ${readableDate(l.created_at)}`,
+        meta: `on their "${l.lists?.title ?? 'list'}" list, ${l.status}${ratingTag}${reaction ? `, reaction: ${reaction}` : ''}, added ${readableDate(l.created_at)}`,
       }
     }),
     ...articles.map((a: any, i: number): CorpusRow => ({
@@ -300,6 +323,21 @@ export function readableDate(iso: string | null | undefined): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
+/** Weight 5★ favourites and strong reactions ('make' / 'sparked') higher in the corpus. */
+export function listItemWeight(l: { user_rating?: unknown; metadata?: { reaction?: unknown } | null }): number {
+  const reaction = typeof l.metadata?.reaction === 'string' ? l.metadata.reaction : ''
+  if (reaction === 'off') return -100
+  let score = 0
+  if (typeof l.user_rating === 'number') {
+    if (l.user_rating >= 5) score += 10
+    else if (l.user_rating === 4) score += 4
+    else if (l.user_rating <= 2) score -= 2
+  }
+  if (reaction === 'make') score += 6
+  else if (reaction === 'sparked') score += 5
+  return score
 }
 
 /** Everything a question may state about a row without inventing it. */

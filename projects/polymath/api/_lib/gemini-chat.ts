@@ -3,7 +3,7 @@
  * For generating reasoning and insights
  */
 
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai'
+import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold, type ResponseSchema } from '@google/generative-ai'
 import { MODELS } from './models.js'
 import { thinkingFragment, type ThinkingLevel } from './gemini-thinking.js'
 
@@ -78,6 +78,10 @@ export async function generateText(
     maxTokens?: number
     temperature?: number
     responseFormat?: 'text' | 'json'
+    /** Optional Gemini ResponseSchema to enforce structured JSON output. */
+    responseSchema?: ResponseSchema
+    /** Optional system instruction passed to the model separate from the user turn. */
+    systemInstruction?: string
     model?: string
     // Gemini 3.x thinking depth. Unset leaves the model default (no behaviour
     // change). Pass 'minimal'/'low' for mechanical calls to save output tokens,
@@ -96,6 +100,7 @@ export async function generateText(
   try {
     const model = genAI.getGenerativeModel({
       model: options.model || MODELS.DEFAULT_CHAT,
+      ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
       safetySettings: [
         { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
         { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
@@ -109,8 +114,11 @@ export async function generateText(
       generationConfig: {
         maxOutputTokens: options.maxTokens || 2048,
         temperature: options.temperature || 0.7,
-        ...(options.responseFormat === 'json' && {
+        ...((options.responseFormat === 'json' || options.responseSchema) && {
           responseMimeType: 'application/json'
+        }),
+        ...(options.responseSchema && {
+          responseSchema: options.responseSchema
         }),
         ...thinkingFragment(options.thinkingLevel, options.model || MODELS.DEFAULT_CHAT)
       }

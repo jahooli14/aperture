@@ -26,11 +26,40 @@ const PAGE_TIMEOUT_MS = 4_000
 
 export type Verdict = 'true' | 'false' | 'unsure'
 
+export interface GroundingCitation {
+  title: string
+  url: string
+}
+
 export interface FactCheck {
   verdict: Verdict
   /** A page that says it, only once it has been loaded and read. */
   source?: { title: string; url: string }
+  /** Structured citations extracted directly from groundingMetadata.groundingChunks. */
+  citations?: GroundingCitation[]
   why?: string
+}
+
+/** Extract HTTPS web citations directly from Gemini's groundingMetadata.groundingChunks. Pure. */
+export function extractGroundingCitations(
+  chunks: Array<{ web?: { uri?: string; title?: string } }> | undefined,
+): GroundingCitation[] {
+  if (!Array.isArray(chunks)) return []
+  const seen = new Set<string>()
+  const out: GroundingCitation[] = []
+  for (const chunk of chunks) {
+    const uri = typeof chunk?.web?.uri === 'string' ? chunk.web.uri.trim() : ''
+    if (!uri || seen.has(uri)) continue
+    try {
+      if (new URL(uri).protocol !== 'https:') continue
+    } catch {
+      continue
+    }
+    seen.add(uri)
+    const title = typeof chunk?.web?.title === 'string' ? chunk.web.title.trim().slice(0, 120) : ''
+    out.push({ title, url: uri })
+  }
+  return out
 }
 
 export function factCheckPrompt(claim: string): string {
@@ -77,13 +106,27 @@ export async function checkFact(claim: string, timeoutMs: number): Promise<FactC
     },
   })
   const read = parseFactCheck(response.text ?? '')
-  if (read.verdict !== 'true') return { verdict: read.verdict, why: read.why }
-  const left = timeoutMs - (Date.now() - start)
-  if (!read.url || !read.topic || left < 1_000) return { verdict: 'true', why: read.why }
-  const problem = await checkPage({ title: read.topic, url: read.url }, Math.min(PAGE_TIMEOUT_MS, left))
-  return problem
-    ? { verdict: 'true', why: read.why }
-    : { verdict: 'true', why: read.why, source: { title: read.topic, url: read.url } }
+  const citations = extractGroundingCitations(response.candidates?.[0]?.groundingMetadata?.groundingChunks)
+  const citationExtra = citations.length > 0 ? { citations } : {}
+  if (read.verdict !== 'true') return { verdict: read.verdict, why: read.why, ...citationExtra }
+
+  const candidates: { title: string; url: string }[] = []
+  if (read.url && read.topic) candidates.push({ title: read.topic, url: read.url })
+  for (const c of citations) {
+    if (c.url !== read.url) {
+      candidates.push({ title: c.title || read.topic || 'Source', url: c.url })
+    }
+  }
+
+  for (const candidate of candidates) {
+    const left = timeoutMs - (Date.now() - start)
+    if (left < 1_000) break
+    const problem = await checkPage(candidate, Math.min(PAGE_TIMEOUT_MS, left))
+    if (!problem) {
+      return { verdict: 'true', why: read.why, source: candidate, ...citationExtra }
+    }
+  }
+  return { verdict: 'true', why: read.why, ...citationExtra }
 }
 
 /** Never throws: a failed check is "unsure", so the take doesn't ship. */

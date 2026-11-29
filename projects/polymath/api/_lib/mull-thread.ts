@@ -18,12 +18,15 @@
  * ignoring it.
  */
 
+import { SchemaType, type ResponseSchema } from '@google/generative-ai'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateText } from './gemini-chat.js'
 import { parseModelJson } from './schemas.js'
 import { PLAIN_ENGLISH_RULES, findVoiceViolations } from './plain-english.js'
 import { checkFactSafely } from './fact-check.js'
 import { SHELF_LIFE_HOURS } from './mull-generator.js'
+import { loadPortrait, type Portrait } from './portrait.js'
+import { loadCorpus, type Corpus } from './mull-corpus.js'
 import { MODELS } from './models.js'
 
 const MODEL = MODELS.FLASH
@@ -34,12 +37,78 @@ const BUDGET_MS = 22_000
 
 export interface ThreadStep { text: string }
 
-export function threadPrompt(chain: string[], answer?: string, retryNote?: string): string {
-  return `A curious friend is following one thread with someone, a line at a time. It started from something they said, in line 1.
+export interface ThreadPromptContext {
+  portrait?: string
+  corpusAnchors?: string
+  tasteSignals?: string
+}
 
+export const THREAD_SYSTEM_INSTRUCTION = `You are a curious, well-read friend following one thread with someone, a line at a time.
+- Every fact you propose is checked against the web: only state concrete, verifiable facts (a named person, place, year, or experiment).
+- Never give advice, tasks, or moralising. Never mention health or family.
+- Use <portrait>, <corpus_anchors>, and <taste_signals> when present to occasionally land a line back on their real projects, notes, or 5★ tastes — never force it.
+${PLAIN_ENGLISH_RULES}`
+
+const THREAD_RESPONSE_SCHEMA: ResponseSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    steps: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          take: { type: SchemaType.STRING },
+          outside: { type: SchemaType.STRING },
+        },
+        required: ['take', 'outside'],
+      },
+    },
+  },
+  required: ['steps'],
+}
+
+export function buildThreadContext(portrait: Portrait | null, corpus: Corpus | null): ThreadPromptContext {
+  const portraitText = portrait?.lines?.length
+    ? portrait.lines.map(l => `- ${l.name}`).join('\n')
+    : undefined
+
+  if (!corpus) return { portrait: portraitText }
+
+  const projects = corpus.rows
+    .filter(r => r.kind === 'project')
+    .slice(0, 12)
+    .map(r => `- [${r.ref}] "${r.title}"${r.stage === 'idea' ? ' [stage: idea]' : ''}${r.text ? `: ${r.text.slice(0, 120)}` : ''}`)
+  const notes = corpus.rows
+    .filter(r => r.kind === 'memory' || r.kind === 'fragment')
+    .slice(0, 12)
+    .map(r => `- [${r.ref}] ${r.title ? `"${r.title}": ` : ''}${r.text.slice(0, 140)}`)
+  const corpusAnchors = [...projects, ...notes].length > 0
+    ? [...projects, ...notes].join('\n')
+    : undefined
+
+  const tasteRows = corpus.rows
+    .filter(r => r.kind === 'list_item' && ((r.userRating ?? 0) >= 4 || r.reaction === 'make' || r.reaction === 'sparked'))
+    .slice(0, 10)
+    .map(r => `- [${r.ref}] ${r.text} (${r.meta})`)
+  const tasteSignals = tasteRows.length > 0 ? tasteRows.join('\n') : undefined
+
+  return { portrait: portraitText, corpusAnchors, tasteSignals }
+}
+
+export function threadPrompt(chain: string[], answer?: string, retryNote?: string, context?: ThreadPromptContext): string {
+  const contextBlocks = [
+    context?.portrait ? `<portrait>\n${context.portrait}\n</portrait>` : '',
+    context?.corpusAnchors ? `<corpus_anchors>\n${context.corpusAnchors}\n</corpus_anchors>` : '',
+    context?.tasteSignals ? `<taste_signals>\n${context.tasteSignals}\n</taste_signals>` : '',
+  ].filter(Boolean).join('\n\n')
+
+  return `A curious friend is following one thread with someone, a line at a time. It started from something they said, in line 1.
+${contextBlocks ? `\n${contextBlocks}\n` : ''}
 THE THREAD SO FAR:
+<thread_history>
 ${chain.map((t, i) => `${i + 1}. ${t}`).join('\n')}
-${answer ? `\nWHAT THEY SAID BACK TO THE LAST STEP, in their words -- build on this, it matters more than anything above:\n"${answer}"\n` : ''}
+</thread_history>
+${answer ? `\nWHAT THEY SAID BACK TO THE LAST STEP, in their words -- build on this, it matters more than anything above:\n<user_reply>\n${answer}\n</user_reply>\n` : ''}
 Write THREE different candidates for the NEXT LINE, best first. Each is one plain, surprising fact that a curious person would not guess, found by pulling this thread${answer ? ', starting from what they just said' : ''}.
 - Each candidate goes a different way: a different field, place or person. Not three versions of one fact.
 - Do NOT answer the question the last line asks. If it wonders how many, or whether, leave that open. Open a door next to it instead, with something that makes the question stranger.
@@ -48,7 +117,7 @@ Write THREE different candidates for the NEXT LINE, best first. Each is one plai
 - No question. No "you". No moral, no wondering, no "what if".
 - Only facts you are certain are true; each is checked against the web. Encyclopedia wording, no absolutes ("halved", not "stopped").
 - Never clever: no big ideas, no debunking. A fact about the thing itself.
-- Every few lines, one may land back on something of theirs -- a note or a project -- in one plain line. Never force it.
+- Every few lines, one may land back on something of theirs -- a note, project, or taste anchor from <corpus_anchors> / <taste_signals> -- in one plain line. Never force it.
 - No advice, no tasks, nothing about their health or family.
 ${retryNote ? `- ${retryNote}\n` : ''}${PLAIN_ENGLISH_RULES}
 
@@ -122,15 +191,21 @@ export async function goFurther(
   const spark = (data as SparkRow[] | null)?.[0]
   if (!spark) return { ok: false, status: 404, error: 'take not found' }
 
-  const chain = await loadChain(supabase, userId, spark)
+  const [chain, portrait, corpus] = await Promise.all([
+    loadChain(supabase, userId, spark),
+    loadPortrait(supabase, userId).catch(() => null),
+    loadCorpus(supabase, userId, trace).catch(() => null),
+  ])
+  const threadContext = buildThreadContext(portrait, corpus)
   let step: { take: string; outside: string } | null = null
   let link: { title: string; url: string } | undefined
   let retryNote: string | undefined
   for (let attempt = 0; attempt < 2 && !step && deadline - Date.now() > 6_000; attempt++) {
     let raw: unknown
     try {
-      raw = parseModelJson(await generateText(threadPrompt(chain, answer?.trim() || undefined, retryNote), {
-        responseFormat: 'json', model: MODEL, maxTokens: 1024, thinkingLevel: 'minimal',
+      raw = parseModelJson(await generateText(threadPrompt(chain, answer?.trim() || undefined, retryNote, threadContext), {
+        responseFormat: 'json', responseSchema: THREAD_RESPONSE_SCHEMA, systemInstruction: THREAD_SYSTEM_INSTRUCTION,
+        model: MODEL, maxTokens: 1024, thinkingLevel: 'minimal',
         timeoutMs: Math.min(10_000, deadline - Date.now() - 4_000),
       }))
     } catch (e) {

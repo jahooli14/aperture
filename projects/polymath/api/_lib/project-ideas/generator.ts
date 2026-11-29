@@ -388,6 +388,30 @@ async function runFastSingleAttempt(
   return parseFastIdea(raw, gathered, dormant, scope)
 }
 
+/** Format list_items grouped by type, weighting reactions and 5★ ratings and
+ *  including user_rating + note in the fast prompts. */
+function formatFastListBlock(listItems: GatherResult['list_items'], limitPerType: number): string {
+  const itemWeight = (li: GatherResult['list_items'][number]): number => {
+    const rScore = li.reaction === 'make' ? 3 : li.reaction === 'sparked' ? 2 : li.reaction === 'off' ? -10 : 0
+    const ratingScore = li.user_rating != null && li.user_rating >= 5 ? 3 : li.user_rating === 4 ? 1.5 : 0
+    return rScore + ratingScore
+  }
+  const listsByType = groupBy(
+    listItems
+      .filter(li => li.reaction !== 'off')
+      .sort((a, b) => itemWeight(b) - itemWeight(a)),
+    li => li.list_type,
+  )
+  return Array.from(listsByType.entries()).map(([type, items]) =>
+    `  ${type}: ${items.slice(0, limitPerType).map(li => {
+      const reactionTag = li.reaction === 'make' ? ' [WANT TO MAKE]' : li.reaction === 'sparked' ? ' [SPARKED]' : ''
+      const ratingTag = li.user_rating != null ? ` [${li.user_rating}★]` : ''
+      const noteTag = li.note ? ` — note: "${truncate(li.note, 80)}"` : ''
+      return `${truncate(li.content, 80)}${ratingTag}${reactionTag}${noteTag}`
+    }).join('; ')}`
+  ).join('\n')
+}
+
 function buildFastSinglePrompt(
   g: GatherResult,
   dormant: GatherResult['dormant_projects'],
@@ -422,21 +446,8 @@ function buildFastSinglePrompt(
     `  memory#${m.id} (${isoDate(m.created_at)}) — "${truncate(m.body, 420)}"`
   ).join('\n')
 
-  // Lists grouped by type, reaction-tagged; "off" items filtered out.
-  const reactionWeight = (r: 'sparked' | 'off' | 'make' | null): number =>
-    r === 'make' ? 3 : r === 'sparked' ? 2 : r === 'off' ? -1 : 1
-  const listsByType = groupBy(
-    g.list_items
-      .filter(li => li.reaction !== 'off')
-      .sort((a, b) => reactionWeight(b.reaction) - reactionWeight(a.reaction)),
-    li => li.list_type,
-  )
-  const listBlock = Array.from(listsByType.entries()).map(([type, items]) =>
-    `  ${type}: ${items.slice(0, 60).map(li => {
-      const tag = li.reaction === 'make' ? ' [WANT TO MAKE]' : li.reaction === 'sparked' ? ' [SPARKED]' : ''
-      return `${truncate(li.content, 80)}${tag}`
-    }).join('; ')}`
-  ).join('\n')
+  // Lists grouped by type, reaction + rating + note tagged; "off" items filtered out.
+  const listBlock = formatFastListBlock(g.list_items, 60)
 
   // A "good" mark is the user vouching for the piece at the end of it —
   // worth more than something that merely sat in the saved list.
@@ -614,22 +625,9 @@ function buildFastHourPrompt(g: GatherResult, feeling: SessionFeeling | null): s
     `  memory#${m.id} (${isoDate(m.created_at)}) — "${truncate(m.body, 320)}"`
   ).join('\n')
 
-  // Lists lead with "want to make" then "sparked" — those reactions are the
-  // strongest hint at something they'd actually enjoy doing tonight.
-  const reactionWeight = (r: 'sparked' | 'off' | 'make' | null): number =>
-    r === 'make' ? 3 : r === 'sparked' ? 2 : r === 'off' ? -1 : 1
-  const listsByType = groupBy(
-    g.list_items
-      .filter(li => li.reaction !== 'off')
-      .sort((a, b) => reactionWeight(b.reaction) - reactionWeight(a.reaction)),
-    li => li.list_type,
-  )
-  const listBlock = Array.from(listsByType.entries()).map(([type, items]) =>
-    `  ${type}: ${items.slice(0, 50).map(li => {
-      const tag = li.reaction === 'make' ? ' [WANT TO MAKE]' : li.reaction === 'sparked' ? ' [SPARKED]' : ''
-      return `${truncate(li.content, 80)}${tag}`
-    }).join('; ')}`
-  ).join('\n')
+  // Lists lead with "want to make", "sparked", and 5★ favourites — those signals
+  // are the strongest hint at something they'd actually enjoy doing tonight.
+  const listBlock = formatFastListBlock(g.list_items, 50)
 
   const readingBlock = g.reading.slice(0, 80).map(r =>
     `  "${r.title ?? '(untitled)'}"${r.resonance === 'good' ? ' [they said this one was good]' : ''}${r.excerpt ? ` — ${truncate(r.excerpt, 140)}` : ''}`

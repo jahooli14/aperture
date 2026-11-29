@@ -420,6 +420,33 @@ export async function loadTakeBrief(supabase: SupabaseClient, userId: string): P
   return typeof raw === 'string' ? raw.trim().slice(0, 1200) : ''
 }
 
+/** Surface 5★ taste items (plus make/sparked reactions) and stage='idea' building
+ *  blocks at the top of the draft context so the model weights them as primary
+ *  Venn ingredients. Pure. */
+export function buildTasteAndIdeaSignals(corpus: Corpus): string {
+  const tasteRows = corpus.rows
+    .filter(r => r.kind === 'list_item' && ((r.userRating ?? 0) >= 5 || r.reaction === 'make' || r.reaction === 'sparked'))
+    .slice(0, 12)
+  const ideaRows = corpus.rows
+    .filter(r => r.kind === 'project' && r.stage === 'idea')
+    .slice(0, 12)
+
+  const parts: string[] = []
+  if (tasteRows.length > 0) {
+    parts.push(
+      `HIGH-SIGNAL TASTE (5★ favourites & make/sparked items — strong aesthetic anchors; cross these with their notes or ideas):\n` +
+      tasteRows.map(r => `- [${r.ref}] ${r.text} (${r.meta})`).join('\n'),
+    )
+  }
+  if (ideaRows.length > 0) {
+    parts.push(
+      `IDEA BUILDING BLOCKS (stage='idea' projects — seeds not yet started; good material to cross with taste or notes):\n` +
+      ideaRows.map(r => `- [${r.ref}] "${r.title}"${r.text ? `: ${r.text.slice(0, 160)}` : ''}`).join('\n'),
+    )
+  }
+  return parts.length > 0 ? `${parts.join('\n\n')}\n\n` : ''
+}
+
 /** The draft prompt for one call. Shared by the real run and the A/B test
  *  (mull-experiment.ts) so both ask exactly the same thing. `corpusText`
  *  overrides the corpus for a small slice. */
@@ -434,6 +461,7 @@ export function buildDraftPrompt(
   const lines = (echo.lines ?? [])
     .map(l => ({ name: l.name, refs: l.rowIds.map(id => refById.get(id)).filter((x): x is string => !!x) }))
     .filter(l => l.refs.length > 0)
+  const signals = buildTasteAndIdeaSignals(corpus)
   return draftPrompt({
     lines,
     linePair: o.linePair,
@@ -448,7 +476,7 @@ export function buildDraftPrompt(
     recentRefs: o.recentRefs ?? corpus.rows.filter(r => recentIds.has(r.id)).map(r => r.ref),
     resonance: echo.resonance,
     corrections: echo.corrections,
-    focus: echo.focus ?? '',
+    focus: `${signals}${echo.focus ?? ''}`,
     brief: echo.brief,
     liveTitle: o.liveTitle !== undefined ? o.liveTitle : echo.season?.main?.title ?? echo.live?.title ?? null,
     alsoTitles: echo.season?.active ? echo.season.also.map(p => p.title) : [],
