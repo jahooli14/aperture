@@ -15,14 +15,13 @@ import { Mic, Pencil, WifiOff, Loader2 } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
+import { useJourneyStore } from '../stores/useJourneyStore'
 import { useMediaRecorderVoice } from '../hooks/useMediaRecorderVoice'
 import { startThingsMoving } from '../lib/startThingsMoving'
 import { titleFromWords } from '../lib/onboardingWords'
 import { LovesStep } from '../components/onboarding/LovesStep'
 
 const STARTER = "I'm writing a novel."
-/** Stop waiting for the first take after this long and let them in anyway. */
-const WAIT_FOR_TAKE_MS = 45_000
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
@@ -52,7 +51,6 @@ export function OnboardingPage() {
   const [loves, setLoves] = useState(0)
   const [ready, setReady] = useState(false)
   const [started, setStarted] = useState(false)
-  const [giveUp, setGiveUp] = useState(false)
   const moving = useRef<Promise<void> | null>(null)
 
   const voice = useMediaRecorderVoice({
@@ -76,13 +74,6 @@ export function OnboardingPage() {
     })()
     return () => { cancelled = true }
   }, [isAuthenticated, navigate])
-
-  // On screen 2, give up waiting after a while rather than trapping them.
-  useEffect(() => {
-    if (!started || ready) return
-    const id = window.setTimeout(() => setGiveUp(true), WAIT_FOR_TAKE_MS)
-    return () => window.clearTimeout(id)
-  }, [started, ready])
 
   if (authLoading) return <div className="min-h-screen" style={{ background: 'var(--brand-bg)' }} />
   if (!isAuthenticated) return <Navigate to="/login?next=/onboarding" replace />
@@ -123,8 +114,17 @@ export function OnboardingPage() {
     setStep(2)
   }
 
-  const finish = () => navigate('/', { replace: true })
-  const canStart = ready || giveUp || !started
+  const finish = () => {
+    if (started && !ready) {
+      try {
+        sessionStorage.setItem('theseus_onboarding_baking', '1')
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    useJourneyStore.getState().startJourney()
+    navigate('/', { replace: true })
+  }
 
   const pill = (on: boolean): React.CSSProperties => on
     ? { background: 'var(--peach)', color: '#11152a', border: '1.5px solid #11152a' }
@@ -247,16 +247,15 @@ export function OnboardingPage() {
             <button
               type="button"
               onClick={finish}
-              disabled={!canStart}
               className="solid-button w-full min-h-[56px] rounded-2xl text-[17px]"
-              style={pill(canStart)}
+              style={pill(true)}
             >
-              {canStart ? 'Start' : 'Getting your first thing ready…'}
+              Start
             </button>
             <p role="status" className="text-center text-[15px] mt-3" style={{ color: 'var(--brand-text-secondary)' }}>
               {!started
                 ? (loves > 0 ? 'Your picks are saved.' : 'You can add these any time.')
-                : ready ? 'Your first thing to carry is ready.' : giveUp ? 'It is taking a while. It will be there soon.' : 'This takes about a minute.'}
+                : ready ? 'Your first thing to carry is ready.' : 'Getting your first question ready in the background.'}
             </p>
             <div className="mt-5"><Dots at={2} /></div>
           </div>

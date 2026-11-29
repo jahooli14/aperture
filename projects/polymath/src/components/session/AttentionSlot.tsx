@@ -87,7 +87,8 @@ async function getJson<T>(url: string): Promise<T | null> {
 function MirrorSlot({ rows, onDismiss }: { rows: MirrorRow[]; onDismiss: () => void }) {
   const [missingText, setMissingText] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const maxDays = Math.max(1, ...rows.map(r => r.days))
+  const totalDays = rows.reduce((sum, r) => sum + r.days, 0)
+  const returningAfterGap = totalDays <= 2
 
   const [failed, setFailed] = useState(false)
   const submitMissing = async () => {
@@ -110,20 +111,23 @@ function MirrorSlot({ rows, onDismiss }: { rows: MirrorRow[]; onDismiss: () => v
 
   return (
     <div className="glass-card p-6 space-y-3">
-      <p className="text-base font-medium">This month</p>
+      <div className="space-y-1">
+        <p className="text-base font-medium">
+          {returningAfterGap ? 'Good to see you' : 'This month'}
+        </p>
+        {returningAfterGap && (
+          <p className="text-sm" style={secondaryTextStyle}>
+            Pick up wherever feels right — everything is right where you left it.
+          </p>
+        )}
+      </div>
       <div className="space-y-2">
         {rows.map(r => (
-          <div key={r.project_id} className="space-y-1">
-            <div className="flex justify-between text-sm">
-              <span>{r.title}{r.is_live && <span style={accentTextStyle}> · live</span>}</span>
-              <span className="tabular-nums">{r.days} {r.days === 1 ? 'day' : 'days'}</span>
-            </div>
-            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full rounded-full"
-                style={{ width: `${(r.days / maxDays) * 100}%`, background: 'rgb(var(--brand-primary-rgb))' }}
-              />
-            </div>
+          <div key={r.project_id} className="flex justify-between items-baseline text-sm py-0.5">
+            <span>{r.title}{r.is_live && <span style={accentTextStyle}> · live</span>}</span>
+            <span className="tabular-nums text-xs" style={secondaryTextStyle}>
+              {r.days > 0 ? `${r.days} ${r.days === 1 ? 'day' : 'days'}` : 'ready when you are'}
+            </span>
           </div>
         ))}
       </div>

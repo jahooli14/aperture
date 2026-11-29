@@ -19,6 +19,32 @@ import { useAuthContext } from '../contexts/AuthContext'
 import { CAPTURE_EVENT, CAPTURE_PARAM, isCaptureLaunch, requestCapture, takePendingCapture } from '../lib/launchCapture'
 import { attachHeldAudio } from '../lib/voiceAudio'
 
+/** Poll /api/memories?id=... until processing finishes so ExtractionSummary can surface where the thought landed. */
+async function pollMemoryExtraction(memoryId: string) {
+  for (let i = 0; i < 6; i++) {
+    await new Promise(resolve => setTimeout(resolve, 3000))
+    try {
+      const checkRes = await fetch(`/api/memories?id=${encodeURIComponent(memoryId)}`)
+      if (!checkRes.ok) continue
+      const { memory: processed } = await checkRes.json() as {
+        memory?: { processed?: boolean; triage?: { category?: string | null; project_id?: string | null } | null }
+      }
+      if (processed?.processed) {
+        window.dispatchEvent(new CustomEvent('memory-extracted', {
+          detail: {
+            memoryId,
+            triageCategory: processed.triage?.category || null,
+            suggestedProjectId: processed.triage?.project_id || null,
+          },
+        }))
+        return
+      }
+    } catch {
+      // Non-critical polling; ignore transient errors
+    }
+  }
+}
+
 export function FloatingNav() {
   const { isOnline } = useOnlineStatus()
   const isKeyboardVisible = useKeyboardVisible()
@@ -160,6 +186,9 @@ export function FloatingNav() {
         replaceOptimisticMemory(tempId, data.memory)
         // Keep the recording with it, in the background.
         attachHeldAudio(data.memory?.id, rawText)
+        if (data.memory?.id) {
+          void pollMemoryExtraction(data.memory.id)
+        }
 
         // If we're on a project page, create a connection
         if (projectId && data.memory?.id) {

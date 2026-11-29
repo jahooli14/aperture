@@ -182,11 +182,14 @@ export function TodaysAnswerCard() {
   // only atmosphere and sits far softer.
   // Only the live project can "go quiet": something from the build list put
   // on the card here is never nagged (src/lib/projectStage.ts).
+  const formattedLastTouched = lastTouched
+    ? new Date(lastTouched).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    : null
   const dormancyLabel = !mayNag(focusProject) ? null
     : dormancyDays >= 28
-    ? 'long quiet'
-    : dormancyDays >= 7
-    ? 'going quiet'
+    ? 'Pick back up'
+    : dormancyDays >= 7 && formattedLastTouched
+    ? `Last touched ${formattedLastTouched}`
     : null
 
   // What the project half says under its title: your Keep in mind lines

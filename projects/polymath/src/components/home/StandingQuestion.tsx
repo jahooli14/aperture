@@ -85,15 +85,22 @@ export function StandingQuestion() {
   const [asking, setAsking] = useState(false)
   const [followUpReason, setFollowUpReason] = useState<'correction' | 'next_step' | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const [baking, setBaking] = useState(() => {
+    try {
+      return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('theseus_onboarding_baking') === '1'
+    } catch {
+      return false
+    }
+  })
   const [kept, setKept] = useState<'idle' | 'saving' | 'kept' | 'failed'>('idle')
   const keptProject = useProjectStore(st => st.allProjects.find(p => p.id === spark?.project_id))
 
   const [shown, setShown] = useState(false)
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded && !baking) return
     const t = setTimeout(() => setShown(true), 30)
     return () => clearTimeout(t)
-  }, [loaded])
+  }, [loaded, baking])
   const reveal = (node: ReactNode) => (
     <div className="reveal" data-open={shown}>
       <div>{node}</div>
@@ -102,21 +109,34 @@ export function StandingQuestion() {
 
   useEffect(() => {
     let cancelled = false
+    const clearBakingFlag = () => {
+      setBaking(false)
+      try {
+        sessionStorage.removeItem('theseus_onboarding_baking')
+      } catch {
+        // Ignore storage errors
+      }
+    }
     const load = async () => {
       try {
         const data = await api.get('utilities?resource=today') as { spark: StandingQuestionSpark | null }
         if (cancelled) return
         if (data.spark && isStandingQuestion(data.spark)) {
           setSpark(data.spark)
+          clearBakingFlag()
         }
         setLoaded(true)
       } catch {
         if (!cancelled) setLoaded(true)
       }
     }
+    const onSparkBaked = () => {
+      clearBakingFlag()
+      void load()
+    }
     void load()
-    window.addEventListener('sparkBaked', load)
-    return () => { cancelled = true; window.removeEventListener('sparkBaked', load) }
+    window.addEventListener('sparkBaked', onSparkBaked)
+    return () => { cancelled = true; window.removeEventListener('sparkBaked', onSparkBaked) }
   }, [])
 
   /** Save their turns and close the card. */
@@ -244,6 +264,24 @@ export function StandingQuestion() {
   }
 
   if (!spark) {
+    if (baking) {
+      return reveal(
+        <div className="riso-ticket on-pastel rounded-[16px] p-4 sm:p-5 border-[1.5px] border-[#11152a]" style={ticketSurfaceStyle}>
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] mb-2">
+            one thing to carry
+          </p>
+          <p
+            className="text-[17px] leading-[1.5] text-[#11152a]"
+            style={{ fontFamily: 'var(--brand-font-reading)', fontWeight: 500 }}
+          >
+            Brewing your first question…
+          </p>
+          <p className="text-[13px] mt-1.5 text-[#343a63]">
+            Putting what you said next to what you love. It’ll land here in a moment.
+          </p>
+        </div>
+      )
+    }
     if (!loaded) return reveal(null)
     return reveal(
       <div className="riso-ticket on-pastel rounded-[16px] p-4 sm:p-5 border-[1.5px] border-[#11152a]" style={ticketSurfaceStyle}>
@@ -392,7 +430,7 @@ export function StandingQuestion() {
         onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFullScreen(true) } }}
       >
         {splitSentences(spark.text).map((line, i) => (
-          <span key={i} className="mull-line" style={{ animationDelay: `${0.2 + i * 0.9}s` }}>
+          <span key={i} className="mull-line" style={{ animationDelay: `${0.05 + i * 0.12}s` }}>
             {line}{' '}
           </span>
         ))}
@@ -422,20 +460,6 @@ export function StandingQuestion() {
       {/* Tactile action controls */}
       {!answering && (
         <div className="mt-3.5 space-y-2.5">
-          {spark.stake ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {STANCES.map(st => (
-                <button
-                  key={st.id}
-                  className="min-h-[42px] px-4 py-2 rounded-full text-[13px] font-bold bg-white/60 text-[#11152a] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_#11152a] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
-                  onClick={() => { haptic.light(); setStance(st.id); setAnswering(true) }}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
@@ -460,6 +484,20 @@ export function StandingQuestion() {
               {rerolling ? 'thinking…' : 'something else'}
             </button>
           </div>
+
+          {spark.stake ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {STANCES.map(st => (
+                <button
+                  key={st.id}
+                  className="min-h-[36px] px-3 py-1 rounded-full text-[12px] font-medium bg-white/45 text-[#1d2243] border border-[#11152a]/25 hover:border-[#11152a]/60 transition-colors"
+                  onClick={() => { haptic.light(); setStance(st.id); setAnswering(true) }}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       )}
 
