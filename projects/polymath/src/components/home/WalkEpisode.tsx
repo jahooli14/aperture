@@ -9,10 +9,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Headphones, Loader2 } from 'lucide-react'
+import { api } from '../../lib/apiClient'
 
 interface Episode { available?: boolean; status?: 'none' | 'making' | 'ready' | 'failed'; url?: string | null; seconds?: number | null; carry?: string | null }
 
-const BASE = '/api/utilities?resource=walk-episode'
+const BASE = 'utilities?resource=walk-episode'
 /** About how long making one takes, for the progress bar. */
 const EXPECTED_SECONDS = 60
 
@@ -27,16 +28,28 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
   const [failed, setFailed] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const audio = useRef<HTMLAudioElement | null>(null)
+  const activeSparkId = useRef(sparkId)
+  activeSparkId.current = sparkId
 
   useEffect(() => {
     let live = true
     setEp(null); setFailed(false); setMaking(false)
-    fetch(`${BASE}&spark_id=${encodeURIComponent(sparkId)}`)
-      .then(r => (r.ok ? r.json() : null))
+    api.get(`${BASE}&spark_id=${encodeURIComponent(sparkId)}&_t=${Date.now()}`)
       .then((d: Episode | null) => { if (live) setEp(d) })
       .catch(() => {})
     return () => { live = false; audio.current?.pause() }
   }, [sparkId])
+
+  useEffect(() => {
+    if (ep?.status !== 'making') return
+    let live = true
+    const id = window.setInterval(() => {
+      api.get(`${BASE}&spark_id=${encodeURIComponent(sparkId)}&_t=${Date.now()}`)
+        .then((d: Episode | null) => { if (live && d) setEp(d) })
+        .catch(() => {})
+    }, 3000)
+    return () => { live = false; window.clearInterval(id) }
+  }, [ep?.status, sparkId])
 
   const working = making || ep?.status === 'making'
   useEffect(() => {
@@ -48,12 +61,16 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
   if (!ep?.available) return null
 
   const make = async () => {
+    const targetSparkId = sparkId
     setMaking(true); setFailed(false)
     try {
-      const r = await fetch(BASE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ spark_id: sparkId }) })
-      const d = (r.ok ? await r.json() : null) as Episode | null
-      if (d?.status === 'ready' && d.url) setEp(d); else setFailed(true)
-    } catch { setFailed(true) }
+      const d = (await api.post(BASE, { spark_id: targetSparkId }, { timeout: 100_000 })) as Episode | null
+      if (activeSparkId.current !== targetSparkId) return
+      if ((d?.status === 'ready' && d.url) || d?.status === 'making') setEp(d); else setFailed(true)
+    } catch {
+      if (activeSparkId.current !== targetSparkId) return
+      setFailed(true)
+    }
     setMaking(false)
   }
 

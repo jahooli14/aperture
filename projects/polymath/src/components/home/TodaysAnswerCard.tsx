@@ -266,27 +266,28 @@ export function TodaysAnswerCard() {
 
           {readout && <div className="mb-3.5">{readout}</div>}
 
-          {/* Update is a small button, not a bar. Where you stopped sits beside
-              it; "change it" opens "too big" / "wrong thing" under it. */}
-          <div className="flex items-end justify-between gap-4" onClick={e => e.stopPropagation()}>
-            {stopped ? (
-              <p className="text-[13px] line-clamp-2 flex-1 min-w-0" style={muted}>You stopped with “{stopped}”</p>
-            ) : nextMove && !steering ? (
-              <button
-                onClick={() => setTweaking(t => !t)}
-                className="text-[13px] min-h-[44px] py-1.5 text-left"
-                style={muted}
-              >
-                {tweaking ? 'Keep this one' : 'Not this — change it'}
-              </button>
-            ) : <span />}
+          {/* Update sits left-aligned so it never collides with the bottom-right
+              capture FAB on mobile. Where you stopped sits cleanly above it. */}
+          {stopped && (
+            <p className="text-[13px] line-clamp-2 mb-3" style={muted}>You stopped with “{stopped}”</p>
+          )}
+          <div className="flex items-center justify-between gap-3" onClick={e => e.stopPropagation()}>
             <button
               onClick={() => { haptic.medium(); setUpdateOpen(true) }}
-              className="neon-button flex-shrink-0 px-5 min-h-[48px] rounded-[12px] font-bold text-[15px] flex items-center gap-2"
+              className="neon-button flex-shrink-0 px-5 min-h-[46px] rounded-[12px] font-bold text-[15px] flex items-center gap-2"
             >
               <Mic className="h-4 w-4" />
               {fork && !steering ? 'Answer it' : 'Update'}
             </button>
+            {nextMove && !steering && (
+              <button
+                onClick={() => setTweaking(t => !t)}
+                className="text-[13px] min-h-[44px] py-1.5 text-right"
+                style={muted}
+              >
+                {tweaking ? 'Keep this one' : 'Not this — change it'}
+              </button>
+            )}
           </div>
           {nextMove && !steering && tweaking && (
             <div className="mt-2" onClick={e => e.stopPropagation()}>

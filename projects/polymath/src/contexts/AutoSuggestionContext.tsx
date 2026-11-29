@@ -128,7 +128,7 @@ export function AutoSuggestionProvider({ children }: { children: ReactNode }) {
 
     try {
       // Get existing connections to exclude them
-      const response = await fetch(`/api/connections?itemId=${itemId}&itemType=${itemType}`)
+      const response = await fetch(`/api/connections?action=list-sparks&id=${encodeURIComponent(itemId)}&type=${encodeURIComponent(itemType)}`)
       const { connections } = await response.json()
       const existingConnectionIds = connections?.map((c: any) => c.related_item_id) || []
 
@@ -137,8 +137,8 @@ export function AutoSuggestionProvider({ children }: { children: ReactNode }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          itemType,
-          itemId,
+          sourceType: itemType,
+          sourceId: itemId,
           content,
           userId: user.id,
           existingConnectionIds

@@ -116,15 +116,27 @@ export function groundScript(script: WalkScript, input: WalkInput): { script: Wa
     ...(input.notes ?? []).flatMap(n => [n.title, n.body]), `${HOSTS.A} ${HOSTS.B}`,
   ]
   const dropped: string[] = []
-  const turns = script.turns.filter(t => {
+  let droppedLast = false
+  const surviving = script.turns.filter((t, i) => {
     const bad = unsupportedSpecifics(t.line, evidence)
-    if (bad.length) dropped.push(bad.join(', '))
+    if (bad.length) {
+      dropped.push(bad.join(', '))
+      if (i === script.turns.length - 1) droppedLast = true
+    }
     return bad.length === 0
   })
+  // Repair consecutive same-speaker turns after dropping a turn so voices keep alternating.
+  const turns: WalkTurn[] = []
+  for (const t of surviving) {
+    const prev = turns[turns.length - 1]
+    const who: Who = prev && prev.who === t.who ? (prev.who === 'A' ? 'B' : 'A') : t.who
+    turns.push({ who, line: t.line })
+  }
   const words = turns.reduce((n, t) => n + WORDS(t.line), 0)
   if (unsupportedSpecifics(script.carry, evidence).length) return { script: null, dropped, reason: 'the line to carry named something nobody said' }
   if (turns.length < MIN_TURNS || words < MIN_WORDS) return { script: null, dropped, reason: `too little left after the fact check (${turns.length} turns, ${words} words)` }
-  return { script: { turns, carry: script.carry }, dropped }
+  const carry = droppedLast ? turns[turns.length - 1].line : script.carry
+  return { script: { turns, carry }, dropped }
 }
 
 /**

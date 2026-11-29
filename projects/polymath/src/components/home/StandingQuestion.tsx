@@ -401,15 +401,33 @@ export function StandingQuestion() {
 
   return reveal(
     <div>
-      <p
-        className="text-[11px] font-medium uppercase tracking-[0.14em] mb-1.5 leading-snug"
-        style={{ color: 'var(--brand-text-muted)' }}
-      >
-        one thing to carry · {FORM_LABELS[spark.form ?? ''] ?? 'to mull'}{projectTitle ? ` · ${projectTitle}` : ''}
-        {typeof spark.score === 'number' && (
-          <span className="ml-2 normal-case tracking-normal" title="How strongly the check backed this one">{spark.score}%</span>
+      <div className="mb-2">
+        <div className="flex items-center justify-between gap-2">
+          <p
+            className="text-[11px] font-medium uppercase tracking-[0.14em] leading-snug truncate"
+            style={{ color: 'var(--brand-text-muted)' }}
+          >
+            one thing to carry · {FORM_LABELS[spark.form ?? ''] ?? 'to mull'}
+          </p>
+          {typeof spark.score === 'number' && (
+            <span
+              className="text-[11px] font-medium shrink-0 tabular-nums"
+              style={{ color: 'var(--brand-text-muted)' }}
+              title="How strongly the check backed this one"
+            >
+              {spark.score}%
+            </span>
+          )}
+        </div>
+        {projectTitle && (
+          <p
+            className="text-[12px] font-medium truncate mt-0.5"
+            style={{ color: 'var(--brand-text-secondary)' }}
+          >
+            {projectTitle}
+          </p>
         )}
-      </p>
+      </div>
 
       {/* The one ethereal thing on the page: italic, pale, a faint halo,
           and each sentence surfaces out of a blur in turn (.mull-text /

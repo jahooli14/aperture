@@ -42,7 +42,7 @@ export function SpotlightCard() {
         )}
         <span className="min-w-0 flex flex-col">
           <span className="font-display text-[24px] leading-tight block" style={{ fontWeight: 600 }}>{spot.title}</span>
-          {spot.description && (
+          {spot.description && spot.description.trim().toLowerCase() !== spot.title.trim().toLowerCase() && (
             <span className="block text-[15px] leading-snug mt-1 line-clamp-3">{spot.description}</span>
           )}
           <span className="mt-auto pt-2 text-[15px] font-bold">Open it →</span>

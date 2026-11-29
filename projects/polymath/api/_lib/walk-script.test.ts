@@ -47,12 +47,24 @@ describe('cleanLine', () => {
 })
 
 describe('groundScript', () => {
-  it('drops a turn that brings in a name or number nobody gave', () => {
+  it('drops a turn that brings in a name or number nobody gave and repairs alternating speakers', () => {
     const turns = many(10)
     turns[3] = { who: 'B', line: 'Right, and studies at Oxford in 1974 showed lions get confused.' }
     const r = groundScript({ turns, carry: 'Watch which way things move.' }, input)
     expect(r.script?.turns).toHaveLength(9)
     expect(r.dropped[0]).toMatch(/oxford|1974/)
+    for (let i = 1; i < r.script!.turns.length; i++) {
+      expect(r.script!.turns[i].who).not.toBe(r.script!.turns[i - 1].who)
+    }
+  })
+
+  it('keeps carry aligned when the final turn is dropped', () => {
+    const turns = many(10)
+    turns[9] = { who: 'B', line: 'At Oxford in 1974, watch which way things move.' }
+    const r = groundScript({ turns, carry: 'Watch which way things move.' }, input)
+    expect(r.script?.turns).toHaveLength(9)
+    expect(r.script?.carry).toBe(turns[8].line)
+    expect(r.script?.carry).not.toBe('Watch which way things move.')
   })
 
   it('allows names that are in the take or notes, and the host names', () => {

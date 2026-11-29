@@ -4,7 +4,7 @@
  * of notes costs no requests. Renders nothing for a note with no audio.
  */
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Loader2 } from 'lucide-react'
 import { noteAudioUrl } from '../../lib/voiceAudio'
 
@@ -19,16 +19,34 @@ interface Props {
 
 export function NoteAudioButton({ memoryId, hasAudio, label = true, round = false }: Props) {
   const audio = useRef<HTMLAudioElement | null>(null)
+  const mounted = useRef(true)
   const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'gone'>('idle')
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      if (audio.current) {
+        audio.current.pause()
+        audio.current.onplay = null
+        audio.current.onpause = null
+        audio.current.onended = null
+        audio.current.onerror = null
+        audio.current = null
+      }
+    }
+  }, [])
 
   if (!hasAudio || state === 'gone') return null
 
   const toggle = async (e: React.MouseEvent) => {
     e.stopPropagation()
+    if (state === 'loading') return
     if (state === 'playing') { audio.current?.pause(); return }
     if (audio.current) { void audio.current.play(); return }
     setState('loading')
     const url = await noteAudioUrl(memoryId)
+    if (!mounted.current) return
     if (!url) { setState('gone'); return }
     const el = new Audio(url)
     el.onplay = () => setState('playing')

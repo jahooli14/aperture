@@ -13,7 +13,7 @@ import { getSupabaseClient } from './_lib/supabase.js'
 import { getUserId } from './_lib/auth.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method === 'GET') {
+  if (req.method === 'GET' && !req.query.resource) {
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
     if (!publicKey) return res.status(503).json({ error: 'Push is not configured (missing VAPID keys)' })
     return res.status(200).json({ publicKey })
