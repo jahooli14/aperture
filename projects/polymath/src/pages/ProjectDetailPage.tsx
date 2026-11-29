@@ -27,7 +27,7 @@ import { ProjectThemes } from '../components/projects/ProjectThemes'
 import { UpdateSheet } from '../components/projects/UpdateSheet'
 import { ProjectUpdates, useProjectUpdates } from '../components/projects/ProjectUpdates'
 import { isActivelyWorked, readThemes } from '../lib/projectThemes'
-import { projectShape, nextShape, shapeMetadata, SHAPES } from '../lib/projectShape'
+import { projectShape, shapeMetadata, SHAPES } from '../lib/projectShape'
 import { Button } from '../components/ui/button'
 import { useToast } from '../components/ui/toast'
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
@@ -600,26 +600,40 @@ export function ProjectDetailPage() {
             </div>
           </div>
 
-          {/* Horizontal stage pills + shape toggle */}
+          {/* Horizontal stage pills + consistent 3-way shape selector */}
           <div className="h1-stage-row flex flex-wrap items-center gap-2 mt-3">
             {!buried && <StagePicker project={project} />}
-            {stage === 'active' && project.status !== 'completed' && (() => {
-              const next = nextShape(shape)
-              const label = (s: typeof shape) => SHAPES.find(x => x.id === s)!.label
-              return (
-                <button
-                  type="button"
-                  className="quiet-pill transition-colors"
-                  data-on={shape === 'big' ? 'true' : 'false'}
-                  title={`Tap to make it a ${label(next).toLowerCase()}`}
-                  onClick={() => { void useProjectStore.getState().updateProject(project.id, { metadata: { ...(project.metadata ?? {}), ...shapeMetadata(next) } }) }}
-                >
-                  {label(shape)}
-                </button>
-              )
-            })()}
             {buried && <span className="quiet-pill">In the graveyard</span>}
           </div>
+          {!buried && project.status !== 'completed' && (
+            <div className="flex flex-wrap items-center gap-1.5 mt-2.5" role="group" aria-label="Project type">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] mr-1" style={{ color: 'var(--mut)' }}>
+                Type:
+              </span>
+              {SHAPES.map(s => {
+                const active = shape === s.id
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className="quiet-pill transition-colors"
+                    data-on={active ? 'true' : 'false'}
+                    title={s.hint}
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (!active) {
+                        void useProjectStore.getState().updateProject(project.id, {
+                          metadata: { ...(project.metadata ?? {}), ...shapeMetadata(s.id) },
+                        })
+                      }
+                    }}
+                  >
+                    {s.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         {!isActive && project.description?.trim() && (
