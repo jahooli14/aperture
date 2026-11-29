@@ -198,8 +198,8 @@ export function RichTextEditor({
         onDragLeave={() => setDragOver(false)}
         className={cn('transition-colors', bordered && 'rounded-xl px-4 py-3.5')}
         style={bordered ? {
-          background: dragOver ? 'var(--raised-2)' : 'var(--ink)',
-          border: `1px ${dragOver ? 'dashed' : 'solid'} ${dragOver ? 'var(--edge-bold)' : 'var(--edge)'}`,
+          background: dragOver ? 'var(--raised-2)' : 'var(--brand-bg)',
+          border: `1.5px ${dragOver ? 'dashed' : 'solid'} var(--edge-bold)`,
           minHeight: typeof minHeight === 'number' ? `${minHeight}px` : minHeight,
         } : {
           minHeight: typeof minHeight === 'number' ? `${minHeight}px` : minHeight,
