@@ -345,12 +345,24 @@ export function StandingQuestion() {
         ) : null}
         <div className="mt-3">
           <button
-            className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] disabled:opacity-40"
+            className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] inline-flex items-center gap-2 disabled:opacity-75"
             disabled={furthering}
             onClick={() => { void further(lastAnswer || undefined) }}
           >
-            {furthering ? 'following it…' : lastAnswer ? 'go further from what you said' : 'go further'}
+            {furthering && (
+              <span className="inline-flex items-center gap-1" aria-hidden="true">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '0ms' }} />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '140ms' }} />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '280ms' }} />
+              </span>
+            )}
+            <span>{furthering ? 'following the thread…' : lastAnswer ? 'go further from what you said' : 'go further'}</span>
           </button>
+          {furthering && (
+            <div className="mt-2.5 flex items-center gap-2 text-[12px] font-medium text-[#1d2243] animate-pulse" role="status">
+              <span>Pulling a real fact & checking sources…</span>
+            </div>
+          )}
         </div>
         {note && <p className="text-[13px] mt-2 text-[#1d2243]">{note}</p>}
       </div>
@@ -463,11 +475,18 @@ export function StandingQuestion() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
-                className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-40"
+                className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"
                 disabled={furthering || rerolling}
                 onClick={() => { haptic.light(); void further() }}
               >
-                {furthering ? 'following it…' : 'go further'}
+                {furthering && (
+                  <span className="inline-flex items-center gap-1" aria-hidden="true">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '140ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '280ms' }} />
+                  </span>
+                )}
+                <span>{furthering ? 'following the thread…' : 'go further'}</span>
               </button>
               <button
                 className="min-h-[42px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors"
@@ -484,6 +503,12 @@ export function StandingQuestion() {
               {rerolling ? 'thinking…' : 'something else'}
             </button>
           </div>
+
+          {furthering && (
+            <div className="flex items-center gap-2 text-[12px] font-medium text-[#1d2243] animate-pulse" role="status">
+              <span>Pulling a real fact & checking sources…</span>
+            </div>
+          )}
 
           {spark.stake ? (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">

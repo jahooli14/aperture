@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState, useRef, useMemo, memo, useCallback } from 'react'
-import { useParams, Navigate, useNavigate } from 'react-router-dom'
+import { useParams, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X, MessageSquare } from 'lucide-react'
 import {
@@ -1282,6 +1282,19 @@ export default function ListDetailPage() {
     const [isVoiceMode, setIsVoiceMode] = useState(false)
     const [expandedQuoteId, setExpandedQuoteId] = useState<string | null>(null)
     const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+    const [searchParams, setSearchParams] = useSearchParams()
+
+    // Open a specific item directly when navigated to via /lists/:id?item=:itemId
+    useEffect(() => {
+        const targetItemId = searchParams.get('item')
+        if (!targetItemId || displayItems.length === 0) return
+        if (displayItems.some((item) => item.id === targetItemId)) {
+            setSelectedItemId(targetItemId)
+            const next = new URLSearchParams(searchParams)
+            next.delete('item')
+            setSearchParams(next, { replace: true })
+        }
+    }, [searchParams, setSearchParams, displayItems])
     const [sortOption, setSortOption] = useState<SortOption>('manual')
     const [activeDragId, setActiveDragId] = useState<string | null>(null)
     const [showSortMenu, setShowSortMenu] = useState(false)

@@ -137,7 +137,7 @@ function TastePage() {
               return (
                 <Link
                   key={item.id}
-                  to={`/lists/${item.list_id}`}
+                  to={`/lists/${item.list_id}?item=${item.id}`}
                   className="pastel-panel on-pastel flex items-center justify-between gap-3.5 transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
                   style={{
                     background: 'var(--lilac)',

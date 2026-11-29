@@ -101,14 +101,15 @@ export async function checkPage(find: Pick<Find, 'title' | 'url'>, timeoutMs = P
   }
 }
 
-export async function askModel(prompt: string): Promise<string> {
+export async function askModel(prompt: string, timeoutMs = MODEL_TIMEOUT_MS): Promise<string> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   const response = await ai.models.generateContent({
     model: MODELS.SESSION_SHAPE_CHAT,
     contents: prompt,
     config: {
       tools: [{ googleSearch: {} }],
-      abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      thinkingConfig: { thinkingBudget: 0 },
+      abortSignal: AbortSignal.timeout(timeoutMs),
     },
   })
   return response.text ?? ''

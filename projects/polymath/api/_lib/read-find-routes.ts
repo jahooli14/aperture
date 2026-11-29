@@ -92,22 +92,31 @@ export async function handleReadFind(req: VercelRequest, res: VercelResponse, su
   let lastKind = (past[0]?.seed_kind as SeedKind | undefined) ?? null
   const tried: string[] = []
 
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+  // Pick up to ATTEMPTS distinct seeds upfront and search in parallel so a
+  // single bot-walled or duplicate result never pays a second full model wait.
+  const pickedSeeds: Seed[] = []
+  for (let i = 0; i < ATTEMPTS; i++) {
     const seed = pickSeed(seeds, [...used, ...tried], lastKind)
     if (!seed) break
+    pickedSeeds.push(seed)
     tried.push(seed.text)
     lastKind = seed.kind
-    let answer: string
-    try {
-      answer = await askModel(buildReadFindPrompt(seed, pastForPrompt))
-    } catch {
-      continue
-    }
-    const { find } = parseReadFind(answer)
-    if (!find) continue
-    if (saved.some(u => sameLink(u, find.url)) || pastForPrompt.some(p => p.title.toLowerCase() === find.title.toLowerCase())) continue
-    if (await checkPage(find)) continue
+  }
 
+  const settled = await Promise.allSettled(
+    pickedSeeds.map(async (seed) => {
+      const answer = await askModel(buildReadFindPrompt(seed, pastForPrompt), 18_000)
+      const { find } = parseReadFind(answer)
+      if (!find) return null
+      if (saved.some(u => sameLink(u, find.url)) || pastForPrompt.some(p => p.title.toLowerCase() === find.title.toLowerCase())) return null
+      if (await checkPage(find, 4_500)) return null
+      return { seed, find }
+    }),
+  )
+
+  for (const outcome of settled) {
+    if (outcome.status !== 'fulfilled' || !outcome.value) continue
+    const { seed, find } = outcome.value
     const { data: row } = await supabase.from('read_finds')
       .insert({ user_id: userId, seed_kind: seed.kind, seed_text: seed.text, title: find.title, why: find.why, url: find.url })
       .select('id').maybeSingle()

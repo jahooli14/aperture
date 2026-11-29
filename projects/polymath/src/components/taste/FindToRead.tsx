@@ -5,8 +5,14 @@
  * search. Pulled on tap, never pushed.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Loader2, Search, ExternalLink } from 'lucide-react'
+
+const FIND_PHASES = [
+  'Picking a thread from your notes…',
+  'Searching the web…',
+  'Checking the article…',
+]
 
 interface Find { id: string | null; title: string; why: string; url: string; lead: string; host: string }
 
@@ -31,6 +37,18 @@ export function FindToRead({ onSave }: Props) {
   const [busy, setBusy] = useState(false)
   const [none, setNone] = useState(false)
   const [skipped, setSkipped] = useState<string[]>([])
+  const [phaseIdx, setPhaseIdx] = useState(0)
+
+  useEffect(() => {
+    if (!busy) {
+      setPhaseIdx(0)
+      return
+    }
+    const id = setInterval(() => {
+      setPhaseIdx((i) => Math.min(i + 1, FIND_PHASES.length - 1))
+    }, 2800)
+    return () => clearInterval(id)
+  }, [busy])
 
   const search = async () => {
     setBusy(true)
@@ -77,8 +95,15 @@ export function FindToRead({ onSave }: Props) {
             onClick={() => void search()}
             disabled={busy}
           >
-            {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Search className="h-5 w-5" aria-hidden />}
-            <span className="type-lead">{busy ? 'Looking…' : 'Find me something to read'}</span>
+            {busy ? <Loader2 className="h-5 w-5 animate-spin flex-shrink-0" aria-hidden /> : <Search className="h-5 w-5 flex-shrink-0" aria-hidden />}
+            <span className="type-lead flex-1">{busy ? FIND_PHASES[phaseIdx] : 'Find me something to read'}</span>
+            {busy && (
+              <span className="flex items-center gap-1" aria-hidden="true">
+                <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '0ms' }} />
+                <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '140ms' }} />
+                <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '280ms' }} />
+              </span>
+            )}
           </button>
           {none && !busy && (
             <p className="text-[13px] mt-2" style={{ color: 'var(--brand-text-muted)' }}>Nothing good enough this time. Try again.</p>
