@@ -632,12 +632,9 @@ export function ProjectDetailPage() {
                   </button>
                 )
               })}
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] ml-2 mr-1" style={{ color: 'var(--mut)' }}>
-                Focus:
-              </span>
               <button
                 type="button"
-                className="quiet-pill transition-colors"
+                className="quiet-pill transition-colors ml-1"
                 data-on={project.is_priority ? 'true' : 'false'}
                 aria-pressed={Boolean(project.is_priority)}
                 title="Pin this project to the top of Today"
@@ -646,20 +643,6 @@ export function ProjectDetailPage() {
                 }}
               >
                 {project.is_priority ? 'Priority ★' : 'Pin Priority'}
-              </button>
-              <button
-                type="button"
-                className="quiet-pill transition-colors"
-                data-on={project.metadata?.ongoing ? 'true' : 'false'}
-                aria-pressed={Boolean(project.metadata?.ongoing)}
-                title="Keep on Today's strip as an ongoing project with no day-count nagging"
-                onClick={() => {
-                  void useProjectStore.getState().updateProject(project.id, {
-                    metadata: { ...(project.metadata ?? {}), ongoing: !project.metadata?.ongoing },
-                  })
-                }}
-              >
-                Ongoing
               </button>
             </div>
           )}

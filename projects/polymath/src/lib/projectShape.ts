@@ -23,7 +23,7 @@ export type ProjectShape = 'quick' | 'big' | 'ongoing'
 export const SHAPES: { id: ProjectShape; label: string; hint: string }[] = [
   { id: 'quick', label: 'One-off', hint: 'A single, finite piece of work' },
   { id: 'big', label: 'Big project', hint: 'Weeks or months, with an end' },
-  { id: 'ongoing', label: 'Recurring', hint: 'Ongoing — you keep coming back to it' },
+  { id: 'ongoing', label: 'Ongoing', hint: 'No finish line — you keep coming back to it' },
 ]
 
 type Shaped = Pick<Project, 'metadata' | 'is_priority'> & { created_at?: string | null; title?: string; description?: string | null }
@@ -42,6 +42,7 @@ const BIG_WORK = /\b(book|novel|novella|album|ep|film|screenplay|game|app|websit
 export function projectShape(project: Shaped): ProjectShape {
   const m = meta(project)
   if (m.shape === 'quick' || m.shape === 'big' || m.shape === 'ongoing') return m.shape
+  if (m.ongoing === true) return 'ongoing'
   if (m.cycle) return 'ongoing'
   if (readParts(m).length > 0) return 'big'
   const hasLines = readThemes(project.metadata).length > 0

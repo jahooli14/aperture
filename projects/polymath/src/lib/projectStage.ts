@@ -73,7 +73,8 @@ export function isUpNext(p: Partial<Pick<Project, 'metadata'>>): boolean {
 }
 
 export function isOngoing(p: Partial<Pick<Project, 'metadata'>>): boolean {
-  return meta(p).ongoing === true
+  const m = meta(p)
+  return m.ongoing === true || m.shape === 'ongoing'
 }
 
 /** What a build-list project is waiting on, in their words, if anything. */
