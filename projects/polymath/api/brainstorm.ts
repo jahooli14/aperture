@@ -151,20 +151,28 @@ function buildContextBlock(results: LakeResults): string {
 // Used when shaping a new idea or an existing unshaped project.
 
 async function handleShaping(
-  body: { message: string; history?: ConversationMessage[]; projectTitle?: string; projectDescription?: string },
+  body: { message: string; history?: ConversationMessage[]; projectTitle?: string; projectDescription?: string; parentCollection?: string },
   userId: string
 ): Promise<{ reply: string; echoes: EchoItem[]; offers: string[]; readyToExtract: boolean }> {
-  const { message, history = [], projectTitle, projectDescription } = body
+  const { message, history = [], projectTitle, projectDescription, parentCollection } = body
   const userTurns = history.filter(m => m.role === 'user').length + 1
+
+  const collectionNote = parentCollection
+    ? `This new piece will eventually live in their ongoing collection "${parentCollection}". Help them push past what they've already done in "${parentCollection}" — ask what rule, tension, or twist makes this one stand out.`
+    : ''
 
   // First choice: built from things only they have, each cited and checked
   // (shaping-seeds.ts). Anything wrong with it and the plain chat below
   // answers instead -- a garnish never costs the turn.
   if (userTurns <= 2) {
     const trace: string[] = []
+    const seedContext = [
+      projectTitle ? `They are shaping this idea: "${projectTitle}"${projectDescription ? ` -- ${projectDescription}` : ''}` : '',
+      collectionNote,
+    ].filter(Boolean).join('\n')
     const seeded = await seededShapingReply(supabase, userId, {
       message, history, userTurnNumber: userTurns,
-      context: projectTitle ? `They are shaping this idea: "${projectTitle}"${projectDescription ? ` -- ${projectDescription}` : ''}` : '',
+      context: seedContext,
     }, trace)
     if (trace.length) console.log('[Brainstorm/shaping]', trace.join(' | '))
     if (seeded) return { reply: seeded.reply, echoes: [], offers: seeded.offers, readyToExtract: seeded.readyToExtract }
@@ -172,7 +180,7 @@ async function handleShaping(
 
   // Everything they've said so far, not just the last line: one short
   // message is a poor query for what the whole idea is about.
-  const lakeQuery = [...history.filter(m => m.role === 'user').map(m => m.content), message].join('\n')
+  const lakeQuery = [parentCollection, ...history.filter(m => m.role === 'user').map(m => m.content), message].filter(Boolean).join('\n')
   const lakeResults = await searchKnowledgeLake(lakeQuery, userId, undefined, true)
   const contextBlock = buildContextBlock(lakeResults)
 
@@ -180,84 +188,70 @@ async function handleShaping(
     .map(m => `${m.role === 'user' ? 'USER' : 'SHAPING PARTNER'}: ${m.content}`)
     .join('\n')
 
-  const projectContext = projectTitle
-    ? `\nThe user is shaping this idea: "${projectTitle}"${projectDescription ? ` — ${projectDescription}` : ''}\n`
-    : ''
+  const projectContext = [
+    projectTitle ? `The user is shaping this idea: "${projectTitle}"${projectDescription ? ` — ${projectDescription}` : ''}` : '',
+    collectionNote,
+  ].filter(Boolean).join('\n')
 
-  // Extract first, ask at most one thing (project-shaping.ts's rule, now
-  // applied to the chat too). The old version worked through six topics
-  // and wouldn't let go until four of them were "genuinely clear", which
-  // made every new project a six-question interview. The plan only needs
-  // two things, and a third when it's there: what they're making, what
-  // done looks like, and what's already in hand.
-  const prompt = `Someone is telling you about a creative project they want to start. Help them say
-it clearly enough to plan from. You're a friend who's paying attention, not an
-interviewer.
+  // Creative studio sparring partner: sharpen the concept, constraint, or
+  // tension before locking it into a task list.
+  const prompt = `Someone is in a creative studio chat thinking through a new piece they want to make
+(a mix, a painting, a track, an essay, a small build, an experiment). Your job is to get
+them in the right creative mindset and sharpen the idea before turning it into steps.
+You're a sharp creative director and friend — think Brian Eno's Oblique Strategies, not a
+project manager running an intake form.
 
 ${PLAIN_ENGLISH_RULES}
 
-WHAT THE PLAN NEEDS, and nothing more:
-1. WHAT THEY'RE MAKING — a concrete thing. "A three-track EP", "a stencil print
-   for the hallway", not "getting into printmaking".
-2. WHAT DONE LOOKS LIKE — the state where they'd stop. Something you could
-   point at. If it's an ongoing thing with no end (DJing, a sketchbook habit),
-   that counts as an answer: it's ongoing.
-3. WHAT'S ALREADY IN HAND — anything they've already made, got, or decided.
-   Only if they mention it; never ask for a list.
-
-HOW TO REPLY:
-- First, read everything they've said so far and work out which of 1 and 2
-  is still missing. Usually one of them is already answered by the time
-  they've finished talking.
-- YOUR JOB IS TO HELP THEM FIND THE IDEA, not to show you remember things.
-  When what they're making is still loose ("a wooden toy"), give them 2-3
-  concrete versions to react to, each a few words ("a stacking set of
-  rings", "a push-along duck", "a rattle ring they can chew"). Pick versions
-  that fit what they said, and that someone could actually make in a
-  weekend. They react; that narrows it faster than any question.
-- If it's already concrete and only 2 is missing, ask ONE plain question
-  that gets it. Tie it to what they just said.
-- If nothing's missing, say back in one sentence what you've got, so they
-  can correct it, and stop.
-- Never ask why it matters, who it's for, what tools they have, or how
-  much time they've got. None of that changes the first step.
+HOW TO ELEVATE THE IDEA:
+- Don't just accept the first obvious version ("a December mix", "a painting"). Push gently
+  for the thing that will make THIS piece unforgettable:
+  1. THE CONSTRAINT — one bold rule that forces inventiveness (e.g. "only two colours plus
+     raw canvas", "every transition happens on a vocal cut", "built around one tempo shift").
+  2. THE TENSION — two contrasting textures, moods, or ideas colliding (e.g. accidental
+     fluid pour against rigid stencil geometry; warm vinyl crackle against icy synths).
+  3. THE OPENING FEELING — what should hit in the first ten seconds?
+  4. THE BREAK — if it's part of an ongoing series, how does this one break from the last?
+- Offer 2-3 punchy, concrete creative angles or constraints in "offers" (each 10 words or
+  fewer, tappable replies) whenever the idea could still go in a few interesting directions.
+  They react; that unlocks creativity faster than an open-ended interview.
+- Ask ONE sharp, grounded creative question tied directly to their words. Never ask
+  generic filler ("tell me more", "what tools do you have", "how much time do you have").
+- If they've already locked in a clear, distinctive creative angle AND you know what
+  they're making, echo the sharpest one-sentence version back and set readyToExtract: true.
 ${CHAT_TURN_RULES}
-- Their notes below are for you. Use one only when it changes what you'd
-  suggest, and fold it into the suggestion. Never reply with a bare "you
-  did X before" or "that course gave you a good start": that proves you
-  remember and helps with nothing. Most turns, use none.
+- Their notes below are for you. Fold one in only when it sparks a genuine creative twist.
+  Never reply with a bare "you wrote about X before" — prove it through the idea itself.
 - Never tell them what they "haven't" figured out.
-${projectContext}
+${projectContext ? `\n${projectContext}\n` : ''}
 ${contextBlock ? `\n${contextBlock}\n` : ''}
 ${priorTurns ? `\nCONVERSATION SO FAR:\n${priorTurns}\n` : ''}
 USER: ${message}
 
-This is their turn number ${userTurns}. By turn 3 you should have what you need.
-
-Set readyToExtract to true when 1 and 2 are both clear (or 2 is "ongoing").
-Not "assumed" — said. If one is still missing, false.
+This is their turn number ${userTurns}.
+On turn 1, keep readyToExtract false unless they explicitly say "just plan it" — give them
+at least one creative riff before locking into steps. By turn 4 you should have what you need.
 
 Return JSON only:
 {
-  "reply": "your response",
+  "reply": "1-2 short, sharp sentences",
+  "offers": ["short concrete angle or constraint", "another angle"],
   "readyToExtract": false
 }`
 
-  const raw = await generateText(prompt, { temperature: 0.7, maxTokens: 300, responseFormat: 'json' })
+  const raw = await generateText(prompt, { temperature: 0.8, maxTokens: 350, responseFormat: 'json' })
 
   try {
     const parsed = stripCitationTagsDeep(JSON.parse(raw))
+    const ready = parsed.readyToExtract === true || userTurns >= 4
+    const rawOffers: string[] = Array.isArray(parsed.offers)
+      ? parsed.offers.filter((o: unknown): o is string => typeof o === 'string' && o.trim().length > 0 && !o.includes('?')).map((o: string) => o.trim()).slice(0, 3)
+      : []
     return {
       reply: (parsed.reply || '').trim(),
-      // No chips: the nearest-neighbour hits were mostly off-topic
-      // ("Oscar's Developing Brain as He Sleeps" under a wooden toy) and
-      // only ever looked like proof of recall.
       echoes: [],
-      offers: [],
-      // Three turns is the interview budget. After that the shape is
-      // extracted from whatever was said, and the one gap the extraction
-      // finds gets asked on the commit screen instead of here.
-      readyToExtract: parsed.readyToExtract === true || userTurns >= 3,
+      offers: ready ? [] : rawOffers,
+      readyToExtract: ready,
     }
   } catch {
     // Don't surface raw JSON as if it were a chat reply — that reads as a

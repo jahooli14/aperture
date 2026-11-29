@@ -10,6 +10,7 @@ import { useProjectStore } from '../../stores/useProjectStore'
 import { useToast } from '../ui/toast'
 import { newIdeaInput } from '../../lib/projectStage'
 import { handleInputFocus } from '../../utils/keyboard'
+import { InFieldMic } from '../VoiceInput'
 
 export function QuickIdeaForm({ initialWords = '', onDone, onBuildInstead }: {
   initialWords?: string
@@ -50,16 +51,19 @@ export function QuickIdeaForm({ initialWords = '', onDone, onBuildInstead }: {
         className="w-full border-0 focus:outline-none focus:ring-0 bg-transparent appearance-none text-2xl"
         style={{ color: 'var(--brand-text-primary)', fontWeight: 700, lineHeight: '1.3' }}
       />
-      <textarea
-        value={words}
-        onChange={e => setWords(e.target.value)}
-        onFocus={handleInputFocus}
-        placeholder="A few words, if you want (optional)"
-        aria-label="A few words about it"
-        rows={3}
-        className="w-full rounded-xl p-3 text-[15px] bg-transparent focus:outline-none resize-none"
-        style={{ color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
-      />
+      <div className="relative">
+        <textarea
+          value={words}
+          onChange={e => setWords(e.target.value)}
+          onFocus={handleInputFocus}
+          placeholder="The image, the mood, the constraint, or why it caught your eye…"
+          aria-label="A few words about it"
+          rows={3}
+          className="w-full rounded-xl p-3 pr-12 text-[15px] bg-transparent focus:outline-none resize-none"
+          style={{ color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
+        />
+        <InFieldMic onTranscript={t => setWords(c => (c ? `${c} ${t}` : t))} maxDuration={90} />
+      </div>
       <button
         type="button"
         onClick={() => void save()}

@@ -22,9 +22,9 @@
  * session cites what was actually said here rather than asking again.
  */
 
-import { SHAPES, shapeMetadata, type ProjectShape } from '../../lib/projectShape'
-import { useState, useEffect, useRef } from 'react'
-import { Plus, ArrowUp, ArrowLeft, Loader2, X, Mic, Keyboard, GripVertical } from 'lucide-react'
+import { SHAPES, shapeMetadata, projectShape, type ProjectShape } from '../../lib/projectShape'
+import { useState, useEffect, useRef, useMemo } from 'react'
+import { Plus, ArrowUp, ArrowLeft, Loader2, X, Mic, Keyboard, GripVertical, Sparkles, RefreshCw } from 'lucide-react'
 import { handleInputFocus } from '../../utils/keyboard'
 import {
   BottomSheet,
@@ -83,7 +83,17 @@ export interface CreateProjectDialogProps {
   seedConversation?: ConversationMessage[]
 }
 
-const OPENER = "What do you want to make?"
+const OPENER = "What's pulling at you to make?"
+
+/** Rotating studio lenses to put you in a creative mindset before typing or speaking. */
+const STUDIO_LENSES = [
+  "What's the one rule or constraint that would make this surprising?",
+  "What feeling should hit in the first ten seconds?",
+  "What two things in your head haven't met yet?",
+  "Start from a texture, a tempo, or a tension — not a finished plan.",
+  "How could this one break from the last thing you made?",
+  "What would you make if it only had to surprise you?",
+]
 
 export function CreateProjectDialog({
   isOpen,
@@ -97,8 +107,15 @@ export function CreateProjectDialog({
 }: CreateProjectDialogProps = {}) {
   const [internalOpen, setInternalOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const { createProject } = useProjectStore()
+  const { createProject, allProjects } = useProjectStore()
   const { addToast } = useToast()
+
+  const ongoingCollections = useMemo(
+    () => allProjects.filter(p => p.status !== 'completed' && p.status !== 'archived' && projectShape(p) === 'ongoing').slice(0, 4),
+    [allProjects],
+  )
+  const [lensIdx, setLensIdx] = useState(() => Math.floor(Math.random() * STUDIO_LENSES.length))
+  const [parentCollection, setParentCollection] = useState<string | null>(null)
 
   const open = isOpen !== undefined ? isOpen : internalOpen
   const setOpen = onOpenChange || setInternalOpen
@@ -196,6 +213,8 @@ export function CreateProjectDialog({
     setShowAll(false)
     setShape('quick')
     setSaving(false)
+    setParentCollection(null)
+    setLensIdx(i => (i + 1) % STUDIO_LENSES.length)
     shapedPrefillRef.current = false
   }
 
@@ -205,12 +224,14 @@ export function CreateProjectDialog({
   }
 
   // ── A turn ────────────────────────────────────────────────────────
-  // The assistant asks at most one thing, and only when it can't plan
-  // from what's been said. Anything else and it says what it's got and
-  // gets out of the way.
-  const handleSend = async (overrideText?: string) => {
+  // A creative studio sparring partner: sharpens the concept, constraint,
+  // or tension before turning it into steps.
+  const handleSend = async (overrideText?: string, collectionOverride?: string) => {
     const message = (overrideText ?? chatInput).trim()
     if (!message || thinking) return
+
+    const activeCollection = collectionOverride ?? parentCollection
+    if (collectionOverride) setParentCollection(collectionOverride)
 
     const newHistory: ConversationMessage[] = [...history, { role: 'user', content: message }]
     setHistory(newHistory)
@@ -224,6 +245,7 @@ export function CreateProjectDialog({
         body: JSON.stringify({
           step: 'shaping',
           message,
+          ...(activeCollection ? { parentCollection: activeCollection } : {}),
           history: history.map(m => ({ role: m.role, content: m.content, ...(m.offers?.length ? { offers: m.offers } : {}) })),
         }),
       })
@@ -384,16 +406,22 @@ export function CreateProjectDialog({
                 className="flex flex-col pb-[4.5rem]"
                 style={{ minHeight: '260px', maxHeight: '70vh' }}
               >
-                {/* An idea needs no chat and no plan: one tap to just file it. */}
+                {/* Studio header + one-tap idea escape hatch */}
                 {!hasPrefill && !seedConversation && !hasSaidSomething && (
-                  <button
-                    type="button"
-                    onClick={() => setMode('idea')}
-                    className="self-start mb-3 min-h-[36px] px-4 rounded-full text-[13px] font-bold"
-                    style={{ background: 'var(--butter)', color: 'var(--ink)' }}
-                  >
-                    Just file an idea
-                  </button>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="eyebrow flex items-center gap-1.5">
+                      <Sparkles className="h-3 w-3" style={{ color: 'var(--peach)' }} />
+                      Studio warm-up
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMode('idea')}
+                      className="min-h-[32px] px-3.5 rounded-full text-[12px] font-bold transition-transform active:scale-[0.97]"
+                      style={{ background: 'var(--butter)', color: 'var(--ink)' }}
+                    >
+                      Just file an idea
+                    </button>
+                  </div>
                 )}
                 <div
                   ref={threadRef}
@@ -403,16 +431,35 @@ export function CreateProjectDialog({
                   {history.map((msg, i) => (
                     <div key={i}>
                       {msg.role === 'model' ? (
-                        <div className="pr-8">
-                          <p className="text-[15px] leading-relaxed text-[var(--brand-text-secondary)]">
+                        <div className="pr-4">
+                          <p
+                            className={i === 0 && history.length === 1 ? 'text-[19px] font-bold leading-snug' : 'text-[15px] leading-relaxed'}
+                            style={{ color: i === 0 && history.length === 1 ? 'var(--brand-text-primary)' : 'var(--brand-text-secondary)' }}
+                          >
                             {msg.content}
                           </p>
+                          {/* Rotating creative lens on the blank canvas */}
+                          {i === 0 && history.length === 1 && !thinking && (
+                            <button
+                              type="button"
+                              onClick={() => setLensIdx(idx => (idx + 1) % STUDIO_LENSES.length)}
+                              className="mt-2 flex items-start gap-2 text-left group"
+                              title="Tap for another creative prompt"
+                            >
+                              <span className="text-[13px] italic leading-snug" style={{ color: 'var(--brand-text-muted)' }}>
+                                {STUDIO_LENSES[lensIdx]}
+                              </span>
+                              <RefreshCw className="h-3 w-3 mt-1 flex-shrink-0 opacity-45 group-hover:opacity-85 transition-opacity" style={{ color: 'var(--brand-text-muted)' }} />
+                            </button>
+                          )}
                           {/* Tappable replies, only on the newest turn. Built from
                               their own notes, so each is theirs, not anyone's. */}
                           {!thinking && i === history.length - 1 && (() => {
                             const chips = msg.offers?.length
                               ? [...msg.offers, 'None of these']
-                              : history.length === 1 ? ["Not sure yet"] : []
+                              : history.length === 1
+                                ? ['Not sure yet', 'Give me a constraint', 'Mash two ideas']
+                                : []
                             if (chips.length === 0) return null
                             return (
                               <div className="flex flex-wrap gap-1.5 mt-3">
@@ -421,8 +468,10 @@ export function CreateProjectDialog({
                                     key={chip}
                                     type="button"
                                     onClick={() => void handleSend(
-                                      chip === 'None of these' ? 'None of these.'
-                                        : chip === 'Not sure yet' ? "I'm not sure yet. What could I make?"
+                                      chip === 'None of these' ? 'None of these — try a different direction.'
+                                        : chip === 'Not sure yet' ? "I'm not sure yet. Pull two threads from my notes and pitch me something unexpected."
+                                        : chip === 'Give me a constraint' ? 'Hit me with one sharp creative constraint or tension from my notes to build a new piece around.'
+                                        : chip === 'Mash two ideas' ? 'Mash two unrelated things from my notes or past work into one surprising thing I could make.'
                                         : chip,
                                     )}
                                     className="text-[13px] px-3 py-1.5 rounded-full text-left transition-all active:scale-[0.97]"
@@ -438,6 +487,34 @@ export function CreateProjectDialog({
                               </div>
                             )
                           })()}
+                          {/* One-tap riff for an existing Ongoing collection */}
+                          {i === 0 && history.length === 1 && !thinking && ongoingCollections.length > 0 && (
+                            <div className="mt-4 pt-3" style={{ borderTop: '1px solid var(--edge)' }}>
+                              <p className="text-[11px] uppercase tracking-wider mb-2" style={{ color: 'var(--brand-text-muted)' }}>
+                                Or a new piece for
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {ongoingCollections.map(col => (
+                                  <button
+                                    key={col.id}
+                                    type="button"
+                                    onClick={() => void handleSend(
+                                      `I'm thinking about a new piece for ${col.title}. Ask me one sharp question or give me an unexpected constraint to push it past what I've done before.`,
+                                      col.title,
+                                    )}
+                                    className="text-[12px] px-3 py-1.5 rounded-full font-semibold transition-all active:scale-[0.97]"
+                                    style={{
+                                      background: 'var(--raised-2)',
+                                      color: 'var(--brand-text-primary)',
+                                      border: '1px solid var(--edge-bold)',
+                                    }}
+                                  >
+                                    + {col.title}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div className="pl-8 flex justify-end">
@@ -522,17 +599,27 @@ export function CreateProjectDialog({
                     </div>
                   )}
 
-                  {/* One quiet way forward, and only once there's something
-                      to work with. The assistant usually gets here itself. */}
+                  {/* Keep riffing or lock it into steps once you've got a spark. */}
                   {hasSaidSomething && !thinking && (
-                    <button
-                      type="button"
-                      onClick={() => void shapeIt()}
-                      className="mt-3 text-[12px] font-medium mx-auto block transition-all"
-                      style={{ color: 'var(--peach)'  }}
-                    >
-                      That's enough — plan it →
-                    </button>
+                    <div className="mt-3 flex items-center justify-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => void handleSend('Push this weirder — give me a bolder constraint or unexpected twist.')}
+                        className="text-[12px] font-medium transition-all"
+                        style={{ color: 'var(--brand-text-muted)' }}
+                      >
+                        Push it weirder
+                      </button>
+                      <span aria-hidden style={{ color: 'var(--edge-bold)' }}>·</span>
+                      <button
+                        type="button"
+                        onClick={() => void shapeIt()}
+                        className="text-[12px] font-semibold transition-all"
+                        style={{ color: 'var(--peach)' }}
+                      >
+                        Shape into a project →
+                      </button>
+                    </div>
                   )}
                 </div>
               </motion.div>
