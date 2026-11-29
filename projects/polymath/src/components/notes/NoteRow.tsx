@@ -59,8 +59,8 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
             width: 44,
             height: 44,
             background: spoken ? 'var(--lilac)' : 'var(--butter)',
-            color: 'var(--ink)',
-            border: '1.5px solid var(--ink)',
+            color: '#11152a',
+            border: '1.5px solid #11152a',
           }}
           aria-hidden="true"
         >
@@ -98,7 +98,8 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
                 style={{
                   fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
                   background: 'var(--raised-2)',
-                  color: 'var(--peach)',
+                  color: 'var(--brand-text-muted)',
+                  border: '1px solid var(--edge)',
                 }}
               >
                 {note.audio_path ? 'VOICE' : 'SPOKEN'}
@@ -131,8 +132,8 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
         <span
           className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-transform group-hover:translate-x-0.5"
           style={{
-            background: 'var(--raised-2)',
-            color: 'var(--txt)',
+            background: '#11152a',
+            color: '#f7f3ea',
             border: '1px solid var(--edge-bold)',
           }}
           aria-hidden="true"

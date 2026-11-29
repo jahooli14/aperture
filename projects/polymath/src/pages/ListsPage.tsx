@@ -19,14 +19,21 @@ import { PasteLink } from '../components/taste/PasteLink'
 import { FindToRead } from '../components/taste/FindToRead'
 import { ReadRows } from '../components/taste/ReadRows'
 import { labelPastel } from '../lib/pastel'
+import { ListIcon } from '../lib/listTheme'
 import { isGood, savedToRead } from '../lib/savedReads'
-import type { List } from '../types'
+import type { List, ListType } from '../types'
 
 const LONG_PRESS_MS = 550
 const SHOWN_SAVED = 4
 const SHOWN_GOOD = 3
 
-interface ActiveItem { id: string; list_id: string; content: string; list?: { title?: string; type?: string } }
+interface ActiveItem {
+  id: string
+  list_id: string
+  content: string
+  metadata?: Record<string, any> | null
+  list?: { title?: string; type?: string }
+}
 
 const TYPE_WORD: Record<string, string> = {
   film: 'Film', book: 'Book', music: 'Record', place: 'Place', game: 'Game', tech: 'Tech', event: 'Event', quote: 'Phrase',
@@ -96,39 +103,81 @@ function TastePage() {
         <section>
           <h2 className="eyebrow mb-2">On now</h2>
           <div className="space-y-3">
-            {active.map(item => (
-              <Link
-                key={item.id}
-                to={`/lists/${item.list_id}`}
-                className="pastel-panel on-pastel flex items-center justify-between gap-3 transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
-                style={{
-                  background: 'var(--lilac)',
-                  marginBottom: 0,
-                  border: '1.5px solid var(--ink)',
-                  boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.32)',
-                }}
-              >
-                <div className="min-w-0 flex-1">
-                  <p
-                    className="text-[11px] uppercase tracking-[0.12em] mb-1"
-                    style={{
-                      fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                      color: 'rgba(17, 21, 42, 0.72)',
-                    }}
-                  >
-                    {TYPE_WORD[item.list?.type ?? ''] ?? item.list?.title ?? ''}
-                  </p>
-                  <p className="card-title leading-tight" style={{ fontSize: 22 }}>{item.content}</p>
-                </div>
-                <span
-                  className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-                  style={{ background: 'var(--ink)', color: 'var(--txt)' }}
-                  aria-hidden="true"
+            {active.map(item => {
+              const meta = item.metadata as any
+              const coverImg: string | undefined = meta?.image || meta?.cover_url || meta?.poster_url
+              const listType = (item.list?.type || 'generic') as ListType
+              return (
+                <Link
+                  key={item.id}
+                  to={`/lists/${item.list_id}`}
+                  className="pastel-panel on-pastel flex items-center justify-between gap-3.5 transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
+                  style={{
+                    background: 'var(--lilac)',
+                    marginBottom: 0,
+                    border: '1.5px solid #11152a',
+                    boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.32)',
+                  }}
                 >
-                  <ArrowRight className="w-4 h-4" />
-                </span>
-              </Link>
-            ))}
+                  {coverImg ? (
+                    <div
+                      className="w-12 h-16 rounded-lg overflow-hidden flex-shrink-0"
+                      style={{
+                        border: '1.5px solid #11152a',
+                        boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.25)',
+                        background: '#f7f3ea',
+                      }}
+                    >
+                      <img
+                        src={coverImg}
+                        alt=""
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className="w-12 h-16 rounded-lg flex flex-col items-center justify-center gap-1 flex-shrink-0"
+                      style={{
+                        background: '#11152a',
+                        color: '#f7f3ea',
+                        border: '1.5px solid #11152a',
+                        boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.25)',
+                      }}
+                      aria-hidden="true"
+                    >
+                      <span
+                        className="w-7 h-7 rounded-md flex items-center justify-center"
+                        style={{ background: 'var(--butter)', color: '#11152a' }}
+                      >
+                        <ListIcon type={listType} className="w-4 h-4" />
+                      </span>
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="text-[11px] uppercase tracking-[0.12em] mb-1 font-semibold"
+                      style={{
+                        fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
+                        color: 'rgba(17, 21, 42, 0.72)',
+                      }}
+                    >
+                      {TYPE_WORD[item.list?.type ?? ''] ?? item.list?.title ?? ''}
+                    </p>
+                    <p className="card-title leading-tight line-clamp-2" style={{ fontSize: 20, color: '#11152a' }}>
+                      {item.content}
+                    </p>
+                  </div>
+                  <span
+                    className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                    style={{ background: '#11152a', color: '#f7f3ea' }}
+                    aria-hidden="true"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                  </span>
+                </Link>
+              )
+            })}
           </div>
         </section>
       )}
@@ -230,7 +279,7 @@ function TastePage() {
               <Link
                 to="/reading"
                 className="text-[12px] font-semibold underline"
-                style={{ color: 'var(--peach)' }}
+                style={{ color: 'var(--txt)' }}
               >
                 Open reader
               </Link>

@@ -44,12 +44,14 @@ const StarRating = memo(({
     rating,
     onRate,
     size = 'sm',
-    readonly = false
+    readonly = false,
+    onDarkScrim = false,
 }: {
     rating?: number | null
     onRate?: (r: number) => void
     size?: 'sm' | 'md'
     readonly?: boolean
+    onDarkScrim?: boolean
 }) => {
     const [hovered, setHovered] = useState<number | null>(null)
     const iconSize = size === 'sm' ? 'h-3 w-3' : 'h-5 w-5'
@@ -79,8 +81,10 @@ const StarRating = memo(({
                         <Star
                             className={iconSize}
                             style={{
-                                fill: filled ? 'rgb(var(--brand-primary-rgb))' : 'transparent',
-                                color: filled ? 'rgb(var(--brand-primary-rgb))' : 'rgba(255,255,255,0.15)',
+                                fill: filled ? '#f6e3a0' : 'transparent',
+                                color: filled
+                                    ? (onDarkScrim ? '#f6e3a0' : 'var(--txt)')
+                                    : (onDarkScrim ? 'rgba(247, 243, 234, 0.35)' : 'var(--edge-bold)'),
                                 transition: 'all 0.1s'
                             }}
                         />
@@ -144,7 +148,7 @@ const CompletionCelebration = ({
             className="fixed inset-0 z-50 flex items-end justify-center pb-10 px-4"
             onClick={onClose}
         >
-            <div className="absolute inset-0 bg-black/75" />
+            <div className="absolute inset-0 bg-[#11152a]/70" />
             <motion.div
                 initial={{ y: 60, scale: 0.95 }}
                 animate={{ y: 0, scale: 1 }}
@@ -153,8 +157,9 @@ const CompletionCelebration = ({
                 onClick={e => e.stopPropagation()}
                 className="relative w-full max-w-sm rounded-3xl px-6 py-8 text-center"
                 style={{
-                    backgroundColor: 'var(--glass-surface)',
-                    boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.1), 0 40px 80px rgba(0,0,0,0.6)'
+                    backgroundColor: 'var(--raised)',
+                    border: '1.5px solid var(--edge-bold)',
+                    boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.35)'
                 }}
             >
                 <AnimatePresence mode="wait">
@@ -215,7 +220,7 @@ const CompletionCelebration = ({
                                 onChange={e => setThoughtText(e.target.value)}
                                 placeholder={`What did you think of ${item.content}?`}
                                 className="w-full rounded-2xl px-4 py-3 text-sm text-[var(--brand-text-primary)] placeholder:text-[var(--brand-text-muted)] resize-none focus:outline-none mb-4"
-                                style={{ backgroundColor: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', minHeight: '80px' }}
+                                style={{ backgroundColor: 'var(--brand-bg)', border: '1.5px solid var(--edge-bold)', minHeight: '80px' }}
                                 rows={3}
                                 onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSaveThought() }}
                             />
@@ -223,15 +228,15 @@ const CompletionCelebration = ({
                                 <button
                                     onClick={handleSaveThought}
                                     disabled={savingThought}
-                                    className="flex-1 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all"
-                                    style={{ background: 'rgba(var(--brand-primary-rgb),0.15)', border: '1px solid rgba(var(--brand-primary-rgb),0.3)', color: 'var(--brand-primary)' }}
+                                    className="on-pastel flex-1 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all"
+                                    style={{ background: 'var(--butter)', border: '1.5px solid #11152a', color: '#11152a' }}
                                 >
                                     {savingThought ? 'Saving...' : thoughtText.trim() ? 'Save thought' : 'Done'}
                                 </button>
                                 <button
                                     onClick={onClose}
-                                    className="px-4 py-2.5 rounded-xl text-[11px] font-bold text-[var(--brand-text-muted)] uppercase tracking-widest hover:text-[var(--brand-text-primary)]/60 transition-colors"
-                                    style={{ border: '1px solid rgba(255,255,255,0.08)' }}
+                                    className="px-4 py-2.5 rounded-xl text-[11px] font-bold text-[var(--brand-text-muted)] uppercase tracking-widest hover:text-[var(--brand-text-primary)] transition-colors"
+                                    style={{ border: '1.5px solid var(--edge-bold)' }}
                                 >
                                     Skip
                                 </button>
@@ -382,8 +387,6 @@ const QuoteCard = memo(({
         setIsEditingQuote(false)
     }
 
-    const bgClass = 'from-zinc-900/90 via-brand-primary/20 to-zinc-900/90'
-
     return (
         <motion.div
             layout
@@ -393,19 +396,19 @@ const QuoteCard = memo(({
             onClick={() => onItemClick(item.id)}
             className="group relative cursor-pointer"
         >
-            <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${bgClass} backdrop-blur-xl border-2 p-8 sm:p-12 hover:border-white/30 transition-all duration-500`}
+            <div
+                className="relative overflow-hidden rounded-3xl p-8 sm:p-12 transition-all duration-300"
                 style={{
-                    borderColor: `rgba(${QUOTE_ACCENT_RGB}, 0.2)`,
-                    boxShadow: `0 20px 40px rgba(${QUOTE_ACCENT_RGB}, 0.05)`
-                }}>
-                {/* Accent glow */}
-                <div className={`absolute top-0 left-0 w-40 h-40 bg-gradient-to-br ${QUOTE_GRADIENT} rounded-full blur-3xl opacity-30`} />
-
+                    background: 'var(--raised)',
+                    border: '1.5px solid var(--edge-bold)',
+                    boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.22)'
+                }}
+            >
                 {variant === 0 && (
-                    <div className="absolute top-6 left-6 text-6xl font-serif text-[var(--brand-text-primary)]/[0.03] select-none leading-none">"</div>
+                    <div className="absolute top-6 left-6 text-6xl font-serif text-[var(--txt)]/[0.06] select-none leading-none">"</div>
                 )}
                 {variant === 1 && (
-                    <div className="absolute top-6 right-6 w-12 h-12 border-t-2 border-r-2 border-brand-primary/10 rounded-tr-3xl" />
+                    <div className="absolute top-6 right-6 w-12 h-12 border-t-2 border-r-2 rounded-tr-3xl" style={{ borderColor: 'var(--edge)' }} />
                 )}
 
                 {/* The Quote */}
@@ -415,10 +418,10 @@ const QuoteCard = memo(({
                             <textarea
                                 value={quoteValue}
                                 onChange={(e) => setQuoteValue(e.target.value)}
-                                className="w-full rounded-2xl px-4 py-3 text-xl text-[var(--brand-text-primary)]/90 focus:outline-none appearance-none resize-none leading-relaxed"
+                                className="w-full rounded-2xl px-4 py-3 text-xl text-[var(--txt)] focus:outline-none appearance-none resize-none leading-relaxed"
                                 style={{
-                                    backgroundColor: 'rgba(255,255,255,0.07)',
-                                    boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.15)',
+                                    backgroundColor: 'var(--brand-bg)',
+                                    border: '1.5px solid var(--edge-bold)',
                                     fontFamily: 'var(--brand-font-body)',
                                     minHeight: '80px',
                                 }}
@@ -432,15 +435,15 @@ const QuoteCard = memo(({
                             <div className="flex gap-2 mt-2">
                                 <button
                                     onClick={handleSaveQuote}
-                                    className="px-3 py-1.5 rounded-xl text-xs font-bold text-black transition-all"
-                                    style={{ background: `rgba(${QUOTE_ACCENT_RGB}, 0.9)` }}
+                                    className="on-pastel px-3 py-1.5 rounded-xl text-xs font-bold transition-all"
+                                    style={{ background: 'var(--butter)', color: '#11152a', border: '1.5px solid #11152a' }}
                                 >
                                     Save
                                 </button>
                                 <button
                                     onClick={handleCancelQuote}
-                                    className="px-3 py-1.5 rounded-xl text-xs text-[var(--brand-text-secondary)] opacity-80 hover:opacity-100 transition-all"
-                                    style={{ background: 'rgba(255,255,255,0.07)' }}
+                                    className="px-3 py-1.5 rounded-xl text-xs text-[var(--brand-text-secondary)] transition-all"
+                                    style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}
                                 >
                                     Cancel
                                 </button>
@@ -448,11 +451,8 @@ const QuoteCard = memo(({
                         </div>
                     ) : (
                         <div className="group/quote relative">
-                            <p className={`${isShort ? 'text-3xl sm:text-4xl md:text-5xl' : isMedium ? 'text-2xl sm:text-3xl md:text-4xl' : 'text-xl sm:text-2xl md:text-3xl'} text-[var(--brand-text-primary)]/95 leading-relaxed tracking-wide ${variant === 0 ? 'font-light' : variant === 1 ? 'font-normal' : variant === 2 ? 'font-light italic' : variant === 3 ? 'font-medium' : 'font-light'}`}
-                                style={{
-                                    fontFamily: 'var(--brand-font-body)',
-                                    textShadow: `0 2px 10px rgba(${QUOTE_ACCENT_RGB}, 0.1)`
-                                }}>
+                            <p className={`${isShort ? 'text-3xl sm:text-4xl md:text-5xl' : isMedium ? 'text-2xl sm:text-3xl md:text-4xl' : 'text-xl sm:text-2xl md:text-3xl'} text-[var(--txt)] leading-relaxed tracking-wide ${variant === 0 ? 'font-light' : variant === 1 ? 'font-normal' : variant === 2 ? 'font-light italic' : variant === 3 ? 'font-medium' : 'font-light'}`}
+                                style={{ fontFamily: 'var(--brand-font-body)' }}>
                                 {item.content}
                             </p>
                         </div>
@@ -466,8 +466,8 @@ const QuoteCard = memo(({
                                     type="text"
                                     value={authorValue}
                                     onChange={(e) => setAuthorValue(e.target.value)}
-                                    className="rounded-xl px-3 py-1 text-sm text-[var(--brand-text-primary)]/90 focus:outline-none appearance-none"
-                                    style={{ backgroundColor: 'rgba(255,255,255,0.1)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.2)' }}
+                                    className="rounded-xl px-3 py-1 text-sm text-[var(--txt)] focus:outline-none appearance-none"
+                                    style={{ backgroundColor: 'var(--brand-bg)', border: '1.5px solid var(--edge-bold)' }}
                                     placeholder="Author name"
                                     autoFocus
                                     onKeyDown={(e) => {
@@ -478,19 +478,20 @@ const QuoteCard = memo(({
                                         }
                                     }}
                                 />
-                                <button onClick={handleSaveAuthor} aria-label="Save" className="p-1.5 rounded-xl bg-[rgba(255,255,255,0.1)] hover:bg-white/20 transition-colors">
-                                    <Check className="h-3.5 w-3.5 text-[var(--brand-text-primary)]/70" />
+                                <button onClick={handleSaveAuthor} aria-label="Save" className="p-1.5 rounded-xl transition-colors" style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}>
+                                    <Check className="h-3.5 w-3.5 text-[var(--txt)]" />
                                 </button>
                             </div>
                         ) : (
                             <>
                                 <p className={`text-sm font-medium tracking-wider ${variant === 2 ? 'italic' : ''}`}
-                                    style={{ color: `rgba(${QUOTE_ACCENT_RGB}, 0.7)` }}>
+                                    style={{ color: 'var(--brand-text-muted)' }}>
                                     {variant === 3 ? '~' : ''} {item.metadata?.specs?.Author || item.metadata?.specs?.Source || item.metadata?.subtitle || 'Me'}
                                 </p>
                                 <button
                                     onClick={(e) => { e.stopPropagation(); setIsEditingAuthor(true) }}
-                                    className="p-1.5 rounded-xl bg-[var(--glass-surface)] active:bg-[rgba(255,255,255,0.1)] opacity-60 active:opacity-100 transition-all active:scale-95"
+                                    className="p-1.5 rounded-xl transition-all active:scale-95"
+                                    style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }}
                                     aria-label="Edit author"
                                 >
                                     <Pencil className="h-3 w-3 text-[var(--brand-text-muted)]" />
@@ -505,7 +506,8 @@ const QuoteCard = memo(({
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
-                            className="mt-8 pt-6 border-t border-[var(--glass-surface-hover)] space-y-4"
+                            className="mt-8 pt-6 space-y-4"
+                            style={{ borderTop: '1px solid var(--edge)' }}
                         >
                             {item.metadata.description && item.metadata.description !== item.content && (
                                 <p className="text-base text-[var(--brand-text-secondary)] leading-relaxed italic">{item.metadata.description}</p>
@@ -513,7 +515,15 @@ const QuoteCard = memo(({
                             {item.metadata.tags && item.metadata.tags.length > 0 && (
                                 <div className="flex flex-wrap gap-2 pt-2">
                                     {item.metadata.tags.map((tag: string) => (
-                                        <span key={tag} className="text-xs bg-[rgba(255,255,255,0.1)] backdrop-blur-sm border border-white/20 px-4 py-1.5 rounded-full text-zinc-300 font-medium tracking-wide">
+                                        <span
+                                            key={tag}
+                                            className="text-xs px-4 py-1.5 rounded-full font-medium tracking-wide"
+                                            style={{
+                                                background: 'var(--raised-2)',
+                                                border: '1px solid var(--edge-bold)',
+                                                color: 'var(--brand-text-secondary)',
+                                            }}
+                                        >
                                             {tag}
                                         </span>
                                     ))}
@@ -525,9 +535,8 @@ const QuoteCard = memo(({
 
                 {/* Enriching indicator */}
                 {item.enrichment_status === 'pending' && (
-                    <div className="absolute bottom-6 right-16 flex items-center gap-2 text-xs"
-                        style={{ color: `rgba(${QUOTE_ACCENT_RGB}, 0.8)` }}>
-                        <div className="h-2 w-2 rounded-full animate-pulse" style={{ background: `rgba(${QUOTE_ACCENT_RGB}, 0.6)` }} />
+                    <div className="absolute bottom-6 right-16 flex items-center gap-2 text-xs text-[var(--brand-text-muted)]">
+                        <div className="h-2 w-2 rounded-full animate-pulse" style={{ background: 'var(--txt)' }} />
                         <span className="font-medium">Enriching</span>
                     </div>
                 )}
@@ -538,7 +547,8 @@ const QuoteCard = memo(({
                     {!isEditingQuote && (
                         <button
                             onClick={(e) => { e.stopPropagation(); setIsEditingQuote(true) }}
-                            className="p-2.5 rounded-xl bg-zinc-900/50 backdrop-blur-sm border border-[var(--glass-surface-hover)] active:bg-[rgba(255,255,255,0.1)] text-brand-text-muted active:text-[var(--brand-text-primary)] opacity-75 transition-all active:scale-95"
+                            className="p-2.5 rounded-xl text-[var(--brand-text-muted)] hover:text-[var(--txt)] transition-all active:scale-95"
+                            style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}
                             aria-label="Edit quote"
                         >
                             <Pencil className="h-4 w-4" />
@@ -548,7 +558,8 @@ const QuoteCard = memo(({
                     {/* Copy button */}
                     <button
                         onClick={(e) => { e.stopPropagation(); onCopy(item.content) }}
-                        className="p-2.5 rounded-xl bg-zinc-900/50 backdrop-blur-sm border border-[var(--glass-surface-hover)] active:bg-[rgba(255,255,255,0.1)] text-brand-text-muted active:text-[var(--brand-text-primary)] opacity-75 transition-all active:scale-95"
+                        className="p-2.5 rounded-xl text-[var(--brand-text-muted)] hover:text-[var(--txt)] transition-all active:scale-95"
+                        style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}
                         aria-label="Copy quote"
                     >
                         <Copy className="h-4 w-4" />
@@ -557,8 +568,8 @@ const QuoteCard = memo(({
                     {/* Delete */}
                     <button
                         onClick={(e) => { e.stopPropagation(); onDelete(item.id, item.list_id) }}
-                        className="p-2.5 rounded-xl bg-zinc-900/50 backdrop-blur-sm border active:bg-brand-primary/20 active:border-red-500/40 text-brand-text-muted active:text-brand-text-secondary opacity-75 transition-all active:scale-95"
-                        style={{ borderColor: `rgba(${QUOTE_ACCENT_RGB}, 0.2)` }}
+                        className="p-2.5 rounded-xl text-[var(--brand-text-muted)] hover:text-[var(--txt)] transition-all active:scale-95"
+                        style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}
                         aria-label="Delete phrase"
                     >
                         <Trash2 className="h-4 w-4" />
@@ -664,8 +675,9 @@ const StandardItemCard = memo(({
     coverOverride?: string
     dragHandleProps?: Record<string, unknown>
 }) => {
-    const hasImage = coverOverride || item.metadata?.image
-    const imageUrl = coverOverride || item.metadata?.image
+    const meta = item.metadata as any
+    const imageUrl = coverOverride || meta?.image || meta?.cover_url || meta?.poster_url
+    const hasImage = Boolean(imageUrl)
     const isPosterType = listType === 'book' || listType === 'film' || listType === 'movie' || listType === 'show' || listType === 'tv'
     const isCompleted = item.status === 'completed'
 
@@ -689,9 +701,13 @@ const StandardItemCard = memo(({
             exit={{ opacity: 0, scale: 0.9 }}
             onClick={() => onItemClick(item.id)}
             className="group relative overflow-hidden rounded-xl cursor-pointer hover:scale-[1.02] transition-all duration-300 break-inside-avoid"
-            style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.4)' }}
+            style={{
+                background: hasImage ? '#11152a' : 'var(--raised)',
+                border: '1.5px solid var(--edge-bold)',
+                boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.22)',
+            }}
         >
-            {/* Image or gradient background */}
+            {/* Image or tactile paper/ink surface */}
             {hasImage ? (
                 <div className={`relative ${isPosterType ? 'aspect-[2/3]' : 'aspect-square'} overflow-hidden`}>
                     <OptimizedImage
@@ -702,29 +718,27 @@ const StandardItemCard = memo(({
                         priority={false}
                         sizes="(max-width: 768px) 50vw, 33vw"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#11152a]/95 via-[#11152a]/55 to-transparent" />
                     {isCompleted && (
-                        <div className="absolute inset-0 bg-black/40" />
+                        <div className="absolute inset-0 bg-[#11152a]/35" />
                     )}
                 </div>
             ) : (
-                <div className="relative aspect-square overflow-hidden"
-                    style={{ background: `linear-gradient(145deg, #0f172a, #1e293b)` }}
-                >
-                    {/* Subtle colour wash from list type */}
-                    <div className="absolute inset-0"
-                        style={{ background: `radial-gradient(ellipse at 30% 30%, rgba(${rgb}, 0.18) 0%, transparent 70%)` }}
-                    />
-                    {/* Faint grid texture */}
-                    <div className="absolute inset-0 opacity-[0.03]" style={{
-                        backgroundImage: `linear-gradient(rgba(${rgb}, 1) 1px, transparent 1px), linear-gradient(90deg, rgba(${rgb}, 1) 1px, transparent 1px)`,
-                        backgroundSize: '32px 32px'
-                    }} />
+                <div className="relative aspect-square overflow-hidden">
+                    <div
+                        className="absolute top-2.5 left-2.5 w-8 h-8 rounded-lg flex items-center justify-center"
+                        style={{
+                            background: '#11152a',
+                            color: '#f7f3ea',
+                            border: '1.5px solid #11152a',
+                        }}
+                    >
+                        <ListIcon type={listType as ListType} className="h-4 w-4" />
+                    </div>
                     {/* Ghost icon watermark */}
                     <div className="absolute inset-0 flex items-center justify-center opacity-[0.06]">
-                        <ListIcon type={listType as ListType} className="h-24 w-24" style={{ color: `rgb(${rgb})` }} />
+                        <ListIcon type={listType as ListType} className="h-24 w-24" style={{ color: 'var(--txt)' }} />
                     </div>
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
                 </div>
             )}
 
@@ -735,30 +749,40 @@ const StandardItemCard = memo(({
                     the proper-noun shape that makes a title scannable
                     ("Fields of Gold — Eva Cassidy" vs "FIELDS OF GOLD EVA
                     CASSIDY"). Every other surface in the app is sentence case. */}
-                <h3 className={`text-[var(--brand-text-primary)] font-semibold leading-snug text-[14px] sm:text-[15px] mb-2 line-clamp-3 ${isCompleted ? 'line-through opacity-60' : ''}`}
-                    style={{ textShadow: '0 1px 4px rgba(0,0,0,0.95), 0 0 12px rgba(0,0,0,0.75)' }}>
+                <h3
+                    className={`font-semibold leading-snug text-[14px] sm:text-[15px] mb-2 line-clamp-3 ${isCompleted ? 'line-through opacity-60' : ''}`}
+                    style={{
+                        color: hasImage ? '#f7f3ea' : 'var(--txt)',
+                        textShadow: hasImage ? '0 1px 4px rgba(17, 21, 42, 0.95)' : undefined,
+                    }}
+                >
                     {item.content}
                 </h3>
                 {/* Status pill — always visible, tap to cycle (only when status tracking is on) */}
                 {hasStatus && (() => {
                     const labels = getStatusLabels(listType)
                     const label = item.status === 'abandoned' ? labels['pending'] : labels[item.status as 'pending' | 'active' | 'completed'] ?? labels['pending']
-                    const pillColor = isCompleted ? '52, 211, 153' : item.status === 'active' ? rgb : '255, 255, 255'
-                    const pillBg = isCompleted ? 'rgba(16,185,129,0.2)' : item.status === 'active' ? `rgba(${rgb}, 0.2)` : 'rgba(255,255,255,0.12)'
-                    const pillBorder = isCompleted ? 'rgba(52,211,153,0.5)' : item.status === 'active' ? `rgba(${rgb}, 0.5)` : 'rgba(255,255,255,0.25)'
+                    const pillColor = hasImage
+                        ? (isCompleted ? '#bde8cf' : item.status === 'active' ? '#f6e3a0' : '#f7f3ea')
+                        : (isCompleted || item.status === 'active' ? '#11152a' : 'var(--brand-text-secondary)')
+                    const pillBg = hasImage
+                        ? 'rgba(17, 21, 42, 0.78)'
+                        : (isCompleted ? 'var(--mint)' : item.status === 'active' ? 'var(--butter)' : 'var(--raised-2)')
+                    const pillBorder = hasImage
+                        ? (isCompleted ? 'rgba(189, 232, 207, 0.55)' : item.status === 'active' ? 'rgba(246, 227, 160, 0.55)' : 'rgba(247, 243, 234, 0.3)')
+                        : (isCompleted || item.status === 'active' ? '#11152a' : 'var(--edge-bold)')
                     return (
                         <button
                             onClick={handleStatusCycle}
-                            className="self-start flex items-center gap-1.5 px-2.5 py-1.5 rounded-full active:scale-95 transition-all min-h-[32px] backdrop-blur-sm"
+                            className="self-start flex items-center gap-1.5 px-2.5 py-1.5 rounded-full active:scale-95 transition-all min-h-[32px]"
                             style={{
                                 background: pillBg,
-                                border: `1px solid ${pillBorder}`,
-                                color: `rgb(${pillColor})`,
+                                border: `1.5px solid ${pillBorder}`,
+                                color: pillColor,
                                 fontSize: '11px',
                                 fontWeight: 800,
                                 letterSpacing: '0.08em',
                                 textTransform: 'uppercase',
-                                textShadow: '0 1px 2px rgba(0,0,0,0.5)',
                             }}
                         >
                             {isCompleted ? <Check className="w-3 h-3 flex-shrink-0" /> : <ChevronRight className="w-3 h-3 flex-shrink-0" />}
@@ -777,25 +801,40 @@ const StandardItemCard = memo(({
                             rating={item.user_rating}
                             onRate={(r) => onRate(item.id, r)}
                             size="sm"
+                            onDarkScrim={hasImage}
                         />
                     </div>
                 )}
 
                 {/* Key metadata on expanded */}
                 {isExpanded && (
-                    <div className="space-y-2 backdrop-blur-md bg-black/50 p-2.5 rounded-lg border border-white/15 mt-1.5">
+                    <div
+                        className="space-y-2 p-2.5 rounded-lg mt-1.5"
+                        style={{
+                            background: hasImage ? 'rgba(17, 21, 42, 0.9)' : 'var(--brand-bg)',
+                            border: hasImage ? '1px solid rgba(247, 243, 234, 0.2)' : '1px solid var(--edge-bold)',
+                        }}
+                    >
                         {/* Type-aware meta line */}
                         {(() => {
                             const line = getMetaLine(item, listType)
                             return line.length > 0 ? (
-                                <p className="text-[11px] text-[var(--brand-text-secondary)] font-semibold tracking-wide leading-relaxed">
+                                <p
+                                    className="text-[11px] font-semibold tracking-wide leading-relaxed"
+                                    style={{ color: hasImage ? 'rgba(247, 243, 234, 0.85)' : 'var(--brand-text-secondary)' }}
+                                >
                                     {line.join(' · ')}
                                 </p>
                             ) : null
                         })()}
                         {/* Description */}
                         {item.metadata?.description && (
-                            <p className="text-[var(--brand-text-secondary)] text-[12px] leading-relaxed line-clamp-3">{item.metadata.description}</p>
+                            <p
+                                className="text-[12px] leading-relaxed line-clamp-3"
+                                style={{ color: hasImage ? 'rgba(247, 243, 234, 0.8)' : 'var(--brand-text-secondary)' }}
+                            >
+                                {item.metadata.description}
+                            </p>
                         )}
                         {/* Tags — filtered */}
                         {item.metadata?.tags && item.metadata.tags.length > 0 && (() => {
@@ -805,7 +844,15 @@ const StandardItemCard = memo(({
                             return cleanTags.length > 0 ? (
                                 <div className="flex flex-wrap gap-1">
                                     {cleanTags.map((tag: string) => (
-                                        <span key={tag} className="text-[11px] bg-brand-primary/25 border border-brand-primary/40 px-1.5 py-0.5 rounded-md text-brand-primary font-bold">
+                                        <span
+                                            key={tag}
+                                            className="text-[11px] px-1.5 py-0.5 rounded-md font-bold"
+                                            style={{
+                                                background: hasImage ? 'rgba(247, 243, 234, 0.14)' : 'var(--raised-2)',
+                                                border: hasImage ? '1px solid rgba(247, 243, 234, 0.25)' : '1px solid var(--edge-bold)',
+                                                color: hasImage ? '#f7f3ea' : 'var(--txt)',
+                                            }}
+                                        >
                                             {tag}
                                         </span>
                                     ))}
@@ -818,7 +865,8 @@ const StandardItemCard = memo(({
                                 href={item.metadata.link}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-[11px] font-bold text-brand-primary hover:text-[var(--brand-text-primary)] transition-colors uppercase tracking-widest flex items-center gap-1 mt-1 min-h-[28px]"
+                                className="text-[11px] font-bold transition-colors uppercase tracking-widest flex items-center gap-1 mt-1 min-h-[28px] underline"
+                                style={{ color: hasImage ? '#f6e3a0' : 'var(--txt)' }}
                                 onClick={e => e.stopPropagation()}
                             >
                                 Details →
@@ -834,7 +882,10 @@ const StandardItemCard = memo(({
                     chrome and buried the covers; the same three buttons one
                     tap in read as a question. */}
                 {onReact && (isExpanded || item.metadata?.reaction) && (
-                    <div className="flex flex-wrap items-center gap-1 pt-1.5 mt-1.5 border-t border-white/10">
+                    <div
+                        className="flex flex-wrap items-center gap-1 pt-1.5 mt-1.5"
+                        style={{ borderTop: hasImage ? '1px solid rgba(247, 243, 234, 0.15)' : '1px solid var(--edge)' }}
+                    >
                         {ITEM_REACTIONS.map(r => {
                             const active = item.metadata?.reaction === r.id
                             // Once answered, the two roads not taken collapse
@@ -845,12 +896,11 @@ const StandardItemCard = memo(({
                                 <button
                                     key={r.id}
                                     onClick={e => { e.stopPropagation(); onReact(item.id, active ? null : r.id) }}
-                                    className="flex items-center justify-center gap-1 h-7 min-w-[28px] px-2 rounded-full text-[11px] transition-all"
+                                    className="flex items-center justify-center gap-1 h-7 min-w-[28px] px-2 rounded-full text-[11px] font-semibold transition-all"
                                     style={{
-                                        background: active ? 'rgba(var(--brand-primary-rgb),0.15)' : 'rgba(0,0,0,0.4)',
-                                        border: active ? '1px solid rgba(var(--brand-primary-rgb),0.35)' : '1px solid rgba(255,255,255,0.08)',
-                                        color: active ? 'rgb(var(--brand-primary-rgb))' : 'var(--brand-text-muted)',
-                                        opacity: item.metadata?.reaction && !active ? 0.4 : 0.85,
+                                        background: active ? 'var(--butter)' : (hasImage ? 'rgba(17, 21, 42, 0.78)' : 'var(--raised-2)'),
+                                        border: active ? '1.5px solid #11152a' : (hasImage ? '1px solid rgba(247, 243, 234, 0.25)' : '1px solid var(--edge-bold)'),
+                                        color: active ? '#11152a' : (hasImage ? '#f7f3ea' : 'var(--brand-text-secondary)'),
                                     }}
                                     title={r.label}
                                     aria-label={r.label}
@@ -869,9 +919,11 @@ const StandardItemCard = memo(({
 
                 {/* Enriching status */}
                 {!isExpanded && item.enrichment_status === 'pending' && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-brand-primary font-bold animate-pulse mt-1"
-                        style={{ textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}>
-                        <div className="h-1.5 w-1.5 rounded-full bg-brand-primary" />
+                    <div
+                        className="flex items-center gap-1.5 text-[11px] font-bold animate-pulse mt-1"
+                        style={{ color: hasImage ? '#f6e3a0' : 'var(--brand-text-muted)' }}
+                    >
+                        <div className="h-1.5 w-1.5 rounded-full" style={{ background: 'currentColor' }} />
                         Enriching...
                     </div>
                 )}
@@ -885,7 +937,7 @@ const StandardItemCard = memo(({
                         title="You captured a thought about this"
                         aria-label="You captured a thought about this"
                     >
-                        <Brain className="w-3 h-3" style={{ color: 'rgba(251,191,36,0.75)' }} />
+                        <Brain className="w-3 h-3" style={{ color: hasImage ? '#f6e3a0' : 'var(--txt)' }} />
                     </div>
                 )}
             </div>
@@ -899,7 +951,12 @@ const StandardItemCard = memo(({
                     onClick={(e) => { e.stopPropagation(); onDelete(item.id, item.list_id) }}
                     aria-label="Delete item"
                     tabIndex={isExpanded ? 0 : -1}
-                    className="flex items-center justify-center h-10 w-10 rounded-xl bg-black/60 backdrop-blur-md border border-white/15 text-[var(--brand-text-primary)]/60 active:text-[var(--brand-text-primary)] hover:bg-brand-primary hover:text-[var(--brand-text-primary)] active:scale-95 transition-all"
+                    className="flex items-center justify-center h-10 w-10 rounded-xl active:scale-95 transition-all"
+                    style={{
+                        background: hasImage ? 'rgba(17, 21, 42, 0.85)' : 'var(--raised-2)',
+                        border: hasImage ? '1px solid rgba(247, 243, 234, 0.25)' : '1.5px solid var(--edge-bold)',
+                        color: hasImage ? '#f7f3ea' : 'var(--txt)',
+                    }}
                 >
                     <Trash2 className="h-4 w-4" />
                 </button>
@@ -935,23 +992,23 @@ function SectionBlock({
             >
                 <span className="text-[11px] font-black uppercase tracking-widest text-brand-text-muted">{label}</span>
                 <span className="text-[11px] font-bold text-[var(--brand-text-muted)]">{count}</span>
-                <div className="flex-1 h-px bg-[var(--glass-surface)]" />
+                <div className="flex-1 h-px" style={{ background: 'var(--edge)' }} />
             </div>
             {children}
         </section>
     )
 }
 
-function EmptySectionDropzone({ status, label, rgb }: { status: SectionStatus; label: string; rgb: string }) {
+function EmptySectionDropzone({ status, label }: { status: SectionStatus; label: string; rgb: string }) {
     const { setNodeRef, isOver } = useDroppable({ id: `section-${status}-empty` })
     return (
         <div
             ref={setNodeRef}
             className="rounded-xl border border-dashed py-8 text-center text-[11px] font-bold uppercase tracking-widest transition-all"
             style={{
-                borderColor: isOver ? `rgba(${rgb}, 0.5)` : 'rgba(255,255,255,0.08)',
-                color: isOver ? `rgb(${rgb})` : 'rgba(255,255,255,0.25)',
-                backgroundColor: isOver ? `rgba(${rgb}, 0.05)` : 'transparent',
+                borderColor: isOver ? 'var(--txt)' : 'var(--edge-bold)',
+                color: isOver ? 'var(--txt)' : 'var(--brand-text-muted)',
+                backgroundColor: isOver ? 'var(--raised-2)' : 'transparent',
             }}
         >
             Drop here to mark as {label}
@@ -1411,7 +1468,7 @@ export default function ListDetailPage() {
 
     if (!list) {
         return (
-            <div className="min-h-screen bg-black pt-24 px-4">
+            <div className="min-h-screen pt-24 px-4" style={{ background: 'var(--brand-bg)' }}>
                 <div className="max-w-4xl mx-auto">
                     <div className="shimmer h-8 w-32 rounded-xl mb-8" />
                     <div className="shimmer h-12 w-64 rounded-lg mb-6" />
@@ -1445,9 +1502,9 @@ export default function ListDetailPage() {
                             other tab states what it is this way ("73 captured",
                             "8 collections"); two bordered chips above the title
                             was this page inventing its own header language. */}
-                        <div className="page-eyebrow" style={{ color: `rgba(${rgb}, 0.8)` }}>
+                        <div className="page-eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
                             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                                <ListIcon type={list.type} className="h-3 w-3" style={{ color: `rgb(${rgb})` }} />
+                                <ListIcon type={list.type} className="h-3 w-3" style={{ color: 'var(--txt)' }} />
                                 {list.type} · {displayItems.length} {displayItems.length === 1 ? 'item' : 'items'}
                             </span>
                         </div>
@@ -1459,11 +1516,11 @@ export default function ListDetailPage() {
                             <button
                                 onClick={(e) => { e.stopPropagation(); setShowSortMenu(v => !v) }}
                                 aria-label="Sort"
-                                className="h-11 flex items-center gap-1.5 px-3 rounded-full border transition-all"
+                                className="h-11 flex items-center gap-1.5 px-3 rounded-full transition-all"
                                 style={{
-                                    borderColor: sortOption !== 'added' ? `rgba(${rgb}, 0.5)` : 'rgba(255,255,255,0.15)',
-                                    color: sortOption !== 'added' ? `rgb(${rgb})` : 'var(--brand-text-secondary)',
-                                    background: sortOption !== 'added' ? `rgba(${rgb}, 0.1)` : 'var(--glass-surface)',
+                                    border: sortOption !== 'added' ? '1.5px solid var(--txt)' : '1.5px solid var(--edge-bold)',
+                                    color: 'var(--txt)',
+                                    background: sortOption !== 'added' ? 'var(--raised-2)' : 'var(--raised)',
                                 }}
                             >
                                 <SortAsc className="h-3.5 w-3.5" />
@@ -1482,17 +1539,20 @@ export default function ListDetailPage() {
                                         onClick={e => e.stopPropagation()}
                                         className="absolute right-0 top-full mt-2 z-20 rounded-2xl py-2 w-[160px] max-w-[calc(100vw-2rem)]"
                                         style={{
-                                            backgroundColor: 'rgba(20, 27, 38, 0.96)',
-                                            backdropFilter: 'blur(12px)',
-                                            boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.12), 0 20px 40px rgba(0,0,0,0.6)'
+                                            backgroundColor: 'var(--raised)',
+                                            border: '1.5px solid var(--edge-bold)',
+                                            boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.28)'
                                         }}
                                     >
                                         {SORT_OPTIONS.map(opt => (
                                             <button
                                                 key={opt.value}
                                                 onClick={() => { setSortOption(opt.value); setShowSortMenu(false) }}
-                                                className="w-full text-left px-4 py-3 text-sm transition-colors hover:bg-white/5 flex items-center justify-between min-h-[44px]"
-                                                style={{ color: sortOption === opt.value ? `rgb(${rgb})` : 'var(--brand-text-secondary)' }}
+                                                className="w-full text-left px-4 py-3 text-sm transition-colors flex items-center justify-between min-h-[44px]"
+                                                style={{
+                                                    color: sortOption === opt.value ? 'var(--txt)' : 'var(--brand-text-secondary)',
+                                                    background: sortOption === opt.value ? 'var(--raised-2)' : 'transparent',
+                                                }}
                                             >
                                                 <span className="text-[12px] font-bold uppercase tracking-widest">{opt.label}</span>
                                                 {sortOption === opt.value && <Check className="h-4 w-4" />}
@@ -1523,11 +1583,15 @@ export default function ListDetailPage() {
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, y: 10 }}
-                                    className="backdrop-blur-2xl bg-zinc-900/90 rounded-2xl p-4 shadow-2xl"
-                                    style={{ boxShadow: 'inset 0 0 0 1px rgba(var(--brand-primary-rgb),0.25), 0 25px 50px rgba(0,0,0,0.5)' }}
+                                    className="rounded-2xl p-4"
+                                    style={{
+                                        background: 'var(--raised)',
+                                        border: '1.5px solid var(--edge-bold)',
+                                        boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.25)',
+                                    }}
                                 >
                                     <div className="flex items-center justify-between mb-3">
-                                        <span className="text-sm text-brand-primary font-medium">Voice Quick-Add</span>
+                                        <span className="text-sm font-semibold" style={{ color: 'var(--txt)' }}>Voice Quick-Add</span>
                                         <button onClick={() => setIsVoiceMode(false)} aria-label="Stop voice input" className="text-brand-text-muted hover:text-[var(--brand-text-primary)] transition-colors">
                                             <MicOff className="h-4 w-4" />
                                         </button>
@@ -1567,18 +1631,18 @@ export default function ListDetailPage() {
                                             >
                                                 <Mic className="h-4 w-4" />
                                             </Button>
-                                            <Button
-                                                type="submit"
-                                                disabled={!inputText.trim()}
-                                                aria-label="Add to list"
-                                                className="rounded-full h-10 w-10 p-0 shrink-0 transition-all disabled:opacity-30"
-                                                style={{
-                                                    background: 'rgba(var(--brand-primary-rgb),0.14)',
-                                                    color: 'rgb(var(--brand-primary-rgb))',
-                                                }}
-                                            >
-                                                <Send className="h-4 w-4" />
-                                            </Button>
+                                             <Button
+                                                 type="submit"
+                                                 disabled={!inputText.trim()}
+                                                 aria-label="Add to list"
+                                                 className="rounded-full h-10 w-10 p-0 shrink-0 transition-all disabled:opacity-30"
+                                                 style={{
+                                                     background: '#11152a',
+                                                     color: '#f7f3ea',
+                                                 }}
+                                             >
+                                                 <Send className="h-4 w-4" />
+                                             </Button>
                                         </div>
                                     </form>
                                 </motion.div>
@@ -1619,7 +1683,12 @@ export default function ListDetailPage() {
                     ) : (
                         <button
                             onClick={() => setShowSearch(true)}
-                            className="mb-4 flex items-center gap-1.5 px-3 py-2 rounded-full border border-[var(--glass-surface-hover)] text-brand-text-muted hover:text-[var(--brand-text-primary)] hover:border-white/20 transition-all min-h-[36px]"
+                            className="mb-4 flex items-center gap-1.5 px-3 py-2 rounded-full transition-all min-h-[36px]"
+                            style={{
+                                background: 'var(--raised)',
+                                border: '1.5px solid var(--edge-bold)',
+                                color: 'var(--brand-text-muted)',
+                            }}
                         >
                             <Search className="h-3.5 w-3.5" />
                             <span className="text-[11px] font-medium">Search</span>
@@ -1870,7 +1939,7 @@ export default function ListDetailPage() {
                                     }}
                                     aria-label={hasStatus ? 'Disable progress tracking' : 'Enable progress tracking'}
                                     className="transition-colors"
-                                    style={{ color: hasStatus ? `rgb(${rgb})` : 'rgba(255,255,255,0.25)' }}
+                                    style={{ color: hasStatus ? 'var(--txt)' : 'var(--brand-text-muted)' }}
                                 >
                                     {hasStatus
                                         ? <ToggleRight className="h-8 w-8" />

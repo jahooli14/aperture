@@ -206,6 +206,9 @@ export function CardStack({
         createPortal(
           <div
             className="fixed inset-0 z-50 flex flex-col"
+            style={{
+              paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--global-banner-h, 0px))',
+            }}
             role="dialog"
             aria-modal="true"
             aria-labelledby={headingId}

@@ -12,6 +12,40 @@ import { headerFor } from '../../lib/navPlaces'
 import { useAuthContext } from '../../contexts/AuthContext'
 import { NavSheet } from './NavSheet'
 
+export type TheseusTheme = 'paper' | 'ink'
+export const THEME_STORAGE_KEY = 'theseus-theme'
+
+export function getStoredTheme(): TheseusTheme {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(THEME_STORAGE_KEY) === 'ink' ? 'ink' : 'paper'
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'paper'
+}
+
+export function applyTheseusTheme(theme: TheseusTheme): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.theme = theme
+  }
+}
+
+export function setTheseusTheme(theme: TheseusTheme): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(THEME_STORAGE_KEY, theme)
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  applyTheseusTheme(theme)
+}
+
+// Initialize theme immediately on module load so first paint matches preference.
+applyTheseusTheme(getStoredTheme())
+
 function formatTodayLabel(): string {
   const now = new Date()
   const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(now).toUpperCase()

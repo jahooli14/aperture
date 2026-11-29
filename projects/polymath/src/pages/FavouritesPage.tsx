@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Star } from 'lucide-react'
 import { OptimizedImage } from '../components/ui/optimized-image'
-import { ListIcon, ListColor } from '../lib/listTheme'
+import { ListIcon } from '../lib/listTheme'
 import { fetchWithTimeout } from '../lib/network'
 import type { ListItem, ListType } from '../types'
 
@@ -32,14 +32,18 @@ const isPosterType = (type: string) =>
 
 function FavouriteCard({ item, onClick }: { item: FavouriteItem; onClick: () => void }) {
     const poster = isPosterType(item.list.type)
-    const img = item.metadata?.image
-    const rgb = ListColor(item.list.type)
+    const meta = item.metadata as any
+    const img: string | undefined = meta?.image || meta?.cover_url || meta?.poster_url
 
     return (
         <button
             onClick={onClick}
             className="group relative overflow-hidden rounded-xl text-left hover:scale-[1.02] transition-all duration-300 break-inside-avoid"
-            style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.4)' }}
+            style={{
+                background: img ? '#11152a' : 'var(--raised)',
+                border: '1.5px solid var(--edge-bold)',
+                boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.25)',
+            }}
         >
             {img ? (
                 <div className={`relative ${poster ? 'aspect-[2/3]' : 'aspect-square'} overflow-hidden`}>
@@ -51,21 +55,22 @@ function FavouriteCard({ item, onClick }: { item: FavouriteItem; onClick: () => 
                         priority={false}
                         sizes="(max-width: 768px) 50vw, 33vw"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#11152a]/95 via-[#11152a]/55 to-transparent" />
                 </div>
             ) : (
-                <div
-                    className="relative aspect-square overflow-hidden"
-                    style={{ background: `linear-gradient(145deg, #0f172a, #1e293b)` }}
-                >
-                    <div
-                        className="absolute inset-0"
-                        style={{ background: `radial-gradient(ellipse at 30% 30%, rgba(${rgb}, 0.18) 0%, transparent 70%)` }}
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center opacity-[0.08]">
-                        <ListIcon type={item.list.type} className="h-24 w-24" style={{ color: `rgb(${rgb})` }} />
+                <div className="relative aspect-square overflow-hidden">
+                    <div className="absolute top-3 left-3 w-9 h-9 rounded-lg flex items-center justify-center"
+                        style={{
+                            background: '#11152a',
+                            color: '#f7f3ea',
+                            border: '1.5px solid #11152a',
+                        }}
+                    >
+                        <ListIcon type={item.list.type} className="h-4 w-4" />
                     </div>
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-[0.06]">
+                        <ListIcon type={item.list.type} className="h-24 w-24" style={{ color: 'var(--txt)' }} />
+                    </div>
                 </div>
             )}
 
@@ -73,26 +78,40 @@ function FavouriteCard({ item, onClick }: { item: FavouriteItem; onClick: () => 
                 {/* Sentence case, matching the list cards these mirror —
                     a title in caps loses the proper-noun shape that makes
                     it scannable. */}
-                <h3 className="text-[var(--brand-text-primary)] font-semibold leading-snug text-[14px] mb-1 line-clamp-2"
-                    style={{ textShadow: '0 1px 4px rgba(0,0,0,0.95), 0 0 12px rgba(0,0,0,0.8)' }}>
+                <h3
+                    className="font-semibold leading-snug text-[14px] mb-1 line-clamp-2"
+                    style={{
+                        color: img ? '#f7f3ea' : 'var(--txt)',
+                        textShadow: img ? '0 1px 4px rgba(17, 21, 42, 0.95)' : undefined,
+                    }}
+                >
                     {item.content}
                 </h3>
-                <p className="text-[11px] uppercase tracking-widest mb-1.5 truncate font-semibold"
-                    style={{ color: 'rgba(255,255,255,0.7)', textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
+                <p
+                    className="text-[11px] uppercase tracking-widest mb-1.5 truncate font-semibold"
+                    style={{
+                        color: img ? 'rgba(247, 243, 234, 0.78)' : 'var(--brand-text-muted)',
+                        textShadow: img ? '0 1px 3px rgba(17, 21, 42, 0.9)' : undefined,
+                    }}
+                >
                     {item.list.title}
                 </p>
                 <div className="flex items-center gap-0.5">
-                    {[1, 2, 3, 4, 5].map(s => (
-                        <Star
-                            key={s}
-                            className="h-3.5 w-3.5"
-                            style={{
-                                fill: (item.user_rating ?? 0) >= s ? `rgb(${rgb})` : 'transparent',
-                                color: (item.user_rating ?? 0) >= s ? `rgb(${rgb})` : 'rgba(255,255,255,0.3)',
-                                filter: (item.user_rating ?? 0) >= s ? `drop-shadow(0 0 4px rgba(${rgb}, 0.6))` : undefined,
-                            }}
-                        />
-                    ))}
+                    {[1, 2, 3, 4, 5].map(s => {
+                        const filled = (item.user_rating ?? 0) >= s
+                        return (
+                            <Star
+                                key={s}
+                                className="h-3.5 w-3.5"
+                                style={{
+                                    fill: filled ? '#f6e3a0' : 'transparent',
+                                    color: filled
+                                        ? (img ? '#f6e3a0' : 'var(--txt)')
+                                        : (img ? 'rgba(247, 243, 234, 0.35)' : 'var(--edge-bold)'),
+                                }}
+                            />
+                        )
+                    })}
                 </div>
             </div>
         </button>
@@ -205,24 +224,27 @@ export default function FavouritesPage() {
 
                 <div className="flex items-center gap-3 mb-3">
                     <div
-                        className="flex items-center gap-2 px-3 py-1.5 rounded-full"
+                        className="on-pastel flex items-center gap-2 px-3 py-1.5 rounded-full"
                         style={{
-                            backgroundColor: 'rgba(var(--brand-primary-rgb), 0.1)',
-                            boxShadow: 'inset 0 0 0 1px rgba(var(--brand-primary-rgb), 0.2)',
+                            backgroundColor: 'var(--butter)',
+                            color: '#11152a',
+                            border: '1.5px solid #11152a',
+                            boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.25)',
                         }}
                     >
-                        <Star className="h-3.5 w-3.5" style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
-                        <span
-                            className="text-[11px] font-black uppercase tracking-widest"
-                            style={{ color: 'rgb(var(--brand-primary-rgb))' }}
-                        >
+                        <Star className="h-3.5 w-3.5 fill-current" />
+                        <span className="text-[11px] font-black uppercase tracking-widest">
                             Favourites
                         </span>
                     </div>
                     {items && (
                         <div
-                            className="px-3 py-1.5 rounded-full bg-zinc-800/50 text-xs font-mono text-brand-text-muted"
-                            style={{ boxShadow: 'inset 0 0 0 1px var(--glass-surface)' }}
+                            className="px-3 py-1.5 rounded-full text-xs font-mono"
+                            style={{
+                                background: 'var(--raised)',
+                                border: '1.5px solid var(--edge-bold)',
+                                color: 'var(--brand-text-muted)',
+                            }}
                         >
                             {items.length} {items.length === 1 ? 'item' : 'items'}
                         </div>
@@ -267,7 +289,7 @@ export default function FavouritesPage() {
                                         {label}
                                     </span>
                                     <span className="text-[11px] font-bold text-[var(--brand-text-muted)]">{groupItems.length}</span>
-                                    <div className="flex-1 h-px bg-[var(--glass-surface)]" />
+                                    <div className="flex-1 h-px" style={{ background: 'var(--edge)' }} />
                                 </div>
                                 <MasonryGroup
                                     items={groupItems}

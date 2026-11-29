@@ -18,7 +18,6 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Loader2, MoreVertical, Sprout } from 'lucide-react'
 import { useProjectStore } from '../stores/useProjectStore'
-import { ProjectHeader } from '../components/projects/ProjectHeader'
 import { ProjectBrief } from '../components/projects/ProjectBrief'
 import { WhatItIs } from '../components/projects/WhatItIs'
 import { ProjectParts } from '../components/projects/ProjectParts'
@@ -38,13 +37,112 @@ import { FinishedItButton } from '../components/projects/FinishedItButton'
 import { ProjectCompletionModal } from '../components/projects/ProjectCompletionModal'
 import { CompletionRitual } from '../components/projects/CompletionRitual'
 import { StagePicker } from '../components/projects/StagePicker'
-import { projectStage } from '../lib/projectStage'
+import { projectStage, isUpNext, waitingLine, STAGES } from '../lib/projectStage'
+import { useProjectPastel, projectPhoto } from '../hooks/useProjectPastel'
+import { loadSpace } from '../lib/projectSpace'
+import { photosOf } from '../lib/projectSpaceOps'
 import type { Project, Memory } from '../types'
 import { supabase } from '../lib/supabase'
 import { fetchWithTimeout } from '../lib/network'
 import { isRetired, isGraveyard, GRAVEYARD_STATUS } from '../utils/projectStatus'
 
 import { SubtleBackground } from '../components/SubtleBackground'
+
+type MediumKind = 'painting' | 'woodwork' | 'audio' | 'writing' | 'studio'
+
+const MEDIUM_LABEL: Record<MediumKind, string> = {
+  painting: 'PAINTING',
+  woodwork: 'WOODWORK',
+  audio: 'AUDIO',
+  writing: 'WRITING',
+  studio: 'STUDIO',
+}
+
+function inferProjectMedium(project: Project): { kind: MediumKind; label: string } {
+  const tags = Array.isArray(project.metadata?.tags) ? project.metadata.tags.join(' ') : ''
+  const haystack = `${project.title} ${tags} ${project.description ?? ''} ${project.type ?? ''}`.toLowerCase()
+  let kind: MediumKind = 'studio'
+  if (/\b(paint|painting|canvas|glass|colou?r|brush|qr|mural|sketch|print|drawing)\b/.test(haystack)) {
+    kind = 'painting'
+  } else if (/\b(wood|woodwork|table|willow|oak|timber|toy|carve|joinery|shelf|furniture|lathe)\b/.test(haystack)) {
+    kind = 'woodwork'
+  } else if (/\b(audio|dj|mix|music|sound|podcast|synth|track|vinyl|beat|mixtape)\b/.test(haystack)) {
+    kind = 'audio'
+  } else if (/\b(writ|writing|essay|book|zine|journal|poem|story|letter|notes?)\b/.test(haystack)) {
+    kind = 'writing'
+  }
+  return { kind, label: MEDIUM_LABEL[kind] }
+}
+
+function RisographMotif({ kind }: { kind: MediumKind }) {
+  switch (kind) {
+    case 'painting':
+      return (
+        <svg viewBox="0 0 220 64" className="h-12 w-auto" fill="none" aria-hidden="true">
+          <rect x="12" y="10" width="48" height="42" rx="4" stroke="#11152a" strokeWidth="1.6" />
+          <rect x="18" y="16" width="36" height="22" rx="2" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 2.5" />
+          <circle cx="44" cy="25" r="4.5" fill="#11152a" fillOpacity="0.18" stroke="#11152a" strokeWidth="1.2" />
+          <path d="M84 44 C106 20, 128 50, 152 20 C166 8, 186 30, 204 16" stroke="#11152a" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="176" cy="44" r="7" stroke="#11152a" strokeWidth="1.3" strokeDasharray="2 3" />
+        </svg>
+      )
+    case 'woodwork':
+      return (
+        <svg viewBox="0 0 220 64" className="h-12 w-auto" fill="none" aria-hidden="true">
+          <circle cx="38" cy="32" r="20" stroke="#11152a" strokeWidth="1.5" />
+          <circle cx="38" cy="32" r="12" stroke="#11152a" strokeWidth="1.2" strokeDasharray="4 3" />
+          <circle cx="38" cy="32" r="5" fill="#11152a" fillOpacity="0.16" stroke="#11152a" strokeWidth="1.2" />
+          <path d="M82 20 H196 M82 32 H184 M82 44 H202" stroke="#11152a" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M120 12 V52 M162 12 V52" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.6" />
+        </svg>
+      )
+    case 'audio':
+      return (
+        <svg viewBox="0 0 220 64" className="h-12 w-auto" fill="none" aria-hidden="true">
+          <circle cx="38" cy="32" r="20" stroke="#11152a" strokeWidth="1.6" />
+          <circle cx="38" cy="32" r="10" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 2.5" />
+          <circle cx="38" cy="32" r="3" fill="#11152a" />
+          <path d="M84 32 V32 M96 20 V44 M108 14 V50 M120 24 V40 M132 16 V48 M144 22 V42 M156 18 V46 M168 26 V38 M180 18 V46" stroke="#11152a" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      )
+    case 'writing':
+      return (
+        <svg viewBox="0 0 220 64" className="h-12 w-auto" fill="none" aria-hidden="true">
+          <rect x="16" y="10" width="44" height="44" rx="4" stroke="#11152a" strokeWidth="1.5" />
+          <path d="M24 22 H52 M24 30 H48 M24 38 H50 M24 46 H40" stroke="#11152a" strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M84 44 L118 16 L132 30 L98 52 L80 54 Z" stroke="#11152a" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M150 48 H202" stroke="#11152a" strokeWidth="1.5" strokeDasharray="3 3" strokeLinecap="round" />
+        </svg>
+      )
+    default:
+      return (
+        <svg viewBox="0 0 220 64" className="h-12 w-auto" fill="none" aria-hidden="true">
+          <circle cx="42" cy="32" r="18" stroke="#11152a" strokeWidth="1.5" />
+          <circle cx="62" cy="32" r="18" stroke="#11152a" strokeWidth="1.5" strokeDasharray="3.5 3" />
+          <path d="M104 22 H198 M104 34 H182 M104 46 H166" stroke="#11152a" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      )
+  }
+}
+
+function useHeroPhoto(project?: Project): string | null {
+  const own = project ? projectPhoto(project) : null
+  const [fromNotes, setFromNotes] = useState<string | null>(null)
+  useEffect(() => {
+    if (!project) { setFromNotes(null); return }
+    let alive = true
+    setFromNotes(null)
+    if (own) return
+    loadSpace(project.id)
+      .then(d => {
+        const first = photosOf(d).find(p => p.url)
+        if (alive && first?.url) setFromNotes(first.url)
+      })
+      .catch(() => { /* no photo is fine */ })
+    return () => { alive = false }
+  }, [project?.id, own])
+  return own ?? fromNotes
+}
 
 /** A date, not "3 months ago": the date is a fact about the project, the
  *  count of months reads as an accusation (SPEC.md: never show time since
@@ -179,6 +277,9 @@ export function ProjectDetailPage() {
     }
   }
 
+  const heroPhoto = useHeroPhoto(project)
+  const pastel = useProjectPastel(project ?? { title: '' }, heroPhoto)
+
   // Which one project is live: the one the home card is built around. The
   // old "priority" star and the live state are the same thing now; only the
   // wording was out of date.
@@ -222,6 +323,11 @@ export function ProjectDetailPage() {
   // An idea is a building block: no next move, no "finished", no date
   // since it was last touched (src/lib/projectStage.ts).
   const stage = projectStage(project)
+  const stageLabel = STAGES.find(s => s.id === stage)?.label ?? ''
+  const waiting = stage === 'build' ? waitingLine(project) : null
+  const heroTags = ((project.metadata?.tags as string[] | undefined) ?? []).slice(0, 2)
+  const lastWorked = lastTouched && stage === 'active' ? lastWorkedOn(lastTouched) : null
+  const medium = inferProjectMedium(project)
   const isIdea = stage === 'idea'
   const hideMove = steering || !!blockedReason(project) || isIdea
   // Ideas and the build list lead with their own notes, photos and links;
@@ -231,29 +337,145 @@ export function ProjectDetailPage() {
   const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} />
 
   return (
-    <div className="min-h-screen page-bottom relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
+    <div className="h1-project-detail min-h-screen page-bottom relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
+      <style>{`
+        .h1-project-detail .h1-stage-row .quiet-pill {
+          background: var(--raised);
+          color: var(--txt);
+          border: 1.5px solid var(--edge-bold);
+          box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.24);
+          min-height: 36px;
+        }
+        .h1-project-detail .h1-stage-row .quiet-pill[data-on='true'] {
+          background: var(--peach);
+          color: #11152a;
+          border-color: #11152a;
+          box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.35);
+        }
+        .h1-project-detail .h1-parts-wrap {
+          margin-top: 2px;
+        }
+        .h1-project-detail .h1-parts-wrap > button {
+          min-height: 32px;
+          margin-bottom: 0;
+          padding: 4px 12px;
+          border-radius: 9999px;
+          font-size: 12px;
+          font-weight: 600;
+          background: var(--raised);
+          color: var(--txt) !important;
+          border: 1.5px solid var(--edge-bold);
+          box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.22);
+        }
+        .h1-project-detail section[aria-label="Where this project is"].glass-card {
+          background: var(--paper, var(--raised));
+          border: 1.5px solid var(--edge-bold);
+          border-radius: 16px;
+          box-shadow: var(--shadow-offset);
+          padding: 18px;
+        }
+        .h1-project-detail section[aria-label="Where this project is"] .type-lead {
+          font-family: var(--brand-font-serif);
+          font-style: italic;
+          font-size: 17px;
+          font-weight: 500;
+          line-height: 1.5;
+          color: var(--txt);
+        }
+        .h1-project-detail section[aria-label="Where this project is"] .neon-button {
+          border: 1.5px solid #11152a;
+          box-shadow: var(--shadow-offset);
+          border-radius: 12px;
+        }
+        .h1-project-detail .h1-threads-wrap .glass-card,
+        .h1-project-detail .h1-threads-wrap .glass-card-subtle {
+          background: var(--paper, var(--raised));
+          border: 1.5px solid var(--edge-bold);
+          border-radius: 16px;
+          box-shadow: var(--shadow-offset);
+          padding: 18px;
+        }
+        .h1-project-detail .h1-threads-wrap ul li {
+          background: var(--butter);
+          color: #11152a;
+          border: 1.5px solid #11152a;
+          box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.22);
+          font-weight: 700;
+        }
+        .h1-project-detail .h1-threads-wrap .flex.items-center.justify-between button {
+          padding: 4px 12px;
+          margin-right: 0;
+          border-radius: 9999px;
+          font-size: 12px;
+          font-weight: 600;
+          background: var(--raised-2);
+          color: var(--txt) !important;
+          border: 1.5px solid var(--edge-bold);
+          box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.2);
+        }
+        .h1-project-detail section[aria-label="Your notes, photos and links"] .rich-text {
+          background: var(--paper, var(--raised));
+          color: var(--txt);
+          border: 1.5px solid var(--edge-bold);
+          border-radius: 14px;
+          box-shadow: var(--shadow-offset);
+        }
+        .h1-project-detail section[aria-label="Your notes, photos and links"] .quiet-pill {
+          background: var(--paper, var(--raised));
+          color: var(--txt);
+          border: 1.5px solid var(--edge-bold);
+          box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.22);
+        }
+      `}</style>
       <SubtleBackground />
-      <div className="max-w-2xl mx-auto px-5 sm:px-6 pb-4 pt-3 relative">
-        <header className="absolute right-[30px] top-6 z-20">
-          <div className="page-masthead-actions">
-            <div className="relative flex items-center gap-2">
-              <button onClick={() => setShowMenu(!showMenu)} className="masthead-action press-spring" aria-label="More options">
-                <MoreVertical className="h-5 w-5" />
-              </button>
+      <div className="max-w-2xl mx-auto px-5 sm:px-6 pb-3 pt-3 relative">
+        {/* H1 Tactile Print Hero Pastel Card */}
+        <div className="mb-3">
+          <div
+            className="on-pastel rounded-[18px] overflow-hidden relative"
+            style={{
+              background: pastel.bg,
+              border: '1.5px solid #11152a',
+              boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.35)',
+            }}
+          >
+            {/* Top-right tactile menu button */}
+            <div className="absolute right-3 top-3 z-20">
+              <div className="relative">
+                <button
+                  onClick={() => setShowMenu(!showMenu)}
+                  className="w-10 h-10 rounded-xl flex items-center justify-center transition-transform active:translate-x-[1.5px] active:translate-y-[1.5px]"
+                  style={{
+                    background: '#f7f3ea',
+                    color: '#11152a',
+                    border: '1.5px solid #11152a',
+                    boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.32)',
+                  }}
+                  aria-label="More options"
+                >
+                  <MoreVertical className="h-5 w-5" />
+                </button>
 
-              {showMenu && (
-                <>
-                  <div className="fixed inset-0 z-50" onClick={() => setShowMenu(false)} />
-                  <div className="absolute right-0 top-full mt-2 w-52 max-w-[calc(100vw-2rem)] p-1.5 z-[60] dialog-surface">
-                    <button
-                      onClick={() => { setShowMenu(false); setShowEditDialog(true) }}
-                      className="w-full px-3.5 py-3 text-left text-[14px] font-medium transition-colors hover:bg-white/[0.05] rounded-xl min-h-[44px]"
-                      style={{ color: 'var(--brand-text-primary)', opacity: 0.9 }}
+                {showMenu && (
+                  <>
+                    <div className="fixed inset-0 z-50" onClick={() => setShowMenu(false)} />
+                    <div
+                      className="absolute right-0 top-full mt-2 w-52 max-w-[calc(100vw-2rem)] p-1.5 z-[60] rounded-2xl"
+                      style={{
+                        background: 'var(--raised)',
+                        color: 'var(--txt)',
+                        border: '1.5px solid var(--edge-bold)',
+                        boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.42)',
+                      }}
                     >
-                      Edit details
-                    </button>
-                    {!isRetired(project.status) && (
-                      <>
+                      <button
+                        onClick={() => { setShowMenu(false); setShowEditDialog(true) }}
+                        className="w-full px-3.5 py-3 text-left text-[14px] font-semibold transition-colors hover:bg-black/10 rounded-xl min-h-[44px]"
+                        style={{ color: 'var(--txt)' }}
+                      >
+                        Edit details
+                      </button>
+                      {!isRetired(project.status) && (
                         <button
                           onClick={async () => {
                             setShowMenu(false)
@@ -266,28 +488,89 @@ export function ProjectDetailPage() {
                             })
                             if (ok) handleStatusChange(GRAVEYARD_STATUS)
                           }}
-                          className="w-full px-3.5 py-3 text-left text-[14px] font-medium transition-colors hover:bg-white/[0.05] rounded-xl min-h-[44px]"
-                          style={{ color: 'var(--brand-text-primary)', opacity: 0.9 }}
+                          className="w-full px-3.5 py-3 text-left text-[14px] font-semibold transition-colors hover:bg-black/10 rounded-xl min-h-[44px]"
+                          style={{ color: 'var(--txt)' }}
                         >
                           Send to graveyard
                         </button>
-                      </>
-                    )}
-                    <button
-                      onClick={() => { setShowMenu(false); handleDelete() }}
-                      className="w-full px-3.5 py-3 text-left text-[14px] font-medium transition-colors hover:bg-red-500/10 rounded-xl text-red-400 min-h-[44px]"
+                      )}
+                      <button
+                        onClick={() => { setShowMenu(false); handleDelete() }}
+                        className="w-full px-3.5 py-3 text-left text-[14px] font-semibold transition-colors hover:bg-red-500/10 rounded-xl text-red-500 min-h-[44px]"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Cover photo or Risograph print motif */}
+            {heroPhoto ? (
+              <div className="border-b-[1.5px] border-[#11152a]">
+                <img src={heroPhoto} alt="" className="w-full aspect-[16/9] object-cover block" />
+              </div>
+            ) : (
+              <div
+                className="px-4 py-3 pr-16 flex items-center justify-between border-b-[1.5px] border-[#11152a]/20"
+                style={{ background: 'rgba(255, 255, 255, 0.28)' }}
+              >
+                <RisographMotif kind={medium.kind} />
+                <span
+                  className="font-mono text-[10px] font-bold tracking-[0.12em] uppercase px-2 py-0.5 rounded-md"
+                  style={{
+                    color: '#11152a',
+                    background: 'rgba(247, 243, 234, 0.72)',
+                    border: '1px solid rgba(17, 21, 42, 0.35)',
+                  }}
+                >
+                  {medium.label}
+                </span>
+              </div>
+            )}
+
+            <div className="p-4">
+              <p className="eyebrow mb-1.5" style={{ color: '#1d2243' }}>
+                {stage === 'active' ? 'Making now' : stageLabel}
+                {heroTags.length > 0 && ` · ${heroTags.join(' · ')}`}
+              </p>
+              <h1 className="page-hero text-[28px] leading-tight break-words pr-10" style={{ color: pastel.ink }}>
+                {project.title}
+              </h1>
+              {(waiting || (stage === 'build' && isUpNext(project)) || (stage === 'active' && lastWorked)) && (
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {stage === 'build' && isUpNext(project) && (
+                    <span
+                      className="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-bold"
+                      style={{ background: '#11152a', color: '#f7f3ea', border: '1.5px solid #11152a' }}
                     >
-                      Delete
-                    </button>
-                  </div>
-                </>
+                      Up next
+                    </span>
+                  )}
+                  {waiting && (
+                    <span
+                      className="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-bold"
+                      style={{ background: '#11152a', color: '#f7f3ea', border: '1.5px solid #11152a' }}
+                    >
+                      Waiting on {waiting}
+                    </span>
+                  )}
+                  {stage === 'active' && lastWorked && (
+                    <span
+                      className="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-bold"
+                      style={{ background: '#11152a', color: '#f7f3ea', border: '1.5px solid #11152a' }}
+                    >
+                      Last worked {lastWorked}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           </div>
-        </header>
 
-        <ProjectHeader project={project} lastWorked={lastTouched && stage === 'active' ? lastWorkedOn(lastTouched) : null}>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Horizontal stage pills + shape toggle */}
+          <div className="h1-stage-row flex flex-wrap items-center gap-2 mt-3">
             {!buried && <StagePicker project={project} />}
             {stage === 'active' && project.status !== 'completed' && (() => {
               const next = nextShape(shape)
@@ -296,6 +579,7 @@ export function ProjectDetailPage() {
                 <button
                   type="button"
                   className="quiet-pill transition-colors"
+                  data-on={shape === 'big' ? 'true' : 'false'}
                   title={`Tap to make it a ${label(next).toLowerCase()}`}
                   onClick={() => { void useProjectStore.getState().updateProject(project.id, { metadata: { ...(project.metadata ?? {}), ...shapeMetadata(next) } }) }}
                 >
@@ -305,47 +589,59 @@ export function ProjectDetailPage() {
             })()}
             {buried && <span className="quiet-pill">In the graveyard</span>}
           </div>
-        </ProjectHeader>
+        </div>
 
         {!isActive && project.description?.trim() && (
-          <p className="text-[15px] leading-relaxed mb-5" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
+          <p className="text-[15px] leading-relaxed mb-4" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
         )}
-        {ownFirst && <div className="mb-8">{space}</div>}
+        {ownFirst && <div className="mb-6">{space}</div>}
 
-        {/* What it is now: drafted from your notes, or in your own words. */}
-        {!isActive ? null : shape === 'quick' ? (
-          project.description?.trim() ? (
-            <p className="text-[15px] leading-relaxed mb-4" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
-          ) : null
-        ) : (
-          <WhatItIs project={project} />
-        )}
-        {isActive && shape === 'big' && <ProjectParts project={project} />}
-
-        {/* Where it came from. */}
-        {sparkedByMemories.length > 0 && (
-          <div className="mb-4 space-y-1.5">
-            <div className="flex items-center gap-1.5">
-              <Sprout className="h-3 w-3" style={{ color: 'var(--brand-text-secondary)', opacity: 0.69 }} />
-              <span className="text-[11px] font-medium tracking-wide lowercase" style={{ color: 'var(--brand-text-secondary)', opacity: 0.69 }}>sparked by</span>
+        {/* Tightly grouped description / WhatItIs / ProjectParts / Sparked by */}
+        <div className="space-y-2 mb-2">
+          {!isActive ? null : shape === 'quick' ? (
+            project.description?.trim() ? (
+              <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
+            ) : null
+          ) : (
+            <WhatItIs project={project} />
+          )}
+          {isActive && shape === 'big' && (
+            <div className="h1-parts-wrap">
+              <ProjectParts project={project} />
             </div>
-            {sparkedByMemories.slice(0, 2).map(m => (
-              <p key={m.id} className="text-[13px] italic leading-relaxed line-clamp-2 pl-4" style={{ color: 'var(--brand-text-primary)', opacity: 0.81 }}>
-                "{m.body || m.title}"
-              </p>
-            ))}
-          </div>
-        )}
+          )}
+
+          {sparkedByMemories.length > 0 && (
+            <div className="pt-1 space-y-1">
+              <div className="flex items-center gap-1.5">
+                <Sprout className="h-3 w-3" style={{ color: 'var(--brand-text-muted)' }} />
+                <span className="eyebrow">sparked by</span>
+              </div>
+              {sparkedByMemories.slice(0, 2).map(m => (
+                <p key={m.id} className="text-[13px] italic leading-relaxed line-clamp-2 pl-4" style={{ color: 'var(--brand-text-primary)', fontFamily: 'var(--brand-font-serif)' }}>
+                  "{m.body || m.title}"
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-5 sm:px-6 space-y-8">
+      <div className="max-w-2xl mx-auto px-5 sm:px-6 space-y-5">
         {updateOpen && project && <UpdateSheet project={project} onClose={() => setUpdateOpen(false)} onAddMade={() => setAddingMade(true)} />}
 
             {/* One card answers where you are, what you've said since and
                 what's next, each once (ProjectBrief). Threads are yours to
                 edit under it; the full history is folded under those. */}
             {buried ? (
-              <div className="glass-card-subtle p-5">
+              <div
+                className="p-5 rounded-[16px]"
+                style={{
+                  background: 'var(--paper, var(--raised))',
+                  border: '1.5px solid var(--edge-bold)',
+                  boxShadow: 'var(--shadow-offset)',
+                }}
+              >
                 <p className="text-[15px] mb-4" style={{ color: 'var(--brand-text-secondary)' }}>
                   This one is in the graveyard, so it stays off Home. Bring it back if you want to work on it again.
                 </p>
@@ -361,7 +657,9 @@ export function ProjectDetailPage() {
             {!ownFirst && space}
 
             {(isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried && (
-              <ProjectThemes project={project} quiet />
+              <div className="h1-threads-wrap">
+                <ProjectThemes project={project} quiet />
+              </div>
             )}
 
             <ProjectUpdates items={updates} />

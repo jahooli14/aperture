@@ -13,6 +13,12 @@ import { TakeBriefRow } from '../components/settings/TakeBriefRow'
 import { FullPrompt } from '../components/settings/FullPrompt'
 import { CatchUpRow } from '../components/settings/CatchUpRow'
 import { ReaderTextRow } from '../components/settings/ReaderTextRow'
+import { getStoredTheme, setTheseusTheme, type TheseusTheme } from '../components/nav/AppHeader'
+
+const themeOptions: { value: TheseusTheme; label: string; swatch: string }[] = [
+  { value: 'paper', label: 'Warm Paper', swatch: '#f7f3ea' },
+  { value: 'ink', label: 'Dark Ink', swatch: '#11152a' },
+]
 
 const fontSizeOptions = [
   { value: 'small' as const, label: 'Small' },
@@ -24,6 +30,7 @@ export function SettingsPage() {
   const navigate = useNavigate()
   const [repairOpen, setRepairOpen] = useState(false)
   const { fontSize, setFontSize } = useThemeStore()
+  const [theme, setTheme] = useState<TheseusTheme>(() => getStoredTheme())
   const { addToast } = useToast()
   const [regenerating, setRegenerating] = useState(false)
   const [tidying, setTidying] = useState(false)
@@ -332,6 +339,38 @@ export function SettingsPage() {
               </div>
 
               <WeekendNudgeRow />
+          </div>
+        </section>
+
+        <section id="set-appearance" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+          <h2 className="section-heading">how it <span className="accent">looks</span></h2>
+          <p className="eyebrow mb-2">Appearance</p>
+          <div className="grid grid-cols-2 gap-3" role="group" aria-label="Appearance">
+            {themeOptions.map((option) => {
+              const isSelected = theme === option.value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setTheme(option.value)
+                    setTheseusTheme(option.value)
+                  }}
+                  className={`min-h-[44px] p-3 rounded-xl flex items-center justify-center gap-2.5 font-bold ${isSelected ? 'solid-button' : 'soft-button'}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-4 h-4 rounded-full flex-shrink-0"
+                    style={{
+                      background: option.swatch,
+                      border: '1.5px solid var(--edge-bold)',
+                    }}
+                  />
+                  <span>{option.label}</span>
+                </button>
+              )
+            })}
           </div>
         </section>
 

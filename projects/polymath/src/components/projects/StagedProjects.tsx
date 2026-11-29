@@ -8,11 +8,12 @@
  */
 
 import { useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import type { Project } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
-import { groupByStage, ideaLine, isUpNext, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
+import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
+import { groupByStage, ideaLine, isUpNext, noteProjectId, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
 import { nextPart } from '../../lib/projectShape'
 import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { CardStack } from '../ui/CardStack'
@@ -41,43 +42,117 @@ function Pastel({ project, thumb, className, children }: {
   )
 }
 
-function RisographPrintMotif() {
+type MediumKind = 'painting' | 'woodwork' | 'audio' | 'writing' | 'studio'
+
+const MEDIUM_LABEL: Record<MediumKind, string> = {
+  painting: 'PAINTING',
+  woodwork: 'WOODWORK',
+  audio: 'AUDIO',
+  writing: 'WRITING',
+  studio: 'STUDIO',
+}
+
+function inferProjectMedium(project: Project): { kind: MediumKind; label: string } {
+  const tags = Array.isArray(project.metadata?.tags) ? project.metadata.tags.join(' ') : ''
+  const haystack = `${project.title} ${tags} ${project.description ?? ''} ${project.type ?? ''}`.toLowerCase()
+  let kind: MediumKind = 'studio'
+  if (/\b(paint|painting|canvas|glass|colou?r|brush|qr|mural|sketch|print|drawing)\b/.test(haystack)) {
+    kind = 'painting'
+  } else if (/\b(wood|woodwork|table|willow|oak|timber|toy|carve|joinery|shelf|furniture|lathe)\b/.test(haystack)) {
+    kind = 'woodwork'
+  } else if (/\b(audio|dj|mix|music|sound|podcast|synth|track|vinyl|beat|mixtape)\b/.test(haystack)) {
+    kind = 'audio'
+  } else if (/\b(writ|writing|essay|book|zine|journal|poem|story|letter|notes?)\b/.test(haystack)) {
+    kind = 'writing'
+  }
+  return { kind, label: MEDIUM_LABEL[kind] }
+}
+
+function MediumSvg({ kind }: { kind: MediumKind }) {
+  switch (kind) {
+    case 'painting':
+      return (
+        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
+          <rect x="20" y="14" width="54" height="44" rx="4" stroke="#11152a" strokeWidth="1.6" />
+          <rect x="26" y="20" width="42" height="24" rx="2" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 2.5" />
+          <circle cx="56" cy="29" r="5" fill="#11152a" fillOpacity="0.18" stroke="#11152a" strokeWidth="1.2" />
+          <path d="M98 48 C118 24, 140 54, 162 24 C174 10, 192 34, 206 20" stroke="#11152a" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="122" cy="22" r="6" fill="#11152a" fillOpacity="0.14" />
+          <circle cx="182" cy="48" r="8" stroke="#11152a" strokeWidth="1.3" strokeDasharray="2 3" />
+        </svg>
+      )
+    case 'woodwork':
+      return (
+        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
+          <circle cx="48" cy="36" r="22" stroke="#11152a" strokeWidth="1.5" />
+          <circle cx="48" cy="36" r="14" stroke="#11152a" strokeWidth="1.2" strokeDasharray="4 3" />
+          <circle cx="48" cy="36" r="6" fill="#11152a" fillOpacity="0.16" stroke="#11152a" strokeWidth="1.2" />
+          <path d="M92 24 H196 M92 36 H184 M92 48 H202" stroke="#11152a" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M126 16 V56 M166 16 V56" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.6" />
+        </svg>
+      )
+    case 'audio':
+      return (
+        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
+          <circle cx="46" cy="36" r="22" stroke="#11152a" strokeWidth="1.6" />
+          <circle cx="46" cy="36" r="11" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 2.5" />
+          <circle cx="46" cy="36" r="3.5" fill="#11152a" />
+          <path d="M94 36 V36 M106 24 V48 M118 16 V56 M130 28 V44 M142 18 V54 M154 26 V46 M166 20 V52 M178 30 V42 M190 22 V50" stroke="#11152a" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      )
+    case 'writing':
+      return (
+        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
+          <rect x="22" y="14" width="60" height="44" rx="5" stroke="#11152a" strokeWidth="1.5" />
+          <path d="M32 26 H72 M32 35 H66 M32 44 H58" stroke="#11152a" strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M112 50 L144 18 L156 30 L124 62 L108 64 Z" stroke="#11152a" strokeWidth="1.5" fill="#11152a" fillOpacity="0.1" />
+          <path d="M168 38 C178 24, 192 48, 206 32" stroke="#11152a" strokeWidth="1.5" strokeDasharray="3 3" strokeLinecap="round" />
+        </svg>
+      )
+    default:
+      return (
+        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
+          <circle cx="44" cy="36" r="24" stroke="#11152a" strokeWidth="1.5" strokeDasharray="3 3" />
+          <circle cx="72" cy="36" r="24" stroke="#11152a" strokeWidth="1.5" />
+          <circle cx="58" cy="36" r="9" fill="#11152a" fillOpacity="0.14" />
+          <path
+            d="M112 44 C128 22, 144 52, 160 28 C176 8, 192 48, 208 26"
+            stroke="#11152a"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+          <path
+            d="M112 56 C128 34, 144 64, 160 40 C176 20, 192 60, 208 38"
+            stroke="#11152a"
+            strokeWidth="1.2"
+            strokeOpacity="0.45"
+            strokeLinecap="round"
+          />
+        </svg>
+      )
+  }
+}
+
+function MediumRisographMotif({ medium, label, compact = false }: { medium: MediumKind; label: string; compact?: boolean }) {
   return (
     <div
-      className="w-full h-24 relative overflow-hidden border-b flex items-center justify-between px-4"
+      className={`w-full ${compact ? 'h-20' : 'h-24'} relative overflow-hidden border-b flex items-center justify-between px-4`}
       style={{
         borderColor: 'rgba(17, 21, 42, 0.2)',
         background: 'rgba(255, 255, 255, 0.24)',
       }}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 220 72" className="w-full h-full max-w-[240px]" fill="none">
-        <circle cx="44" cy="36" r="24" stroke="#11152a" strokeWidth="1.5" strokeDasharray="3 3" />
-        <circle cx="72" cy="36" r="24" stroke="#11152a" strokeWidth="1.5" />
-        <circle cx="58" cy="36" r="9" fill="#11152a" fillOpacity="0.14" />
-        <path
-          d="M112 44 C128 22, 144 52, 160 28 C176 8, 192 48, 208 26"
-          stroke="#11152a"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-        />
-        <path
-          d="M112 56 C128 34, 144 64, 160 40 C176 20, 192 60, 208 38"
-          stroke="#11152a"
-          strokeWidth="1.2"
-          strokeOpacity="0.45"
-          strokeLinecap="round"
-        />
-      </svg>
+      <MediumSvg kind={medium} />
       <span
-        className="text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 rounded-full"
+        className="text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 rounded-full flex-shrink-0"
         style={{
           fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
           background: 'rgba(17, 21, 42, 0.1)',
           color: '#11152a',
         }}
       >
-        STUDIO
+        {label}
       </span>
     </div>
   )
@@ -86,12 +161,13 @@ function RisographPrintMotif() {
 function ActiveCard({ project, thumb }: { project: Project; thumb: Thumb }) {
   const upNext = nextPart(project.metadata)
   const line = ideaLine(project)
+  const medium = inferProjectMedium(project)
   return (
     <Pastel project={project} thumb={thumb} className="">
       {thumb ? (
         <img src={thumb} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />
       ) : (
-        <RisographPrintMotif />
+        <MediumRisographMotif medium={medium.kind} label={medium.label} />
       )}
       <div className="p-4">
         <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -120,25 +196,158 @@ function ActiveCard({ project, thumb }: { project: Project; thumb: Thumb }) {
   )
 }
 
-function BuildCard({ project, thumb }: { project: Project; thumb: Thumb }) {
+function BuildUpNextCard({
+  project,
+  thumb,
+  noteCount,
+  onPutOnToday,
+}: {
+  project: Project
+  thumb: Thumb
+  noteCount: number
+  onPutOnToday: (projectId: string) => void
+}) {
   const waiting = waitingLine(project)
   const line = ideaLine(project)
+  const medium = inferProjectMedium(project)
+  const metaLabel = noteCount > 0 ? `${medium.label} · ${noteCount} ${noteCount === 1 ? 'NOTE' : 'NOTES'}` : medium.label
+
   return (
-    <Pastel project={project} thumb={thumb} className="flex items-center gap-3 p-3.5">
-      {thumb && <img src={thumb} alt="" loading="lazy" className="w-[72px] h-[72px] rounded-[10px] object-cover flex-shrink-0" />}
-      <div className="min-w-0 flex-1">
-        <h3 className="card-title text-[19px] leading-snug line-clamp-2">{project.title}</h3>
-        {line && <p className="text-[13px] mt-0.5 line-clamp-2">{line}</p>}
-        {waiting && <span className="quiet-pill mt-2" data-on="true">Waiting on {waiting}</span>}
+    <Pastel project={project} thumb={thumb} className="">
+      {thumb ? (
+        <img
+          src={thumb}
+          alt=""
+          loading="lazy"
+          className="w-full aspect-[16/9] object-cover border-b"
+          style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }}
+        />
+      ) : (
+        <MediumRisographMotif medium={medium.kind} label={medium.label} compact />
+      )}
+      <div className="p-4">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span
+            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium uppercase tracking-[0.1em]"
+            style={{
+              fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
+              background: 'rgba(17, 21, 42, 0.1)',
+              color: 'rgba(17, 21, 42, 0.85)',
+            }}
+          >
+            {metaLabel}
+          </span>
+          <span
+            className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+            style={{ background: 'var(--ink)', color: 'var(--txt)' }}
+            aria-hidden="true"
+          >
+            <ArrowRight className="w-4 h-4" />
+          </span>
+        </div>
+
+        <h3 className="card-title text-[20px] leading-snug">{project.title}</h3>
+        {line && <p className="text-[14px] mt-1.5 line-clamp-2">{line}</p>}
+
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {waiting && <span className="quiet-pill" data-on="true">Waiting on {waiting}</span>}
+          </div>
+          <button
+            type="button"
+            onClick={e => {
+              e.preventDefault()
+              e.stopPropagation()
+              onPutOnToday(project.id)
+            }}
+            className="inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-full text-[12px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+            style={{
+              background: 'rgba(255, 255, 255, 0.5)',
+              color: 'var(--ink)',
+              border: '1.5px solid var(--ink)',
+              boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.28)',
+            }}
+          >
+            Put on Today
+          </button>
+        </div>
       </div>
-      <span
-        className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
-        style={{ background: 'rgba(17, 21, 42, 0.12)', color: 'var(--ink)' }}
-        aria-hidden="true"
-      >
-        <ArrowRight className="w-3.5 h-3.5" />
-      </span>
     </Pastel>
+  )
+}
+
+function BuildLaterCard({ project, thumb }: { project: Project; thumb: Thumb }) {
+  const waiting = waitingLine(project)
+  const line = ideaLine(project)
+  const medium = inferProjectMedium(project)
+  const pastel = useProjectPastel(project, thumb)
+
+  return (
+    <Link
+      to={`/projects/${project.id}`}
+      className="rounded-[14px] p-3.5 flex flex-col justify-between gap-3 h-full transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
+      style={{
+        background: 'var(--raised)',
+        color: 'var(--txt)',
+        border: '1.5px solid var(--edge-bold)',
+        boxShadow: '3px 3px 0 rgba(0, 0, 0, 0.35)',
+      }}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <span
+              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+              style={{
+                background: pastel.bg,
+                border: '1px solid rgba(255, 255, 255, 0.28)',
+              }}
+              aria-hidden="true"
+            />
+            <span
+              className="text-[10px] font-medium uppercase tracking-[0.1em] truncate"
+              style={{
+                fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
+                color: 'var(--mut)',
+              }}
+            >
+              {medium.label}
+            </span>
+          </span>
+          <span
+            className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
+            style={{
+              background: 'var(--raised-2)',
+              color: 'var(--txt)',
+              border: '1px solid var(--edge-bold)',
+            }}
+            aria-hidden="true"
+          >
+            <ArrowRight className="w-3 h-3" />
+          </span>
+        </div>
+
+        <h3 className="card-title text-[16px] leading-snug line-clamp-2">{project.title}</h3>
+
+        {line && (
+          <p
+            className="text-[12.5px] mt-1.5 line-clamp-2 leading-snug"
+            style={{
+              fontFamily: 'var(--brand-font-serif, Georgia, serif)',
+              color: 'var(--brand-text-secondary)',
+            }}
+          >
+            {line}
+          </p>
+        )}
+      </div>
+
+      {waiting && (
+        <span className="quiet-pill self-start" data-on="true">
+          Waiting on {waiting}
+        </span>
+      )}
+    </Link>
   )
 }
 
@@ -197,15 +406,28 @@ export function StagedProjects({
   onOpen: (id: string) => void
   onRevive: (p: Project) => void
 }) {
+  const navigate = useNavigate()
   const groups = useMemo(() => groupByStage(projects), [projects])
 
   // A photo on a note filed under a project is its thumbnail.
   const memories = useMemoryStore(s => s.memories)
   useEffect(() => { void useMemoryStore.getState().fetchMemories() }, [])
   const thumbs = useMemo(() => thumbnailsByProject(memories), [memories])
+  const noteCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const m of memories) {
+      const pid = noteProjectId(m)
+      if (pid) counts.set(pid, (counts.get(pid) ?? 0) + 1)
+    }
+    return counts
+  }, [memories])
   const thumbFor = (p: Project): Thumb => {
     const photos = p.metadata?.photos
     return thumbs.get(p.id) ?? (Array.isArray(photos) && typeof photos[0] === 'string' ? photos[0] : null)
+  }
+  const handlePutOnToday = (projectId: string) => {
+    useHomeAnswerStore.getState().setOverride(projectId)
+    navigate('/')
   }
 
   if (loading && projects.length === 0) {
@@ -227,17 +449,25 @@ export function StagedProjects({
     <div className="space-y-6">
       {upNext.length > 0 && (
         <div>
-          <h3 className="eyebrow mb-2">Up next</h3>
-          <div className="space-y-2.5">
-            {upNext.map(p => <BuildCard key={p.id} project={p} thumb={thumbFor(p)} />)}
+          <h3 className="eyebrow mb-2.5">Up next</h3>
+          <div className="space-y-3">
+            {upNext.map(p => (
+              <BuildUpNextCard
+                key={p.id}
+                project={p}
+                thumb={thumbFor(p)}
+                noteCount={noteCounts.get(p.id) ?? 0}
+                onPutOnToday={handlePutOnToday}
+              />
+            ))}
           </div>
         </div>
       )}
       {later.length > 0 && (
         <div>
-          {upNext.length > 0 && <h3 className="eyebrow mb-2">Later</h3>}
-          <div className="space-y-2.5">
-            {later.map(p => <BuildCard key={p.id} project={p} thumb={thumbFor(p)} />)}
+          {upNext.length > 0 && <h3 className="eyebrow mb-2.5">Later</h3>}
+          <div className="grid grid-cols-2 gap-3">
+            {later.map(p => <BuildLaterCard key={p.id} project={p} thumb={thumbFor(p)} />)}
           </div>
         </div>
       )}

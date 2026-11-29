@@ -57,33 +57,53 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
 
   if (editing) {
     return (
-      <div className="mb-4">
-        <p className="eyebrow mb-1.5">what it is</p>
+      <div
+        className="mb-3 rounded-[14px] p-4 space-y-2.5"
+        style={{
+          background: 'var(--raised)',
+          border: '1.5px solid var(--edge-bold)',
+          boxShadow: 'var(--shadow-offset)',
+        }}
+      >
+        <p className="eyebrow">what it is</p>
         <VoiceInput onTranscript={t => setDraft(c => (c ? `${c} ${t}` : t))} maxDuration={120} />
         <textarea
           value={draft}
           onChange={e => setDraft(e.target.value)}
-          rows={5}
-          className="field w-full mt-2 px-3 py-2 text-[15px] resize-none"
+          rows={4}
+          className="field w-full px-3 py-2 text-[15px] resize-none"
+          style={{
+            background: 'var(--raised-2)',
+            color: 'var(--txt)',
+            border: '1.5px solid var(--edge)',
+          }}
           placeholder="What is it now? Say it or type it."
         />
-        <div className="flex items-center gap-3 mt-2">
-          <button className="neon-button px-3 py-1.5 text-[13px] font-medium disabled:opacity-50" disabled={saving || !draft.trim()} onClick={() => { void save() }}>
+        <div className="flex items-center gap-2.5 pt-0.5">
+          <button
+            className="neon-button px-4 py-2 text-[13px] font-bold disabled:opacity-50"
+            disabled={saving || !draft.trim()}
+            onClick={() => { void save() }}
+          >
             {saving ? 'Saving…' : 'Save'}
           </button>
-          <button className="text-[13px] min-h-[40px]" style={{ color: 'rgb(var(--brand-primary-rgb))' }} onClick={() => setEditing(false)}>
-            cancel
+          <button
+            className="quiet-pill text-[13px]"
+            style={{ background: 'var(--raised-2)', color: 'var(--txt)', borderColor: 'var(--edge-bold)' }}
+            onClick={() => setEditing(false)}
+          >
+            Cancel
           </button>
         </div>
-        {note && <p className="text-[13px] mt-1" style={{ color: 'var(--brand-text-secondary)' }}>{note}</p>}
+        {note && <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{note}</p>}
       </div>
     )
   }
 
   return (
-    <div className="mb-4">
+    <div className="mb-2">
       {text ? (
-        <button onClick={() => setOpen(v => !v)} className="text-left w-full" aria-expanded={open}>
+        <button onClick={() => setOpen(v => !v)} className="text-left w-full block" aria-expanded={open}>
           <p
             className={`text-[15px] leading-relaxed ${open ? '' : 'line-clamp-3'}`}
             style={{ color: 'var(--brand-text-secondary)', fontFamily: 'var(--brand-font-body)' }}
@@ -91,17 +111,27 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
             {text}
           </p>
           {!open && text.length > 170 && (
-            <span className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>Read all of it</span>
+            <span className="inline-block mt-1 text-[12px] font-semibold" style={{ color: 'var(--brand-text-muted)' }}>
+              Read all of it →
+            </span>
           )}
         </button>
       ) : null}
-      <button
-        className="text-[13px] min-h-[40px]"
-        style={{ color: 'rgb(var(--brand-primary-rgb))' }}
-        onClick={() => { setDraft(text); setEditing(true) }}
-      >
-        {summary?.by === 'you' ? 'change it' : text ? 'not quite? say what it is' : 'say what it is'}
-      </button>
+      <div className={text ? 'mt-2' : ''}>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+          style={{
+            background: 'var(--raised)',
+            color: 'var(--txt)',
+            border: '1.5px solid var(--edge-bold)',
+            boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.22)',
+          }}
+          onClick={() => { setDraft(text); setEditing(true) }}
+        >
+          {summary?.by === 'you' ? 'Change what it is' : text ? 'Not quite? Say what it is' : 'Say what it is'}
+        </button>
+      </div>
     </div>
   )
 }

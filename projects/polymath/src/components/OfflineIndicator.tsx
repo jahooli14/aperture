@@ -64,8 +64,8 @@ export function OfflineIndicator() {
         <div
           className="h-1.5 w-1.5 rounded-full animate-pulse"
           style={{
-            background: 'rgba(var(--brand-primary-rgb), 0.55)',
-            boxShadow: '0 0 6px rgba(var(--brand-primary-rgb), 0.4)',
+            background: 'var(--txt)',
+            opacity: 0.55,
           }}
         />
       </div>
@@ -76,7 +76,15 @@ export function OfflineIndicator() {
   if (wasOffline && isOnline && queueSize === 0) {
     return (
       <div className="fixed top-4 right-4 z-50 animate-in slide-in-from-top-5">
-        <div className="flex items-center gap-2 px-4 py-2 bg-brand-primary text-[var(--brand-text-primary)] rounded-lg shadow-lg">
+        <div
+          className="flex items-center gap-2 px-4 py-2 rounded-xl"
+          style={{
+            background: 'var(--mint)',
+            color: 'var(--ink)',
+            border: '1.5px solid var(--ink)',
+            boxShadow: 'var(--shadow-offset)',
+          }}
+        >
           <CheckCircle className="h-5 w-5" />
           <span className="font-medium">Back online</span>
         </div>
@@ -89,8 +97,12 @@ export function OfflineIndicator() {
     return (
       <div className="sticky top-0 z-[60]">
         <div
-          className="flex items-center justify-center gap-2 px-4 h-9 text-[var(--brand-text-primary)]"
-          style={{ background: 'color-mix(in srgb, rgb(var(--brand-primary-rgb)) 22%, var(--brand-bg))', borderBottom: '1px solid rgba(var(--brand-primary-rgb), 0.35)' }}
+          className="flex items-center justify-center gap-2 px-4 h-9"
+          style={{
+            background: 'var(--raised)',
+            color: 'var(--txt)',
+            borderBottom: '1.5px solid var(--edge-bold)',
+          }}
           role="status"
         >
           <WifiOff className="h-4 w-4" />
@@ -98,7 +110,14 @@ export function OfflineIndicator() {
             You're offline - changes will sync when reconnected
           </span>
           {queueSize > 0 && (
-            <span className="ml-2 px-2 py-0.5 bg-black/25 rounded-full text-[11px] font-bold">
+            <span
+              className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold"
+              style={{
+                background: 'var(--raised-2)',
+                color: 'var(--txt)',
+                border: '1px solid var(--edge-bold)',
+              }}
+            >
               {queueSize} pending
             </span>
           )}
@@ -111,7 +130,15 @@ export function OfflineIndicator() {
   if (isSyncing && queueSize > 0) {
     return (
       <div className="fixed top-4 right-4 z-50 animate-in slide-in-from-top-5">
-        <div className="flex items-center gap-2 px-4 py-2 bg-brand-primary text-[var(--brand-text-primary)] rounded-lg shadow-lg">
+        <div
+          className="flex items-center gap-2 px-4 py-2 rounded-xl"
+          style={{
+            background: 'var(--peach)',
+            color: 'var(--ink)',
+            border: '1.5px solid var(--ink)',
+            boxShadow: 'var(--shadow-offset)',
+          }}
+        >
           <Upload className="h-5 w-5 animate-pulse" />
           <span className="font-medium">
             Saving {queueSize} {queueSize === 1 ? 'note' : 'notes'}...
@@ -151,33 +178,41 @@ export function OfflineIndicator() {
 
     return (
       <div className="fixed top-4 right-4 z-50">
-        <div className="glass-card text-[var(--brand-text-primary)] rounded-lg shadow-lg overflow-hidden">
+        <div
+          className="rounded-xl overflow-hidden"
+          style={{
+            background: 'var(--raised)',
+            color: 'var(--txt)',
+            border: '1.5px solid var(--edge-bold)',
+            boxShadow: 'var(--shadow-offset)',
+          }}
+        >
           {/* Main notification bar */}
           <button
             onClick={() => setIsExpanded(!isExpanded)}
-            className="flex items-center gap-3 px-4 py-3 w-full hover:bg-[var(--glass-surface-hover)] transition-colors"
+            className="flex items-center gap-3 px-4 py-3 w-full hover:bg-[var(--raised-2)] transition-colors"
           >
             <CloudOff className="h-5 w-5 flex-shrink-0" />
             <span className="font-medium">
               {queueSize} {queueSize === 1 ? 'note' : 'notes'} waiting to save
             </span>
-            <X className="h-4 w-4 ml-auto flex-shrink-0 opacity-60" />
+            <X className="h-4 w-4 ml-auto flex-shrink-0" style={{ color: 'var(--brand-text-muted)' }} />
           </button>
 
           {/* Expanded actions */}
           {isExpanded && (
-            <div className="border-t border-[var(--glass-border)] p-2 space-y-1">
+            <div className="border-t border-[var(--edge)] p-2 space-y-1">
               <button
                 onClick={handleSyncNow}
                 disabled={!isOnline}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--glass-surface-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--raised-2)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <RefreshCw className="h-4 w-4" />
                 <span className="text-sm font-medium">Sync now</span>
               </button>
               <button
                 onClick={handleClear}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--glass-surface-hover)] transition-colors"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--raised-2)] transition-colors"
               >
                 <X className="h-4 w-4" />
                 <span className="text-sm font-medium">Clear queue</span>

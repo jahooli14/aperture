@@ -30,7 +30,7 @@ export function NoteGroups({ notes, onOpen }: Props) {
   }
 
   const renderNoteList = (items: Memory[]) => (
-    <div className="glass-card px-4 divide-y" style={{ borderColor: 'var(--edge)' }}>
+    <div className="glass-card px-4 divide-y" style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}>
       {items.map(n => {
         const proj = projectOf(n)
         const colour = proj ? labelPastel([], proj.type ?? undefined, proj.title).bg : null
@@ -51,7 +51,7 @@ export function NoteGroups({ notes, onOpen }: Props) {
         if (index === 0) {
           return (
             <section key={g.key}>
-              <h2 className="eyebrow mb-2">{g.label}</h2>
+              <h2 className="eyebrow mb-2" style={{ color: 'var(--brand-text-muted)' }}>{g.label}</h2>
               {renderNoteList(g.notes)}
             </section>
           )
