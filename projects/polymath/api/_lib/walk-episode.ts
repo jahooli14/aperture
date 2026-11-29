@@ -126,7 +126,7 @@ async function writeScript(input: WalkInput, deadline: number, trace: string[]):
     const left = deadline - Date.now()
     if (left < 40_000) break
     const t0 = Date.now()
-    const text = await generateText(buildWalkScriptPrompt(input), { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 3072, timeoutMs: Math.min(32_000, left - 25_000) })
+    const text = await generateText(buildWalkScriptPrompt(input), { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'minimal', maxTokens: 4096, timeoutMs: Math.min(28_000, left - 25_000) })
     const parsed = parseWalkScript(text)
     if (!parsed) { trace.push(`script ${attempt}: unreadable (${((Date.now() - t0) / 1000).toFixed(1)}s)`); continue }
     const g = groundScript(parsed, input)

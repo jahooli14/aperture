@@ -44,13 +44,19 @@ export const useOfflineStore = create<OfflineState>((set) => ({
   setPulling: (isPulling) => set({ isPulling }),
 
   updateQueueSize: async () => {
-    const [opsSize, capturesSize, deadLetter] = await Promise.all([
+    const [opsSize, pendingCaptures, deadLetter] = await Promise.all([
       getQueueSize(),
-      db.getPendingCaptureCount(),
+      db.getPendingCaptures(),
       getDeadLetterOperations(),
     ])
+    // Audio blob captures are already tracked by a `capture_media` op in
+    // OfflineQueue; only count standalone text captures here so we never
+    // double-count or get stuck on an orphaned blob row.
+    const textCapturesSize = pendingCaptures.filter(
+      (c) => !c.audio_blob && Boolean(c.transcript?.trim())
+    ).length
     set({
-      queueSize: opsSize + capturesSize,
+      queueSize: opsSize + textCapturesSize,
       deadLetterCount: deadLetter.length,
     })
   },

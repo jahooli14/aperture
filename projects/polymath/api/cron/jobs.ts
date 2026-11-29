@@ -277,6 +277,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             error: error instanceof Error ? error.message : 'Unknown error'
           }
         }
+
+        // 10. Pre-bake today's Walk Episode overnight so it plays immediately on tap.
+        try {
+          const { makeWalkEpisode } = await import('../_lib/walk-episode.js')
+          const walkTrace: string[] = []
+          const walk = await makeWalkEpisode(supabase, userId, null, walkTrace)
+          results.tasks.walk_episode = {
+            success: walk.status === 'ready' || walk.status === 'none' || walk.status === 'making',
+            status: walk.status,
+            seconds: 'seconds' in walk ? walk.seconds : undefined,
+          }
+          console.log(`[cron/jobs/daily] Walk episode: ${walk.status}${walkTrace.length ? ` (${walkTrace.slice(-1)[0]})` : ''}`)
+        } catch (error) {
+          console.error('[cron/jobs/daily] Walk episode pre-bake failed:', error)
+          results.tasks.walk_episode = {
+            success: false,
+            error: error instanceof Error ? error.message : 'Unknown error'
+          }
+        }
       }
 
       // `resource=evolve` (and this job's own near-identical copy of it)

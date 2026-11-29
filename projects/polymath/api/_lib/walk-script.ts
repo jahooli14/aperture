@@ -31,17 +31,17 @@ export interface WalkInput {
   earlier?: string[]
 }
 
-export const TARGET_WORDS = 450
+export const TARGET_WORDS = 750
 const MIN_TURNS = 8
 const MIN_WORDS = 220
 const MAX_TURN_WORDS = 70
-const MAX_TURNS = 30
+const MAX_TURNS = 48
 
 export function buildWalkScriptPrompt(input: WalkInput): string {
   const notes = (input.notes ?? []).slice(0, 6).map(n => `- "${n.title}": ${n.body.slice(0, 700)}`).join('\n')
   const taste = (input.taste ?? []).slice(0, 6).map(t => `- ${t}`).join('\n')
   const earlier = (input.earlier ?? []).slice(-4).map(e => `- ${e}`).join('\n')
-  return `Write a sharp, thought-provoking 3-minute audio episode for one person to hear on a walk. Two friends, ${HOSTS.A} and ${HOSTS.B}, unpack one surprising collision in the listener's own ideas. They talk to each other, and now and then straight to the listener as "you".
+  return `Write a sharp, thought-provoking 4-to-5-minute audio episode for one person to hear on a walk. Two friends, ${HOSTS.A} and ${HOSTS.B}, unpack one surprising collision in the listener's own ideas. They talk to each other, and now and then straight to the listener as "you".
 
 CORE IDEA / COLLISION:
 ${input.take}
@@ -50,11 +50,11 @@ HOST VOICES (give them real contrast — never let them just agree):
 - ${HOSTS.A}: The tactile maker. Concrete, physical, impatient with vague theory. Asks "okay, but what does that actually look or feel like if you make it?"
 - ${HOSTS.B}: The pattern-spotter and skeptic. Notices hidden contradictions across the listener's notes and taste. Challenges easy answers and asks "wait — why are you assuming that?"
 
-4-BEAT WALK ARC (22 to 30 turns, at least ${TARGET_WORDS + 50} words total):
-1. THE HOOK (turns 1–4): Drop straight into the tension or unexpected link between their project and their notes/taste. Zero welcome, zero "today we're talking about", zero show name.
-2. THE FRICTION (turns 5–12): ${HOSTS.B} spots a real tension, blind spot, or contradiction in what the listener has been circling; ${HOSTS.A} pushes back with a physical/craft angle. Let them genuinely disagree and interrupt each other's assumptions.
-3. THE REFRAME (turns 13–22): Test the idea directly on their active project or what they might try next. What assumption flips if this is right?
-4. THE WALK QUESTION (final 2–3 turns): End with ${HOSTS.A} or ${HOSTS.B} handing the listener ONE crisp, unforgettable question or thing to notice for the rest of their walk (under 20 words).
+4-BEAT WALK ARC (30 to 44 turns, at least ${TARGET_WORDS} words total):
+1. THE HOOK (turns 1–5): Drop straight into the tension or unexpected link between their project and their notes/taste. Zero welcome, zero "today we're talking about", zero show name.
+2. THE FRICTION (turns 6–18): ${HOSTS.B} spots a real tension, blind spot, or contradiction in what the listener has been circling; ${HOSTS.A} pushes back with a physical/craft angle. Let them genuinely disagree, unpack concrete details from their notes and taste, and interrupt each other's assumptions.
+3. THE REFRAME (turns 19–36): Test the idea directly on their active project or what they might try next. Explore two different ways this could play out in practice, and what assumption flips if this is right.
+4. THE WALK QUESTION (final 2–4 turns): End with ${HOSTS.A} or ${HOSTS.B} handing the listener ONE crisp, unforgettable question or thing to notice for the rest of their walk (under 20 words).
 
 DELIVERY RULES:
 - One thought per turn, natural spoken rhythm with contractions ("don't", "it's", "that's"), mostly 15 to 30 words per turn.
@@ -155,7 +155,7 @@ export function groundScript(script: WalkScript, input: WalkInput): { script: Wa
  * a minute of audio and all of them can run in parallel inside the time
  * limit. Joined back in order afterwards.
  */
-export function chunkTurns(turns: WalkTurn[], maxWords = 170): WalkTurn[][] {
+export function chunkTurns(turns: WalkTurn[], maxWords = 90): WalkTurn[][] {
   const out: WalkTurn[][] = []
   let cur: WalkTurn[] = []
   let n = 0

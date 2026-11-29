@@ -15,9 +15,18 @@ export function useOfflineSync() {
   const [lastSyncError, setLastSyncError] = useState<string | null>(null)
   const isSyncingRef = useRef(false)
 
-  // Update pending count on mount and when online status changes
+  // Update pending count on mount and when online status changes, and
+  // automatically drain any leftover captures when already online.
   useEffect(() => {
-    updatePendingCount()
+    void (async () => {
+      await updatePendingCount()
+      if (isOnline) {
+        const pending = await db.getPendingCaptures()
+        if (pending.some((c) => !c.audio_blob && Boolean(c.transcript?.trim()))) {
+          void syncPendingCaptures()
+        }
+      }
+    })()
   }, [isOnline])
 
   // Sync when coming back online

@@ -503,6 +503,50 @@ export async function syncPendingOperations(): Promise<{
       }
     }
 
+    // Also drain standalone text captures in RosetteDB.pendingCaptures and
+    // prune orphaned audio/empty rows whose capture_media op no longer exists.
+    try {
+      const { db } = await import('./db')
+      const [pendingCaptures, remainingOps] = await Promise.all([
+        db.getPendingCaptures(),
+        getPendingOperations(),
+      ])
+      const activeCaptureIds = new Set(
+        remainingOps
+          .filter((op) => op.type === 'capture_media' && op.data?.captureId != null)
+          .map((op) => op.data.captureId)
+      )
+      for (const capture of pendingCaptures) {
+        if (!capture.id) continue
+        if (capture.audio_blob || !capture.transcript?.trim()) {
+          if (!activeCaptureIds.has(capture.id)) {
+            await db.deletePendingCapture(capture.id)
+          }
+          continue
+        }
+        try {
+          const resp = await fetch('/api/memories?capture=true', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              transcript: capture.transcript,
+              source_reference: capture.source_reference ?? null,
+            }),
+          })
+          if (resp.ok || resp.status === 400) {
+            await db.deletePendingCapture(capture.id)
+            if (resp.ok) success++
+          } else {
+            failed++
+          }
+        } catch {
+          failed++
+        }
+      }
+    } catch (err) {
+      console.warn('[SyncManager] Failed to drain/prune pendingCaptures:', err)
+    }
+
     console.log(
       `[SyncManager] Sync complete: ${success} succeeded, ${failed} failed, ${operations.length} total`
     )
