@@ -107,7 +107,16 @@ export function groupByStage(projects: Project[]): StageGroups {
   const out: StageGroups = { active: [], build: [], idea: [], done: [] }
   for (const p of projects) out[projectStage(p)].push(p)
   out.active.sort((a, b) => Number(b.state === 'live') - Number(a.state === 'live') || time(b.last_active) - time(a.last_active))
-  out.build.sort((a, b) => Number(isUpNext(b)) - Number(isUpNext(a)) || time(b.last_active) - time(a.last_active))
+  out.build.sort((a, b) => {
+    const aPinned = a.up_next_position != null || isUpNext(a)
+    const bPinned = b.up_next_position != null || isUpNext(b)
+    if (aPinned !== bPinned) return Number(bPinned) - Number(aPinned)
+    if (aPinned && bPinned) {
+      const posDiff = (a.up_next_position ?? 99) - (b.up_next_position ?? 99)
+      if (posDiff !== 0) return posDiff
+    }
+    return time(b.last_active) - time(a.last_active)
+  })
   out.idea.sort((a, b) => time(b.created_at) - time(a.created_at))
   out.done.sort((a, b) => time(b.updated_at || b.created_at) - time(a.updated_at || a.created_at))
   return out

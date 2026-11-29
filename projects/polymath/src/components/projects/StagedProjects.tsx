@@ -584,13 +584,21 @@ export function StagedProjects({
   const upNext = groups.build.filter(isBuildUpNext)
   const later = groups.build.filter(p => !isBuildUpNext(p))
 
-  const handleMoveUpNext = (index: number, delta: -1 | 1) => {
+  const handleMoveUpNext = async (index: number, delta: -1 | 1) => {
     const target = index + delta
     if (target < 0 || target >= upNext.length) return
     const next = [...upNext]
     const [item] = next.splice(index, 1)
     next.splice(target, 0, item)
-    void useProjectStore.getState().reorderUpNext(next.map(p => p.id))
+    try {
+      await useProjectStore.getState().reorderUpNext(next.slice(0, 3).map(p => p.id))
+    } catch {
+      addToast({
+        title: "Couldn't reorder Up next",
+        description: 'Try again in a moment.',
+        variant: 'destructive',
+      })
+    }
   }
 
   const handleToggleUpNext = async (projectId: string) => {
