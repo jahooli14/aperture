@@ -36,7 +36,7 @@ import { seasonLine } from '../../lib/season'
 import { ThemeList } from '../projects/ProjectThemes'
 import { ThemesUpdatedNote, useRefreshThemes } from '../projects/ThemesFollowNotes'
 import { UpdateSheet } from '../projects/UpdateSheet'
-import { useProjectPastel } from '../../hooks/useProjectPastel'
+import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
 
 export function TodaysAnswerCard() {
   const navigate = useNavigate()
@@ -206,7 +206,7 @@ export function TodaysAnswerCard() {
         </>
       )}
       <p className={label} style={muted}>threads</p>
-      <ThemeList themes={themes} rgb={pastel.rgb} />
+      <ThemeList themes={themes} onPastel />
       <ThemesUpdatedNote project={focusProject} />
     </>
   ) : nextMove ? (
@@ -231,69 +231,129 @@ export function TodaysAnswerCard() {
   // "Where you left off" sits beside Update when the lines lead; in the move
   // and fork layouts it is already part of the readout.
   const stopped = steering ? reEntry : null
+  const photoUrl = projectPhoto(focusProject)
 
   return (
-    // Two flat panels: the thing to carry (butter), then the project in play
-    // in its own pastel, sampled from its photo when it has one.
-    <div>
-      <div className="pastel-panel on-pastel" style={{ background: 'var(--butter)' }}>
-        <StandingQuestion />
-      </div>
+    <div className="space-y-5">
+      <StandingQuestion />
 
-      <div
-        className="pastel-panel on-pastel"
-        style={{ background: pastel.bg }}
-      >
+      {/* MAKING NOW — Tactile folder-tab card with framed photo header or risograph Venn/wave print */}
+      <div className="relative pt-3">
         <div
-          className="cursor-pointer"
-          role="link"
-          tabIndex={0}
-          aria-label={`Open ${focusProject.title}`}
-          onClick={() => navigate(`/projects/${focusProject!.id}`)}
-          onKeyDown={e => { if (e.target === e.currentTarget && e.key === 'Enter') navigate(`/projects/${focusProject!.id}`) }}
+          className="riso-folder-tab inline-flex items-center gap-2 px-3.5 py-1 rounded-t-xl border-[1.5px] border-b-0 border-[#11152a] font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#11152a]"
+          style={{ background: pastel.bg }}
         >
-          <p className="eyebrow mb-1.5">making now</p>
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display text-[26px] leading-[1.15] line-clamp-2 flex-1" style={{ fontWeight: 600 }}>{focusProject.title}</h3>
-            {dormancyLabel && (
-              <span className="text-[13px] flex-shrink-0 mt-0.5" style={muted}>{dormancyLabel}</span>
-            )}
-          </div>
-          <p className="text-[13px] mt-0.5 mb-3" style={muted}>
-            {formatRelativeTime(focusProject.last_active || focusProject.updated_at)}
-            {seasonLine(focusProject) ? ` · ${seasonLine(focusProject)}` : ''}
-          </p>
-
-          {readout && <div className="mb-3.5">{readout}</div>}
-
-          {/* Update sits left-aligned so it never collides with the bottom-right
-              capture FAB on mobile. Where you stopped sits cleanly above it. */}
-          {stopped && (
-            <p className="text-[13px] line-clamp-2 mb-3" style={muted}>You stopped with “{stopped}”</p>
+          <span>making now</span>
+          {dormancyLabel && (
+            <span className="text-[10px] font-medium opacity-75">· {dormancyLabel}</span>
           )}
-          <div className="flex items-center justify-between gap-3" onClick={e => e.stopPropagation()}>
-            <button
-              onClick={() => { haptic.medium(); setUpdateOpen(true) }}
-              className="neon-button flex-shrink-0 px-5 min-h-[46px] rounded-[12px] font-bold text-[15px] flex items-center gap-2"
-            >
-              <Mic className="h-4 w-4" />
-              {fork && !steering ? 'Answer it' : 'Update'}
-            </button>
-            {nextMove && !steering && (
-              <button
-                onClick={() => setTweaking(t => !t)}
-                className="text-[13px] min-h-[44px] py-1.5 text-right"
-                style={muted}
-              >
-                {tweaking ? 'Keep this one' : 'Not this — change it'}
-              </button>
+        </div>
+
+        <div
+          className="on-pastel rounded-b-[16px] rounded-tr-[16px] border-[1.5px] border-[#11152a] overflow-hidden"
+          style={{
+            background: pastel.bg,
+            boxShadow: '3px 3px 0 #11152a',
+          }}
+        >
+          <div
+            className="cursor-pointer"
+            role="link"
+            tabIndex={0}
+            aria-label={`Open ${focusProject.title}`}
+            onClick={() => navigate(`/projects/${focusProject!.id}`)}
+            onKeyDown={e => { if (e.target === e.currentTarget && e.key === 'Enter') navigate(`/projects/${focusProject!.id}`) }}
+          >
+            {/* Framed photo header or risograph Venn/wave SVG print */}
+            {photoUrl ? (
+              <div className="w-full h-32 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#11152a]">
+                <img
+                  src={photoUrl}
+                  alt={focusProject.title}
+                  loading="lazy"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="w-full h-24 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#171e36]">
+                <svg
+                  viewBox="0 0 360 96"
+                  preserveAspectRatio="none"
+                  className="w-full h-full block"
+                  aria-hidden="true"
+                >
+                  <rect width="360" height="96" fill="#171e36" />
+                  <circle cx="284" cy="48" r="56" fill="#f7c9a3" opacity="0.88" />
+                  <circle cx="212" cy="70" r="42" fill="#bde8cf" opacity="0.76" />
+                  <circle cx="152" cy="34" r="24" fill="#d4c6f0" opacity="0.55" />
+                  <path
+                    d="M0 66 Q 90 36, 180 62 T 360 50"
+                    fill="none"
+                    stroke="#f4efe4"
+                    strokeWidth="2"
+                    opacity="0.7"
+                  />
+                  <text
+                    x="16"
+                    y="24"
+                    fill="#f4efe4"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize="10"
+                    letterSpacing="1.2"
+                    opacity="0.78"
+                  >
+                    IN PROGRESS
+                  </text>
+                </svg>
+              </div>
             )}
-          </div>
-          {nextMove && !steering && tweaking && (
-            <div className="mt-2" onClick={e => e.stopPropagation()}>
-              <MoveTweak projectId={focusProject.id} onClose={() => setTweaking(false)} />
+
+            <div className="p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="font-display text-[26px] leading-[1.15] line-clamp-2 flex-1 text-[#11152a]" style={{ fontWeight: 600 }}>
+                  {focusProject.title}
+                </h3>
+                <span
+                  aria-hidden="true"
+                  className="w-7 h-7 rounded-full border-[1.5px] border-[#11152a] bg-white/50 flex items-center justify-center text-[13px] font-bold text-[#11152a] shrink-0 mt-0.5"
+                >
+                  →
+                </span>
+              </div>
+              <p className="font-mono text-[11px] mt-1 mb-3.5 text-[#343a63]">
+                {formatRelativeTime(focusProject.last_active || focusProject.updated_at)}
+                {seasonLine(focusProject) ? ` · ${seasonLine(focusProject)}` : ''}
+              </p>
+
+              {readout && <div className="mb-4">{readout}</div>}
+
+              {stopped && (
+                <p className="text-[13px] line-clamp-2 mb-3 text-[#343a63]">You stopped with “{stopped}”</p>
+              )}
+              <div className="flex items-center justify-between gap-3" onClick={e => e.stopPropagation()}>
+                <button
+                  onClick={() => { haptic.medium(); setUpdateOpen(true) }}
+                  className="flex-shrink-0 px-5 min-h-[46px] rounded-[12px] font-bold text-[15px] flex items-center gap-2 bg-[#11152a] text-[#f1f2fa] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.35)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                >
+                  <Mic className="h-4 w-4" />
+                  {fork && !steering ? 'Answer it' : 'Update'}
+                </button>
+                {nextMove && !steering && (
+                  <button
+                    onClick={() => setTweaking(t => !t)}
+                    className="text-[13px] font-medium min-h-[44px] py-1.5 text-right text-[#343a63] hover:text-[#11152a]"
+                  >
+                    {tweaking ? 'Keep this one' : 'Not this — change it'}
+                  </button>
+                )}
+              </div>
+              {nextMove && !steering && tweaking && (
+                <div className="mt-2" onClick={e => e.stopPropagation()}>
+                  <MoveTweak projectId={focusProject.id} onClose={() => setTweaking(false)} />
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </div>
       {updateOpen && <UpdateSheet project={focusProject} onClose={() => setUpdateOpen(false)} />}

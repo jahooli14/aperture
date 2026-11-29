@@ -14,15 +14,16 @@
 
 import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, X, Brain, Layers, Mic, CheckSquare } from 'lucide-react'
+import { X, Mic, Sun, LayoutPanelTop, FileText, Heart } from 'lucide-react'
 import { VoiceInput } from './VoiceInput'
 import { cn } from '../lib/utils'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { haptic } from '../utils/haptics'
 import { CreateMenuModal } from './CreateMenuModal'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useProjectStore } from '../stores/useProjectStore'
+import { headerFor } from '../lib/navPlaces'
 
 interface VoiceFABProps {
   onTranscript: (text: string) => void
@@ -57,67 +58,6 @@ const LONG_PRESS_DELAY = 400 // ms
 // this long before committing to it — if a second tap lands, it's voice instead.
 const DOUBLE_TAP_DELAY = 220 // ms
 
-// FAB position in px (matches Tailwind bottom-28 right-6 on mobile)
-const FAB_BOTTOM = 112
-const FAB_RIGHT = 24
-const FAB_SIZE = 56
-
-// Option strip: pills stacked directly above the FAB, right-aligned
-// Each pill: 44px tall, 12px gap between them
-const PILL_H = 44
-const PILL_GAP = 10
-
-const STRIP_OPTIONS = [
-  {
-    id: 'todo' as const,
-    label: 'Task',
-    icon: CheckSquare,
-    color: "var(--brand-text-secondary)",
-    activeColor: 'var(--raised-2)',
-    border: 'var(--edge-bold)',
-    glow: 'var(--raised-2)',
-    centerOffsetUp: FAB_SIZE / 2 + PILL_GAP + PILL_H / 2,
-  },
-  {
-    id: 'thought' as const,
-    label: 'Thought',
-    icon: Brain,
-    color: "var(--brand-text-secondary)",
-    activeColor: 'var(--raised-2)',
-    border: 'var(--edge-bold)',
-    glow: 'var(--raised-2)',
-    centerOffsetUp: FAB_SIZE / 2 + PILL_GAP + (PILL_H + PILL_GAP) * 1 + PILL_H / 2,
-  },
-  {
-    id: 'project' as const,
-    label: 'Project',
-    icon: Layers,
-    color: "var(--brand-text-secondary)",
-    activeColor: 'var(--raised-2)',
-    border: 'var(--edge-bold)',
-    glow: 'var(--raised-2)',
-    centerOffsetUp: FAB_SIZE / 2 + PILL_GAP + (PILL_H + PILL_GAP) * 2 + PILL_H / 2,
-  },
-] as const
-
-type StripOptionId = typeof STRIP_OPTIONS[number]['id']
-
-const MIN_SLIDE = 20
-
-function getOptionForDy(dy: number): StripOptionId | null {
-  const upward = -dy
-  if (upward < MIN_SLIDE) return null
-  let result: StripOptionId = STRIP_OPTIONS[0].id
-  for (let i = 0; i < STRIP_OPTIONS.length; i++) {
-    const threshold = i === 0
-      ? MIN_SLIDE
-      : (STRIP_OPTIONS[i - 1].centerOffsetUp + STRIP_OPTIONS[i].centerOffsetUp) / 2
-    if (upward >= threshold) result = STRIP_OPTIONS[i].id
-    else break
-  }
-  return result
-}
-
 export function VoiceFAB({
   onTranscript,
   // 3 minutes — long enough to talk through a whole thought without getting
@@ -130,6 +70,8 @@ export function VoiceFAB({
   // On a project's page, Say it and Write it are about THAT project: they are
   // filed under it, not guessed at.
   const location = useLocation()
+  const navigate = useNavigate()
+  const activePlace = headerFor(location.pathname).place
   const pageProjectId = location.pathname.match(/^\/projects\/([^/]+)$/)?.[1] ?? null
   const pageProjectTitle = useProjectStore(s => (pageProjectId ? s.allProjects.find(p => p.id === pageProjectId)?.title ?? null : null))
   const [isVoiceOpen, setIsVoiceOpen] = useState(false)
@@ -364,71 +306,104 @@ export function VoiceFAB({
     setIsVoiceOpen(false)
   }, [])
 
-  // --- Pill positions (measured from actual FAB rect, so they work with any safe-area-inset) ---
-  const stripOverlay = null; // Removed strip menu
-
-  // Hide the FAB while the voice modal is open from a double-tap — otherwise the
-  // + sits on top of the modal's stop button (FAB is z-[25001], modal z-[21000]).
-  // Keep it visible during a hold/push-to-talk recording: there the FAB is the
-  // press target and its pointer-up is what stops the recording.
-  // During double-tap recording, keep the FAB visible so the user can tap it again to stop.
-  // During hold recording, keep it visible as it's the release target.
   const fabConcealed = hidden || isMenuOpen || (isVoiceOpen && !isLongPressRecording && !isDoubleTapRecording)
 
-  // Position wrapper holds the centering transform so framer-motion's inline
-  // `transform` (driven by scale/opacity animations on the button) doesn't
-  // clobber `-translate-x-1/2` and shove the FAB right of centre.
-  const fabButton = createPortal(
+  const goTab = (path: string) => {
+    haptic.light()
+    navigate(path)
+  }
+
+  const bottomDock = createPortal(
     <div
-      className="fixed z-[25001] pointer-events-none"
+      className="fixed inset-x-0 bottom-0 z-[25001] pointer-events-none flex justify-center px-5"
       style={{
-        // Bottom right, clear of the home indicator. No tab bar any more.
-        right: '1.25rem',
-        bottom: 'calc(var(--safe-area-inset-bottom, 20px) + 1rem)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
       }}
     >
-      <motion.button
-        id="global-voice-fab"
-        ref={fabRef}
-        key="fab-button"
-        initial={{ scale: 0, opacity: 0 }}
+      <motion.nav
+        aria-label="Primary navigation"
+        initial={{ y: 80, opacity: 0 }}
         animate={{
-          scale: fabConcealed ? 0 : 1,
+          y: fabConcealed ? 96 : 0,
           opacity: fabConcealed ? 0 : 1,
           pointerEvents: fabConcealed ? 'none' : 'auto',
         }}
-        transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-        onPointerDown={onStart}
-        onPointerMove={onMove}
-        onPointerUp={onEnd}
-        onPointerLeave={onLeave}
-        onPointerCancel={onSystemCancel}
-        className={cn(
-          'relative floating-nav-capture',
-          'h-[64px] w-[64px] rounded-[20px]',
-          'flex items-center justify-center',
-          'group overflow-hidden touch-none',
-        )}
-        style={{
-          background: 'var(--peach)',
-          border: '4px solid var(--ink)',
-        }}
-        aria-label="Record a thought — tap for the menu, double-tap or hold to record"
+        transition={{ type: 'spring', damping: 24, stiffness: 320 }}
+        className="bottom-dock-bar w-full max-w-md mx-auto"
       >
-        <Mic
-          className={cn('h-7 w-7 relative z-10', isDoubleTapRecording && 'animate-pulse')}
-          strokeWidth={2.25}
-          style={{ color: 'var(--ink)' }}
-        />
-      </motion.button>
+        <button
+          type="button"
+          onClick={() => goTab('/')}
+          data-active={activePlace === 'today' ? 'true' : 'false'}
+          aria-current={activePlace === 'today' ? 'page' : undefined}
+          className="bottom-dock-tab"
+        >
+          <Sun className="h-[18px] w-[18px]" strokeWidth={2.1} aria-hidden />
+          <span>Today</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => goTab('/projects')}
+          data-active={activePlace === 'projects' ? 'true' : 'false'}
+          aria-current={activePlace === 'projects' ? 'page' : undefined}
+          className="bottom-dock-tab"
+        >
+          <LayoutPanelTop className="h-[18px] w-[18px]" strokeWidth={2.1} aria-hidden />
+          <span>Projects</span>
+        </button>
+
+        <button
+          type="button"
+          id="global-voice-fab"
+          ref={fabRef}
+          onPointerDown={onStart}
+          onPointerMove={onMove}
+          onPointerUp={onEnd}
+          onPointerLeave={onLeave}
+          onPointerCancel={onSystemCancel}
+          className={cn(
+            'bottom-dock-mic floating-nav-capture touch-none',
+            isDoubleTapRecording && 'ring-2 ring-[var(--txt)]',
+          )}
+          aria-label="Record a thought — tap for the menu, double-tap or hold to record"
+        >
+          <Mic
+            className={cn('h-6 w-6 relative z-10', isDoubleTapRecording && 'animate-pulse')}
+            strokeWidth={2.3}
+            style={{ color: 'var(--ink)' }}
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => goTab('/memories')}
+          data-active={activePlace === 'notes' ? 'true' : 'false'}
+          aria-current={activePlace === 'notes' ? 'page' : undefined}
+          className="bottom-dock-tab"
+        >
+          <FileText className="h-[18px] w-[18px]" strokeWidth={2.1} aria-hidden />
+          <span>Notes</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => goTab('/lists')}
+          data-active={activePlace === 'taste' ? 'true' : 'false'}
+          aria-current={activePlace === 'taste' ? 'page' : undefined}
+          className="bottom-dock-tab"
+        >
+          <Heart className="h-[18px] w-[18px]" strokeWidth={2.1} aria-hidden />
+          <span>Taste</span>
+        </button>
+      </motion.nav>
     </div>,
     document.body
   )
 
   return (
     <>
-      {fabButton}
-      {stripOverlay}
+      {bottomDock}
 
       {/* Hold hint in CreateMenuModal footer */}
       <CreateMenuModal

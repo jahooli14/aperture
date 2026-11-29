@@ -51,8 +51,6 @@ export function HomePage() {
 
   const [error, setError] = useState<string | null>(null)
 
-  const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
-
   useEffect(() => {
     if (!isAuthenticated) return
     if (onboardingCompletedAt) startSession()
@@ -143,28 +141,11 @@ export function HomePage() {
         {/* Vertical time-of-day wash — warm-top to cool-bottom. The trick
             that makes "now → later" feel like a real axis on the page. */}
 
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 relative" style={{ zIndex: 1 }}>
-
-          {/* Masthead: the date and a plain heading. The mode label lives
-              with each section header below ("today's answer", "still warm")
-              so the page reads as one editorial stack. No streak counter —
-              creative work isn't a daily-login habit. */}
-          <motion.div {...stackTransition(0)}>
-            <header className="page-masthead" style={{ paddingTop: 4 }}>
-              <div className="page-masthead-text">
-                <p className="eyebrow mb-1">{todayLabel}</p>
-                <h1 className="page-hero">Today</h1>
-              </div>
-            </header>
-          </motion.div>
+        <div className="max-w-3xl mx-auto px-5 sm:px-6 lg:px-8 pt-2 relative space-y-6" style={{ zIndex: 1 }}>
 
           {/* Section 1 — Today's answer. One statement, one action, one
-              redirect.
-              The Focus chat thread renders INSIDE this card now (its own
-              redirect panel), not as a second card mounted separately here
-              — that used to produce two stacked glass cards with duplicate
-              headers and duplicate input fields. */}
-          <motion.div {...stackTransition(1)}>
+              redirect. */}
+          <motion.div {...stackTransition(0)}>
             <TodaysAnswerCard />
           </motion.div>
 

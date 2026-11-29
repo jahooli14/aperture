@@ -6,13 +6,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Star } from 'lucide-react'
+import { ArrowRight, Plus, Star } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useListStore } from '../stores/useListStore'
 import { useReadingStore } from '../stores/useReadingStore'
 import { useArticleIntake } from '../hooks/useArticleIntake'
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
+import { CardStack } from '../components/ui/CardStack'
 import { CreateListDialog } from '../components/lists/CreateListDialog'
 import { PasteLink } from '../components/taste/PasteLink'
 import { FindToRead } from '../components/taste/FindToRead'
@@ -99,11 +100,33 @@ function TastePage() {
               <Link
                 key={item.id}
                 to={`/lists/${item.list_id}`}
-                className="pastel-panel on-pastel block"
-                style={{ background: 'var(--lilac)', marginBottom: 0 }}
+                className="pastel-panel on-pastel flex items-center justify-between gap-3 transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
+                style={{
+                  background: 'var(--lilac)',
+                  marginBottom: 0,
+                  border: '1.5px solid var(--ink)',
+                  boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.32)',
+                }}
               >
-                <p className="eyebrow mb-1">{TYPE_WORD[item.list?.type ?? ''] ?? item.list?.title ?? ''}</p>
-                <p className="card-title" style={{ fontSize: 24 }}>{item.content}</p>
+                <div className="min-w-0 flex-1">
+                  <p
+                    className="text-[11px] uppercase tracking-[0.12em] mb-1"
+                    style={{
+                      fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
+                      color: 'rgba(17, 21, 42, 0.72)',
+                    }}
+                  >
+                    {TYPE_WORD[item.list?.type ?? ''] ?? item.list?.title ?? ''}
+                  </p>
+                  <p className="card-title leading-tight" style={{ fontSize: 22 }}>{item.content}</p>
+                </div>
+                <span
+                  className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                  style={{ background: 'var(--ink)', color: 'var(--txt)' }}
+                  aria-hidden="true"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                </span>
               </Link>
             ))}
           </div>
@@ -124,8 +147,14 @@ function TastePage() {
                 <button
                   key={list.id}
                   type="button"
-                  className="on-pastel text-left rounded-2xl p-4 flex flex-col justify-end"
-                  style={{ background: colour.bg, color: colour.ink, minHeight: 112 }}
+                  className="on-pastel text-left rounded-[14px] overflow-hidden flex flex-col justify-between transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
+                  style={{
+                    background: colour.bg,
+                    color: colour.ink,
+                    minHeight: 118,
+                    border: '1.5px solid var(--ink)',
+                    boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.28)',
+                  }}
                   onPointerDown={() => startPress(list)}
                   onPointerUp={endPress}
                   onPointerLeave={endPress}
@@ -133,19 +162,55 @@ function TastePage() {
                   onClick={() => { if (!pressed.current) navigate(`/lists/${list.id}`) }}
                   onContextMenu={e => e.preventDefault()}
                 >
-                  <span className="card-title" style={{ fontSize: 20 }}>{list.title}</span>
-                  <span className="text-[13px] font-semibold">{list.item_count ?? 0} {list.item_count === 1 ? 'item' : 'items'}</span>
+                  {list.cover_image && (
+                    <img
+                      src={list.cover_image}
+                      alt=""
+                      loading="lazy"
+                      className="w-full aspect-[16/9] object-cover border-b"
+                      style={{ borderColor: 'rgba(17, 21, 42, 0.18)' }}
+                    />
+                  )}
+                  <div className="p-3.5 w-full flex-1 flex flex-col justify-end">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="card-title leading-snug line-clamp-2" style={{ fontSize: 19 }}>{list.title}</span>
+                      <span
+                        className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
+                        style={{ background: 'rgba(17, 21, 42, 0.14)', color: 'var(--ink)' }}
+                        aria-hidden="true"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                    <span
+                      className="text-[12px] font-semibold mt-1"
+                      style={{ fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)' }}
+                    >
+                      {list.item_count ?? 0} {list.item_count === 1 ? 'item' : 'items'}
+                    </span>
+                  </div>
                 </button>
               )
             })}
           </div>
         )}
-        <div className="flex items-center gap-2 mt-3">
+        <div className="flex flex-wrap items-center gap-2 mt-3">
           <button type="button" className="quiet-pill min-h-[44px] px-4 inline-flex items-center gap-1.5" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" aria-hidden /> New shelf
           </button>
-          <Link to="/favourites" className="quiet-pill min-h-[44px] px-4 inline-flex items-center gap-1.5">
-            <Star className="h-4 w-4" aria-hidden /> Favourites
+          <Link
+            to="/favourites"
+            className="on-pastel min-h-[44px] px-4 rounded-full inline-flex items-center gap-2 text-[14px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+            style={{
+              background: 'var(--butter)',
+              color: 'var(--ink)',
+              border: '1.5px solid var(--ink)',
+              boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.28)',
+            }}
+          >
+            <Star className="h-4 w-4 fill-current" aria-hidden />
+            <span>Favourites</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </Link>
         </div>
         {shelves.length > 0 && <p className="text-[13px] mt-2" style={{ color: 'var(--brand-text-muted)' }}>Hold a shelf to delete it.</p>}
@@ -155,9 +220,30 @@ function TastePage() {
         <h2 className="eyebrow">Saved to read</h2>
         <ReadRows articles={saved.slice(0, SHOWN_SAVED)} empty="Nothing saved yet. Paste a link below, or find one." />
         {saved.length > SHOWN_SAVED && (
-          <Link to="/reading" className="text-[15px] font-semibold inline-block min-h-[44px] leading-[44px]" style={{ color: 'var(--peach)' }}>
-            All {saved.length} saved
-          </Link>
+          <CardStack
+            eyebrow="Reading queue"
+            title="All saved to read"
+            subtitle={saved.slice(SHOWN_SAVED, SHOWN_SAVED + 2).map(a => a.title || a.url).join(' · ')}
+            count={saved.length}
+            accent="peach"
+            detailHeaderExtra={
+              <Link
+                to="/reading"
+                className="text-[12px] font-semibold underline"
+                style={{ color: 'var(--peach)' }}
+              >
+                Open reader
+              </Link>
+            }
+          >
+            <div className="space-y-4">
+              <ReadRows articles={saved} />
+              <Link to="/reading" className="quiet-pill min-h-[44px] px-4 inline-flex items-center gap-1.5">
+                <span>Open full Reading page</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </CardStack>
         )}
         <PasteLink onSave={saveLink} saving={saving} />
       </section>
@@ -169,9 +255,21 @@ function TastePage() {
           <h2 className="eyebrow">Good</h2>
           <ReadRows articles={good.slice(0, SHOWN_GOOD)} />
           {good.length > SHOWN_GOOD && (
-            <Link to="/reading?tab=good" className="text-[15px] font-semibold inline-block min-h-[44px] leading-[44px]" style={{ color: 'var(--peach)' }}>
-              All {good.length} good
-            </Link>
+            <CardStack
+              eyebrow="Voted good"
+              title="All good reads"
+              subtitle={good.slice(SHOWN_GOOD, SHOWN_GOOD + 2).map(a => a.title || a.url).join(' · ')}
+              count={good.length}
+              accent="mint"
+            >
+              <div className="space-y-4">
+                <ReadRows articles={good} />
+                <Link to="/reading?tab=good" className="quiet-pill min-h-[44px] px-4 inline-flex items-center gap-1.5">
+                  <span>Open Good shelf</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </CardStack>
           )}
         </section>
       )}

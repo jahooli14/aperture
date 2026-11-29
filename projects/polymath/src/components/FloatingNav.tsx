@@ -1,8 +1,8 @@
 /**
- * Floating Record button + capture plumbing.
- * The bottom tab bar is gone: page switching lives in the header pill
- * (components/nav/AppHeader). This component keeps everything about
- * capturing a thought: the floating button, launch-to-record, offline.
+ * 1-tap Bottom Dock + voice/create capture plumbing.
+ * Keeps everything about capturing a thought (voice, create menu, launch-to-record,
+ * offline queueing, Drift context, and project auto-linking) while rendering the
+ * slim Bottom Dock via VoiceFAB.
  */
 
 import React from 'react'
@@ -43,7 +43,11 @@ export function FloatingNav() {
   // button the screen exists for.
   const modalOpen = useModalOpen()
 
-  const shouldHide = isReaderPage || location.pathname === '/onboarding'
+  const shouldHide =
+    isReaderPage ||
+    location.pathname === '/onboarding' ||
+    location.pathname === '/login' ||
+    location.pathname === '/share-target'
   const fabHidden = shouldHide || modalOpen
 
   // Launched to record (home-screen shortcut, widget, `/?capture=voice`):

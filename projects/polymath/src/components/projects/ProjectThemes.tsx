@@ -198,21 +198,18 @@ export function ProjectThemes({ project, onGo, quiet }: { project: Project; onGo
   )
 }
 
-/** The lead style, no decoration: the lines are the content. */
-export function ThemeList({ themes, rgb }: { themes: ProjectTheme[]; rgb?: string }) {
-  // Each line carries its own stripe, so they read as three themes, not a
-  // paragraph: a bright edge and a wash that fades out to the right.
-  const c = rgb ?? 'var(--brand-primary-rgb)'
+/** Crisp pill tags for threads — zero left-edge colour stripes. */
+export function ThemeList({ themes, onPastel }: { themes: ProjectTheme[]; rgb?: string; onPastel?: boolean }) {
   return (
-    <ul className="space-y-1.5">
+    <ul className="flex flex-wrap gap-2">
       {themes.map(t => (
         <li
           key={t.text}
-          className="type-lead pl-3 pr-2 py-1.5 rounded-r-lg"
-          style={{
-            boxShadow: `inset 2px 0 0 rgba(${c},0.85)`,
-            background: `linear-gradient(90deg, rgba(${c},0.16), rgba(${c},0) 75%)`,
-          }}
+          className={
+            onPastel
+              ? 'px-3 py-1 rounded-full text-[13px] font-semibold leading-snug bg-white/55 text-[#11152a] border border-[#11152a]/25'
+              : 'px-3 py-1 rounded-full text-[13px] font-semibold leading-snug bg-[var(--raised-2)] text-[var(--txt)] border border-[var(--edge)]'
+          }
         >
           {t.text}
         </li>

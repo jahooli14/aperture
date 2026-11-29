@@ -1,5 +1,6 @@
 /**
- * ThoughtOfTheDay — Resurfaced memory as an editorial pull-quote.
+ * ThoughtOfTheDay — Resurfaced memory as a tilted dog-eared pull-quote slip
+ * (.riso-slip) with Literata quote text.
  *
  * Rotates daily by seeding into the candidate list with the current day-of-year,
  * so the same user sees a different thought each day.
@@ -19,9 +20,6 @@ export function ThoughtOfTheDay() {
   const [card, setCard] = useState<Memory | null>(null)
 
   useEffect(() => {
-    // The quote only changes once a day, so there's no reason to refetch a
-    // batch every time the user lands back on home. Cache the chosen card
-    // for the day in sessionStorage; the network call happens once.
     const cacheKey = `thought-of-the-day:${new Date().toISOString().slice(0, 10)}`
     try {
       const cached = sessionStorage.getItem(cacheKey)
@@ -36,7 +34,6 @@ export function ThoughtOfTheDay() {
       .then(data => {
         const list: Memory[] = data?.memories || []
         if (list.length === 0) return
-        // Rotate deterministically by day-of-year so it changes daily.
         const idx = dayOfYear() % list.length
         const chosen = list[idx]
         setCard(chosen)
@@ -51,19 +48,35 @@ export function ThoughtOfTheDay() {
     <section className="pb-6">
       <h2 className="section-header">thought of the <span>day</span></h2>
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0, y: 12, rotate: -0.8 }}
+        animate={{ opacity: 1, y: 0, rotate: -0.6 }}
         transition={{ duration: 0.55, ease: 'easeOut' }}
-        className="pastel-panel on-pastel"
-        style={{ background: 'var(--rose)', padding: 20, marginBottom: 0 }}
+        className="riso-slip on-pastel relative rounded-[14px] p-5 border-[1.5px] border-[#11152a]"
+        style={{
+          background: 'var(--rose)',
+          boxShadow: '3px 3px 0 #11152a',
+        }}
       >
+        {/* Dog-ear corner fold */}
+        <span
+          aria-hidden="true"
+          className="absolute top-0 right-0 w-5 h-5 pointer-events-none"
+          style={{
+            background: 'linear-gradient(225deg, #11152a 48%, rgba(17,21,42,0.18) 50%, transparent 54%)',
+            borderTopRightRadius: '12px',
+          }}
+        />
         <p
-          className="mb-4 leading-[1.4] text-[20px] font-display"
-          style={{ color: 'var(--brand-text-primary)', fontWeight: 600 }}
+          className="mb-4 leading-[1.5] text-[19px] pr-4 text-[#11152a]"
+          style={{
+            fontFamily: 'var(--brand-font-reading)',
+            fontStyle: 'italic',
+            fontWeight: 500,
+          }}
         >
-          {card.body}
+          “{card.body}”
         </p>
-        <span className="eyebrow">
+        <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#343a63]">
           {new Date(card.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
         </span>
       </motion.div>

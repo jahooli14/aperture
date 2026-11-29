@@ -1,9 +1,15 @@
-/** Notes under "This week" / month headings, each group in one card. */
+/**
+ * Notes under "This week" / month headings. The newest group renders
+ * directly; older month groups collapse into tactile Card Stacks so Notes
+ * stays scannable while keeping all click/edit/play/delete actions working.
+ */
 
 import { useEffect } from 'react'
 import { useProjectStore } from '../../stores/useProjectStore'
 import type { Memory } from '../../types'
 import { groupNotes, noteProjectId } from '../../lib/notesList'
+import { labelPastel } from '../../lib/pastel'
+import { CardStack } from '../ui/CardStack'
 import { NoteRow } from './NoteRow'
 
 interface Props {
@@ -14,25 +20,63 @@ interface Props {
 export function NoteGroups({ notes, onOpen }: Props) {
   const projects = useProjectStore(s => s.allProjects)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
-  useEffect(() => { if (projects.length === 0) void fetchProjects() }, [projects.length, fetchProjects])
-  const titleOf = (n: Memory) => {
+  useEffect(() => {
+    if (projects.length === 0) void fetchProjects()
+  }, [projects.length, fetchProjects])
+
+  const projectOf = (n: Memory) => {
     const id = noteProjectId(n)
-    return id ? projects.find(p => p.id === id)?.title ?? null : null
+    return id ? projects.find(p => p.id === id) ?? null : null
   }
+
+  const renderNoteList = (items: Memory[]) => (
+    <div className="glass-card px-4 divide-y" style={{ borderColor: 'var(--edge)' }}>
+      {items.map(n => {
+        const proj = projectOf(n)
+        const colour = proj ? labelPastel([], proj.type ?? undefined, proj.title).bg : null
+        return (
+          <div key={n.id} style={{ borderColor: 'var(--edge)' }}>
+            <NoteRow note={n} projectTitle={proj?.title ?? null} projectColor={colour} onOpen={onOpen} />
+          </div>
+        )
+      })}
+    </div>
+  )
+
+  const groups = groupNotes(notes)
+
   return (
     <div className="space-y-6">
-      {groupNotes(notes).map(g => (
-        <section key={g.key}>
-          <h2 className="eyebrow mb-2">{g.label}</h2>
-          <div className="glass-card px-4 divide-y" style={{ borderColor: 'var(--edge)' }}>
-            {g.notes.map(n => (
-              <div key={n.id} style={{ borderColor: 'var(--edge)' }}>
-                <NoteRow note={n} projectTitle={titleOf(n)} onOpen={onOpen} />
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
+      {groups.map((g, index) => {
+        if (index === 0) {
+          return (
+            <section key={g.key}>
+              <h2 className="eyebrow mb-2">{g.label}</h2>
+              {renderNoteList(g.notes)}
+            </section>
+          )
+        }
+
+        const previewTitles = g.notes
+          .slice(0, 3)
+          .map(n => n.title?.trim() || n.body.slice(0, 40))
+          .filter(Boolean)
+          .join(' · ')
+
+        return (
+          <section key={g.key}>
+            <CardStack
+              eyebrow="Notes archive"
+              title={g.label}
+              subtitle={previewTitles}
+              count={g.notes.length}
+              accent="ink"
+            >
+              {renderNoteList(g.notes)}
+            </CardStack>
+          </section>
+        )
+      })}
     </div>
   )
 }
