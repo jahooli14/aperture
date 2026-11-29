@@ -4,6 +4,7 @@
  */
 
 import { supabase } from './supabase'
+import { isOnline, onNetworkChange } from './network'
 import {
   getPendingOperations,
   removeOperation,
@@ -20,10 +21,20 @@ let autoSyncSetup = false
 
 // Track projects that need AI enrichment after sync
 
+type ProcessResult = { ok: true } | { ok: false; error: string }
+
+function extractErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    return String((error as { message: unknown }).message)
+  }
+  return String(error)
+}
+
 /**
  * Process a single queued operation
  */
-async function processOperation(operation: QueuedOperation): Promise<boolean> {
+async function processOperation(operation: QueuedOperation): Promise<ProcessResult> {
   try {
     switch (operation.type) {
       case 'create_memory': {
@@ -81,7 +92,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           }
         }
 
-        return true
+        return { ok: true }
       }
 
       case 'update_memory': {
@@ -92,7 +103,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .eq('id', id)
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       case 'delete_memory': {
@@ -102,7 +113,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .eq('id', operation.data.id)
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       case 'create_project': {
@@ -123,7 +134,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
         // backfill anything the offline create skipped (summary, embeddings).
         if (data?.id) {
         }
-        return true
+        return { ok: true }
       }
 
       case 'update_project': {
@@ -138,7 +149,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
         // Track for AI enrichment if tasks were updated
         if (updateData.metadata?.tasks) {
         }
-        return true
+        return { ok: true }
       }
 
       case 'delete_project': {
@@ -148,7 +159,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .eq('id', operation.data.id)
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       // List operations
@@ -159,7 +170,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .upsert(operation.data, { onConflict: 'id' })
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       case 'update_list': {
@@ -185,7 +196,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .eq('id', id)
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       case 'delete_list': {
@@ -195,7 +206,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .eq('id', operation.data.id)
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       case 'add_list_item': {
@@ -222,7 +233,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
             console.warn('[SyncManager] Enrichment trigger failed, item will remain pending:', enrichError)
           }
         }
-        return true
+        return { ok: true }
       }
 
       case 'delete_list_item': {
@@ -232,7 +243,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .eq('id', operation.data.id)
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       case 'update_list_item': {
@@ -243,7 +254,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .eq('id', id)
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       case 'reorder_list_items': {
@@ -256,7 +267,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
             .eq('id', itemIds[i])
           if (error) throw error
         }
-        return true
+        return { ok: true }
       }
 
       case 'reorder_lists': {
@@ -268,7 +279,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
             .eq('id', listIds[i])
           if (error) throw error
         }
-        return true
+        return { ok: true }
       }
 
       // Article/Reading operations
@@ -280,7 +291,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .eq('id', id)
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       case 'delete_article': {
@@ -290,7 +301,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           .eq('id', operation.data.id)
 
         if (error) throw error
-        return true
+        return { ok: true }
       }
 
       case 'capture_media': {
@@ -301,7 +312,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
         const pending = await db.pendingCaptures.get(captureId)
         if (!pending || !pending.audio_blob) {
           console.warn('[SyncManager] Media capture not found or missing blob:', captureId)
-          return true // Nothing to do, remove from queue
+          return { ok: true } // Nothing to do, remove from queue
         }
 
         console.log(`[SyncManager] Syncing media capture ${captureId} (${pending.audio_blob.size} bytes)`)
@@ -327,7 +338,7 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
           body: JSON.stringify({
             transcript: text,
             // Preserve source project if available
-            source_reference: pending.transcript?.startsWith('project:') ? pending.transcript : null
+            source_reference: pending.source_reference ?? (pending.transcript?.startsWith('project:') ? pending.transcript : null)
           })
         })
 
@@ -350,16 +361,17 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
         // Trigger a generic memory refresh event for the UI
         window.dispatchEvent(new CustomEvent('memories-synced'))
 
-        return true
+        return { ok: true }
       }
 
       default:
         console.error('[SyncManager] Unknown operation type:', operation.type)
-        return false
+        return { ok: false, error: `Unknown operation type: ${operation.type}` }
     }
   } catch (error) {
-    console.error('[SyncManager] Operation failed:', operation.type, error)
-    return false
+    const message = extractErrorMessage(error)
+    console.error('[SyncManager] Operation failed:', operation.type, message, error)
+    return { ok: false, error: message }
   }
 }
 
@@ -373,6 +385,26 @@ function isTempId(id: unknown): id is string {
 }
 
 /**
+ * Acquire a cross-tab Web Lock when available, falling back to the in-memory
+ * `isSyncing` guard in environments without `navigator.locks`.
+ */
+async function withSyncLock<T>(
+  onBusy: () => T,
+  fn: () => Promise<T>
+): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request('polymath-offline-sync', { ifAvailable: true }, async (lock) => {
+      if (!lock) {
+        console.log('[SyncManager] Another tab holds the sync lock, skipping')
+        return onBusy()
+      }
+      return await fn()
+    })
+  }
+  return await fn()
+}
+
+/**
  * Sync all pending operations
  */
 export async function syncPendingOperations(): Promise<{
@@ -380,7 +412,7 @@ export async function syncPendingOperations(): Promise<{
   failed: number
   total: number
 }> {
-  // Prevent concurrent syncs
+  // Prevent concurrent syncs in this tab
   if (isSyncing) {
     console.log('[SyncManager] Sync already in progress, scheduling next sync')
     syncScheduled = true
@@ -390,7 +422,13 @@ export async function syncPendingOperations(): Promise<{
   isSyncing = true
   syncScheduled = false
 
-  try {
+  return withSyncLock(
+    () => {
+      isSyncing = false
+      return { success: 0, failed: 0, total: 0 }
+    },
+    async () => {
+      try {
     // Operations are timestamp-ordered, so a create always precedes the edits
     // queued against it. As each create succeeds we learn its temp→real id and
     // rewrite later ops; ops whose create hasn't synced yet are deferred (left
@@ -446,9 +484,9 @@ export async function syncPendingOperations(): Promise<{
         continue
       }
 
-      const succeeded = await processOperation(operation)
+      const result = await processOperation(operation)
 
-      if (succeeded) {
+      if (result.ok) {
         // Record temp→real so later ops this pass hit the real row.
         if (operation.data?.tempId && operation.data?.id) {
           idRemap.set(operation.data.tempId, operation.data.id)
@@ -459,7 +497,7 @@ export async function syncPendingOperations(): Promise<{
       } else {
         await updateOperationRetry(
           operation.id,
-          'Failed to process operation'
+          result.error
         )
         failed++
       }
@@ -480,15 +518,17 @@ export async function syncPendingOperations(): Promise<{
     // Trigger AI enrichment for projects that had task updates (immediate, no debounce)
 
     return { success, failed, total: operations.length }
-  } finally {
-    isSyncing = false
+      } finally {
+        isSyncing = false
 
-    // If another sync was requested while we were syncing, start it now
-    if (syncScheduled) {
-      console.log('[SyncManager] Starting scheduled sync')
-      setTimeout(() => syncPendingOperations(), 100) // Small delay to avoid stack overflow
+        // If another sync was requested while we were syncing, start it now
+        if (syncScheduled) {
+          console.log('[SyncManager] Starting scheduled sync')
+          setTimeout(() => syncPendingOperations(), 100) // Small delay to avoid stack overflow
+        }
+      }
     }
-  }
+  )
 }
 
 /**
@@ -507,21 +547,27 @@ export function setupAutoSync(onSyncComplete?: (result: {
 
   autoSyncSetup = true
 
-  // Listen for online event
+  // Listen for network restoration via Capacitor-aware network helper
   const handleOnline = async () => {
     console.log('[SyncManager] Connection restored, starting sync...')
     const result = await syncPendingOperations()
     onSyncComplete?.(result)
   }
 
-  window.addEventListener('online', handleOnline)
+  onNetworkChange((online) => {
+    if (online) {
+      void handleOnline()
+    }
+  })
 
   // Initial sync if already online
-  if (navigator.onLine) {
-    syncPendingOperations().then((result) => {
-      if (result.total > 0) {
-        onSyncComplete?.(result)
-      }
-    })
-  }
+  isOnline().then((online) => {
+    if (online) {
+      syncPendingOperations().then((result) => {
+        if (result.total > 0) {
+          onSyncComplete?.(result)
+        }
+      })
+    }
+  })
 }

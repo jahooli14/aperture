@@ -7,7 +7,7 @@ import { create } from 'zustand'
 import { logger } from '../lib/logger'
 import type { Article, ArticleResonance, ArticleStatus, SaveArticleRequest } from '../types/reading'
 import { queueOperation } from '../lib/offlineQueue'
-import { useOfflineStore } from './useOfflineStore'
+import { useOfflineStore, markOnlineIfNeeded } from './useOfflineStore'
 import { CACHE_TTL } from '../lib/cacheConfig'
 import { fetchWithTimeout, NetworkError } from '../lib/network'
 
@@ -141,6 +141,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
         if (!response.ok) {
           throw new Error('Failed to fetch articles')
         }
+        markOnlineIfNeeded()
 
         const payload = await response.json()
         // An odd body must read as a failed fetch (keeps what's cached), not
@@ -150,18 +151,25 @@ export const useReadingStore = create<ReadingState>((set, get) => {
 
         // 4. Update Cache & State
         try {
+          // Preserve existing images_cached flags so re-fetches don't force re-downloads
+          const existingRecords = await readingDb.articles.bulkGet(articles.map((a: Article) => a.id))
+          const imagesCachedById = new Map<string, boolean>()
+          for (const rec of existingRecords) {
+            if (rec) imagesCachedById.set(rec.id, rec.images_cached)
+          }
+
           // Map to CachedArticle type
           const cachedArticles = articles.map((a: any) => ({
             ...a,
             offline_available: true,
-            images_cached: false,
+            images_cached: imagesCachedById.get(a.id) ?? false,
             last_synced: new Date().toISOString()
           }))
 
           await readingDb.articles.bulkPut(cachedArticles)
 
           // Remove Dexie records that no longer exist on the server.
-          // bulkPut only adds/updates  without this cleanup, stale records
+          // bulkPut only adds/updates — without this cleanup, stale records
           // accumulate and cause wrong counts on the next cold start.
           const serverIdSet = new Set(articles.map((a: Article) => a.id))
           const allCachedKeys = await readingDb.articles.toCollection().primaryKeys()
@@ -169,7 +177,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
             id => !serverIdSet.has(id) && !id.startsWith('temp-')
           )
           if (staleIds.length > 0) {
-            await readingDb.articles.bulkDelete(staleIds)
+            await Promise.all(staleIds.map(id => readingDb.clearArticleCache(id)))
             logger.debug(`[ReadingStore] Cleaned ${staleIds.length} stale Dexie records`)
           }
         } catch (cacheError) {
@@ -258,6 +266,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
       try {
         const response = await fetchWithTimeout(`/api/reading?${params}`)
         if (!response.ok) throw new Error('Failed to fetch shelf')
+        markOnlineIfNeeded()
 
         const { articles: shelfArticles } = await response.json()
         if (!Array.isArray(shelfArticles) || shelfArticles.length === 0) return
@@ -273,10 +282,15 @@ export const useReadingStore = create<ReadingState>((set, get) => {
 
         try {
           const { readingDb } = await import('../lib/db')
+          const existingRecords = await readingDb.articles.bulkGet(shelfArticles.map((a: Article) => a.id))
+          const imagesCachedById = new Map<string, boolean>()
+          for (const rec of existingRecords) {
+            if (rec) imagesCachedById.set(rec.id, rec.images_cached)
+          }
           await readingDb.articles.bulkPut(shelfArticles.map((a: Article) => ({
             ...a,
             offline_available: true,
-            images_cached: false,
+            images_cached: imagesCachedById.get(a.id) ?? false,
             last_synced: new Date().toISOString(),
           })))
         } catch (cacheError) {
@@ -357,6 +371,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
         if (!response.ok) {
           throw new Error('Failed to save to API')
         }
+        markOnlineIfNeeded()
 
         const { article: rawArticle } = await response.json()
 
@@ -378,10 +393,11 @@ export const useReadingStore = create<ReadingState>((set, get) => {
             await readingDb.articles.delete(tempId)
           }
 
+          const existing = await readingDb.articles.get(article.id)
           await readingDb.articles.put({
             ...article,
             offline_available: true,
-            images_cached: false,
+            images_cached: existing?.images_cached ?? false,
             last_synced: new Date().toISOString()
           })
         } catch (cacheError) {
@@ -435,15 +451,17 @@ export const useReadingStore = create<ReadingState>((set, get) => {
           })
 
           if (response.ok) {
+            markOnlineIfNeeded()
             const { article: savedArticle } = await response.json()
 
             // Cache synced article
             try {
               const { readingDb } = await import('../lib/db')
+              const existing = await readingDb.articles.get(savedArticle.id)
               await readingDb.articles.put({
                 ...savedArticle,
                 offline_available: true,
-                images_cached: false,
+                images_cached: existing?.images_cached ?? false,
                 last_synced: new Date().toISOString()
               })
             } catch (cacheError) {
@@ -512,6 +530,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
         })
 
         if (!response.ok) throw new Error('Failed to update article')
+        markOnlineIfNeeded()
 
         // Intentionally do NOT replace the local article with the server
         // response. The optimistic update already reflects the user's
@@ -585,6 +604,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
           const body = await response.json().catch(() => null)
           throw new Error(body?.details || body?.error || `HTTP ${response.status}`)
         }
+        markOnlineIfNeeded()
       } catch (error) {
         // Put everything back exactly as it was and let the caller say so.
         // A verdict that looks saved but isn't is worse than one you have
@@ -661,6 +681,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
         if (!response.ok) {
           throw new Error('Failed to update article')
         }
+        markOnlineIfNeeded()
 
         const { article } = await response.json()
 
@@ -711,7 +732,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
       // Remove from cache optimistically
       try {
         const { readingDb } = await import('../lib/db')
-        await readingDb.articles.delete(id)
+        await readingDb.clearArticleCache(id)
       } catch (cacheError) {
         logger.warn('[ReadingStore] Failed to delete cached article:', cacheError)
       }
@@ -743,6 +764,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
         if (!response.ok) {
           throw new Error('Failed to delete article')
         }
+        markOnlineIfNeeded()
       } catch (error) {
         // Network blip (including our own timeout): the delete was real
         // intent — queue it instead of resurrecting the article the user

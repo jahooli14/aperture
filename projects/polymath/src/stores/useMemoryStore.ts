@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { logger } from '../lib/logger'
 import type { Memory, Bridge, BridgeWithMemories, SourceReference, ChecklistItem } from '../types'
 import { queueOperation } from '../lib/offlineQueue'
-import { useOfflineStore } from './useOfflineStore'
+import { useOfflineStore, markOnlineIfNeeded } from './useOfflineStore'
 import { CACHE_TTL } from '../lib/cacheConfig'
 import { fetchWithTimeout, NetworkError } from '../lib/network'
 import { uploadImageFile } from '../lib/imageUpload'
@@ -136,6 +136,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
       if (!response.ok) {
         throw new Error(`Failed to fetch memories: ${response.statusText}`)
       }
+      markOnlineIfNeeded()
 
       const { memories: data } = await response.json()
 
@@ -461,6 +462,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
         logger.error('[MemoryStore] API error:', errorData)
         throw new Error(errorData.details || errorData.error || `Failed to create memory (${response.status})`)
       }
+      markOnlineIfNeeded()
 
       const { memory: data } = await response.json()
 
@@ -564,6 +566,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
         const errorData = await response.json().catch(() => ({}))
         throw new Error(errorData.error || `Failed to update memory (${response.status})`)
       }
+      markOnlineIfNeeded()
 
       const { memory: data } = await response.json()
 
@@ -600,6 +603,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
         const errorData = await response.json().catch(() => ({}))
         throw new Error(errorData.error || `Failed to update checklist (${response.status})`)
       }
+      markOnlineIfNeeded()
     } catch (error) {
       logger.error('[MemoryStore] updateChecklistItems failed:', error)
       // Silently fail — optimistic state is good enough for checklists
@@ -758,6 +762,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
         const errorData = await response.json().catch(() => ({}))
         throw new Error(errorData.error || `Failed to delete memory (${response.status})`)
       }
+      markOnlineIfNeeded()
 
       logger.debug('[MemoryStore] Memory deleted successfully via API')
 

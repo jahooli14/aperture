@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { v4 as uuidv4 } from 'uuid'
 import type { List, ListItem, ListSettings, CreateListInput, CreateListItemInput, ListType } from '../types'
 import { queueOperation } from '../lib/offlineQueue'
-import { useOfflineStore } from './useOfflineStore'
+import { useOfflineStore, markOnlineIfNeeded } from './useOfflineStore'
 import { fetchWithTimeout, NetworkError } from '../lib/network'
 
 interface ListStore {
@@ -74,6 +74,7 @@ export const useListStore = create<ListStore>()(
                 try {
                     const response = await fetchWithTimeout('/api/lists')
                     if (!response.ok) throw new Error('Failed to fetch lists')
+                    markOnlineIfNeeded()
                     const data = await response.json()
 
                     // Smart update: Skip if data hasn't changed to prevent flickering during background sync
@@ -166,6 +167,7 @@ export const useListStore = create<ListStore>()(
                         const body = await response.json().catch(() => ({}))
                         throw new Error(body.error || 'Failed to create list')
                     }
+                    markOnlineIfNeeded()
 
                     const realList = await response.json()
 
@@ -280,6 +282,7 @@ export const useListStore = create<ListStore>()(
                 try {
                     const response = await fetchWithTimeout(`/api/lists?scope=items&listId=${listId}`)
                     if (!response.ok) throw new Error('Failed to fetch items')
+                    markOnlineIfNeeded()
                     const data = await response.json()
 
                     const s = get()
@@ -322,7 +325,7 @@ export const useListStore = create<ListStore>()(
                     // Mirror to Dexie for offline viewing
                     try {
                         const { readingDb } = await import('../lib/db')
-                        await readingDb.cacheListItems(data)
+                        await readingDb.cacheListItems(data, listId)
                     } catch (cacheError) {
                         console.warn('[ListStore] Failed to cache items:', cacheError)
                     }
@@ -452,6 +455,7 @@ export const useListStore = create<ListStore>()(
                     return
                 }
 
+                markOnlineIfNeeded()
                 const realItem = await response.json()
 
                 // Replace optimistic item with real one
@@ -506,6 +510,7 @@ export const useListStore = create<ListStore>()(
                     if (!response.ok) {
                         throw new Error('Failed to update item status')
                     }
+                    markOnlineIfNeeded()
 
                     const updatedItem = await response.json()
 
@@ -585,6 +590,7 @@ export const useListStore = create<ListStore>()(
                     })
 
                     if (!response.ok) throw new Error('Failed to update item metadata')
+                    markOnlineIfNeeded()
 
                     // Intentionally do NOT replace the local item with the
                     // server response. The optimistic state already reflects
@@ -636,6 +642,7 @@ export const useListStore = create<ListStore>()(
                         body: JSON.stringify({ content })
                     })
                     if (!response.ok) throw new Error('Failed to update item content')
+                    markOnlineIfNeeded()
                     const updatedItem = await response.json()
                     set(state => {
                         const replace = (items: ListItem[]) =>
@@ -710,6 +717,7 @@ export const useListStore = create<ListStore>()(
                     })
 
                     if (!response.ok) throw new Error('Failed to delete item')
+                    markOnlineIfNeeded()
                 } catch (error: any) {
                     // Network error (including our own timeout) — queue for
                     // later instead of trusting a stale "online" flag.
@@ -754,6 +762,7 @@ export const useListStore = create<ListStore>()(
                         body: JSON.stringify({ id: listId, ...updates })
                     })
                     if (!response.ok) throw new Error('Failed to update list')
+                    markOnlineIfNeeded()
                     const updatedList = await response.json()
                     set(state => ({
                         lists: state.lists.map(l => l.id === listId ? { ...l, ...updatedList } : l)
@@ -796,6 +805,7 @@ export const useListStore = create<ListStore>()(
                         body: JSON.stringify({ id: listId, settings })
                     })
                     if (!response.ok) throw new Error('Failed to update list settings')
+                    markOnlineIfNeeded()
                     const updatedList = await response.json()
                     set(state => ({
                         lists: state.lists.map(l => l.id === listId ? { ...l, ...updatedList } : l)
@@ -844,6 +854,7 @@ export const useListStore = create<ListStore>()(
                         method: 'DELETE'
                     })
                     if (!response.ok) throw new Error('Failed to delete list')
+                    markOnlineIfNeeded()
                 } catch (error: any) {
                     // Network error (including our own timeout) — queue for
                     // later instead of trusting a stale "online" flag.
@@ -897,6 +908,7 @@ export const useListStore = create<ListStore>()(
                         body: JSON.stringify({ itemIds })
                     })
                     if (!response.ok) throw new Error('Failed to reorder items')
+                    markOnlineIfNeeded()
                 } catch (error: any) {
                     // Network error (including our own timeout) — queue for
                     // later instead of trusting a stale "online" flag.
@@ -947,6 +959,7 @@ export const useListStore = create<ListStore>()(
                         body: JSON.stringify({ listIds })
                     })
                     if (!response.ok) throw new Error('Failed to reorder lists')
+                    markOnlineIfNeeded()
                 } catch (error: any) {
                     // Network error (including our own timeout) — queue for
                     // later instead of trusting a stale "online" flag.

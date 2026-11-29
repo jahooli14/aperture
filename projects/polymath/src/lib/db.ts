@@ -109,6 +109,20 @@ export interface CachedListCoverImage {
   cached_at: string
 }
 
+// Mirrored auth token so the Service Worker can authenticate background sync
+// requests when no window client is open.
+export interface MirroredAuth {
+  id: string
+  access_token: string
+  expires_at: number | null
+  updated_at: number
+}
+
+function isLocalTempId(id: unknown): boolean {
+  return typeof id === 'string' &&
+    (id.startsWith('temp-') || id.startsWith('temp_') || id.startsWith('offline_'))
+}
+
 export class RosetteDatabase extends Dexie {
   // Reading Tables
   articles!: Table<CachedArticle, string>
@@ -134,6 +148,9 @@ export class RosetteDatabase extends Dexie {
 
   // Operations table (for future offline queue consolidation)
   operations!: Table<any, number>
+
+  // Mirrored auth token for Service Worker background sync
+  auth!: Table<MirroredAuth, string>
 
   constructor() {
     super('RosetteDB')
@@ -239,6 +256,11 @@ export class RosetteDatabase extends Dexie {
       todoAreas: null,
     })
 
+    // Version 8: Mirror auth token for Service Worker background sync
+    this.version(8).stores({
+      auth: 'id',
+    })
+
   }
 
   // --- Reading Methods ---
@@ -297,13 +319,12 @@ export class RosetteDatabase extends Dexie {
   }
 
   async clearArticleCache(articleId: string): Promise<void> {
-    await this.articles.delete(articleId)
-    await this.images.where('article_id').equals(articleId).delete()
-    await this.highlights.where('article_id').equals(articleId).delete()
-    const progress = await this.progress.where('article_id').equals(articleId).first()
-    if (progress?.id) {
-      await this.progress.delete(progress.id)
-    }
+    await this.transaction('rw', [this.articles, this.images, this.highlights, this.progress], async () => {
+      await this.articles.delete(articleId)
+      await this.images.where('article_id').equals(articleId).delete()
+      await this.highlights.where('article_id').equals(articleId).delete()
+      await this.progress.where('article_id').equals(articleId).delete()
+    })
   }
 
   async getCacheSize(): Promise<number> {
@@ -317,12 +338,16 @@ export class RosetteDatabase extends Dexie {
     const cutoffISO = cutoffDate.toISOString()
 
     const deletedImages = await this.images.where('cached_at').below(cutoffISO).delete()
-    const deletedArticles = await this.articles
+    const expiredArticles = await this.articles
       .where('last_synced').below(cutoffISO)
       .and(article => article.status === 'archived')
-      .delete()
+      .toArray()
 
-    return deletedImages + deletedArticles
+    for (const article of expiredArticles) {
+      await this.clearArticleCache(article.id)
+    }
+
+    return deletedImages + expiredArticles.length
   }
 
   // --- Pending Capture Methods ---
@@ -370,7 +395,15 @@ export class RosetteDatabase extends Dexie {
       ...m,
       cached_at: timestamp
     }))
-    await this.memories.bulkPut(cachedMemories)
+    const serverIds = new Set(memories.map(m => m.id))
+    await this.transaction('rw', this.memories, async () => {
+      const existingKeys = await this.memories.toCollection().primaryKeys()
+      const staleIds = existingKeys.filter(id => !serverIds.has(id) && !isLocalTempId(id))
+      if (staleIds.length > 0) {
+        await this.memories.bulkDelete(staleIds)
+      }
+      await this.memories.bulkPut(cachedMemories)
+    })
   }
 
   async getCachedMemories(): Promise<CachedMemory[]> {
@@ -389,7 +422,15 @@ export class RosetteDatabase extends Dexie {
       ...p,
       cached_at: new Date().toISOString()
     }))
-    await this.projects.bulkPut(cachedProjects)
+    const serverIds = new Set(projects.map(p => p.id))
+    await this.transaction('rw', this.projects, async () => {
+      const existingKeys = await this.projects.toCollection().primaryKeys()
+      const staleIds = existingKeys.filter(id => !serverIds.has(id) && !isLocalTempId(id))
+      if (staleIds.length > 0) {
+        await this.projects.bulkDelete(staleIds)
+      }
+      await this.projects.bulkPut(cachedProjects)
+    })
   }
 
   async getCachedProjects(): Promise<CachedProject[]> {
@@ -436,19 +477,43 @@ export class RosetteDatabase extends Dexie {
       ...l,
       cached_at: new Date().toISOString()
     }))
-    await this.lists.bulkPut(cachedLists)
+    const serverIds = new Set(lists.map(l => l.id))
+    await this.transaction('rw', [this.lists, this.listItems, this.listCoverImages], async () => {
+      const existingKeys = await this.lists.toCollection().primaryKeys()
+      const staleIds = existingKeys.filter(id => !serverIds.has(id) && !isLocalTempId(id))
+      if (staleIds.length > 0) {
+        await this.lists.bulkDelete(staleIds)
+        await this.listItems.where('list_id').anyOf(staleIds).delete()
+        await this.listCoverImages.bulkDelete(staleIds)
+      }
+      await this.lists.bulkPut(cachedLists)
+    })
   }
 
   async getCachedLists(): Promise<CachedList[]> {
     return await this.lists.toArray()
   }
 
-  async cacheListItems(items: any[]): Promise<void> {
+  async cacheListItems(items: any[], pruneForListId?: string): Promise<void> {
     const cachedItems: CachedListItem[] = items.map(i => ({
       ...i,
       cached_at: new Date().toISOString()
     }))
-    await this.listItems.bulkPut(cachedItems)
+    if (pruneForListId) {
+      const serverIds = new Set(items.map(i => i.id))
+      await this.transaction('rw', this.listItems, async () => {
+        const existingKeys = await this.listItems.where('list_id').equals(pruneForListId).primaryKeys()
+        const staleIds = existingKeys.filter(id => !serverIds.has(id) && !isLocalTempId(id))
+        if (staleIds.length > 0) {
+          await this.listItems.bulkDelete(staleIds)
+        }
+        if (cachedItems.length > 0) {
+          await this.listItems.bulkPut(cachedItems)
+        }
+      })
+    } else {
+      await this.listItems.bulkPut(cachedItems)
+    }
   }
 
   async getCachedListItems(listId: string): Promise<CachedListItem[]> {
@@ -502,6 +567,25 @@ export class RosetteDatabase extends Dexie {
       cached_at: new Date().toISOString()
     }))
     await this.listCoverImages.bulkPut(cachedCovers)
+  }
+
+  // --- Mirrored Auth Methods (for Service Worker background sync) ---
+
+  async setAuthToken(accessToken: string | null, expiresAt?: number | null): Promise<void> {
+    if (!accessToken) {
+      await this.auth.delete('current')
+      return
+    }
+    await this.auth.put({
+      id: 'current',
+      access_token: accessToken,
+      expires_at: expiresAt ?? null,
+      updated_at: Date.now()
+    })
+  }
+
+  async getAuthToken(): Promise<MirroredAuth | undefined> {
+    return await this.auth.get('current')
   }
 
 }

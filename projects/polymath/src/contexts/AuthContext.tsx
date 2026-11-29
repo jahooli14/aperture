@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { db } from '../lib/db'
 import { useMemoryStore } from '../stores/useMemoryStore'
 import { useProjectStore } from '../stores/useProjectStore'
 
@@ -63,6 +64,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       settled = true
       clearTimeout(bail)
       currentUserId.current = session?.user?.id ?? null
+      db.setAuthToken(session?.access_token ?? null, session?.expires_at ?? null).catch((err) => {
+        console.warn('[Auth] Failed to mirror auth token to IndexedDB:', err)
+      })
       setState({ user: session?.user ?? null, session, loading: false })
     }).catch(error => {
       if (settled) return
@@ -81,6 +85,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         useMemoryStore.getState().clearCache()
         useProjectStore.getState().clearCache()
       }
+      db.setAuthToken(session?.access_token ?? null, session?.expires_at ?? null).catch((err) => {
+        console.warn('[Auth] Failed to mirror auth token to IndexedDB:', err)
+      })
       currentUserId.current = newUserId
       setState({ user: session?.user ?? null, session, loading: false })
     })

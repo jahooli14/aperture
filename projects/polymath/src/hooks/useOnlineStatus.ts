@@ -2,29 +2,27 @@
  * Hook to detect online/offline status
  */
 
-import { useState, useEffect } from 'react'
-import { onNetworkChange } from '../lib/network'
+import { useState, useEffect, useRef } from 'react'
+import { useOfflineStore } from '../stores/useOfflineStore'
 
 export function useOnlineStatus() {
-  const [isOnline, setIsOnline] = useState(navigator.onLine)
+  const isOnline = useOfflineStore((state) => state.isOnline)
   const [wasOffline, setWasOffline] = useState(false)
+  const prevOnline = useRef(isOnline)
 
   useEffect(() => {
-    const unsubscribe = onNetworkChange((online) => {
-      if (online) {
-        console.log(' Back online')
-        setIsOnline(true)
-        setWasOffline(true)
-        // Reset wasOffline after 3 seconds
-        setTimeout(() => setWasOffline(false), 3000)
-      } else {
-        console.log(' Offline')
-        setIsOnline(false)
-      }
-    })
-
-    return unsubscribe
-  }, [])
+    let timer: ReturnType<typeof setTimeout> | undefined
+    if (!prevOnline.current && isOnline) {
+      setWasOffline(true)
+      timer = setTimeout(() => setWasOffline(false), 3000)
+    } else if (!isOnline) {
+      setWasOffline(false)
+    }
+    prevOnline.current = isOnline
+    return () => {
+      if (timer) clearTimeout(timer)
+    }
+  }, [isOnline])
 
   return { isOnline, wasOffline }
 }

@@ -3,15 +3,17 @@
  * Syncs pending captures when back online
  */
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { db } from '../lib/db'
 import { useOnlineStatus } from './useOnlineStatus'
+import { useOfflineStore } from '../stores/useOfflineStore'
 
 export function useOfflineSync() {
   const { isOnline, wasOffline } = useOnlineStatus()
   const [pendingCount, setPendingCount] = useState(0)
   const [isSyncing, setIsSyncing] = useState(false)
   const [lastSyncError, setLastSyncError] = useState<string | null>(null)
+  const isSyncingRef = useRef(false)
 
   // Update pending count on mount and when online status changes
   useEffect(() => {
@@ -25,18 +27,32 @@ export function useOfflineSync() {
     }
   }, [wasOffline, isOnline])
 
+  // Handle foreground delegation from Service Worker background sync
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'SYNC_CAPTURES') {
+        void syncPendingCaptures()
+      }
+    }
+    navigator.serviceWorker.addEventListener('message', handleMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', handleMessage)
+  }, [isOnline])
+
   async function updatePendingCount() {
     try {
       const count = await db.getPendingCaptureCount()
       setPendingCount(count)
+      await useOfflineStore.getState().updateQueueSize()
     } catch (error) {
       console.error('Failed to get pending count:', error)
     }
   }
 
   async function syncPendingCaptures() {
-    if (!isOnline || isSyncing) return
+    if (!isOnline || isSyncingRef.current) return
 
+    isSyncingRef.current = true
     setIsSyncing(true)
     setLastSyncError(null)
 
@@ -114,6 +130,7 @@ export function useOfflineSync() {
       console.error('Sync failed:', error)
       setLastSyncError(error instanceof Error ? error.message : 'Sync failed')
     } finally {
+      isSyncingRef.current = false
       setIsSyncing(false)
     }
   }

@@ -279,7 +279,44 @@ async function syncCaptures() {
   console.log('[ServiceWorker] Starting background sync for captures...')
 
   try {
+    // If a window client is open, delegate to the foreground where Supabase
+    // auto-refresh and the full capture sync pipeline are live.
+    const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    if (windowClients.length > 0) {
+      const target = windowClients.find((c) => c.focused) || windowClients[0]
+      target.postMessage({ type: 'SYNC_CAPTURES' })
+      console.log('[ServiceWorker] Delegated capture sync to foreground client')
+      return
+    }
+
     const db = await openRosetteDB()
+
+    // Read mirrored { access_token, expires_at } from RosetteDB auth store
+    let accessToken: string | null = null
+    if (db.objectStoreNames.contains('auth')) {
+      const authRecord = await new Promise<{ access_token?: string; expires_at?: number | null } | undefined>((resolve, reject) => {
+        const transaction = db.transaction('auth', 'readonly')
+        const store = transaction.objectStore('auth')
+        const request = store.get('current')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      if (authRecord?.access_token) {
+        const isExpired = authRecord.expires_at != null && authRecord.expires_at * 1000 <= Date.now()
+        if (!isExpired) {
+          accessToken = authRecord.access_token
+        } else {
+          console.warn('[ServiceWorker] Mirrored auth token is expired; skipping background capture sync')
+          return
+        }
+      }
+    }
+
+    if (!accessToken) {
+      console.warn('[ServiceWorker] No valid auth token mirrored; skipping background capture sync')
+      return
+    }
+
     const pendingCaptures = await new Promise<any[]>((resolve, reject) => {
       const transaction = db.transaction('pendingCaptures', 'readonly')
       const store = transaction.objectStore('pendingCaptures')
@@ -300,8 +337,14 @@ async function syncCaptures() {
         console.log(`[ServiceWorker] Attempting to sync capture with ID: ${capture.id}`)
         const response = await fetch('/api/memories?capture=true', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ transcript: capture.transcript })
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            transcript: capture.transcript,
+            source_reference: capture.source_reference ?? null,
+          })
         })
 
         // Only delete on a confirmed success — a 4xx/5xx must not drop the capture.

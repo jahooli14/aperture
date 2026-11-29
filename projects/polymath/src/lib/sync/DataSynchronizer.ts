@@ -167,7 +167,7 @@ class DataSynchronizer {
             const response = await fetchWithTimeout(`/api/lists?scope=items&listId=${list.id}`)
             if (response.ok) {
               const items = await response.json()
-              await readingDb.cacheListItems(items)
+              await readingDb.cacheListItems(items, list.id)
               // Mirror to the in-memory + persisted map so switching to
               // this list later is instant.
               useListStore.setState(state => ({
@@ -190,7 +190,7 @@ class DataSynchronizer {
     logger.debug('[DataSynchronizer] Syncing connections...')
     try {
       // Double-check online status before making network request
-      if (!navigator.onLine) {
+      if (!useOfflineStore.getState().isOnline) {
         logger.debug('[DataSynchronizer] Skipping connections sync - offline')
         return
       }
@@ -213,7 +213,7 @@ class DataSynchronizer {
     logger.debug('[DataSynchronizer] Syncing dashboard data...')
     try {
       // Double-check online status before making network requests
-      if (!navigator.onLine) {
+      if (!useOfflineStore.getState().isOnline) {
         logger.debug('[DataSynchronizer] Skipping dashboard sync - offline')
         return
       }
@@ -264,6 +264,7 @@ class DataSynchronizer {
     if (!isOnline) return
 
     this.isSyncing = true
+    useOfflineStore.getState().setPulling(true)
     const route = this.currentRoute
 
     try {
@@ -286,6 +287,7 @@ class DataSynchronizer {
       logger.error('[DataSynchronizer] Route sync failed:', error)
     } finally {
       this.isSyncing = false
+      useOfflineStore.getState().setPulling(false)
     }
   }
 

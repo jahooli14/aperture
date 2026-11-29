@@ -125,6 +125,27 @@ export async function clearDeadLetter(): Promise<void> {
 }
 
 /**
+ * Move all dead-lettered operations back to the active queue with reset retry counts.
+ */
+export async function retryDeadLetterOperations(): Promise<number> {
+  const dead = await getDeadLetterOperations()
+  if (dead.length === 0) return 0
+  await offlineQueue.transaction('rw', [offlineQueue.operations, offlineQueue.deadLetter], async () => {
+    for (const op of dead) {
+      const { id, deadLetteredAt: _deadLetteredAt, ...rest } = op
+      await offlineQueue.operations.add({
+        ...rest,
+        retryCount: 0,
+      })
+      if (id != null) {
+        await offlineQueue.deadLetter.delete(id)
+      }
+    }
+  })
+  return dead.length
+}
+
+/**
  * Clear all operations from queue
  */
 export async function clearQueue(): Promise<void> {

@@ -17,7 +17,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { queueOperation } from '../lib/offlineQueue'
 import { useHomeAnswerStore } from './useHomeAnswerStore'
 import { isActiveShaped, recentExcluding, resolveFocusProjectId, warmRow, queueRow } from './focusProjectOps'
-import { useOfflineStore } from './useOfflineStore'
+import { useOfflineStore, markOnlineIfNeeded } from './useOfflineStore'
 import { isRetired } from '../utils/projectStatus'
 import { cleanProjectCitations } from '../lib/citationTags'
 
@@ -180,6 +180,7 @@ export const useProjectStore = create<ProjectState>()(
         try {
           // Always fetch ALL projects
           const data = await api.get('projects')
+          markOnlineIfNeeded()
           let fetchedProjects = Array.isArray(data) ? data : data?.projects || []
 
           // Cache projects for offline use (IndexedDB)
@@ -305,6 +306,7 @@ export const useProjectStore = create<ProjectState>()(
 
         try {
           const result = await api.post('projects', data)
+          markOnlineIfNeeded()
           const createdProject = { ...result, ...data } as Project
 
           // Replace temp ID with real ID
@@ -399,6 +401,7 @@ export const useProjectStore = create<ProjectState>()(
             last_active: new Date().toISOString()
           }
           await api.patch(`projects/${id}`, updateData)
+          markOnlineIfNeeded()
           // No need to re-fetch or update from result if we trust our optimistic update.
           // But strictly we should update with server response to get generated fields.
           // For speed, we'll skip re-fetching the whole list.
@@ -454,6 +457,7 @@ export const useProjectStore = create<ProjectState>()(
 
         try {
           await api.delete(`projects/${id}`)
+          markOnlineIfNeeded()
         } catch (error) {
           // Network failure (not a real server rejection) — queue instead
           // of resurrecting the project the user just deleted.
@@ -524,6 +528,7 @@ export const useProjectStore = create<ProjectState>()(
 
         try {
           const response = await api.post('projects?resource=set-priority', { project_id: id })
+          markOnlineIfNeeded()
           if (response && response.projects) {
             const sortedResponse = smartSortProjects(response.projects)
             set(state => ({
@@ -569,6 +574,7 @@ export const useProjectStore = create<ProjectState>()(
 
         try {
           const response = await api.post('projects?resource=up-next', { action, project_id: id })
+          markOnlineIfNeeded()
           if (response && response.projects) {
             const sortedResponse = smartSortProjects(response.projects)
             set(state => ({
@@ -605,6 +611,7 @@ export const useProjectStore = create<ProjectState>()(
             project_id: newId,
             replace_id: replaceId,
           })
+          markOnlineIfNeeded()
           if (response && response.projects) {
             const sortedResponse = smartSortProjects(response.projects)
             set(state => ({
@@ -645,6 +652,7 @@ export const useProjectStore = create<ProjectState>()(
             action: 'reorder',
             order: orderedIds,
           })
+          markOnlineIfNeeded()
           if (response && response.projects) {
             const sortedResponse = smartSortProjects(response.projects)
             set(state => ({
