@@ -9,6 +9,7 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import type { Memory } from '../../types'
+import { api } from '../../lib/apiClient'
 
 function dayOfYear(d: Date = new Date()): number {
   const start = new Date(d.getFullYear(), 0, 0)
@@ -29,8 +30,7 @@ export function ThoughtOfTheDay() {
       }
     } catch { /* ignore parse/storage errors and just fetch */ }
 
-    fetch('/api/memories?resurfacing=true&limit=20')
-      .then(r => r.ok ? r.json() : null)
+    api.get('memories?resurfacing=true&limit=20')
       .then(data => {
         const list: Memory[] = data?.memories || []
         if (list.length === 0) return
@@ -51,8 +51,7 @@ export function ThoughtOfTheDay() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: 'easeOut' }}
-        className="py-5 px-1 border-t border-b"
-        style={{ borderColor: 'var(--edge-bold)' }}
+        className="riso-slip p-5 pr-7"
       >
         <p
           className="mb-3 leading-[1.55] text-[19px]"

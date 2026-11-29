@@ -540,7 +540,7 @@ export function ProjectDetailPage() {
             {/* Cover photo or Risograph print motif */}
             {heroPhoto ? (
               <div className="border-b-[1.5px] border-[#11152a]">
-                <img src={heroPhoto} alt="" className="w-full aspect-[16/9] object-cover block" />
+                <img src={heroPhoto} alt="" fetchPriority="high" decoding="async" className="w-full aspect-[16/9] object-cover block" />
               </div>
             ) : (
               <div

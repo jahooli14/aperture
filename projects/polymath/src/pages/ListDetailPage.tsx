@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useMemo, memo, useCallback } from 'react'
+import React, { lazy, Suspense, useEffect, useState, useRef, useMemo, memo, useCallback } from 'react'
 import { useParams, Navigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X, MessageSquare } from 'lucide-react'
@@ -23,8 +23,11 @@ import { CSS } from '@dnd-kit/utilities'
 import { useListStore } from '../stores/useListStore'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-import { RichTextEditor } from '../components/ui/RichTextEditor'
 import { MarkdownRenderer } from '../components/ui/MarkdownRenderer'
+
+const RichTextEditor = lazy(() =>
+    import('../components/ui/RichTextEditor').then(m => ({ default: m.RichTextEditor })),
+)
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { ItemInsightStrip } from '../components/ItemInsightStrip'
 import { VoiceInput } from '../components/VoiceInput'
@@ -2035,18 +2038,20 @@ export default function ListDetailPage() {
                                 </div>
                                 <div>
                                     <label className="text-[11px] font-bold uppercase tracking-widest text-brand-text-muted mb-1 block">Description</label>
-                                    <RichTextEditor
-                                        value={list?.description || ''}
-                                        onBlurSave={(md) => {
-                                            const val = md.trim()
-                                            if (list && val !== (list.description ?? '')) {
-                                                updateList(list.id, { description: val || null })
-                                            }
-                                        }}
-                                        placeholder="Add a description..."
-                                        minHeight={64}
-                                        scrollOnFocus
-                                    />
+                                    <Suspense fallback={<div style={{ minHeight: 64 }} />}>
+                                        <RichTextEditor
+                                            value={list?.description || ''}
+                                            onBlurSave={(md) => {
+                                                const val = md.trim()
+                                                if (list && val !== (list.description ?? '')) {
+                                                    updateList(list.id, { description: val || null })
+                                                }
+                                            }}
+                                            placeholder="Add a description..."
+                                            minHeight={64}
+                                            scrollOnFocus
+                                        />
+                                    </Suspense>
                                 </div>
                             </div>
                         </div>

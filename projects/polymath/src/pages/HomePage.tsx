@@ -87,12 +87,7 @@ export function HomePage() {
     if (!isAuthenticated) return
     const loadData = async () => {
       try {
-        if (projects.length === 0) {
-          await fetchProjects()
-        } else {
-          fetchProjects()
-        }
-        fetchMemories()
+        await Promise.all([fetchProjects(), fetchMemories()])
       } catch (err) {
         console.error('Failed to load data on mount:', err)
         setError(err instanceof Error ? err.message : 'Failed to load')

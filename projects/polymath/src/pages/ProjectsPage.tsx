@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
+import { useShallow } from 'zustand/react/shallow'
 import { StagedProjects, type ProjectStageFilter } from '../components/projects/StagedProjects'
 import { groupByStage } from '../lib/projectStage'
 import { CreateProjectDialog } from '../components/projects/CreateProjectDialog'
@@ -32,8 +33,15 @@ function ProjectsPageInner() {
     projects: allProjects,
     loading,
     fetchProjects,
-    updateProject
-  } = useProjectStore()
+    updateProject,
+  } = useProjectStore(
+    useShallow(s => ({
+      projects: s.projects,
+      loading: s.loading,
+      fetchProjects: s.fetchProjects,
+      updateProject: s.updateProject,
+    })),
+  )
   const { addToast } = useToast()
 
   // Check for updates on mount if we have no data

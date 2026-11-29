@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { Star, CheckCircle2, Clock, Snowflake, Archive, Sprout, Loader2, ListOrdered, ArrowUp } from 'lucide-react'
 import type { Project } from '../../types'
 import { useProjectStore } from '../../stores/useProjectStore'
+import { useShallow } from 'zustand/react/shallow'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 import { PROJECT_COLORS, themeFromPastel } from '../../lib/projectTheme'
 import { useProjectPastel } from '../../hooks/useProjectPastel'
@@ -32,7 +33,13 @@ const CARD_HOVER_STYLES = {
 }
 
 function ProjectCard({ project, prominent = false }: { project: Project, prominent?: boolean }) {
-  const { setPriority, setUpNext, replaceUpNext } = useProjectStore()
+  const { setPriority, setUpNext, replaceUpNext } = useProjectStore(
+    useShallow(s => ({
+      setPriority: s.setPriority,
+      setUpNext: s.setUpNext,
+      replaceUpNext: s.replaceUpNext,
+    })),
+  )
   const { addToast } = useToast()
   const navigate = useNavigate()
   const showOnHome = useHomeAnswerStore(s => s.showOnHome)
@@ -322,7 +329,7 @@ function ProjectCard({ project, prominent = false }: { project: Project, promine
 
 function ArchivesSpotlightCard({ project }: { project: Project }) {
   const { addToast } = useToast()
-  const { fetchProjects } = useProjectStore()
+  const fetchProjects = useProjectStore(s => s.fetchProjects)
   const [resurrecting, setResurrecting] = React.useState(false)
 
   const daysBuried = Math.floor(

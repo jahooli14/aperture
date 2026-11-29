@@ -11,6 +11,7 @@ import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useListStore } from '../stores/useListStore'
 import { useReadingStore } from '../stores/useReadingStore'
+import { useShallow } from 'zustand/react/shallow'
 import { useArticleIntake } from '../hooks/useArticleIntake'
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { CardStack } from '../components/ui/CardStack'
@@ -94,8 +95,16 @@ export default function ListsPage() {
 
 function TastePage() {
   const navigate = useNavigate()
-  const { lists, fetchLists } = useListStore()
-  const { articles, fetchArticles, fetchShelf } = useReadingStore()
+  const { lists, fetchLists } = useListStore(
+    useShallow(s => ({ lists: s.lists, fetchLists: s.fetchLists })),
+  )
+  const { articles, fetchArticles, fetchShelf } = useReadingStore(
+    useShallow(s => ({
+      articles: s.articles,
+      fetchArticles: s.fetchArticles,
+      fetchShelf: s.fetchShelf,
+    })),
+  )
   const { saveLink, saving } = useArticleIntake()
   const { confirm, dialog } = useConfirmDialog()
   const [createOpen, setCreateOpen] = useState(false)
@@ -105,7 +114,7 @@ function TastePage() {
 
   useEffect(() => {
     void fetchLists()
-    void fetchArticles(undefined, true)
+    void fetchArticles()
     void fetchShelf('good')
     fetch('/api/lists?scope=items&resource=active-items&limit=3')
       .then(r => (r.ok ? r.json() : []))

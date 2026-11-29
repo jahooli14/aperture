@@ -11,7 +11,7 @@
  *  • Offline: queued, then re-titled by the server on reconnect
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react'
 import {
   BottomSheet,
   BottomSheetContent,
@@ -28,8 +28,11 @@ import { celebrate, checkThoughtMilestone, getMilestoneMessage } from '../../uti
 import { handleInputFocus } from '../../utils/keyboard'
 import { useAutoSuggestion } from '../../contexts/AutoSuggestionContext'
 import { motion, AnimatePresence } from 'framer-motion'
-import { RichTextEditor } from '../ui/RichTextEditor'
 import { useBodyEditor } from '../../hooks/useBodyEditor'
+
+const RichTextEditor = lazy(() =>
+  import('../ui/RichTextEditor').then(m => ({ default: m.RichTextEditor })),
+)
 import { useNoteDraft } from '../../hooks/useNoteDraft'
 import type { ChecklistItem } from '../../types'
 
@@ -552,18 +555,20 @@ export function CreateMemoryDialog({
             {isChecklistMode ? (
               <ChecklistEditor items={checklistItems} onChange={setChecklistItems} />
             ) : (
-              <RichTextEditor
-                value={body}
-                onChange={setBody}
-                onFocus={() => setBodyFocused(true)}
-                onBlur={() => setBodyFocused(false)}
-                placeholder="What's on your mind?"
-                variant="bare"
-                minHeight={160}
-                autoFocus
-                scrollOnFocus
-                className="text-lg"
-              />
+              <Suspense fallback={<div style={{ minHeight: 160 }} />}>
+                <RichTextEditor
+                  value={body}
+                  onChange={setBody}
+                  onFocus={() => setBodyFocused(true)}
+                  onBlur={() => setBodyFocused(false)}
+                  placeholder="What's on your mind?"
+                  variant="bare"
+                  minHeight={160}
+                  autoFocus
+                  scrollOnFocus
+                  className="text-lg"
+                />
+              </Suspense>
             )}
 
             {/* ── Title — ghost, secondary ── */}

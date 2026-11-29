@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProjectPastel } from '../../hooks/useProjectPastel'
+import { api } from '../../lib/apiClient'
 
 interface Spotlight {
   id: string
@@ -28,8 +29,7 @@ export function SpotlightCard() {
 
   useEffect(() => {
     let live = true
-    fetch('/api/utilities?resource=spotlight')
-      .then(r => (r.ok ? r.json() : null))
+    api.get('utilities?resource=spotlight')
       .then(d => { if (live && d?.spotlight?.id) setSpot(d.spotlight as Spotlight) })
       .catch(() => {})
     return () => { live = false }

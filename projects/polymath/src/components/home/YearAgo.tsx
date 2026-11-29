@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { NoteAudioButton } from '../memories/NoteAudioButton'
+import { api } from '../../lib/apiClient'
 
 interface Pick { label: string; note: { id: string; title: string | null; body: string; created_at: string; has_audio: boolean } }
 
@@ -14,8 +15,7 @@ export function YearAgo() {
 
   useEffect(() => {
     let live = true
-    fetch('/api/memories?action=year-ago')
-      .then(r => (r.ok ? r.json() : null))
+    api.get('memories?action=year-ago')
       .then((d: { label?: string; note?: Pick['note'] | null } | null) => {
         if (live && d?.note && d.label) setPick({ label: d.label, note: d.note })
       })

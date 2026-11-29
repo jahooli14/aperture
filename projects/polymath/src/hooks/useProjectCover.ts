@@ -8,16 +8,57 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/apiClient'
 
-const coverCache = new Map<string, string>()
+const COVER_CACHE_TTL_MS = 50 * 60 * 1000
+const coverCache = new Map<string, { url: string; timestamp: number }>()
 const inFlight = new Set<string>()
 const attempted = new Set<string>()
 const listeners = new Map<string, Set<(url: string) => void>>()
+const projectQueue: string[] = []
+let projectActiveCount = 0
+const MAX_CONCURRENT_PROJECT_COVERS = 2
+
+function getCachedCover(projectId: string): string | null {
+  const entry = coverCache.get(projectId)
+  if (!entry) return null
+  if (Date.now() - entry.timestamp >= COVER_CACHE_TTL_MS) {
+    coverCache.delete(projectId)
+    attempted.delete(projectId)
+    return null
+  }
+  return entry.url
+}
 
 function notifyListeners(projectId: string, url: string) {
   const subs = listeners.get(projectId)
   if (!subs) return
   for (const cb of subs) {
     cb(url)
+  }
+}
+
+function drainProjectCoverQueue() {
+  while (projectActiveCount < MAX_CONCURRENT_PROJECT_COVERS && projectQueue.length > 0) {
+    const projectId = projectQueue.shift()!
+    if (getCachedCover(projectId) || inFlight.has(projectId)) continue
+    inFlight.add(projectId)
+    projectActiveCount++
+    void api
+      .post('utilities?resource=project-cover', { project_id: projectId }, { timeout: 60_000 })
+      .then(res => {
+        const url = (res as { url?: string | null } | null)?.url
+        if (typeof url === 'string' && url) {
+          coverCache.set(projectId, { url, timestamp: Date.now() })
+          notifyListeners(projectId, url)
+        }
+      })
+      .catch(() => {
+        // Fallback SVG motif remains visible if generation fails
+      })
+      .finally(() => {
+        inFlight.delete(projectId)
+        projectActiveCount--
+        drainProjectCoverQueue()
+      })
   }
 }
 
@@ -31,7 +72,7 @@ export async function regenerateProjectCover(projectId: string): Promise<string 
       { timeout: 60_000 },
     )) as { url?: string | null }
     if (typeof res?.url === 'string' && res.url) {
-      coverCache.set(projectId, res.url)
+      coverCache.set(projectId, { url: res.url, timestamp: Date.now() })
       notifyListeners(projectId, res.url)
       return res.url
     }
@@ -47,7 +88,7 @@ export function useProjectCover(
 ): string | null {
   const projectId = project?.id
   const [signedCoverUrl, setSignedCoverUrl] = useState<string | null>(() =>
-    projectId ? coverCache.get(projectId) ?? null : null,
+    projectId ? getCachedCover(projectId) : null,
   )
 
   useEffect(() => {
@@ -56,7 +97,7 @@ export function useProjectCover(
       return
     }
 
-    setSignedCoverUrl(coverCache.get(projectId) ?? null)
+    setSignedCoverUrl(getCachedCover(projectId))
 
     let subs = listeners.get(projectId)
     if (!subs) {
@@ -66,24 +107,10 @@ export function useProjectCover(
     const handleUpdate = (url: string) => setSignedCoverUrl(url)
     subs.add(handleUpdate)
 
-    if (!noteThumb && !coverCache.has(projectId) && !attempted.has(projectId) && !inFlight.has(projectId)) {
+    if (!noteThumb && !getCachedCover(projectId) && !attempted.has(projectId) && !inFlight.has(projectId)) {
       attempted.add(projectId)
-      inFlight.add(projectId)
-      void api
-        .post('utilities?resource=project-cover', { project_id: projectId }, { timeout: 60_000 })
-        .then(res => {
-          const url = (res as { url?: string | null } | null)?.url
-          if (typeof url === 'string' && url) {
-            coverCache.set(projectId, url)
-            notifyListeners(projectId, url)
-          }
-        })
-        .catch(() => {
-          // Fallback SVG motif remains visible if generation fails
-        })
-        .finally(() => {
-          inFlight.delete(projectId)
-        })
+      projectQueue.push(projectId)
+      drainProjectCoverQueue()
     }
 
     return () => {

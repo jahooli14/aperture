@@ -11,6 +11,7 @@ import { Mic } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useMemoryStore } from '../stores/useMemoryStore'
+import { useShallow } from 'zustand/react/shallow'
 import { useToast } from '../components/ui/toast'
 import { SkeletonCard } from '../components/ui/skeleton-card'
 import { CreateMemoryDialog } from '../components/memories/CreateMemoryDialog'
@@ -50,7 +51,14 @@ export function MemoriesPage() {
 function NotesPage() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { memories, fetchMemories, loading, clearError } = useMemoryStore()
+  const { memories, fetchMemories, loading, clearError } = useMemoryStore(
+    useShallow(s => ({
+      memories: s.memories,
+      fetchMemories: s.fetchMemories,
+      loading: s.loading,
+      clearError: s.clearError,
+    })),
+  )
   const { addToast } = useToast()
   const [filter, setFilter] = useState<NoteFilter>('all')
   const [visible, setVisible] = useState(PAGE_SIZE)
@@ -66,7 +74,7 @@ function NotesPage() {
   // Always fetch fresh on entry: the notes page is the canonical view of the corpus.
   useEffect(() => {
     clearError()
-    fetchMemories(true).catch(e => console.error('Failed to load memories:', e))
+    fetchMemories().catch(e => console.error('Failed to load memories:', e))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
 

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2, BookOpen } from 'lucide-react'
 import { useReadingStore } from '../stores/useReadingStore'
+import { useShallow } from 'zustand/react/shallow'
 import { useArticleIntake } from '../hooks/useArticleIntake'
 import { ArticleCard } from '../components/reading/ArticleCard'
 import { PasteLink } from '../components/taste/PasteLink'
@@ -32,14 +33,21 @@ const PAGE = 20
 export function ReadingPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const { articles, loading, fetchArticles, fetchShelf } = useReadingStore()
+  const { articles, loading, fetchArticles, fetchShelf } = useReadingStore(
+    useShallow(s => ({
+      articles: s.articles,
+      loading: s.loading,
+      fetchArticles: s.fetchArticles,
+      fetchShelf: s.fetchShelf,
+    })),
+  )
   const { saveLink, saving, processing, cancel } = useArticleIntake()
   const [visible, setVisible] = useState(PAGE)
 
   const tab: Tab = params.get('tab') === 'good' ? 'good' : params.get('tab') === 'archived' ? 'archived' : 'saved'
   const setTab = (t: Tab) => setParams(p => { if (t === 'saved') p.delete('tab'); else p.set('tab', t); return p }, { replace: true })
 
-  useEffect(() => { void fetchArticles(undefined, true) }, [fetchArticles])
+  useEffect(() => { void fetchArticles() }, [fetchArticles])
   // The good and archived shelves sit outside the default window, so ask for them by name.
   useEffect(() => {
     if (tab === 'good') void fetchShelf('good')

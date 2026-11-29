@@ -2,7 +2,7 @@
  * EditMemoryDialog - Edit existing memories (Bottom Sheet)
  */
 
-import { useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect } from 'react'
 import { Button } from '../ui/button'
 import {
   BottomSheet,
@@ -16,8 +16,11 @@ import { useMemoryStore } from '../../stores/useMemoryStore'
 import { useToast } from '../ui/toast'
 import { Image as ImageIcon, X, ChevronDown } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { RichTextEditor } from '../ui/RichTextEditor'
 import { useBodyEditor } from '../../hooks/useBodyEditor'
+
+const RichTextEditor = lazy(() =>
+  import('../ui/RichTextEditor').then(m => ({ default: m.RichTextEditor })),
+)
 import type { Memory } from '../../types'
 // APP_AUTHORED_TAGS: shown raw in this comma-separated field they'd read as
 // junk, and easy to strip by accident while cleaning up the visible ones.
@@ -248,18 +251,20 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
 
         <form onSubmit={handleSubmit} className="space-y-3 pt-2">
           {/* Body — the hero */}
-          <RichTextEditor
-            value={body}
-            onChange={setBody}
-            onFocus={() => setBodyFocused(true)}
-            onBlur={() => setBodyFocused(false)}
-            placeholder="Write your thoughts..."
-            variant="bare"
-            minHeight={160}
-            autoFocus
-            scrollOnFocus
-            className="text-lg"
-          />
+          <Suspense fallback={<div style={{ minHeight: 160 }} />}>
+            <RichTextEditor
+              value={body}
+              onChange={setBody}
+              onFocus={() => setBodyFocused(true)}
+              onBlur={() => setBodyFocused(false)}
+              placeholder="Write your thoughts..."
+              variant="bare"
+              minHeight={160}
+              autoFocus
+              scrollOnFocus
+              className="text-lg"
+            />
+          </Suspense>
 
           {/* Title — subtle secondary */}
           <Input

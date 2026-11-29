@@ -7,10 +7,13 @@
  * surface in the app behaves the same way.
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useCallback } from 'react'
 import { Loader2, Check } from 'lucide-react'
-import { RichTextEditor } from '../ui/RichTextEditor'
 import { useToast } from '../ui/toast'
+
+const RichTextEditor = lazy(() =>
+  import('../ui/RichTextEditor').then(m => ({ default: m.RichTextEditor })),
+)
 import { useProjectStore } from '../../stores/useProjectStore'
 
 interface ProjectNotesProps {
@@ -75,14 +78,16 @@ export function ProjectNotes({ projectId, notesDoc, embedded }: ProjectNotesProp
         </span>
       </div>
 
-      <RichTextEditor
-        value={notesDoc ?? ''}
-        onChange={onChange}
-        onBlurSave={onBlurSave}
-        placeholder={embedded ? "Write about it in your own words…" : "Drop text, links, or images for this project…"}
-        enableImages
-        minHeight={embedded ? '6rem' : '8rem'}
-      />
+      <Suspense fallback={<div style={{ minHeight: embedded ? '6rem' : '8rem' }} />}>
+        <RichTextEditor
+          value={notesDoc ?? ''}
+          onChange={onChange}
+          onBlurSave={onBlurSave}
+          placeholder={embedded ? "Write about it in your own words…" : "Drop text, links, or images for this project…"}
+          enableImages
+          minHeight={embedded ? '6rem' : '8rem'}
+        />
+      </Suspense>
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { MarkdownRenderer } from '../ui/MarkdownRenderer'
 import { ArrowRight, Clock, Star, X, CheckCircle, Archive, Plus, ListOrdered } from 'lucide-react'
 import type { Project } from '../../types'
 import { useProjectStore } from '../../stores/useProjectStore'
+import { useShallow } from 'zustand/react/shallow'
 import { useToast } from '../ui/toast'
 import { handleInputFocus } from '../../utils/keyboard'
 import { themeFromPastel } from '../../lib/projectTheme'
@@ -31,7 +32,14 @@ export { PROJECT_COLORS } from '../../lib/projectTheme'
 const LONG_PRESS_DURATION = 450
 
 export function ProjectCard({ project, prominent = false }: { project: Project, prominent?: boolean }) {
-  const { setPriority, setUpNext, replaceUpNext, updateProject } = useProjectStore()
+  const { setPriority, setUpNext, replaceUpNext, updateProject } = useProjectStore(
+    useShallow(s => ({
+      setPriority: s.setPriority,
+      setUpNext: s.setUpNext,
+      replaceUpNext: s.replaceUpNext,
+      updateProject: s.updateProject,
+    })),
+  )
   const { addToast } = useToast()
   const navigate = useNavigate()
 

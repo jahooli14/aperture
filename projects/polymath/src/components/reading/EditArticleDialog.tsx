@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect } from 'react'
 import { Edit } from 'lucide-react'
 import { Button } from '../ui/button'
 import {
@@ -12,8 +12,11 @@ import {
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
 import { Textarea } from '../ui/textarea'
-import { RichTextEditor } from '../ui/RichTextEditor'
 import { useToast } from '../ui/toast'
+
+const RichTextEditor = lazy(() =>
+  import('../ui/RichTextEditor').then(m => ({ default: m.RichTextEditor })),
+)
 import { useReadingStore } from '../../stores/useReadingStore'
 import { handleInputFocus } from '../../utils/keyboard'
 import type { Article } from '../../types/reading'
@@ -139,13 +142,15 @@ export function EditArticleDialog({ article, open, onOpenChange }: EditArticleDi
 
           <div className="space-y-2 pb-4">
             <Label htmlFor="notes" className="font-bold text-xs uppercase tracking-widest text-[var(--brand-text-muted)]">Personal notes</Label>
-            <RichTextEditor
-              value={formData.notes}
-              onChange={(md) => setFormData({ ...formData, notes: md })}
-              placeholder="Your thoughts, highlights, and reflections..."
-              minHeight={112}
-              scrollOnFocus
-            />
+            <Suspense fallback={<div style={{ minHeight: 112 }} />}>
+              <RichTextEditor
+                value={formData.notes}
+                onChange={(md) => setFormData({ ...formData, notes: md })}
+                placeholder="Your thoughts, highlights, and reflections..."
+                minHeight={112}
+                scrollOnFocus
+              />
+            </Suspense>
             <p className="text-[11px] text-[var(--brand-text-muted)]">Add your personal insights and highlights</p>
           </div>
 
