@@ -283,19 +283,40 @@ function BuildLaterCard({ project, thumb }: { project: Project; thumb: Thumb }) 
   const waiting = waitingLine(project)
   const line = ideaLine(project)
   const medium = inferProjectMedium(project)
-  const pastel = useProjectPastel(project, thumb)
+  const cover = useProjectCover(project, thumb)
+  const pastel = useProjectPastel(project, cover)
 
   return (
     <Link
       to={`/projects/${project.id}`}
-      className="rounded-[14px] p-3.5 flex flex-col justify-between gap-3 h-full transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
+      className="rounded-[14px] overflow-hidden flex flex-col justify-between h-full transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
       style={{
         background: 'var(--raised)',
         color: 'var(--txt)',
         border: '1.5px solid var(--edge-bold)',
-        boxShadow: '3px 3px 0 rgba(0, 0, 0, 0.35)',
+        boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.28)',
       }}
     >
+      {cover ? (
+        <img
+          src={cover}
+          alt=""
+          loading="lazy"
+          className="w-full aspect-[4/3] object-cover border-b"
+          style={{ borderColor: 'var(--edge-bold)' }}
+        />
+      ) : (
+        <div
+          className="w-full aspect-[16/9] border-b flex items-center justify-center"
+          style={{ background: pastel.bg, borderColor: 'var(--edge-bold)' }}
+          aria-hidden="true"
+        >
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#11152a] opacity-75">
+            {medium.label}
+          </span>
+        </div>
+      )}
+      <div className="p-3.5 flex flex-col justify-between gap-2.5 flex-1">
       <div>
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -350,6 +371,7 @@ function BuildLaterCard({ project, thumb }: { project: Project; thumb: Thumb }) 
           Waiting on {waiting}
         </span>
       )}
+      </div>
     </Link>
   )
 }
