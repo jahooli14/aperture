@@ -9,9 +9,10 @@
 
 import { useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp } from 'lucide-react'
 import type { Project } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
+import { useProjectStore } from '../../stores/useProjectStore'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 import { groupByStage, ideaLine, isUpNext, noteProjectId, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
 import { nextPart } from '../../lib/projectShape'
@@ -181,7 +182,7 @@ function ActiveCard({ project, thumb }: { project: Project; thumb: Thumb }) {
           </span>
           <span
             className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{ background: 'var(--ink)', color: 'var(--txt)' }}
+            style={{ background: '#11152a', color: '#f7f3ea' }}
             aria-hidden="true"
           >
             <ArrowRight className="w-4 h-4" />
@@ -202,11 +203,19 @@ function BuildUpNextCard({
   project,
   thumb,
   noteCount,
+  index,
+  total,
+  onMove,
+  onToggleUpNext,
   onPutOnToday,
 }: {
   project: Project
   thumb: Thumb
   noteCount: number
+  index: number
+  total: number
+  onMove: (index: number, delta: -1 | 1) => void
+  onToggleUpNext: (projectId: string) => void
   onPutOnToday: (projectId: string) => void
 }) {
   const cover = useProjectCover(project, thumb)
@@ -242,7 +251,7 @@ function BuildUpNextCard({
           </span>
           <span
             className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{ background: 'var(--ink)', color: 'var(--txt)' }}
+            style={{ background: '#11152a', color: '#f7f3ea' }}
             aria-hidden="true"
           >
             <ArrowRight className="w-4 h-4" />
@@ -255,6 +264,64 @@ function BuildUpNextCard({
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {waiting && <span className="quiet-pill" data-on="true">Waiting on {waiting}</span>}
+            {total > 1 && (
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={index === 0}
+                  onClick={e => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onMove(index, -1)
+                  }}
+                  className="w-7 h-7 rounded-full inline-flex items-center justify-center disabled:opacity-30"
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.55)',
+                    color: '#11152a',
+                    border: '1.5px solid #11152a',
+                  }}
+                  aria-label={`Move ${project.title} up`}
+                  title="Move up"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={index === total - 1}
+                  onClick={e => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onMove(index, 1)
+                  }}
+                  className="w-7 h-7 rounded-full inline-flex items-center justify-center disabled:opacity-30"
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.55)',
+                    color: '#11152a',
+                    border: '1.5px solid #11152a',
+                  }}
+                  aria-label={`Move ${project.title} down`}
+                  title="Move down"
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={e => {
+                e.preventDefault()
+                e.stopPropagation()
+                onToggleUpNext(project.id)
+              }}
+              className="px-2.5 min-h-[28px] rounded-full text-[11px] font-medium"
+              style={{
+                background: 'rgba(17, 21, 42, 0.1)',
+                color: '#11152a',
+              }}
+              title="Move to Later"
+            >
+              Later
+            </button>
           </div>
           <button
             type="button"
@@ -279,7 +346,15 @@ function BuildUpNextCard({
   )
 }
 
-function BuildLaterCard({ project, thumb }: { project: Project; thumb: Thumb }) {
+function BuildLaterCard({
+  project,
+  thumb,
+  onPromote,
+}: {
+  project: Project
+  thumb: Thumb
+  onPromote: (projectId: string) => void
+}) {
   const waiting = waitingLine(project)
   const line = ideaLine(project)
   const medium = inferProjectMedium(project)
@@ -366,11 +441,30 @@ function BuildLaterCard({ project, thumb }: { project: Project; thumb: Thumb }) 
         )}
       </div>
 
-      {waiting && (
-        <span className="quiet-pill self-start" data-on="true">
-          Waiting on {waiting}
-        </span>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        {waiting ? (
+          <span className="quiet-pill self-start" data-on="true">
+            Waiting on {waiting}
+          </span>
+        ) : <span />}
+        <button
+          type="button"
+          onClick={e => {
+            e.preventDefault()
+            e.stopPropagation()
+            onPromote(project.id)
+          }}
+          className="inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold"
+          style={{
+            background: 'var(--raised-2)',
+            color: 'var(--txt)',
+            border: '1px solid var(--edge-bold)',
+          }}
+          title="Move to Up next"
+        >
+          <ArrowUp className="w-3 h-3" /> Up next
+        </button>
+      </div>
       </div>
     </Link>
   )
@@ -471,18 +565,35 @@ export function StagedProjects({
   const upNext = groups.build.filter(isUpNext)
   const later = groups.build.filter(p => !isUpNext(p))
 
+  const handleMoveUpNext = (index: number, delta: -1 | 1) => {
+    const target = index + delta
+    if (target < 0 || target >= upNext.length) return
+    const next = [...upNext]
+    const [item] = next.splice(index, 1)
+    next.splice(target, 0, item)
+    void useProjectStore.getState().reorderUpNext(next.map(p => p.id))
+  }
+
+  const handleToggleUpNext = (projectId: string) => {
+    void useProjectStore.getState().setUpNext(projectId)
+  }
+
   const renderBuildContent = () => (
     <div className="space-y-6">
       {upNext.length > 0 && (
         <div>
           <h3 className="eyebrow mb-2.5">Up next</h3>
           <div className="space-y-3">
-            {upNext.map(p => (
+            {upNext.map((p, i) => (
               <BuildUpNextCard
                 key={p.id}
                 project={p}
                 thumb={thumbFor(p)}
                 noteCount={noteCounts.get(p.id) ?? 0}
+                index={i}
+                total={upNext.length}
+                onMove={handleMoveUpNext}
+                onToggleUpNext={handleToggleUpNext}
                 onPutOnToday={handlePutOnToday}
               />
             ))}
@@ -493,7 +604,14 @@ export function StagedProjects({
         <div>
           {upNext.length > 0 && <h3 className="eyebrow mb-2.5">Later</h3>}
           <div className="grid grid-cols-2 gap-3">
-            {later.map(p => <BuildLaterCard key={p.id} project={p} thumb={thumbFor(p)} />)}
+            {later.map(p => (
+              <BuildLaterCard
+                key={p.id}
+                project={p}
+                thumb={thumbFor(p)}
+                onPromote={handleToggleUpNext}
+              />
+            ))}
           </div>
         </div>
       )}
