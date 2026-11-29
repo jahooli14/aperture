@@ -13,10 +13,30 @@ const { routes, tables } = require('./fixtures.cjs')
 
 const PORT = Number(process.env.SHOTS_PORT) || 5199
 const BASE = `http://localhost:${PORT}`
+// Overlays: open each dialog / sheet and shoot it. `go` runs after the page has loaded.
+const fab = async page => { await page.click('#global-voice-fab'); await page.waitForTimeout(900) }
+const viaMenu = label => async page => { await fab(page); await page.getByRole('button', { name: new RegExp(label, 'i') }).first().click(); await page.waitForTimeout(900) }
+const OVERLAYS = {
+  'ov-create-menu': { url: '/', go: fab },
+  'ov-record': { url: '/', go: viaMenu('Say it') },
+  'ov-write-note': { url: '/', go: viaMenu('Write it') },
+  'ov-new-project': { url: '/', go: viaMenu('^Project') },
+  'ov-add-list-item': { url: '/', go: viaMenu('List item') },
+  'ov-save-article': { url: '/', go: viaMenu('^Article') },
+  'ov-update-sheet': { url: '/projects/p-book', go: async p => { await p.getByRole('button', { name: /^update$/i }).first().click(); await p.waitForTimeout(700); await p.locator('textarea').first().fill('Finished chapter 4. The town is smaller now.') } },
+  'ov-memory-detail': { url: '/memories', go: async p => { await p.locator('[data-memory-id], article, .glass-card').nth(1).click(); await p.waitForTimeout(900) } },
+  'ov-completion': { url: '/projects/p-book', go: async p => { await p.getByRole('button', { name: /^done$/i }).first().click(); await p.waitForTimeout(1200) } },
+  'ov-edit-project': { url: '/projects/p-book', go: async p => { await p.click('[aria-label="More options"]'); await p.click('text=Edit details'); await p.waitForTimeout(900) } },
+  'ov-reader-settings': { url: '/settings', go: async p => { await p.click('text=Reader type, size and spacing'); await p.waitForTimeout(700) } },
+  'ov-toast': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: 'Saved', description: 'Kept on Going Analogue.', variant: 'success', duration: 0 })); await p.waitForTimeout(600) } },
+  'ov-toast-error': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive', duration: 0 })); await p.waitForTimeout(600) } },
+}
 const PAGES = {
   home: '/', projects: '/projects', 'project-big': '/projects/p-book', 'project-quick': '/projects/p-toy',
-  'project-keep': '/projects/p-mixes', thoughts: '/memories', reading: '/reading', lists: '/lists',
-  settings: '/settings', search: '/search', you: '/you', made: '/made',
+  'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-sleeves', 'project-done': '/projects/p-zine', thoughts: '/memories', 'notes-made': '/memories?tab=made', 'notes-year': '/memories?tab=year', reading: '/reading', lists: '/lists',
+  settings: '/settings', search: '/search', you: '/you', 'nav-sheet': '/', 'taste-find': '/lists',
+  ...Object.fromEntries(Object.keys(OVERLAYS).map(k => [k, OVERLAYS[k].url])),
+  onboarding: '/onboarding', 'onboarding-2': '/onboarding', 'carry-full': '/', 'login': '/login', 'login-code': '/login',
 }
 
 function fakeSession() {
@@ -47,25 +67,40 @@ async function main() {
   try {
     await waitForServer()
     const browser = await chromium.launch()
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' })
-    await ctx.addInitScript(s => { localStorage.setItem('sb-localhost-auth-token', s) }, JSON.stringify(fakeSession()))
-    await ctx.route('**/localhost:54321/**', r => {
-      const m = new URL(r.request().url()).pathname.match(/\/rest\/v1\/(\w+)/)
-      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify((m && tables[m[1]]) || []) })
-    })
-    await ctx.route('**/api/**', route => {
-      const u = new URL(route.request().url())
-      const key = u.pathname.replace(/^\/api\//, '') + u.search
-      const hit = routes[key] ?? routes[u.pathname.replace(/^\/api\//, '')]
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(hit ?? {}) })
-    })
+    const makeCtx = async (withSession) => {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' })
+      if (withSession) await c.addInitScript(sess => { localStorage.setItem('sb-localhost-auth-token', sess) }, JSON.stringify(fakeSession()))
+      await c.route('**/localhost:54321/**', r => {
+        const m = new URL(r.request().url()).pathname.match(/\/rest\/v1\/(\w+)/)
+        r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify((m && tables[m[1]]) || []) })
+      })
+      await c.route('**/api/**', route => {
+        const u = new URL(route.request().url())
+        const key = u.pathname.replace(/^\/api\//, '') + u.search
+        const hit = routes[key] ?? routes[u.pathname.replace(/^\/api\//, '')]
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(hit ?? {}) })
+      })
+      return c
+    }
+    const ctx = await makeCtx(true)
+    const anonCtx = await makeCtx(false)
     const failed = []
     for (const [name, url] of Object.entries(PAGES)) {
       if (only.length && !only.includes(name)) continue
-      const page = await ctx.newPage()
-      page.on('pageerror', e => failed.push(`${name}: ${e.message}`))
+      const page = await (name.startsWith('login') ? anonCtx : ctx).newPage()
+      page.on('pageerror', e => failed.push(`${name}: ${e.message}`)); page.on('console', m => { if (m.type() === 'error') failed.push(`${name} console: ${m.text().slice(0, 200)}`) })
       await page.goto(BASE + url, { waitUntil: 'networkidle' }).catch(() => {})
-      await page.waitForTimeout(1200)
+      await page.waitForTimeout(3400)
+      if (name === 'onboarding-2') { await page.click('text=Skip for now'); await page.waitForTimeout(300) }
+      if (name === 'carry-full') { await page.click('[aria-label="Read it full screen"]'); await page.waitForTimeout(400) }
+      if (name === 'login-code') {
+        await page.fill('input[name=email]', 'test@example.com')
+        await page.route('**/localhost:54321/auth/v1/otp**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
+        await page.click('button[type=submit]'); await page.waitForTimeout(500)
+      }
+      if (OVERLAYS[name]) { try { await OVERLAYS[name].go(page) } catch (e) { console.log('overlay failed', name, e.message.split('\n')[0]) } }
+      if (name === 'nav-sheet') { await page.click('button[aria-haspopup=dialog]'); await page.waitForTimeout(300) }
+      if (name === 'taste-find') { await page.click('text=Find me something to read'); await page.waitForTimeout(600) }
       // Size the window to the page instead of using fullPage, so the floating
       // nav sits at the bottom like it does in the app, not in the middle.
       const h = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight))

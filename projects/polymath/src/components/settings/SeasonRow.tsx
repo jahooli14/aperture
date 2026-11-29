@@ -152,7 +152,7 @@ export function SeasonRow() {
   const waitingOn = (season?.also ?? []).filter(a => a.waiting)
 
   return (
-    <div className="glass-card-subtle">
+    <div className="pastel-panel on-pastel" style={{ background: 'var(--mint)', padding: 0, marginBottom: 0 }}>
       <div className="px-4 py-3.5">
         <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>This season</p>
         {!editing && (
@@ -178,7 +178,7 @@ export function SeasonRow() {
       </div>
 
       {editing && (
-        <div className="px-4 pb-4 space-y-3 border-t border-[var(--glass-surface)] pt-3">
+        <div className="px-4 pb-4 space-y-3 pt-1">
           <p className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
             Say it, like: "Until Christmas, Going Analogue is main and Oscar's toy is second."
           </p>

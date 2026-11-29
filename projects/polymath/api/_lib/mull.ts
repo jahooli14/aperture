@@ -16,6 +16,7 @@
 
 import { findVoiceViolations } from './plain-english.js'
 import { evidenceText, type Corpus, type CorpusRow } from './mull-corpus.js'
+import { readsANoteBack, endsOnAChoice, type TakeForm } from './take-form.js'
 export { isGraveyarded } from './project-state.js'
 
 /** Two or three sentences to carry around, not an essay. The evidence is
@@ -48,6 +49,8 @@ export interface Candidate {
   /** The fact from outside their notes the take adds, said plainly. Its
    *  names may appear in the take; the judge checks it is true. */
   outside?: string
+  /** Which of the four forms it is (take-form.ts). Absent on old shapes. */
+  form?: TakeForm
 }
 
 export interface Grounded extends Candidate {
@@ -361,6 +364,11 @@ export function checkCandidate(
     return { ok: false, reason: `names something its evidence doesn't: ${invented.join(', ')}` }
   }
 
+  // The notebook read back ("You noted X. In Y you..."), the shape the
+  // owner asked to never see again. Always on, "get more creative" too.
+  const readBack = readsANoteBack(text)
+  if (readBack) return { ok: false, reason: `reads their notebook back: ${readBack}` }
+
   const voice = findVoiceViolations(text)
   if (voice.length > 0) return { ok: false, reason: voice[0] }
   const mind = MIND_READING.find(re => re.test(text))
@@ -375,8 +383,13 @@ export function checkCandidate(
     if (!text.includes('?')) {
       const claim = claimSentence(text)
       if (HEDGES.test(claim)) return { ok: false, reason: 'hedges the claim, so nobody can disagree with it' }
-      if (claim.split(/\s+/).length > MAX_CLAIM_WORDS) return { ok: false, reason: 'the claim is a theory, not one short sentence' }
+      // A claim's length limit is for the old take shape; an idea or a fact
+      // is a sentence describing a thing, held to the overall length instead.
+      if (!c.form && claim.split(/\s+/).length > MAX_CLAIM_WORDS) return { ok: false, reason: 'the claim is a theory, not one short sentence' }
     }
+    // The live 55% one ended "...deep sleep, or does it take an active
+    // escape?". The four forms never end on an either/or (take-form.ts).
+    if (c.form && endsOnAChoice(text)) return { ok: false, reason: 'ends on an either/or' }
   }
 
   return { ok: true, grounded: { ...c, question: text, rows } }

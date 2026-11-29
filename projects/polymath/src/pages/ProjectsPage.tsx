@@ -1,192 +1,16 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
-import { ProjectsPageCarousel } from '../components/projects/ProjectsPageCarousel'
+import { StagedProjects } from '../components/projects/StagedProjects'
+import { groupByStage } from '../lib/projectStage'
 import { CreateProjectDialog } from '../components/projects/CreateProjectDialog'
-import { Search, Check, ArrowLeft, Skull, Sprout } from 'lucide-react'
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
-import { SubtleBackground } from '../components/SubtleBackground'
-import { EmptyState } from '../components/ui/empty-state'
 import { useToast } from '../components/ui/toast'
-import { isGraveyard, isRetired } from '../utils/projectStatus'
+import { isGraveyard } from '../utils/projectStatus'
 import type { Project } from '../types'
-
-// ============================================================================
-// Completed Projects Timeline
-// ============================================================================
-
-function formatDurationShort(createdAt: string, updatedAt?: string): string {
-  const end = updatedAt ? new Date(updatedAt).getTime() : Date.now()
-  const ms = end - new Date(createdAt).getTime()
-  const days = Math.floor(ms / (1000 * 60 * 60 * 24))
-  if (days < 1) return 'less than a day'
-  if (days === 1) return '1 day'
-  if (days < 30) return `${days} days`
-  const months = Math.floor(days / 30)
-  if (months === 1) return '1 month'
-  if (months < 12) return `${months} months`
-  const years = Math.floor(months / 12)
-  return years === 1 ? '1 year' : `${years} years`
-}
-
-function GraveyardSection({ projects, onNavigate, onRevive }: { projects: Project[], onNavigate: (id: string) => void, onRevive: (project: Project) => void }) {
-  const [expanded, setExpanded] = useState(false)
-  if (projects.length === 0) return null
-
-  const sorted = [...projects].sort((a, b) =>
-    new Date(b.updated_at || b.created_at).getTime() - new Date(a.updated_at || a.created_at).getTime()
-  )
-
-  return (
-    <div className="mt-10 pt-6" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-      <button
-        onClick={() => setExpanded(e => !e)}
-        className="w-full flex items-center justify-between gap-2 text-left"
-        aria-expanded={expanded}
-      >
-        <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--brand-text-muted)' }}>
-          <Skull className="h-3.5 w-3.5" style={{ opacity: 0.6 }} />
-          Graveyard ({sorted.length})
-        </span>
-        <span className="text-xs" style={{ color: 'var(--brand-text-muted)' }}>{expanded ? 'Hide' : 'Show'}</span>
-      </button>
-
-      {expanded && (
-        <div className="space-y-3 mt-4">
-          <p className="text-xs mb-1" style={{ color: 'var(--brand-text-secondary)' }}>
-            Projects you send to the graveyard land here. You can bring any of them back.
-          </p>
-          {sorted.map((project, i) => {
-            const buriedDate = project.updated_at ? new Date(project.updated_at) : null
-            return (
-              <motion.div
-                key={project.id}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.06 }}
-                className="glass-card-subtle flex items-center gap-3 p-4"
-              >
-                <button onClick={() => onNavigate(project.id)} className="flex-1 min-w-0 text-left">
-                  <h3 className="card-title line-clamp-1 mb-1">
-                    {project.title}
-                  </h3>
-                  {buriedDate && (
-                    <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--brand-text-muted)' }}>
-                      Sent {buriedDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                    </p>
-                  )}
-                </button>
-                <button
-                  onClick={() => onRevive(project)}
-                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all hover:scale-105"
-                  style={{ background: 'rgba(52,211,153,0.1)', border: '1px solid rgba(52,211,153,0.2)', color: 'rgb(var(--color-accent-light-rgb))' }}
-                >
-                  <Sprout className="h-3 w-3" />
-                  Revive
-                </button>
-              </motion.div>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function CompletedProjectsTimeline({ projects, graveyardProjects, onNavigate, onRevive }: { projects: Project[], graveyardProjects: Project[], onNavigate: (id: string) => void, onRevive: (project: Project) => void }) {
-  const sorted = [...projects].sort((a, b) =>
-    new Date(b.updated_at || b.created_at).getTime() - new Date(a.updated_at || a.created_at).getTime()
-  )
-
-  if (sorted.length === 0) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <EmptyState
-          icon={Check}
-          title="No completed projects yet"
-          description="When you finish something, it'll live here."
-        />
-        <div className="max-w-2xl">
-          <GraveyardSection projects={graveyardProjects} onNavigate={onNavigate} onRevive={onRevive} />
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6">
-    <div className="max-w-2xl">
-      <div className="relative">
-        {/* Vertical timeline line */}
-        <div className="absolute left-5 top-0 bottom-0 w-px" style={{ background: 'rgba(var(--brand-primary-rgb), 0.15)' }} />
-
-        <div className="space-y-6">
-          {sorted.map((project, i) => {
-            const completedDate = project.updated_at ? new Date(project.updated_at) : null
-            const duration = formatDurationShort(project.created_at, project.updated_at)
-
-            return (
-              <motion.div
-                key={project.id}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.06 }}
-                className="flex gap-4"
-              >
-                {/* Timeline dot */}
-                <div className="relative flex-shrink-0 mt-1">
-                  <div className="w-10 h-10 rounded-full flex items-center justify-center z-10 relative"
-                    style={{ background: 'rgba(var(--brand-primary-rgb), 0.12)', border: '1px solid rgba(var(--brand-primary-rgb), 0.3)' }}
-                  >
-                    <Check className="w-4 h-4" style={{ color: 'rgb(var(--color-accent-light-rgb))' }} />
-                  </div>
-                </div>
-
-                {/* Card */}
-                <button
-                  onClick={() => onNavigate(project.id)}
-                  className="glass-card-subtle flex-1 text-left p-4 transition-all hover:scale-[1.01]"
-                >
-                  <div className="flex items-start justify-between gap-2 mb-1">
-                    <h3 className="card-title line-clamp-1">
-                      {project.title}
-                    </h3>
-                    {project.type && (
-                      <span className="text-[11px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded-lg flex-shrink-0"
-                        style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--brand-text-secondary)' }}>
-                        {project.type}
-                      </span>
-                    )}
-                  </div>
-                  {project.description && (
-                    <p className="text-xs line-clamp-2 mb-2" style={{ color: 'var(--brand-text-secondary)' }}>
-                      {project.description}
-                    </p>
-                  )}
-                  <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'rgba(var(--brand-primary-rgb), 0.6)' }}>
-                    <span>{duration}</span>
-                    {completedDate && (
-                      <>
-                        <span style={{ color: 'rgba(255,255,255,0.15)' }}>·</span>
-                        <span>{completedDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>
-                      </>
-                    )}
-                  </div>
-                </button>
-              </motion.div>
-            )
-          })}
-        </div>
-      </div>
-
-      <GraveyardSection projects={graveyardProjects} onNavigate={onNavigate} onRevive={onRevive} />
-    </div>
-    </div>
-  )
-}
 
 export function ProjectsPage() {
   // Auth gate stays in this thin wrapper; the inner component runs all
@@ -211,7 +35,6 @@ function ProjectsPageInner() {
     updateProject
   } = useProjectStore()
   const { addToast } = useToast()
-  const [view, setView] = useState<'active' | 'completed'>('active')
 
   // Check for updates on mount if we have no data
   useEffect(() => {
@@ -225,37 +48,11 @@ function ProjectsPageInner() {
   // masthead handles look-ups.
   const projects = React.useMemo(() => Array.isArray(allProjects) ? allProjects : [], [allProjects])
 
-  const FOCUS_CAP = 3
-  const { activeList, drawerList } = React.useMemo(() => {
-    // Exclude completed/graveyard projects from active and drawer sections
-    const nonCompleted = projects.filter(p => !isRetired(p.status))
-
-    const priorityProjects = nonCompleted
-      .filter(p => p.is_priority)
-      .slice(0, FOCUS_CAP)
-    const priorityIds = new Set(priorityProjects.map(p => p.id))
-
-    // Active Focus excludes Up Next pinned projects — they have their own
-    // section right below this one (rendered by ProjectsPageCarousel) so
-    // showing them in both is duplication.
-    const recentActiveNonPriority = [...nonCompleted]
-      .sort((a, b) =>
-        new Date(b.last_active || b.created_at).getTime() - new Date(a.last_active || a.created_at).getTime()
-      )
-      .filter(p => !p.is_priority && !priorityIds.has(p.id) && p.up_next_position == null)
-      // "Asking for your attention" can't include something you parked or
-      // put on hold; those wait in the drawer below.
-      .filter(p => p.status !== 'dormant' && p.status !== 'on-hold')
-      .slice(0, Math.max(0, FOCUS_CAP - priorityProjects.length))
-
-    const activeList = [...priorityProjects, ...recentActiveNonPriority] as Project[]
-    const activeIds = new Set(activeList.map(p => p.id))
-    // Drawer is everything that isn't Active Focus and isn't pinned to
-    // Up Next. Up-next projects render in their own shelf in the carousel.
-    const drawerList = nonCompleted.filter(p => !activeIds.has(p.id) && p.up_next_position == null)
-
-    return { activeList, drawerList }
-  }, [projects])
+  // Idea / build list / active / done (src/lib/projectStage.ts). The
+  // graveyard stays under "What you've built".
+  const staged = React.useMemo(() => projects.filter(p => !isGraveyard(p.status)), [projects])
+  const graveyard = React.useMemo(() => projects.filter(p => isGraveyard(p.status)), [projects])
+  const counts = React.useMemo(() => groupByStage(staged), [staged])
 
   const handleRevive = async (project: Project) => {
     try {
@@ -266,101 +63,36 @@ function ProjectsPageInner() {
     }
   }
 
-  return (
-    <>
-      <SubtleBackground />
-      <div className="min-h-screen">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <header className="page-masthead">
-            <div className="page-masthead-text min-w-0">
-              {view !== 'active' && (
-                <button onClick={() => setView('active')} className="back-link">
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  Your projects
-                </button>
-              )}
-              <div className="min-w-0">
-                <h1 className="page-hero break-words">
-                  {view === 'completed' ? 'What you’ve built.' : 'Your projects.'}
-                </h1>
-                <div className="page-eyebrow">
-                  {view === 'completed'
-                    ? `${projects.filter(p => p.status === 'completed').length} finished`
-                    : `${projects.filter(p => !isRetired(p.status) && p.status !== 'dormant' && p.status !== 'on-hold').length} on the go`}
-                </div>
-              </div>
-            </div>
-            <div className="page-masthead-actions">
-              {view === 'active' && (
-                <>
-                  <button
-                    onClick={() => setView('completed')}
-                    className="masthead-action press-spring"
-                    aria-label="View completed projects"
-                    title="View completed projects"
-                  >
-                    <Check className="h-5 w-5" />
-                  </button>
-                  <CreateProjectDialog />
-                  <button
-                    onClick={() => navigate('/search')}
-                    className="masthead-action press-spring"
-                    aria-label="Search everything"
-                    title="Search everything"
-                  >
-                    <Search className="h-5 w-5" />
-                  </button>
-                </>
-              )}
-            </div>
-          </header>
-        </div>
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const pills: { label: string; target: string; show: boolean }[] = [
+    { label: 'Making now', target: 'stage-active', show: counts.active.length > 0 },
+    { label: 'Build list', target: 'stage-build', show: counts.build.length > 0 },
+    { label: 'Ideas', target: 'stage-idea', show: counts.idea.length > 0 },
+    { label: 'Done', target: 'stage-done', show: counts.done.length > 0 || graveyard.length > 0 },
+  ]
 
+  return (
+    <div className="min-h-screen">
+      <div className="max-w-2xl mx-auto px-[18px]">
+        <div className="flex items-center gap-2 overflow-x-auto pb-3 pt-1 -mx-[18px] px-[18px]">
+          <CreateProjectDialog />
+          {pills.filter(x => x.show).map(x => (
+            <button key={x.target} type="button" className="quiet-pill min-h-[40px] flex-shrink-0" onClick={() => jump(x.target)}>{x.label}</button>
+          ))}
+        </div>
         <motion.div
           className="page-bottom relative z-10"
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -20 }}
           transition={{ duration: 0.2 }}
         >
-          {/* Completed Timeline, with the graveyard as an expandable
-              section underneath — it used to be its own masthead icon +
-              top-level view, which gave "parked and forgotten about"
-              equal billing with "finished". It belongs under Done. */}
-          {view === 'completed' ? (
-            <CompletedProjectsTimeline
-              projects={projects.filter(p => p.status === 'completed')}
-              graveyardProjects={projects.filter(p => isGraveyard(p.status))}
-              onNavigate={(id) => navigate(`/projects/${id}`)}
-              onRevive={handleRevive}
-            />
-          ) : (<>
-
-          {/* Controls */}
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-6 pt-2">
-            {/* Open spread */}
-            <div className="mb-6">
-              <div>
-                {/* The in-page search bar + tag filter strip have been
-                    removed. The top-right search icon goes to the global
-                    search; the tab itself is a focused dashboard. */}
-
-                {/* Masonry Dashboard */}
-                <ProjectsPageCarousel
-                  activeProjects={activeList}
-                  drawerProjects={drawerList}
-                  archiveSpotlight={null}
-                  loading={loading}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Confirmation Dialog */}
-          {confirmDialog}
-          </>)}
+          <StagedProjects
+            projects={staged} graveyard={graveyard} loading={loading}
+            onOpen={(id) => navigate(`/projects/${id}`)} onRevive={handleRevive}
+          />
         </motion.div>
       </div>
-    </>
+      {confirmDialog}
+    </div>
   )
 }

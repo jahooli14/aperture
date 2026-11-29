@@ -48,6 +48,7 @@ on:
           - backfill-embeddings
           - reprocess-backlog
           - find-outside
+          - walk-episode
 
 concurrency:
   group: cron
@@ -136,6 +137,9 @@ jobs:
               # One outside find for the live project. Prints the candidate
               # and why it was kept or dropped. Won't run twice in 6 days.
               find-outside) hit "/api/utilities?resource=find-outside" ;;
+              # The walk episode for the standing take. Prints the script
+              # checks and the TTS trace.
+              walk-episode) hit "/api/utilities?resource=walk-episode" ;;
               *) echo "!! unknown job: $JOB" | tee -a "$FAILED_FILE" ;;
             esac
             if [ -s "$FAILED_FILE" ]; then exit 1; fi

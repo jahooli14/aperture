@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Mail, ArrowRight, Loader2, CheckCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuthContext } from '../contexts/AuthContext'
+import { friendlyAuthError } from '../lib/authErrors'
 
 type Step = 'initial' | 'otp-sent' | 'success'
 
@@ -20,6 +21,8 @@ function safeNextFrom(searchParams: URLSearchParams): string {
   return SAFE_NEXT_PATHS.has(path) ? path : '/'
 }
 
+const RESEND_SECONDS = 30
+
 export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -30,6 +33,16 @@ export function LoginPage() {
   const [step, setStep] = useState<Step>('initial')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [cooldown, setCooldown] = useState(0)
+  const [resent, setResent] = useState(false)
+  const verifying = useRef(false)
+
+  // Counts the resend wait down once a second.
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const id = window.setTimeout(() => setCooldown(c => c - 1), 1000)
+    return () => window.clearTimeout(id)
+  }, [cooldown])
 
   // If the user is already signed in, don't let them sit on /login — that's
   // how you accidentally re-trigger OAuth and end up with a stale state. Bounce
@@ -53,7 +66,26 @@ export function LoginPage() {
       },
     })
     if (error) {
-      setError(error.message)
+      setError(friendlyAuthError(error.message, 'google'))
+      setLoading(false)
+    }
+  }
+
+  const sendCode = async (): Promise<boolean> => {
+    setLoading(true)
+    setError(null)
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: { shouldCreateUser: true },
+      })
+      if (error) { setError(friendlyAuthError(error.message, 'send')); return false }
+      setCooldown(RESEND_SECONDS)
+      return true
+    } catch (err) {
+      setError(friendlyAuthError(err instanceof Error ? err.message : undefined, 'send'))
+      return false
+    } finally {
       setLoading(false)
     }
   }
@@ -61,54 +93,60 @@ export function LoginPage() {
   const handleEmailOTP = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email.trim()) return
-    setLoading(true)
-    setError(null)
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { shouldCreateUser: true },
-    })
-    if (error) {
-      setError(error.message)
-    } else {
-      setStep('otp-sent')
-    }
-    setLoading(false)
+    if (await sendCode()) setStep('otp-sent')
   }
 
-  const handleVerifyOTP = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!otp.trim()) return
+  const handleResend = async () => {
+    if (cooldown > 0 || loading) return
+    setOtp('')
+    if (await sendCode()) setResent(true)
+  }
+
+  const verifyCode = useCallback(async (code: string) => {
+    if (verifying.current) return
+    verifying.current = true
     setLoading(true)
     setError(null)
-    const { error } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: otp.trim(),
-      type: 'email',
-    })
-    if (error) {
-      setError(error.message)
+    try {
+      const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: 'email' })
+      if (error) {
+        setError(friendlyAuthError(error.message, 'verify'))
+        setOtp('')
+        setLoading(false)
+      } else {
+        setStep('success')
+        setTimeout(() => navigate(next), 1200)
+      }
+    } catch (err) {
+      setError(friendlyAuthError(err instanceof Error ? err.message : undefined, 'verify'))
       setLoading(false)
-    } else {
-      setStep('success')
-      setTimeout(() => navigate(next), 1200)
+    } finally {
+      verifying.current = false
     }
+  }, [email, navigate, next])
+
+  const handleVerifyOTP = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (otp.length === 6) void verifyCode(otp)
   }
+
+  // The sixth digit sends it: nobody should have to find a button after
+  // pasting or auto-filling a code.
+  useEffect(() => {
+    if (step === 'otp-sent' && otp.length === 6) void verifyCode(otp)
+  }, [otp, step, verifyCode])
+
+  // The lit button when it can be pressed; a plain raised one when it can't.
+  // Never faded with opacity: faded text on pastel is what failed contrast.
+  const ready = (on: boolean): React.CSSProperties => on && !loading
+    ? { background: 'rgb(var(--brand-primary-rgb))', color: 'var(--ink)' }
+    : { background: '#b59c8c', color: 'var(--ink)', border: '1px solid transparent', cursor: 'not-allowed' }
 
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center px-5 relative overflow-hidden"
       style={{ backgroundColor: 'var(--brand-bg)' }}
     >
-      {/* Soft cyan wash — Dia leaning. One ambient layer, no orbs. */}
-      <div
-        aria-hidden
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse 70% 50% at 50% 30%, rgba(var(--brand-primary-rgb), 0.10), transparent 70%)',
-        }}
-      />
-
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -121,11 +159,10 @@ export function LoginPage() {
             className="aperture-header text-xl"
             style={{
               color: 'rgb(var(--brand-primary-rgb))',
-              opacity: 0.9,
               letterSpacing: '-0.02em',
             }}
           >
-            aperture
+            Theseus
           </h1>
         </div>
 
@@ -172,56 +209,66 @@ export function LoginPage() {
                 Check your email.
               </h2>
               <p
-                className="mb-8 text-[15px] leading-relaxed italic"
-                style={{ fontFamily: 'var(--brand-font-serif)', color: 'var(--brand-text-secondary)' }}
+                className="mb-8 text-[15px] leading-relaxed"
+                style={{ color: 'var(--brand-text-secondary)' }}
               >
-                We sent a code to <span style={{ color: 'rgb(var(--brand-primary-rgb))', fontStyle: 'normal' }}>{email}</span>.
+                We sent a six-digit code to <span style={{ color: 'rgb(var(--brand-primary-rgb))', fontStyle: 'normal' }}>{email}</span>.
               </p>
               <form onSubmit={handleVerifyOTP} className="flex flex-col gap-4">
                 <input
                   type="text"
                   inputMode="numeric"
+                  autoComplete="one-time-code"
+                  name="code"
+                  aria-label="Six-digit code"
                   placeholder="6-digit code"
                   value={otp}
                   onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   className="w-full px-5 py-4 rounded-2xl text-center text-xl tracking-[0.14em] outline-none transition-all min-h-[56px]"
                   style={{
-                    background: 'rgba(255,255,255,0.04)',
+                    background: 'var(--raised-2)',
                     color: 'var(--brand-text-primary)',
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    border: '1px solid transparent',
                     fontFamily: 'var(--brand-font-body)',
                     fontWeight: 500,
                     caretColor: 'rgb(var(--brand-primary-rgb))',
                   }}
-                  onFocus={e => { e.currentTarget.style.borderColor = 'rgba(var(--brand-primary-rgb),0.4)' }}
-                  onBlur={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
+                  onFocus={e => { e.currentTarget.style.borderColor = 'rgb(var(--brand-primary-rgb))' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'transparent' }}
                   autoFocus
                 />
                 {error && (
-                  <p className="text-xs text-red-400 text-center italic">{error}</p>
+                  <p role="alert" className="text-[13px] text-center" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>
                 )}
                 <button
                   type="submit"
                   disabled={loading || otp.length < 6}
-                  className="flex items-center justify-center gap-2 w-full py-4 rounded-2xl text-[15px] font-medium transition-all disabled:opacity-40 active:scale-[0.99]"
-                  style={{
-                    background: 'rgb(var(--brand-primary-rgb))',
-                    color: 'var(--brand-bg)',
-                    boxShadow: '0 8px 24px -8px rgba(var(--brand-primary-rgb), 0.5)',
-                  }}
+                  className="flex items-center justify-center gap-2 w-full min-h-[52px] rounded-2xl text-[15px] font-semibold transition-all active:scale-[0.99]"
+                  style={ready(otp.length === 6)}
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
                     <>Verify <ArrowRight className="h-4 w-4" /></>
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => { setStep('initial'); setOtp(''); setError(null) }}
-                  className="text-xs text-center opacity-55 hover:opacity-90 transition-opacity italic"
-                  style={{ fontFamily: 'var(--brand-font-serif)', color: 'var(--brand-text-secondary)' }}
-                >
-                  use a different email
-                </button>
+                <div className="flex items-center justify-center gap-5">
+                  <button
+                    type="button"
+                    onClick={handleResend}
+                    disabled={cooldown > 0 || loading}
+                    className="text-[13px] min-h-[44px] font-medium"
+                    style={{ color: cooldown > 0 ? 'var(--brand-text-muted)' : 'rgb(var(--brand-primary-rgb))' }}
+                  >
+                    {cooldown > 0 ? `Send again in ${cooldown}s` : resent ? 'Sent. Send another' : 'Send a new code'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setStep('initial'); setOtp(''); setError(null); setResent(false) }}
+                    className="text-[13px] min-h-[44px]"
+                    style={{ color: 'var(--brand-text-secondary)' }}
+                  >
+                    Use a different email
+                  </button>
+                </div>
               </form>
             </motion.div>
           ) : (
@@ -245,10 +292,10 @@ export function LoginPage() {
                 Welcome.
               </h2>
               <p
-                className="mb-9 text-[15px] leading-relaxed italic"
-                style={{ fontFamily: 'var(--brand-font-serif)', color: 'var(--brand-text-secondary)' }}
+                className="mb-9 text-[15px] leading-relaxed"
+                style={{ color: 'var(--brand-text-secondary)' }}
               >
-                We'll email you a sign-in code.
+                We will email you a six-digit sign-in code.
               </p>
 
               {/* Email OTP — primary path */}
@@ -256,13 +303,17 @@ export function LoginPage() {
                 <div
                   className="flex items-center gap-3 px-5 py-3.5 rounded-2xl transition-colors"
                   style={{
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.07)',
+                    background: 'var(--raised-2)',
+                    border: '1px solid transparent',
                   }}
                 >
-                  <Mail className="h-4 w-4 flex-shrink-0 opacity-50" />
+                  <Mail className="h-4 w-4 flex-shrink-0" style={{ color: 'var(--brand-text-muted)' }} />
                   <input
                     type="email"
+                    name="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    aria-label="Email"
                     placeholder="your@email.com"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
@@ -274,17 +325,13 @@ export function LoginPage() {
                   />
                 </div>
                 {error && (
-                  <p className="text-xs text-red-400 italic">{error}</p>
+                  <p role="alert" className="text-[13px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>
                 )}
                 <button
                   type="submit"
                   disabled={loading || !email.trim()}
-                  className="flex items-center justify-center gap-2 w-full py-4 rounded-2xl text-[15px] font-medium transition-all disabled:opacity-40 active:scale-[0.99]"
-                  style={{
-                    background: 'rgb(var(--brand-primary-rgb))',
-                    color: 'var(--brand-bg)',
-                    boxShadow: '0 8px 24px -8px rgba(var(--brand-primary-rgb), 0.5)',
-                  }}
+                  className="flex items-center justify-center gap-2 w-full min-h-[52px] rounded-2xl text-[15px] font-semibold transition-all active:scale-[0.99]"
+                  style={ready(!!email.trim())}
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
                     <>Send sign-in code <ArrowRight className="h-4 w-4" /></>
@@ -294,25 +341,25 @@ export function LoginPage() {
 
               {/* Divider */}
               <div className="flex items-center gap-3 mb-5">
-                <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
+                <div className="flex-1 h-px" style={{ background: 'transparent' }} />
                 <span
                   className="text-[11px] uppercase tracking-[0.14em]"
-                  style={{ color: 'var(--brand-text-muted)', opacity: 0.78 }}
+                  style={{ color: 'var(--brand-text-muted)' }}
                 >
                   or
                 </span>
-                <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.06)' }} />
+                <div className="flex-1 h-px" style={{ background: 'transparent' }} />
               </div>
 
               {/* Google — secondary, lower weight */}
               <button
                 onClick={handleGoogleLogin}
                 disabled={loading}
-                className="flex items-center justify-center gap-3 w-full py-3.5 rounded-2xl text-[14px] font-medium transition-all hover:bg-white/[0.04] disabled:opacity-40"
+                className="flex items-center justify-center gap-3 w-full min-h-[52px] rounded-2xl text-[14px] font-medium transition-all"
                 style={{
-                  background: 'transparent',
-                  color: 'var(--brand-text-secondary)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--raised-2)',
+                  color: 'var(--brand-text-primary)',
+                  border: '1px solid transparent',
                 }}
               >
                 {loading ? (

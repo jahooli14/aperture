@@ -16,13 +16,14 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Loader2, MoreVertical, Star, Sprout, ArrowLeft } from 'lucide-react'
+import { Loader2, MoreVertical, Sprout } from 'lucide-react'
 import { useProjectStore } from '../stores/useProjectStore'
-import { ProjectNotes } from '../components/projects/ProjectNotes'
+import { ProjectHeader } from '../components/projects/ProjectHeader'
 import { ProjectBrief } from '../components/projects/ProjectBrief'
 import { WhatItIs } from '../components/projects/WhatItIs'
 import { ProjectParts } from '../components/projects/ProjectParts'
-import { MadeShelf } from '../components/made/MadeShelf'
+import { ProjectSpace } from '../components/projects/ProjectSpace'
+import { stageOf, materialLeads } from '../lib/projectSpaceOps'
 import { ProjectThemes } from '../components/projects/ProjectThemes'
 import { UpdateSheet } from '../components/projects/UpdateSheet'
 import { ProjectUpdates, useProjectUpdates } from '../components/projects/ProjectUpdates'
@@ -36,13 +37,14 @@ import { blockedReason } from '../lib/season'
 import { FinishedItButton } from '../components/projects/FinishedItButton'
 import { ProjectCompletionModal } from '../components/projects/ProjectCompletionModal'
 import { CompletionRitual } from '../components/projects/CompletionRitual'
+import { StagePicker } from '../components/projects/StagePicker'
+import { projectStage } from '../lib/projectStage'
 import type { Project, Memory } from '../types'
 import { supabase } from '../lib/supabase'
 import { fetchWithTimeout } from '../lib/network'
 import { isRetired, isGraveyard, GRAVEYARD_STATUS } from '../utils/projectStatus'
 
 import { SubtleBackground } from '../components/SubtleBackground'
-import { ApiError } from '../lib/apiClient'
 
 /** A date, not "3 months ago": the date is a fact about the project, the
  *  count of months reads as an accusation (SPEC.md: never show time since
@@ -57,7 +59,7 @@ export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
 
-  const { fetchProjects, deleteProject, updateProject, syncProject, setPriority } = useProjectStore()
+  const { fetchProjects, deleteProject, updateProject, syncProject } = useProjectStore()
   const [updateOpen, setUpdateOpen] = useState(false)
   const [addingMade, setAddingMade] = useState(false)
 
@@ -180,26 +182,6 @@ export function ProjectDetailPage() {
   // Which one project is live: the one the home card is built around. The
   // old "priority" star and the live state are the same thing now; only the
   // wording was out of date.
-  const handleToggleLive = async () => {
-    if (!project) return
-    try {
-      await setPriority(project.id)
-    } catch (err: unknown) {
-      const isCapReached = err instanceof ApiError && (err.details as { error?: string } | undefined)?.error === 'focus_cap_reached'
-      addToast(isCapReached
-        ? {
-            title: 'You already have a live project',
-            description: 'Take the current one off live first, then make this one live.',
-            variant: 'destructive',
-          }
-        : {
-            title: "Couldn't change that",
-            description: err instanceof Error ? err.message : 'Try again in a moment.',
-            variant: 'destructive',
-          })
-    }
-  }
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: 'var(--brand-bg)' }}>
@@ -222,7 +204,6 @@ export function ProjectDetailPage() {
     )
   }
 
-  const parked = project.status === 'dormant'
   const buried = isGraveyard(project.status)
   const lastTouched = project.last_active || project.updated_at || null
   // An ongoing project being worked on, with threads: they lead and the move
@@ -238,22 +219,22 @@ export function ProjectDetailPage() {
   // A one-off leads with its next move; an ongoing one leads with its
   // threads. A blocked small finish gets thinking, never a move.
   const oneOff = shape === 'quick'
-  const hideMove = steering || !!blockedReason(project)
+  // An idea is a building block: no next move, no "finished", no date
+  // since it was last touched (src/lib/projectStage.ts).
+  const stage = projectStage(project)
+  const isIdea = stage === 'idea'
+  const hideMove = steering || !!blockedReason(project) || isIdea
+  // Ideas and the build list lead with their own notes, photos and links;
+  // the drafted sections sit under them. Active and done keep the brief on top.
+  const isActive = stage === 'active'
+  const ownFirst = !isActive || materialLeads(stageOf(project))
+  const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} />
 
   return (
     <div className="min-h-screen page-bottom relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
       <SubtleBackground />
-      <div className="max-w-2xl mx-auto px-5 sm:px-6 pb-4">
-        <header className="page-masthead mb-6">
-          <div className="page-masthead-text">
-            <button
-              onClick={() => navigate('/projects')}
-              className="back-link"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Your projects
-            </button>
-          </div>
+      <div className="max-w-2xl mx-auto px-5 sm:px-6 pb-4 pt-3 relative">
+        <header className="absolute right-[30px] top-6 z-20">
           <div className="page-masthead-actions">
             <div className="relative flex items-center gap-2">
               <button onClick={() => setShowMenu(!showMenu)} className="masthead-action press-spring" aria-label="More options">
@@ -273,13 +254,6 @@ export function ProjectDetailPage() {
                     </button>
                     {!isRetired(project.status) && (
                       <>
-                        <button
-                          onClick={() => { setShowMenu(false); handleStatusChange(parked ? 'active' : 'dormant') }}
-                          className="w-full px-3.5 py-3 text-left text-[14px] font-medium transition-colors hover:bg-white/[0.05] rounded-xl min-h-[44px]"
-                          style={{ color: 'var(--brand-text-primary)', opacity: 0.9 }}
-                        >
-                          {parked ? 'Pick this back up' : 'Park it'}
-                        </button>
                         <button
                           onClick={async () => {
                             setShowMenu(false)
@@ -312,65 +286,41 @@ export function ProjectDetailPage() {
           </div>
         </header>
 
-        <h1 className="page-hero mb-3">{project.title}</h1>
+        <ProjectHeader project={project} lastWorked={lastTouched && stage === 'active' ? lastWorkedOn(lastTouched) : null}>
+          <div className="flex flex-wrap items-center gap-2">
+            {!buried && <StagePicker project={project} />}
+            {stage === 'active' && project.status !== 'completed' && (() => {
+              const next = nextShape(shape)
+              const label = (s: typeof shape) => SHAPES.find(x => x.id === s)!.label
+              return (
+                <button
+                  type="button"
+                  className="quiet-pill transition-colors"
+                  title={`Tap to make it a ${label(next).toLowerCase()}`}
+                  onClick={() => { void useProjectStore.getState().updateProject(project.id, { metadata: { ...(project.metadata ?? {}), ...shapeMetadata(next) } }) }}
+                >
+                  {label(shape)}
+                </button>
+              )
+            })()}
+            {buried && <span className="quiet-pill">In the graveyard</span>}
+          </div>
+        </ProjectHeader>
 
-        {/* One quiet line of state, then the chips. */}
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          {!isRetired(project.status) && (
-            <button
-              onClick={handleToggleLive}
-              title={project.is_priority ? 'Take this off live' : 'Make this your live project'}
-              className="quiet-pill min-h-[36px] transition-colors"
-              aria-pressed={!!project.is_priority}
-              data-on={project.is_priority ? 'true' : 'false'}
-            >
-              <Star className={`h-3 w-3 ${project.is_priority ? 'fill-current' : ''}`} />
-              {project.is_priority ? 'Live' : 'Make it live'}
-            </button>
-          )}
-          {!isRetired(project.status) && project.status !== 'completed' && (() => {
-            const next = nextShape(shape)
-            const label = (s: typeof shape) => SHAPES.find(x => x.id === s)!.label
-            return (
-              <button
-                type="button"
-                className="quiet-pill transition-colors"
-                title={`Tap to make it a ${label(next).toLowerCase()}`}
-                onClick={() => { void useProjectStore.getState().updateProject(project.id, { metadata: { ...(project.metadata ?? {}), ...shapeMetadata(next) } }) }}
-              >
-                {label(shape)}
-              </button>
-            )
-          })()}
-          {(parked || buried || project.status === 'completed') && (
-            <span className="quiet-pill">
-              {buried ? 'In the graveyard' : parked ? 'Parked' : 'Finished'}
-            </span>
-          )}
-          {((project.metadata?.tags as string[] | undefined) ?? []).slice(0, 3).map((tag) => (
-            <span
-              key={tag}
-              className="quiet-pill"
-            >
-              {tag}
-            </span>
-          ))}
-          {lastTouched && (
-            <span className="text-[11px]" style={{ color: 'var(--brand-text-muted)' }}>
-              last worked on {lastWorkedOn(lastTouched)}
-            </span>
-          )}
-        </div>
+        {!isActive && project.description?.trim() && (
+          <p className="text-[15px] leading-relaxed mb-5" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
+        )}
+        {ownFirst && <div className="mb-8">{space}</div>}
 
         {/* What it is now: drafted from your notes, or in your own words. */}
-        {shape === 'quick' ? (
+        {!isActive ? null : shape === 'quick' ? (
           project.description?.trim() ? (
             <p className="text-[15px] leading-relaxed mb-4" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
           ) : null
         ) : (
           <WhatItIs project={project} />
         )}
-        {shape === 'big' && <ProjectParts project={project} />}
+        {isActive && shape === 'big' && <ProjectParts project={project} />}
 
         {/* Where it came from. */}
         {sparkedByMemories.length > 0 && (
@@ -403,31 +353,22 @@ export function ProjectDetailPage() {
                   Bring it back
                 </button>
               </div>
-            ) : (
+            ) : !isActive ? null : (
               <ProjectBrief project={project} updates={updates} oneOff={oneOff} hideMove={hideMove} onUpdate={() => setUpdateOpen(true)} />
             )}
 
-            {/* Something you keep at is its pieces (each painting, each mix):
-                they sit high. Everything else keeps them under its history. */}
-            {shape === 'ongoing' && (
-              <MadeShelf project={project} adding={addingMade} onAddingChange={setAddingMade} />
-            )}
+            {/* Their notes, photos, links and what they made (ProjectSpace). */}
+            {!ownFirst && space}
 
-            {project.status !== 'completed' && !buried && (
+            {(isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried && (
               <ProjectThemes project={project} quiet />
             )}
 
             <ProjectUpdates items={updates} />
 
-            {shape !== 'ongoing' && (
-              <MadeShelf project={project} adding={addingMade} onAddingChange={setAddingMade} />
-            )}
+            {isActive && <FinishedItButton project={project} />}
 
-            <FinishedItButton project={project} />
-
-            <div data-notes-section className="pb-32 pt-2">
-              <ProjectNotes projectId={project.id} notesDoc={project.notes_doc} />
-            </div>
+            <div className="pb-32" />
       </div>
 
       {confirmDialog}

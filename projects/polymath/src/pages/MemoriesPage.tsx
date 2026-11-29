@@ -1,109 +1,41 @@
 /**
- * Memories Page
- * Browse all memories, view resurfacing queue, see connections
+ * Notes: one page, three tabs. Notes (everything you've said or written,
+ * newest first, with Play where a recording was kept), Made (what you've
+ * made across projects) and Your year (a year ago today, and the year's
+ * notes). The header above already has search, so there is none here.
  */
 
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
-import { motion } from 'framer-motion'
-import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
+import { Mic } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useMemoryStore } from '../stores/useMemoryStore'
-import { useOnboardingStore } from '../stores/useOnboardingStore'
-import { useOnlineStatus } from '../hooks/useOnlineStatus'
-import { MemoryCard } from '../components/MemoryCard'
-import { CreateMemoryDialog } from '../components/memories/CreateMemoryDialog'
-import { SuggestedPrompts } from '../components/onboarding/SuggestedPrompts'
-import { Button } from '../components/ui/button'
 import { useToast } from '../components/ui/toast'
-import { PremiumTabs } from '../components/ui/premium-tabs'
 import { SkeletonCard } from '../components/ui/skeleton-card'
-import { Brain, Mic, Zap, Search, X, Wind, Moon } from 'lucide-react'
-import { SubtleBackground } from '../components/SubtleBackground'
+import { CreateMemoryDialog } from '../components/memories/CreateMemoryDialog'
+import { MemoryDetailModal } from '../components/memories/MemoryDetailModal'
+import { NoteGroups } from '../components/notes/NoteGroups'
+import { YourYearView } from '../components/notes/YourYearView'
+import { MadeView } from '../components/notes/MadeView'
+import { filterNotes, type NoteFilter } from '../lib/notesList'
 import type { Memory } from '../types'
-import { MemoryDetailModal } from '../components/memories/MemoryDetailModal' // Import MemoryDetailModal
-import { DriftMode } from '../components/bedtime/DriftMode'
-import { MorningFollowUp } from '../components/bedtime/MorningFollowUp'
 
-
-// Helper for Google Keep style masonry (Across then Down)
-function MasonryGrid({
-  memories,
-  onEdit,
-  onDelete,
-  renderExtra
-}: {
-  memories: Memory[],
-  onEdit: (m: Memory) => void,
-  onDelete: (m: Memory) => void,
-  renderExtra?: (m: Memory) => React.ReactNode
-}) {
-  const columns = 2
-
-  // Column membership is sticky per memory id, not recomputed from array
-  // position. Recomputing by `i % columns` every render meant removing one
-  // card (e.g. tapping "Reviewed") reshuffled every card after it into a
-  // different column — the card that had been sitting in the other column
-  // would slide into the just-vacated slot mid-exit-animation, which read
-  // as "I pressed the left button and the right card reacted." Assigning
-  // once, on first sight of an id, and reusing that assignment on every
-  // later render (round-robin for new ids only) keeps every other card
-  // exactly where it already was.
-  const columnAssignments = useRef<Map<string, number>>(new Map())
-  const nextColumn = useRef(0)
-  const distributedColumns = useMemo(() => {
-    const cols: Memory[][] = Array.from({ length: columns }, () => [])
-    const assignments = columnAssignments.current
-    const liveIds = new Set(memories.map(m => m.id).filter(Boolean))
-    for (const id of assignments.keys()) {
-      if (!liveIds.has(id)) assignments.delete(id)
-    }
-    memories.forEach((memory, i) => {
-      const key = memory.id
-      let col = key ? assignments.get(key) : undefined
-      if (col === undefined) {
-        col = nextColumn.current % columns
-        nextColumn.current += 1
-        if (key) assignments.set(key, col)
-      }
-      cols[col ?? i % columns].push(memory)
-    })
-    return cols
-  }, [memories, columns])
-
-  return (
-    <div className="flex gap-3 items-start w-full">
-      {distributedColumns.map((colMemories, colIndex) => (
-        <div key={colIndex} className="flex-1 flex flex-col gap-3 min-w-0">
-          {colMemories.map((memory, index) => (
-            <motion.div
-              key={memory.id || `memory-${colIndex}-${index}`}
-              className="w-full"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97 }}
-              transition={{ duration: 0.18, delay: index * 0.03 }}
-              layout
-            >
-              <MemoryCard
-                memory={memory}
-                onEdit={onEdit}
-                onDelete={onDelete}
-
-              />
-              {renderExtra && renderExtra(memory)}
-            </motion.div>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
+type Tab = 'notes' | 'made' | 'year'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'notes', label: 'Notes' },
+  { id: 'made', label: 'Made' },
+  { id: 'year', label: 'Your year' },
+]
+const FILTERS: { id: NoteFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'spoken', label: 'Spoken' },
+  { id: 'written', label: 'Written' },
+]
+const PAGE_SIZE = 40
 
 export function MemoriesPage() {
-  // Thin auth gate — keeps rules-of-hooks happy by fully short-circuiting
-  // BEFORE the inner component (and all its hooks) ever mounts. The inner
-  // component then runs without conditional hook calls.
+  // Thin auth gate: the inner component runs all its hooks unconditionally.
   const { isAuthenticated, loading: authLoading } = useAuthContext()
   if (!authLoading && !isAuthenticated) {
     return (
@@ -112,606 +44,127 @@ export function MemoriesPage() {
       </div>
     )
   }
-  return <MemoriesPageInner />
+  return <NotesPage />
 }
 
-function MemoriesPageInner() {
-  const navigate = useNavigate()
+function NotesPage() {
   const location = useLocation()
-  const { memories, fetchMemories, loading, error, deleteMemory, clearError } = useMemoryStore()
-  const { fetchPrompts: fetchOnboardingPrompts } = useOnboardingStore()
-  const { addToast } = useToast()
-  const { isOnline } = useOnlineStatus()
-  const [resurfacing, setResurfacing] = useState<Memory[]>([])
-  const [view, setView] = useState<'recent' | 'resurfacing'>('recent')
-  const [loadingResurfacing, setLoadingResurfacing] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [selectedMemoryForModal, setSelectedMemoryForModal] = useState<Memory | null>(null) // State for the detail modal
-  const [showDetailModal, setShowDetailModal] = useState(false) // State to open/close the detail modal
+  const { memories, fetchMemories, loading, clearError } = useMemoryStore()
+  const { addToast } = useToast()
+  const [filter, setFilter] = useState<NoteFilter>('all')
+  const [visible, setVisible] = useState(PAGE_SIZE)
+  const [selected, setSelected] = useState<Memory | null>(null)
 
-  // Progressive scroll-load. Render the first PAGE_SIZE thoughts; as the
-  // user scrolls near the bottom, grow the visible window. Avoids the
-  // hit of rendering hundreds of memory cards up-front.
-  const PAGE_SIZE = 30
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const tabParam = searchParams.get('tab')
+  const tab: Tab = tabParam === 'made' || tabParam === 'year' ? tabParam : 'notes'
+  const setTab = (t: Tab) => setSearchParams(p => {
+    if (t === 'notes') p.delete('tab'); else p.set('tab', t)
+    return p
+  }, { replace: true })
 
-  // Always pass a live copy from the store so pin/unpin state stays fresh in the modal
-  const liveSelectedMemory = useMemo(
-    () => selectedMemoryForModal
-      ? (memories.find(m => m.id === selectedMemoryForModal.id) ?? selectedMemoryForModal)
-      : null,
-    [memories, selectedMemoryForModal]
-  )
-
-  // Search state (tag filtering has been removed from this page)
-  const [searchQuery, setSearchQuery] = useState('')
-
-  // Drift Mode state — after 9pm, Drift Mode flips into Bedtime (sleep) mode
-  // and pulls bedtime prompts; otherwise it stays as the daytime mental reset.
-  const [driftModeOpen, setDriftModeOpen] = useState(false)
-  const [driftPrompts, setDriftPrompts] = useState<any[]>([])
-  const [driftVariant, setDriftVariant] = useState<'sleep' | 'break'>('break')
-  const [showMorningFollowUp, setShowMorningFollowUp] = useState(true)
-  const { createMemory } = useMemoryStore()
-
-  // Re-evaluate whether bedtime mode should be the main option every minute
-  // so it kicks in at 9pm without needing a page reload.
-  const [isAfterBedtime, setIsAfterBedtime] = useState(() => new Date().getHours() >= 21)
+  // Always fetch fresh on entry: the notes page is the canonical view of the corpus.
   useEffect(() => {
-    const check = () => setIsAfterBedtime(new Date().getHours() >= 21)
-    check()
-    const id = window.setInterval(check, 60_000)
-    return () => window.clearInterval(id)
-  }, [])
-
-  const handleOpenDrift = async () => {
-    const variant: 'sleep' | 'break' = isAfterBedtime ? 'sleep' : 'break'
-    setDriftVariant(variant)
-    setDriftModeOpen(true)
-    const endpoint = variant === 'sleep'
-      ? '/api/projects?resource=bedtime'
-      : '/api/projects?resource=break'
-    try {
-      const response = await fetch(endpoint)
-      const data = await response.json()
-      if (data.prompts) setDriftPrompts(data.prompts)
-    } catch (e) {
-      console.error(`Failed to fetch ${variant} prompts`, e)
-    }
-  }
-
-  // Effect to handle deep linking via ID
-  useEffect(() => {
-    const memoryId = searchParams.get('id')
-
-    // If no ID or already showing this memory, skip
-    if (!memoryId || selectedMemoryForModal?.id === memoryId) return
-
-    // 1. Try to find in loaded memories
-    const memory = memories.find(m => m.id === memoryId) || resurfacing.find(m => m.id === memoryId)
-
-    if (memory) {
-      setSelectedMemoryForModal(memory)
-      setShowDetailModal(true)
-    } else {
-      // 2. If not locally available, fetch from API
-      console.log(`[MemoriesPage] Memory ${memoryId} not in list, fetching...`)
-      fetch(`/api/memories?id=${memoryId}`)
-        .then(res => {
-          if (!res.ok) throw new Error('Memory not found')
-          return res.json()
-        })
-        .then(data => {
-          if (data.memory) {
-            setSelectedMemoryForModal(data.memory)
-            setShowDetailModal(true)
-          }
-        })
-        .catch(err => {
-          console.error('[MemoriesPage] Failed to load deep-linked memory:', err)
-          addToast({
-            title: 'Thought not found',
-            description: 'Could not load the requested thought.',
-            variant: 'destructive'
-          })
-        })
-    }
-  }, [searchParams, memories, resurfacing])
-
-  // Clear URL param when modal closes
-  const handleCloseModal = () => {
-    setShowDetailModal(false)
-    setSelectedMemoryForModal(null)
-    setSearchParams(params => {
-      params.delete('id')
-      return params
-    })
-  }
-  // Use store's fetchMemories directly - it has built-in caching!
-  const loadMemories = useCallback(async (force = false) => {
-    try {
-      await fetchMemories(force)
-    } catch (error) {
-      console.error('Failed to load memories:', error)
-    }
-  }, [fetchMemories])
-
-  const fetchResurfacing = useCallback(async () => {
-    setLoadingResurfacing(true)
-    try {
-      const response = await fetch('/api/memories?resurfacing=true')
-      const data = await response.json()
-      setResurfacing(data.memories || [])
-    } catch (err) {
-      console.error('Failed to fetch resurfacing memories:', err)
-    } finally {
-      setLoadingResurfacing(false)
-    }
-  }, [])
-
-  // Fetch data on mount and when navigating back to this page (like HomePage).
-  // Force-refresh on mount: the 5-min in-memory cache + Dexie offline cache
-  // were keeping stale snapshots alive (a 25-row cap from a prior backend
-  // limit was sticking around). The thoughts page is the canonical view of
-  // the corpus, so always fetch fresh on entry.
-  useEffect(() => {
-    const loadData = async () => {
-      clearError()
-
-      if (view === 'resurfacing') {
-        await fetchResurfacing()
-      } else {
-        await loadMemories(true)
-        fetchOnboardingPrompts() // Load suggested follow-up prompts
-        // Always fetch the resurface queue on page entry so the tab
-        // label shows a real count instead of "(0)" until the user
-        // switches over. Previously the count only ever updated when
-        // you actively visited the Resurface tab, which felt like a
-        // bug — you'd land here with five things to revisit and not
-        // know it.
-        fetchResurfacing()
-      }
-    }
-    loadData()
+    clearError()
+    fetchMemories(true).catch(e => console.error('Failed to load memories:', e))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key, view]) // Re-run when navigating to page OR when view changes
+  }, [location.key])
 
-  // Memoize unprocessed count to avoid unnecessary re-renders
-  const unprocessedCount = useMemo(() => {
-    return memories.filter(m => !m.processed).length
-  }, [memories])
-
-  // Track if we're currently polling to prevent duplicate fetches
-  const isPollingRef = useRef(false)
-
-  // Poll for updates when there are unprocessed memories
-  // Use normal fetch (not forced) so store's smart state updates prevent unnecessary re-renders
+  // A note still being processed fills in its title shortly: poll until none are.
+  const unprocessed = useMemo(() => memories.filter(m => !m.processed).length, [memories])
   useEffect(() => {
-    if (unprocessedCount === 0) {
-      isPollingRef.current = false
-      return
-    }
+    if (unprocessed === 0) return
+    const id = setInterval(() => { fetchMemories(false).catch(() => {}) }, 10_000)
+    return () => clearInterval(id)
+  }, [unprocessed, fetchMemories])
 
-    if (!isPollingRef.current) {
-      isPollingRef.current = true
-    }
+  // Deep link: /memories?id=<note> opens that note.
+  const linkedId = searchParams.get('id')
+  const requested = useRef<string | null>(null)
+  useEffect(() => {
+    if (!linkedId || selected?.id === linkedId) return
+    const found = memories.find(m => m.id === linkedId)
+    if (found) { setSelected(found); return }
+    if (requested.current === linkedId) return
+    requested.current = linkedId
+    fetch(`/api/memories?id=${linkedId}`)
+      .then(res => { if (!res.ok) throw new Error('not found'); return res.json() })
+      .then(data => { if (data.memory) setSelected(data.memory) })
+      .catch(() => addToast({ title: 'Note not found', description: 'Could not load that note.', variant: 'destructive' }))
+  }, [linkedId, memories, selected, addToast])
 
-    const pollInterval = setInterval(async () => {
-      try {
-        // Don't force refresh - let store's smart state updates handle it
-        // This prevents flickering by skipping updates when data hasn't changed
-        await loadMemories(false)
-      } catch (error) {
-        console.error('Polling error:', error)
-      }
-    }, 10000) // Poll every 10 seconds
-
-    return () => {
-      clearInterval(pollInterval)
-      isPollingRef.current = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unprocessedCount]) // Only re-run when unprocessed count changes
-
-  const handleReview = async (memoryId: string) => {
-    try {
-      const res = await fetch(`/api/memories`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: memoryId })
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      setResurfacing(prev => prev.filter(m => m.id !== memoryId))
-    } catch (err) {
-      console.error('Failed to mark as reviewed:', err)
-      addToast({ title: "Couldn't mark as reviewed", description: 'Try again in a moment.', variant: 'destructive' })
-    }
+  const close = () => {
+    setSelected(null)
+    requested.current = null
+    setSearchParams(p => { p.delete('id'); return p }, { replace: true })
   }
+  const open = useCallback((m: Memory) => setSelected(m), [])
+  const live = selected ? memories.find(m => m.id === selected.id) ?? selected : null
 
-  // useCallback so the memoized MemoryCard inside MasonryGrid actually skips
-  // re-renders when unrelated state on this page changes.
-  const handleOpenDetail = useCallback((memory: Memory) => {
-    setSelectedMemoryForModal(memory)
-    setShowDetailModal(true)
-  }, [])
-
-  // Called after MemoryCard has already confirmed and deleted the memory.
-  // No need for another confirm dialog  just refresh the list.
-  const handleDelete = useCallback(async (_memory: Memory) => {
-    await loadMemories(true)
-  }, [loadMemories])
-
-  // The tag strip + top-of-page resurface block have been removed from
-  // this page. Tags are still editable on a single thought (see the
-  // detail modal); themes are the canonical organising axis now.
-  // Resurfacing lives on the home page as "Thought of the day".
-
-  // Reset the progressive window when filters change.
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE)
-  }, [view, searchQuery])
-
-  // Window-scroll-based progressive loading. Capacitor / Android WebView
-  // had IntersectionObserver inconsistencies (sometimes the sentinel
-  // never reported as intersecting), so we just listen for scroll on
-  // the document and grow the window when we're near the bottom. Works
-  // identically across desktop, mobile, and Capacitor.
-  const visibleCountRef = useRef(visibleCount)
-  visibleCountRef.current = visibleCount
-  const totalCountRef = useRef(0)
-  useEffect(() => {
-    // The bottom-of-page check reads layout (document.body.offsetHeight),
-    // which forces the browser to flush any pending layout work first —
-    // doing that on every raw scroll event (they can fire dozens of times
-    // a second) is the layout-thrashing kind of jank. rAF-gating it caps
-    // the read to once per rendered frame, which is all it can ever act on
-    // anyway.
-    let ticking = false
-    const checkAndLoad = () => {
-      if (visibleCountRef.current >= totalCountRef.current) return
-      const nearBottom =
-        window.innerHeight + window.scrollY >= document.body.offsetHeight - 800
-      if (nearBottom) {
-        setVisibleCount(c => c + PAGE_SIZE)
-      }
-    }
-    const onScrollOrResize = () => {
-      if (ticking) return
-      ticking = true
-      requestAnimationFrame(() => {
-        checkAndLoad()
-        ticking = false
-      })
-    }
-    window.addEventListener('scroll', onScrollOrResize, { passive: true })
-    window.addEventListener('resize', onScrollOrResize)
-    // Initial check — if the page is short enough that the bottom is
-    // already in view, load more immediately.
-    checkAndLoad()
-    return () => {
-      window.removeEventListener('scroll', onScrollOrResize)
-      window.removeEventListener('resize', onScrollOrResize)
-    }
-  }, [])
-
-  // Memoize displayMemories to prevent recalculation on every render
-  const baseMemories = useMemo(() => {
-    return view === 'resurfacing' ? resurfacing : memories
-  }, [view, memories, resurfacing])
-
-  // Apply search filter (tag filtering has moved off this page).
-  const displayMemories = useMemo(() => {
-    let filtered = baseMemories
-    const q = searchQuery.trim().toLowerCase()
-    if (q) {
-      filtered = filtered.filter(m => {
-        const inTitle = m.title?.toLowerCase().includes(q)
-        const inBody = m.body?.toLowerCase().includes(q)
-        const inTags = m.tags?.some(t => t.toLowerCase().includes(q))
-        return inTitle || inBody || inTags
-      })
-    }
-    return filtered.slice().sort((a, b) => {
-      const dateA = new Date(a.audiopen_created_at || a.created_at).getTime()
-      const dateB = new Date(b.audiopen_created_at || b.created_at).getTime()
-      return dateB - dateA
-    })
-  }, [baseMemories, searchQuery])
-
-  // Keep the scroll listener's notion of total in sync without forcing
-  // it to depend on displayMemories (would re-create the listener every
-  // time the list changed). Set on every render — cheap.
-  totalCountRef.current = displayMemories.length
-
-  const isFiltered = searchQuery.trim().length > 0
-
-  const isLoading = view === 'resurfacing' ? loadingResurfacing : loading
+  const shown = useMemo(() => filterNotes(memories, filter), [memories, filter])
+  useEffect(() => setVisible(PAGE_SIZE), [filter, tab])
 
   return (
-    <>
-      <SubtleBackground />
-      {/* Editorial header — Day One language. Serif title, hairline rule,
-          quiet count. Tools sit beside the title, not above it.
-          Same .page-masthead spacing as every other tab so the title
-          y-position is locked across tab switches. */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col gap-3">
-          <header className="page-masthead">
-            <div className="page-masthead-text">
-              <h1 className="page-hero">Your thoughts.</h1>
-              <div className="page-eyebrow">{memories.length} captured</div>
-            </div>
-            <div className="page-masthead-actions">
-              {view !== 'resurfacing' && <CreateMemoryDialog />}
-              <button
-                onClick={() => navigate('/search')}
-                className="masthead-action press-spring"
-                aria-label="Search everything"
-                title="Search everything"
-              >
-                <Search className="h-5 w-5" />
-              </button>
-            </div>
-          </header>
-
-          {/* Morning Follow-Up */}
-          {showMorningFollowUp && (
-            <MorningFollowUp
-              onDismiss={() => setShowMorningFollowUp(false)}
-              onCapture={(text) => {
-                createMemory({ title: 'Morning insight', body: text, memory_type: 'insight', tags: ['morning-followup', 'bedtime-synthesis'] }).catch(console.error)
-              }}
-            />
-          )}
-
-          {/* Drift Mode button — after 9pm becomes Bedtime Mode (sleep variant).
-              Sentence-case labels; the previous uppercase pills shouted at
-              the reader from the top of the page. */}
-          <div className="flex items-center gap-3 mb-3">
-            <button
-              onClick={handleOpenDrift}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-all hover:scale-[1.02]"
-              style={{ background: 'rgba(var(--brand-primary-rgb),0.06)', border: '1px solid rgba(var(--brand-primary-rgb),0.12)', color: 'rgba(var(--brand-primary-rgb),0.8)' }}
-            >
-              {isAfterBedtime ? (
-                <>
-                  <Moon className="h-3.5 w-3.5" />
-                  Wind down for bed
-                </>
-              ) : (
-                <>
-                  <Wind className="h-3.5 w-3.5" />
-                  Clear your head
-                </>
-              )}
-            </button>
-            {/* The separate "bedtime" link that used to sit here is gone.
-                After 21:30 the button on its left already SAYS "Bedtime mode
-                — wind down" with the same moon on it, so the page offered
-                two moons side by side pointing at nearly the same thing —
-                exactly the "one statement, one action" rule the home is
-                built on, broken on the page next door. The /bedtime route is
-                reachable from the home masthead's moon at the same hour. */}
-          </div>
-
-          <div className="flex items-center gap-3">
-            {/* View Toggle */}
-            <PremiumTabs
-              tabs={[
-                { id: 'recent', label: `Thoughts (${memories.length})` },
-                { id: 'resurfacing', label: `Resurface (${resurfacing.length})` },
-              ]}
-              activeTab={view}
-              onChange={(tabId) => setView(tabId as typeof view)}
-              className="flex-nowrap"
-            />
-          </div>
-        </div>
-
-      <div className="page-bottom relative z-10" style={{ isolation: 'isolate' }}>
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-6 pt-2">
-          {/* Open spread — no nested shadow box. Memories breathe on the
-              page background. Day One scrapbook feel, not "premium card." */}
-          <div className="mb-6 w-full max-w-full">
-
-            {/* The in-page search bar + tag strip have been removed.
-                The masthead's top-right search icon opens the full
-                global search; tag-as-filter has moved off this page in
-                favour of the Themes tab. */}
-
-            {/* Inner Content */}
-            <div>
-              {/* On This Day — Day One-style resurfacing eyebrow */}
-              {view === 'resurfacing' && resurfacing.length > 0 && (
-                <div className="mb-8">
-                  <div className="page-eyebrow mt-0 mb-2">Worth a second look</div>
-                  <p className="meta-serif">
-                    Older thoughts surfacing again. Mark them reviewed when you're done.
-                  </p>
-                </div>
-              )}
-
-              {/* Error Banner */}
-              {error && (
-                <div className="mb-6 rounded-lg p-4 sm:p-5" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', boxShadow: '0 0 20px rgba(239,68,68,0.1)' }}>
-                  <p className="text-sm text-brand-text-secondary">{error}</p>
-                </div>
-              )}
-
-              {/* Follow-up suggestions from onboarding analysis */}
-
-              {/* Recent Memories Tab */}
-              {view === 'recent' && (
-                <>
-                  <SuggestedPrompts />
-
-                  {/* Loading State - Show skeleton loaders like HomePage */}
-                  {isLoading && memories.length === 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      <SkeletonCard variant="grid" count={6} />
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* Resurfacing Tab Loading - Show skeleton loaders */}
-              {view === 'resurfacing' && isLoading && resurfacing.length === 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  <SkeletonCard variant="grid" count={3} />
-                </div>
-              )}
-
-              {/* Empty State */}
-              {!isLoading && displayMemories.length === 0 && (
-                <div className="mb-8 py-16 px-6 text-center">
-                  {view === 'recent' && isFiltered ? (
-                    /* Search returned no results */
-                    <div className="max-w-xs mx-auto space-y-4">
-                      <div className="inline-flex items-center justify-center w-14 h-14 rounded-full"
-                        style={{ background: 'rgba(var(--brand-primary-rgb),0.08)', border: '1px solid rgba(var(--brand-primary-rgb),0.2)' }}>
-                        <Search className="h-6 w-6 text-brand-primary opacity-75" />
-                      </div>
-                      <h3 className="page-hero-sm mb-2">Nothing matches.</h3>
-                      <p className="text-sm text-[var(--brand-text-muted)] leading-relaxed">
-                        {searchQuery ? `No thoughts containing "${searchQuery}"` : 'Nothing to show with the current filter.'}
-                      </p>
-                      <button
-                        onClick={() => { setSearchQuery('') }}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all active:scale-95"
-                        style={{ background: 'rgba(var(--brand-primary-rgb),0.1)', border: '1px solid rgba(var(--brand-primary-rgb),0.25)', color: 'var(--brand-primary)' }}
-                      >
-                        <X className="h-3.5 w-3.5" />
-                        Clear search
-                      </button>
-                    </div>
-                  ) : view === 'recent' ? (
-                    /* No memories at all — rich inspirational state */
-                    <div className="max-w-sm mx-auto">
-                      {/* Decorative orb */}
-                      <div className="relative mx-auto w-28 h-28 mb-8">
-                        <div className="absolute inset-0 rounded-full opacity-20 blur-2xl" style={{ background: 'radial-gradient(circle, var(--brand-primary), transparent)' }} />
-                        <div className="relative flex items-center justify-center w-28 h-28 rounded-full"
-                          style={{ background: 'radial-gradient(circle at 35% 35%, rgba(var(--brand-primary-rgb),0.15), rgba(var(--brand-primary-rgb),0.08))', border: '1px solid rgba(var(--brand-primary-rgb),0.2)' }}>
-                          <Brain className="h-10 w-10 text-brand-primary opacity-80" />
-                        </div>
-                      </div>
-
-                      <h3 className="page-hero-sm mb-3">Every great idea starts here.</h3>
-                      <p className="meta-serif mb-8">
-                        Tap one to start talking, or say anything that's on your mind.
-                      </p>
-
-                      {/* Three gentle prompts */}
-                      <div className="space-y-2 mb-8 text-left">
-                        {[
-                          'Something you noticed today',
-                          'An idea you keep coming back to',
-                          'A question you can\'t stop asking',
-                        ].map((prompt) => (
-                          <button key={prompt} type="button"
-                            onClick={() => window.dispatchEvent(new Event('openVoiceCapture'))}
-                            className="w-full flex items-center gap-3 px-4 py-3 min-h-[48px] rounded-xl text-left press-spring"
-                            style={{ background: 'rgba(var(--brand-primary-rgb),0.05)', border: '1px solid rgba(var(--brand-primary-rgb),0.1)' }}>
-                            <Mic className="h-4 w-4 flex-shrink-0 text-brand-primary" />
-                            <span className="text-sm text-[var(--brand-text-secondary)] italic">{prompt}</span>
-                          </button>
-                        ))}
-                      </div>
-
-                      <CreateMemoryDialog />
-                    </div>
-                  ) : (
-                    /* Nothing to resurface */
-                    <div className="max-w-xs mx-auto space-y-4">
-                      <div className="inline-flex items-center justify-center w-14 h-14 rounded-full"
-                        style={{ background: 'rgba(var(--brand-primary-rgb),0.08)', border: '1px solid rgba(var(--brand-primary-rgb),0.2)' }}>
-                        <Zap className="h-6 w-6 text-brand-primary opacity-75" />
-                      </div>
-                      <h3 className="page-hero-sm mb-2">All caught up.</h3>
-                      <p className="text-sm text-[var(--brand-text-muted)] leading-relaxed">
-                        Nothing to revisit right now. Keep capturing thoughts and they'll resurface when the time is right.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => window.dispatchEvent(new Event('openVoiceCapture'))}
-                        className="quiet-pill min-h-[44px] px-5 mx-auto"
-                      >
-                        Say something now
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-
-              {/* Recent memories view - Google Keep Style Masonry (Across then Down) */}
-              {view === 'recent' && !isLoading && memories.length > 0 && (
-                <>
-                  {/* The "thought from N days ago" resurface block has been
-                      removed — the home page's "thought of the day" surface
-                      is now the single place we resurface an old memory. */}
-
-
-                  <MasonryGrid memories={displayMemories.slice(0, visibleCount)} onEdit={handleOpenDetail} onDelete={handleDelete} />
-                  {visibleCount < displayMemories.length && (
-                    <div className="flex flex-col items-center justify-center gap-2 py-6">
-                      <span className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>
-                        showing {visibleCount} of {displayMemories.length}
-                      </span>
-                      {/* Manual button fallback. The window-scroll listener
-                          handles auto-loading; this is for users who'd rather
-                          tap, or for cases where the scroll listener somehow
-                          doesn't fire. */}
-                      <button
-                        type="button"
-                        onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
-                        className="quiet-pill min-h-[44px] px-5 text-[13px]"
-                      >
-                        load more
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* Resurfacing Memories Grid - Google Keep Style Masonry */}
-              {view === 'resurfacing' && !isLoading && resurfacing.length > 0 && (
-                <MasonryGrid
-                  memories={resurfacing}
-                  onEdit={handleOpenDetail}
-                  onDelete={handleDelete}
-                  renderExtra={(memory) => (
-                    <Button
-                      onClick={() => handleReview(memory.id)}
-                      variant="default"
-                      className="quiet-pill w-full justify-center mt-3 min-h-[44px] text-[13px]"
-                    >
-                      Reviewed
-                    </Button>
-                  )}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-
-
-
+    <div className="max-w-2xl mx-auto px-[18px] pt-3 page-bottom">
+      <div role="tablist" aria-label="Notes" className="flex gap-1 p-1 rounded-2xl mb-5" style={{ background: 'var(--raised)', border: '1px solid var(--edge)' }}>
+        {TABS.map(t => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className="flex-1 min-h-[44px] rounded-xl text-[15px] font-semibold"
+            style={tab === t.id ? { background: 'var(--peach)', color: 'var(--ink)' } : { color: 'var(--brand-text-muted)' }}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {/* Detail Modal for Deep Linking or Edit */}
-      {liveSelectedMemory && (
-        <MemoryDetailModal
-          memory={liveSelectedMemory}
-          isOpen={showDetailModal}
-          onClose={handleCloseModal}
-        />
+      {tab === 'notes' && (
+        <>
+          <div className="flex items-center gap-2 mb-5">
+            {FILTERS.map(f => (
+              <button key={f.id} type="button" className="quiet-pill min-h-[44px] px-4" data-on={filter === f.id} onClick={() => setFilter(f.id)}>
+                {f.label}
+              </button>
+            ))}
+            <span className="ml-auto"><CreateMemoryDialog /></span>
+          </div>
+
+          {loading && memories.length === 0 && <SkeletonCard variant="default" count={4} />}
+
+          {!loading && memories.length === 0 && (
+            <div className="py-12 text-center">
+              <p className="type-lead mb-1">Nothing yet.</p>
+              <p className="text-[15px] mb-5" style={{ color: 'var(--brand-text-secondary)' }}>Say whatever is on your mind. It lands here.</p>
+              <button type="button" className="neon-button min-h-[48px] px-6 inline-flex items-center gap-2" onClick={() => window.dispatchEvent(new Event('openVoiceCapture'))}>
+                <Mic className="h-4 w-4" /> Say something
+              </button>
+            </div>
+          )}
+
+          {memories.length > 0 && shown.length === 0 && (
+            <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
+              {filter === 'spoken' ? 'No spoken notes yet.' : 'No written notes yet.'}
+            </p>
+          )}
+
+          <NoteGroups notes={shown.slice(0, visible)} onOpen={open} />
+          {visible < shown.length && (
+            <div className="flex justify-center py-6">
+              <button type="button" className="quiet-pill min-h-[44px] px-5" onClick={() => setVisible(v => v + PAGE_SIZE)}>
+                Show more
+              </button>
+            </div>
+          )}
+        </>
       )}
 
-      {/* Drift Mode Overlay — guard on prompts so an empty/failed fetch can't
-          drop the user into a dead-end session (DriftMode does % prompts.length). */}
-      {driftModeOpen && driftPrompts.length > 0 && (
-        <DriftMode mode={driftVariant} prompts={driftPrompts} onClose={() => setDriftModeOpen(false)} />
-      )}
-    </>
+      {tab === 'made' && <MadeView />}
+      {tab === 'year' && <YourYearView notes={memories} onOpen={open} />}
+
+      {live && <MemoryDetailModal memory={live} isOpen onClose={close} />}
+    </div>
   )
 }

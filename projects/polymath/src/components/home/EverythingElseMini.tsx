@@ -14,6 +14,8 @@ import { ChevronDown } from 'lucide-react'
 import { useRecentNonPriorityProjects, useUpNextMiniProjects } from '../../stores/useProjectStore'
 import { ProjectMiniCard } from './ProjectMiniCard'
 import { ProjectIdeasHome } from './ProjectIdeasHome'
+import { buildListMeta, mayNag, projectStage } from '../../lib/projectStage'
+import type { Project } from '../../types'
 
 function relative(dateStr?: string): string {
   if (!dateStr) return 'not started yet'
@@ -26,6 +28,9 @@ function relative(dateStr?: string): string {
   return `${Math.floor(days / 30)}mo ago`
 }
 
+/** Build-list things wait without a day count; ideas never sit in this row. */
+const metaFor = (p: Project) => mayNag(p) ? relative(p.last_active || p.updated_at) : buildListMeta(p)
+
 export function EverythingElseMini({
   onExpandedChange,
 }: {
@@ -35,8 +40,8 @@ export function EverythingElseMini({
    *  it is the menu the whole stack exists to avoid. */
   onExpandedChange?: (expanded: boolean) => void
 } = {}) {
-  const recent = useRecentNonPriorityProjects(2)
-  const upNext = useUpNextMiniProjects().slice(0, 2)
+  const recent = useRecentNonPriorityProjects(2).filter(p => projectStage(p) !== 'idea')
+  const upNext = useUpNextMiniProjects().filter(p => projectStage(p) !== 'idea').slice(0, 2)
   // "Suggest a project" was three taps down — behind the answer card's
   // "or steer it", then "browse the full deck" — which is a long way to
   // bury the harness's most distinctive move. It belongs at the end of
@@ -71,7 +76,7 @@ export function EverythingElseMini({
       <div ref={rowRef} className="shelf-fade flex items-stretch gap-3 overflow-x-auto pb-2 -mx-4 px-4 scroll-pl-4 scroll-pr-4 snap-x snap-mandatory scrollbar-hide">
         {recent.map(p => (
           <div key={p.id} className="flex-shrink-0 w-[70vw] max-w-[260px] snap-start flex">
-            <ProjectMiniCard project={p} variant="glass" meta={relative(p.last_active || p.updated_at)} />
+            <ProjectMiniCard project={p} variant="glass" meta={metaFor(p)} />
           </div>
         ))}
         {upNext.map(p => (

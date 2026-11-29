@@ -295,7 +295,7 @@ async function handleProjectReveal(
   )
   const contextBlock = buildContextBlock(lakeResults)
 
-  const prompt = `You are writing a single, personal statement for someone who just created their first project in Polymath — a thinking tool that turns scattered ideas into real work.
+  const prompt = `You are writing a single, personal statement for someone who just created their first project in Theseus — a thinking tool that turns scattered ideas into real work.
 
 This person completed voice onboarding where we learned:
 - Themes on their mind: ${themes.join(', ') || 'varied interests'}

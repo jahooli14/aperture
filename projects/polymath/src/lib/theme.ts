@@ -101,19 +101,11 @@ export function applyTheme(
 ) {
   const root = document.documentElement
 
-  const primary = hexToRgb(accentColor)
-  const primaryLight = adjustLightness(accentColor, 0.12)
-  const primaryDark = adjustLightness(accentColor, -0.18)
-  const bgAccent = hexToRgb(bgAccentColor)
-
-  root.style.setProperty('--brand-primary-rgb', rgbString(primary))
-  root.style.setProperty('--color-accent-rgb', rgbString(primary))
-  root.style.setProperty('--color-accent-light-rgb', rgbString(primaryLight))
-  root.style.setProperty('--color-accent-dark-rgb', rgbString(primaryDark))
-  root.style.setProperty('--color-info-rgb', rgbString(primary))
-  root.style.setProperty('--color-success-rgb', rgbString(primary))
-  root.style.setProperty('--color-warning-rgb', rgbString(primary))
-  root.style.setProperty('--bg-accent-rgb', rgbString(bgAccent))
+  // Ink & Pastel has one fixed palette (styles/ink-pastel.css). The old
+  // accent pickers no longer repaint the app; the arguments stay so the
+  // Settings pickers still compile until that page is redone.
+  void accentColor
+  void bgAccentColor
 
   const { opacity, saturation } = intensityFactors[intensity]
   const { base, scale } = fontSizeScales[fontSize]

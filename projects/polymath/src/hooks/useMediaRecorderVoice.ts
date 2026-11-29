@@ -7,6 +7,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { VoiceRecorder } from 'capacitor-voice-recorder'
 import { isNative, base64ToBlob } from '../lib/platform'
+import { holdRecording } from '../lib/voiceAudio'
 
 interface UseMediaRecorderVoiceOptions {
   onTranscript: (text: string) => void
@@ -176,6 +177,8 @@ export function useMediaRecorderVoice({
     setIsProcessing(true)
     try {
       const text = await transcribeAudio(audioBlob)
+      // Held for the code that saves the note to attach (never blocks it).
+      holdRecording(text, audioBlob)
       setTranscript(text)
       onTranscript(text)
       lastBlobRef.current = null
@@ -305,7 +308,10 @@ export function useMediaRecorderVoice({
       // Create MediaRecorder with lower bitrate for voice
       const mediaRecorder = new MediaRecorder(stream, {
         mimeType,
-        audioBitsPerSecond: 32000 // 32kbps sufficient for voice
+        // Voice quality: ~180 KB a minute in opus. The recording is kept
+        // with the note now (lib/voiceAudio.ts), so this is the size of
+        // every note's audio, not just of the upload to transcribe.
+        audioBitsPerSecond: 24000
       })
 
       mediaRecorderRef.current = mediaRecorder

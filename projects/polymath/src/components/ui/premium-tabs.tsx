@@ -38,7 +38,7 @@ export function PremiumTabs({ tabs, activeTab, onChange, className }: PremiumTab
   return (
     <div
       ref={rowRef}
-      className={cn('flex border-b border-white/10 overflow-x-auto scrollbar-hide', className)}
+      className={cn('flex border-b border-[var(--edge)] overflow-x-auto scrollbar-hide', className)}
       style={{ gap: 0, maskImage: moreRight ? MORE_FADE : undefined, WebkitMaskImage: moreRight ? MORE_FADE : undefined }}
     >
       {tabs.map((tab) => {
@@ -48,7 +48,7 @@ export function PremiumTabs({ tabs, activeTab, onChange, className }: PremiumTab
           <button
             key={tab.id}
             onClick={() => onChange(tab.id)}
-            className="flex items-center gap-1.5 px-4 min-h-[44px] text-[12px] font-bold uppercase tracking-wider transition-all duration-150 flex-shrink-0"
+            className="flex items-center gap-1.5 px-3 min-h-[44px] text-[12px] font-bold uppercase tracking-wide transition-all duration-150 flex-shrink-0"
             style={{
               color: isActive ? 'var(--brand-text-primary)' : 'var(--brand-text-muted)',
               borderBottom: isActive ? '2px solid var(--brand-primary)' : '2px solid transparent',
@@ -60,9 +60,8 @@ export function PremiumTabs({ tabs, activeTab, onChange, className }: PremiumTab
               <span
                 className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold min-w-[20px] text-center"
                 style={{
-                  backgroundColor: isActive ? 'rgba(var(--brand-primary-rgb),0.2)' : 'var(--glass-surface)',
-                  color: isActive ? 'rgb(var(--brand-primary-rgb))' : 'var(--brand-text-secondary)',
-                  border: `1px solid ${isActive ? 'rgba(var(--brand-primary-rgb),0.3)' : 'transparent'}`,
+                  backgroundColor: isActive ? 'var(--ink)' : 'var(--raised-2)',
+                  color: isActive ? 'var(--txt)' : 'var(--brand-text-secondary)',
                 }}
               >
                 {tab.count}

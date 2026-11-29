@@ -10,13 +10,11 @@
  *   3. Everything else (EverythingElseMini): one swipeable row of the other
  *      projects you're keeping warm, an arrow to put one on the card, ending in
  *      "Suggest a project".
- *   4. Now consuming (ConsumingWidget): what you're reading, watching, playing.
- *   5. Thought of the day (ThoughtOfTheDay): something you said, back to you.
+ *   4. Thought of the day (ThoughtOfTheDay): something you said, back to you.
  *
  */
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
@@ -25,17 +23,17 @@ import { useAuthContext } from '../contexts/AuthContext'
 import { SubtleBackground } from '../components/SubtleBackground'
 import { TodaysAnswerCard } from '../components/home/TodaysAnswerCard'
 import { EverythingElseMini } from '../components/home/EverythingElseMini'
-import { ConsumingWidget } from '../components/home/ConsumingWidget'
+import { SpotlightCard } from '../components/home/SpotlightCard'
 import { ThoughtOfTheDay } from '../components/home/ThoughtOfTheDay'
+import { YearAgo } from '../components/home/YearAgo'
 import { AttentionSlot } from '../components/session/AttentionSlot'
 import { DeferMount } from '../components/DeferMount'
 import { UnauthHome } from '../components/onboarding/UnauthHome'
 import { ease, stagger } from '../lib/motion'
-import { AlertCircle, Search, BookOpen, Moon, Settings } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 
 export function HomePage() {
   const { isAuthenticated } = useAuthContext()
-  const navigate = useNavigate()
   const fetchProjects = useProjectStore(s => s.fetchProjects)
   const projects = useProjectStore(s => s.projects)
   const fetchMemories = useMemoryStore(s => s.fetchMemories)
@@ -53,21 +51,7 @@ export function HomePage() {
 
   const [error, setError] = useState<string | null>(null)
 
-  // After 9:30pm, surface the bedtime affordance up in the masthead
-  // instead of as a floating FAB. Re-evaluates each minute so it
-  // appears without a reload.
-  const [isAfterBedtime, setIsAfterBedtime] = useState(() => {
-    const n = new Date(); return n.getHours() > 21 || (n.getHours() === 21 && n.getMinutes() >= 30)
-  })
-  useEffect(() => {
-    const tick = () => {
-      const n = new Date()
-      setIsAfterBedtime(n.getHours() > 21 || (n.getHours() === 21 && n.getMinutes() >= 30))
-    }
-    tick()
-    const id = window.setInterval(tick, 60_000)
-    return () => window.clearInterval(id)
-  }, [])
+  const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 
   useEffect(() => {
     if (!isAuthenticated) return
@@ -158,50 +142,18 @@ export function HomePage() {
       <div className="min-h-screen page-bottom relative">
         {/* Vertical time-of-day wash — warm-top to cool-bottom. The trick
             that makes "now → later" feel like a real axis on the page. */}
-        <div className="home-atmosphere" aria-hidden />
 
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 relative" style={{ zIndex: 1 }}>
 
-          {/* Masthead: bedtime/search actions (right). The mode label lives
+          {/* Masthead: the date and a plain heading. The mode label lives
               with each section header below ("today's answer", "still warm")
               so the page reads as one editorial stack. No streak counter —
               creative work isn't a daily-login habit. */}
           <motion.div {...stackTransition(0)}>
-            <header className="page-masthead">
-              <div className="page-masthead-text" style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
-                <h1 className="page-hero">Aperture.</h1>
-              </div>
-              <div className="page-masthead-actions">
-                {isAfterBedtime && (
-                  <button
-                    onClick={() => navigate('/bedtime')}
-                    aria-label="Bedtime — wind down"
-                    className="masthead-action press-spring"
-                    title="Bedtime — wind down"
-                    style={{
-                      background: 'rgba(var(--brand-primary-rgb), 0.12)',
-                      borderColor: 'rgba(var(--brand-primary-rgb), 0.35)',
-                    }}
-                  >
-                    <Moon className="h-5 w-5" />
-                  </button>
-                )}
-                <button
-                  onClick={() => navigate('/reading')}
-                  aria-label="Reading"
-                  className="masthead-action press-spring"
-                  title="Reading"
-                >
-                  <BookOpen className="h-5 w-5" />
-                </button>
-                <button
-                  onClick={() => navigate('/search')}
-                  aria-label="Search everything"
-                  className="masthead-action press-spring"
-                  title="Search everything"
-                >
-                  <Search className="h-5 w-5" />
-                </button>
+            <header className="page-masthead" style={{ paddingTop: 4 }}>
+              <div className="page-masthead-text">
+                <p className="eyebrow mb-1">{todayLabel}</p>
+                <h1 className="page-hero">Today</h1>
               </div>
             </header>
           </motion.div>
@@ -229,6 +181,8 @@ export function HomePage() {
               <motion.div {...stackTransition(2)}>
                 <AttentionSlot />
               </motion.div>
+
+              <SpotlightCard />
 
               {/* Section 2 — Everything else. Still warm projects then queued
                   ones, one swipeable row, ending in "suggest a project" —
@@ -260,26 +214,6 @@ export function HomePage() {
                 <>
               <div className="section-seam" aria-hidden />
 
-              {/* Section 3 — Now consuming. Identity layer.
-                  Non-article lists in the top strip; Saved reads + New reads
-                  dropdowns hold articles from the reading queue and RSS feeds.
-                  Deferred: it fetches the reading queue + RSS on mount, so we
-                  hold it back until it's near the viewport rather than letting
-                  it compete with the first paint.
-
-                  The section header lives inside the component now. It was
-                  here, above a widget that returns null when there's nothing
-                  being consumed — so an empty identity layer printed "now
-                  consuming" over blank page, the one thing every section on
-                  this stack is meant never to do. */}
-              <motion.div {...stackTransition(4)}>
-                <DeferMount minHeight={120}>
-                  <ConsumingWidget />
-                </DeferMount>
-              </motion.div>
-
-              <div className="section-seam" aria-hidden />
-
               {/* Section 4 — Thought of the day. An earlier cut of the rebuild
                   removed this as "the spark channel already does quotes from
                   your past", which was wrong: a spark ASKS you something and
@@ -293,23 +227,11 @@ export function HomePage() {
                   <ThoughtOfTheDay />
                 </DeferMount>
               </motion.div>
+              <DeferMount minHeight={0}>
+                <YearAgo />
+              </DeferMount>
             </>
           )}
-
-          {/* Quiet exit to Settings — small, centred, low-contrast. Lives
-              at the very bottom so it never competes with content. */}
-          <motion.div {...stackTransition(6)}>
-            <div className="pt-10 pb-2 flex justify-center">
-              <button
-                onClick={() => navigate('/settings')}
-                className="flex items-center gap-2 text-[13px] py-3 px-4 press-spring"
-                style={{ color: 'var(--brand-text-muted)' }}
-              >
-                <Settings className="h-3.5 w-3.5" />
-                Settings
-              </button>
-            </div>
-          </motion.div>
 
         </div>
 

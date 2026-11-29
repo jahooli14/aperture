@@ -1,24 +1,18 @@
 import React, { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, Check, Bug, ToggleRight, ToggleLeft, RefreshCw, Search, Type, RotateCcw, LogOut } from 'lucide-react'
+import { ChevronDown, RefreshCw, LogOut } from 'lucide-react'
 import { api } from '../lib/apiClient'
 import { supabase } from '../lib/supabase'
-import { useThemeStore, DEFAULT_ACCENT_COLOR, DEFAULT_BG_ACCENT_COLOR } from '../stores/useThemeStore'
-import { SubtleBackground } from '../components/SubtleBackground'
+import { useThemeStore } from '../stores/useThemeStore'
 import { useToast } from '../components/ui/toast'
 import { useNotificationSettings } from '../stores/useNotificationSettings'
-import { useJourneyStore } from '../stores/useJourneyStore'
 import { WeekendNudgeRow } from '../components/settings/WeekendNudgeRow'
 import { SeasonRow } from '../components/settings/SeasonRow'
 import { TakeBriefRow } from '../components/settings/TakeBriefRow'
 import { FullPrompt } from '../components/settings/FullPrompt'
-
-const intensityOptions = [
-  { value: 'subtle' as const, label: 'Subtle', description: 'Quiet — less glow, less motion' },
-  { value: 'normal' as const, label: 'Balanced', description: 'The default' },
-  { value: 'vibrant' as const, label: 'Vibrant', description: 'Punchier — more glow, more motion' }
-]
+import { CatchUpRow } from '../components/settings/CatchUpRow'
+import { ReaderTextRow } from '../components/settings/ReaderTextRow'
 
 const fontSizeOptions = [
   { value: 'small' as const, label: 'Small' },
@@ -26,153 +20,14 @@ const fontSizeOptions = [
   { value: 'large' as const, label: 'Large' }
 ]
 
-/**
- * One-off corpus catch-up.
- *
- * Embeddings and fragments heal on a small daily allowance — correct as a
- * steady state, useless for a backlog of thoughts that never got a vector
- * (embedding writes were being rejected for a long time, and fragments can
- * only attach to a thought that has one). This runs the same two passes with
- * no daily cap, calling the endpoint repeatedly because each call works in a
- * slice that fits the function's time budget.
- *
- * It's here rather than on a schedule on purpose: it's a repair, not a
- * routine, and the daily caps stay where they are.
- */
-function CatchUpRow() {
-  const [running, setRunning] = useState(false)
-  const [embeddings, setEmbeddings] = useState(0)
-  const [fragments, setFragments] = useState(0)
-  const [finished, setFinished] = useState(false)
-  const [failed, setFailed] = useState<string | null>(null)
-
-  const run = async () => {
-    setRunning(true)
-    setFailed(null)
-    setFinished(false)
-    let totalEmbeddings = 0
-    let totalFragments = 0
-
-    try {
-      // Each call is a short slice, so there are many more of them than the
-      // one-big-request version this replaced — that one exceeded the
-      // platform's function ceiling and died as an undiagnosable "Failed to
-      // fetch". Bounded so a bug on either side can't spin here forever.
-      for (let pass = 0; pass < 250; pass++) {
-        // A slice that hasn't answered in 45s isn't coming back; say so
-        // rather than hanging on a dead connection.
-        const controller = new AbortController()
-        const timer = window.setTimeout(() => controller.abort(), 45_000)
-        let res: Response
-        try {
-          res = await fetch('/api/utilities?resource=catch-up', {
-            method: 'POST',
-            signal: controller.signal,
-          })
-        } finally {
-          window.clearTimeout(timer)
-        }
-        if (!res.ok) {
-          // The body says what actually went wrong; a bare status code sent
-          // us guessing at a 404 that could have been any of three things.
-          const body = await res.text().catch(() => '')
-          throw new Error(body ? `${res.status}: ${body.slice(0, 200)}` : `Server said no (${res.status})`)
-        }
-        const data = await res.json() as {
-          embeddings_created: number
-          fragments_attached: number
-          errors?: number
-          last_error?: string | null
-          done: boolean
-        }
-        totalEmbeddings += data.embeddings_created
-        totalFragments += data.fragments_attached
-        setEmbeddings(totalEmbeddings)
-        setFragments(totalFragments)
-
-        // Nothing done AND errors means the work is failing, not finished.
-        // Saying "done · 0" there would hide the only useful information.
-        if (data.errors && data.embeddings_created === 0 && data.fragments_attached === 0) {
-          setFailed(data.last_error ? `Stopped: ${data.last_error}` : 'Stopped: every attempt failed.')
-          break
-        }
-
-        if (data.done) { setFinished(true); break }
-      }
-    } catch (err) {
-      // "Failed to fetch" and an abort both mean the request never completed,
-      // which reads as a mystery unless it's named.
-      const raw = err instanceof Error ? err.message : 'Something went wrong.'
-      setFailed(
-        raw === 'Failed to fetch' || raw.includes('abort')
-          ? 'The request never completed — the server may have timed out. Progress so far is saved; press again to carry on.'
-          : raw
-      )
-    } finally {
-      setRunning(false)
-    }
-  }
-
-  return (
-    <div
-      className="w-full p-4 rounded-xl border"
-      style={{ background: 'var(--glass-surface)', borderColor: 'var(--glass-surface)' }}
-    >
-      <p className="text-sm font-semibold text-[var(--brand-text-primary)] mb-1">Catch the corpus up</p>
-      <p className="text-[12px] mb-3" style={{ color: 'var(--brand-text-secondary)', opacity: 0.87 }}>
-        Gives every older thought its embedding and attaches the fragments the
-        daily job would take months to reach. Search and the questions on the
-        home card both read these. Safe to run more than once; it only ever
-        adds what's missing.
-      </p>
-
-      <button
-        onClick={run}
-        disabled={running}
-        className="px-3.5 py-2 rounded-lg text-[12px] font-medium disabled:opacity-50"
-        style={{
-          background: 'rgba(var(--brand-primary-rgb), 0.12)',
-          border: '1px solid rgba(var(--brand-primary-rgb), 0.32)',
-          color: 'rgb(var(--brand-primary-rgb))',
-        }}
-      >
-        {running ? 'Working…' : finished ? 'Run it again' : 'Catch up'}
-      </button>
-
-      {(running || finished || embeddings > 0 || fragments > 0) && (
-        <p className="text-[12px] mt-2" style={{ color: 'var(--brand-text-secondary)', opacity: 0.9 }}>
-          {embeddings} embedded · {fragments} fragments attached
-          {finished ? ' · done' : running ? ' · still going' : ''}
-        </p>
-      )}
-
-      {failed && (
-        <p className="text-[12px] mt-2" style={{ color: 'var(--brand-text-secondary)', opacity: 0.9 }}>
-          {failed}
-        </p>
-      )}
-    </div>
-  )
-}
-
 export function SettingsPage() {
   const navigate = useNavigate()
-  const [bonnetOpen, setBonnetOpen] = useState(false)
-  const onboardingCompletedAt = useJourneyStore(s => s.onboardingCompletedAt)
-  const {
-    accentColor, bgAccentColor, intensity, fontSize, showBugTracker,
-    setAccentColor, setBgAccentColor, resetThemeColors,
-    setIntensity, setFontSize, setShowBugTracker,
-  } = useThemeStore()
-  const colorsAtDefault =
-    accentColor.toLowerCase() === DEFAULT_ACCENT_COLOR &&
-    bgAccentColor.toLowerCase() === DEFAULT_BG_ACCENT_COLOR
+  const [repairOpen, setRepairOpen] = useState(false)
+  const { fontSize, setFontSize } = useThemeStore()
   const { addToast } = useToast()
   const [regenerating, setRegenerating] = useState(false)
   const [tidying, setTidying] = useState(false)
   const [rescanningTags, setRescanningTags] = useState(false)
-  const [resetConfirm, setResetConfirm] = useState(false)
-  const [resetting, setResetting] = useState(false)
 
   // Customisable "suggest a project" editorial brief. Loaded on mount;
   // null prompt means the user is on the built-in default. The textarea
@@ -244,37 +99,13 @@ export function SettingsPage() {
   }
 
   const {
-    bedtimeEnabled, bedtimeHour, bedtimeMinute,
     voiceNoteEnabled, voiceNoteHour, voiceNoteMinute, voiceNoteError,
-    toggleBedtime, updateBedtime,
     toggleVoiceNote, updateVoiceNoteTime,
   } = useNotificationSettings()
 
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     navigate('/login')
-  }
-
-  const handleResetOnboarding = async () => {
-    setResetting(true)
-    try {
-      const res = await fetch('/api/utilities?resource=reset-onboarding', { method: 'POST' })
-      if (!res.ok) throw new Error('Reset failed')
-      const { deleted } = await res.json() as { deleted: Record<string, number> }
-      const total = Object.values(deleted || {}).reduce((a, b) => a + b, 0)
-      addToast({
-        title: 'Onboarding reset',
-        description: total > 0
-          ? `Removed ${total} onboarding artifact${total === 1 ? '' : 's'}. Head to /onboarding to run it again.`
-          : 'Nothing to remove — you’re clear to re-run /onboarding.',
-        variant: 'success',
-      })
-      setResetConfirm(false)
-    } catch {
-      addToast({ title: 'Reset failed', description: 'Try again in a moment.', variant: 'destructive' })
-    } finally {
-      setResetting(false)
-    }
   }
 
   const handleRegenerateConnections = async () => {
@@ -359,74 +190,29 @@ export function SettingsPage() {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.1 }}
     >
-      <SubtleBackground />
-
       <div className="min-h-screen page-bottom">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <header className="page-masthead">
-            <div className="page-masthead-text">
-              <h1 className="page-hero">Settings.</h1>
-            </div>
-            <div className="page-masthead-actions">
-              <button
-                onClick={() => navigate('/search')}
-                className="masthead-action press-spring"
-                aria-label="Search everything"
-                title="Search everything"
-              >
-                <Search className="h-5 w-5" />
-              </button>
-            </div>
-          </header>
-        </div>
+        <div className="pt-3" />
 
-        {/* Quick jump: the page is long, so each part is one tap away. */}
-        <nav aria-label="Settings sections" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-6 flex gap-2 overflow-x-auto no-scrollbar">
-          {[['set-now','Now'],['set-takes','Takes'],['set-ideas','Ideas'],['set-nudges','Nudges'],['set-looks','Looks'],['set-bonnet','Admin']].map(([id,label]) => (
-            <button
-              key={id}
-              type="button"
-              className="quiet-pill min-h-[36px] px-4 flex-shrink-0"
-              onClick={() => {
-                if (id === 'set-bonnet') setBonnetOpen(true)
-                document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        {/* The season: what matters for a stretch of time. */}
-        <p className="eyebrow max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-3 mt-2">Your day</p>
+        {/* What matters for a stretch of time. */}
         <section id="set-now" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <div>
-            <h2 className="section-heading">what <span className="accent">matters now</span></h2>
-            <SeasonRow />
-          </div>
+          <h2 className="section-heading">what <span className="accent">matters now</span></h2>
+          <SeasonRow />
         </section>
 
-        {/* Two places to look back: what it has worked out about you, and what you've finished. */}
+        {/* What it has worked out about you. */}
         <section id="set-keeps" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <h2 className="section-heading">what it <span className="accent">keeps</span></h2>
-          <div className="flex flex-col items-start">
-            <button className="text-[15px] min-h-[44px] font-medium" style={{ color: 'rgb(var(--brand-primary-rgb))' }} onClick={() => navigate('/you')}>
-              What it knows about you →
-            </button>
-            <button className="text-[15px] min-h-[44px] font-medium" style={{ color: 'rgb(var(--brand-primary-rgb))' }} onClick={() => navigate('/made')}>
-              Everything you've made →
-            </button>
-          </div>
+          <h2 className="section-heading">the picture <span className="accent">of you</span></h2>
+          <button className="text-[15px] min-h-[44px] font-medium" style={{ color: 'rgb(var(--brand-primary-rgb))' }} onClick={() => navigate('/you')}>
+            What it knows about you →
+          </button>
         </section>
 
-        {/* What you want from the to-mull takes, in your own words. */}
+        {/* What you want from the daily thing to carry, in your own words. */}
         <section id="set-takes" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <div>
-            <h2 className="section-heading">what you want from <span className="accent">takes</span></h2>
-            <TakeBriefRow />
-            <FullPrompt which="take_draft" label="the whole prompt that writes a take" />
-            <FullPrompt which="take_judge" label="the whole prompt that scores a take" />
-          </div>
+          <h2 className="section-heading">what you want from <span className="accent">takes</span></h2>
+          <TakeBriefRow />
+          <FullPrompt which="take_draft" label="the whole prompt that writes a take" />
+          <FullPrompt which="take_judge" label="the whole prompt that scores a take" />
         </section>
 
         {/* Suggest-an-idea brief — user-editable prompt that shapes what the
@@ -438,27 +224,22 @@ export function SettingsPage() {
             <h2 className="section-heading">the idea <span className="accent">brief</span></h2>
 
             <p className="text-sm mb-4" style={{ color: 'var(--brand-text-secondary)' }}>
-              This is what the home "suggest a project" button asks the model. Rewrite it in your own words — what kind of idea you want, what to avoid, how to phrase it. Leave it blank to use the default. Your notes and projects are always added for you. Only this part is yours to change.
+              Tell the "suggest a project" button what kind of idea you want and what to steer clear of. Leave it blank and it uses the default.
             </p>
 
-            <div
-              className="rounded-xl p-1"
-              style={{
-                background: 'var(--glass-surface)',
-                border: briefDirty ? '1px solid rgba(var(--brand-primary-rgb), 0.4)' : '1px solid var(--glass-surface-hover)',
-              }}
-            >
+            <div>
               <textarea
                 value={draftBrief}
                 onChange={(e) => setDraftBrief(e.target.value)}
                 disabled={!briefLoaded || briefSaving}
                 placeholder={briefLoaded ? 'e.g. Something I can finish in a weekend, with my hands. Nothing that needs an app.' : 'Loading…'}
                 spellCheck={false}
-                rows={16}
-                className="w-full p-3 rounded-lg text-sm leading-relaxed font-mono resize-y outline-none bg-transparent"
+                rows={7}
+                className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y outline-none glass-card"
                 style={{
                   color: 'var(--brand-text-primary)',
-                  minHeight: '320px',
+                  ...(briefDirty ? { boxShadow: '0 0 0 2px var(--peach)' } : {}),
+                  minHeight: '200px',
                 }}
               />
             </div>
@@ -473,12 +254,7 @@ export function SettingsPage() {
                 <button
                   onClick={handleResetBrief}
                   disabled={!briefLoaded || briefSaving || briefIsDefault}
-                  className="px-4 py-2 rounded-lg text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{
-                    background: 'var(--glass-surface)',
-                    color: 'var(--brand-text-secondary)',
-                    border: '1px solid var(--glass-surface-hover)',
-                  }}
+                  className="soft-button !min-h-[40px] !text-[14px]"
                   title="Throw away your changes and go back to the default brief"
                 >
                   Reset to default
@@ -486,11 +262,7 @@ export function SettingsPage() {
                 <button
                   onClick={handleSaveBrief}
                   disabled={!briefLoaded || briefSaving || !briefDirty}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{
-                    background: briefDirty ? 'rgb(var(--brand-primary-rgb))' : 'var(--glass-surface)',
-                    color: briefDirty ? 'white' : 'var(--brand-text-secondary)',
-                  }}
+                  className="solid-button !min-h-[40px] !text-[14px]"
                 >
                   {briefSaving ? 'Saving…' : 'Save'}
                 </button>
@@ -500,59 +272,9 @@ export function SettingsPage() {
           </div>
         </section>
 
-        {/* Notifications Section */}
         <section id="set-nudges" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <div>
-            <h2 className="section-heading">when it <span className="accent">nudges you</span></h2>
-
-            <div className="space-y-3">
-
-              {/* Bedtime reflection */}
-              <div className="glass-card-subtle">
-                <div className="flex items-center justify-between px-4 py-3.5">
-                  <div>
-                    <p className="text-[15px]" style={{ color: "var(--brand-text-secondary)" }}>Bedtime reflection</p>
-                    <p className="text-[12px]" style={{ color: "var(--brand-text-muted)" }}>Daily reminder to capture the day</p>
-                  </div>
-                  <button
-                    onClick={() => toggleBedtime(!bedtimeEnabled)}
-                    className="relative h-7 w-12 rounded-full transition-all flex-shrink-0"
-                    style={{ background: bedtimeEnabled ? 'rgba(var(--brand-primary-rgb), 0.65)' : 'var(--glass-surface-hover)' }}
-                  >
-                    <div className="absolute top-1 h-5 w-5 rounded-full bg-white transition-all" style={{ left: bedtimeEnabled ? '26px' : '4px' }} />
-                  </button>
-                </div>
-                {bedtimeEnabled && (
-                  <div className="px-4 pb-3.5 flex items-center gap-3 border-t border-[var(--glass-surface)] pt-3">
-                    <span className="text-[12px]" style={{ color: "var(--brand-text-muted)" }}>Time</span>
-                    <select
-                      value={bedtimeHour}
-                      onChange={e => updateBedtime(Number(e.target.value), bedtimeMinute)}
-                      className="rounded-lg px-2 py-1 text-[13px] outline-none"
-                      style={{ background: 'var(--glass-surface)', color: "var(--brand-text-secondary)" }}
-                    >
-                      {Array.from({ length: 24 }, (_, i) => (
-                        <option key={i} value={i} style={{ background: 'var(--brand-bg)' }}>
-                          {String(i).padStart(2, '0')}
-                        </option>
-                      ))}
-                    </select>
-                    <span style={{ color: "var(--brand-text-muted)" }}>:</span>
-                    <select
-                      value={bedtimeMinute}
-                      onChange={e => updateBedtime(bedtimeHour, Number(e.target.value))}
-                      className="rounded-lg px-2 py-1 text-[13px] outline-none"
-                      style={{ background: 'var(--glass-surface)', color: "var(--brand-text-secondary)" }}
-                    >
-                      {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map(m => (
-                        <option key={m} value={m} style={{ background: 'var(--brand-bg)' }}>
-                          {String(m).padStart(2, '0')}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
+          <h2 className="section-heading">when it <span className="accent">nudges you</span></h2>
+          <div className="space-y-3">
 
               {/* Daily voice note */}
               <div className="glass-card-subtle">
@@ -563,14 +285,17 @@ export function SettingsPage() {
                   </div>
                   <button
                     onClick={() => toggleVoiceNote(!voiceNoteEnabled)}
-                    className="relative h-7 w-12 rounded-full transition-all flex-shrink-0"
-                    style={{ background: voiceNoteEnabled ? 'rgba(var(--brand-primary-rgb), 0.65)' : 'var(--glass-surface-hover)' }}
+                    className="switch"
+                    data-on={voiceNoteEnabled}
+                    role="switch"
+                    aria-checked={voiceNoteEnabled}
+                    aria-label="Daily voice note"
                   >
-                    <div className="absolute top-1 h-5 w-5 rounded-full bg-white transition-all" style={{ left: voiceNoteEnabled ? '26px' : '4px' }} />
+                    <span />
                   </button>
                 </div>
                 {voiceNoteEnabled && (
-                  <div className="px-4 pb-3.5 flex items-center gap-3 border-t border-[var(--glass-surface)] pt-3">
+                  <div className="px-4 pb-3.5 flex items-center gap-3 pt-1">
                     <span className="text-[12px]" style={{ color: "var(--brand-text-muted)" }}>Time</span>
                     <select
                       value={voiceNoteHour}
@@ -607,221 +332,57 @@ export function SettingsPage() {
               </div>
 
               <WeekendNudgeRow />
-
-            </div>
           </div>
         </section>
 
-        {/* Appearance Section */}
-        <p className="eyebrow max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-3 mt-2">Look and feel</p>
-        <section id="set-looks" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <div>
-            <h2 className="section-heading">how it <span className="accent">looks</span></h2>
-
-            {/* Look & feel — pick the primary accent and the cool depth
-                tone used in the background atmosphere. */}
-            <div className="mb-8">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold uppercase tracking-wider" style={{ color: 'var(--brand-text-muted)' }}>
-                  Colours
-                </h3>
+        <section id="set-reader" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+          <h2 className="section-heading">how it <span className="accent">reads</span></h2>
+          <ReaderTextRow />
+          <p className="eyebrow mt-6 mb-2">Text size</p>
+          <div className="grid grid-cols-3 gap-3">
+            {fontSizeOptions.map((option) => {
+              const isSelected = fontSize === option.value
+              return (
                 <button
-                  onClick={resetThemeColors}
-                  disabled={colorsAtDefault}
-                  className="text-xs px-2.5 py-1 rounded-md transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                  key={option.value}
+                  onClick={() => setFontSize(option.value)}
+                  className={`min-h-[44px] p-3 rounded-xl text-center font-bold ${isSelected ? 'solid-button' : 'soft-button'}`}
                   style={{
-                    background: 'var(--glass-surface)',
-                    color: 'var(--brand-text-secondary)',
-                    border: '1px solid var(--glass-surface-hover)',
+                    fontSize: option.value === 'small' ? '14px' : option.value === 'large' ? '18px' : '16px',
                   }}
-                  title="Reset both colours to default"
                 >
-                  Reset
+                  {option.label}
                 </button>
-              </div>
-              <div className="grid grid-cols-1 gap-3">
-                <ColorSwatchRow
-                  label="Primary accent"
-                  description="Cards, buttons, glows, links"
-                  value={accentColor}
-                  onChange={setAccentColor}
-                />
-                <ColorSwatchRow
-                  label="Background tint"
-                  description="Cool depth behind every page"
-                  value={bgAccentColor}
-                  onChange={setBgAccentColor}
-                />
-              </div>
-            </div>
-
-            {/* Intensity */}
-            <div className="mb-8">
-              <h3 className="text-sm font-semibold mb-4 uppercase tracking-wider flex items-center gap-2" style={{ color: "var(--brand-text-muted)" }}>
-                Visual style
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {intensityOptions.map((option) => {
-                  const isSelected = intensity === option.value
-                  return (
-                    <button
-                      key={option.value}
-                      onClick={() => setIntensity(option.value)}
-                      className={`p-4 rounded-xl backdrop-blur-xl transition-all text-left border`}
-                      style={{
-                        background: isSelected ? 'rgba(var(--color-accent-dark-rgb), 0.1)' : 'var(--glass-surface)',
-                        borderColor: isSelected ? 'var(--brand-primary)' : 'var(--glass-surface)',
-                        boxShadow: isSelected ? '0 0 15px rgba(var(--color-accent-dark-rgb), 0.1)' : 'none'
-                      }}
-                    >
-                      <div className={`font-semibold mb-1 ${isSelected ? '' : 'text-[var(--brand-text-primary)]'}`} style={{ color: isSelected ? 'var(--brand-primary)' : undefined }}>
-                        {option.label}
-                      </div>
-                      <div className="text-xs" style={{ color: "var(--brand-text-muted)" }}>
-                        {option.description}
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Font Size */}
-            <div>
-              <h3 className="text-sm font-semibold mb-4 uppercase tracking-wider flex items-center gap-2" style={{ color: "var(--brand-text-muted)" }}>
-                <Type className="h-4 w-4" /> Text size
-              </h3>
-              <div className="grid grid-cols-3 gap-3">
-                {fontSizeOptions.map((option) => {
-                  const isSelected = fontSize === option.value
-                  return (
-                    <button
-                      key={option.value}
-                      onClick={() => setFontSize(option.value)}
-                      className="p-3 rounded-xl backdrop-blur-xl transition-all text-center border"
-                      style={{
-                        background: isSelected ? 'rgba(var(--color-accent-dark-rgb), 0.1)' : 'var(--glass-surface)',
-                        borderColor: isSelected ? 'var(--brand-primary)' : 'var(--glass-surface)',
-                        fontSize: option.value === 'small' ? '14px' : option.value === 'large' ? '18px' : '16px'
-                      }}
-                    >
-                      <div className={`font-medium ${isSelected ? '' : 'text-[var(--brand-text-primary)]'}`} style={{ color: isSelected ? 'var(--brand-primary)' : undefined }}>
-                        {option.label}
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+              )
+            })}
           </div>
         </section>
 
-        {/* System & Maintenance */}
-        <p className="eyebrow max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-3 mt-2">Admin</p>
-        <section id="set-bonnet" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <div>
-            {/* Admin and repair tools: out of the way until wanted. */}
-            <button
-              type="button"
-              onClick={() => setBonnetOpen(o => !o)}
-              aria-expanded={bonnetOpen}
-              className="w-full flex items-center justify-between text-left min-h-[44px]"
-            >
-              <h2 className="section-heading" style={{ margin: 0 }}>under the <span className="accent">bonnet</span></h2>
-              <ChevronDown
-                className="h-5 w-5 transition-transform"
-                style={{ color: 'var(--brand-text-muted)', transform: bonnetOpen ? 'rotate(180deg)' : 'none' }}
-              />
-            </button>
-
-            {bonnetOpen && (
+        <section id="set-repair" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+          <button
+            type="button"
+            onClick={() => setRepairOpen(o => !o)}
+            aria-expanded={repairOpen}
+            className="w-full flex items-center justify-between text-left min-h-[44px]"
+          >
+            <h2 className="section-heading" style={{ margin: 0 }}>fix <span className="accent">things</span></h2>
+            <ChevronDown
+              className="h-5 w-5 transition-transform"
+              style={{ color: 'var(--brand-text-muted)', transform: repairOpen ? 'rotate(180deg)' : 'none' }}
+            />
+          </button>
+          {repairOpen && (
             <div className="space-y-4 mt-4">
               <CatchUpRow />
-
-              {/* Setup status — tells the user plainly whether onboarding
-                  finished (it can bail mid-way on a flaky voice connection)
-                  and gives a way back in. */}
-              <div
-                className="w-full flex items-center gap-4 p-4 rounded-xl border"
-                style={{ background: 'var(--glass-surface)', borderColor: 'var(--glass-surface)' }}
-              >
-                <div
-                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                  style={{
-                    background: onboardingCompletedAt
-                      ? 'rgba(var(--brand-primary-rgb), 0.15)'
-                      : 'rgba(var(--color-error-rgb), 0.15)',
-                  }}
-                >
-                  <Check className="w-5 h-5" style={{ color: 'var(--brand-primary)' }} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="card-title">
-                    {onboardingCompletedAt ? 'Setup complete' : 'Finish setup'}
-                  </h3>
-                  <p className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>
-                    {onboardingCompletedAt
-                      ? `Done ${new Date(onboardingCompletedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-                      : 'The intro voice chat never finished — pick it back up.'}
-                  </p>
-                </div>
-                <button
-                  onClick={() => navigate('/onboarding')}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0 transition-all"
-                  style={{
-                    background: 'rgba(var(--brand-primary-rgb), 0.15)',
-                    color: 'var(--brand-primary)',
-                  }}
-                >
-                  {onboardingCompletedAt ? 'Run again' : 'Finish'}
-                </button>
-              </div>
-
-              {/* Bug Tracker Toggle */}
-              <button
-                onClick={() => setShowBugTracker(!showBugTracker)}
-                className="w-full flex items-center gap-4 p-4 rounded-xl backdrop-blur-xl transition-all text-left border hover:bg-[var(--glass-surface)]"
-                style={{
-                  background: 'var(--glass-surface)',
-                  borderColor: 'var(--glass-surface)'
-                }}
-              >
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'rgba(var(--color-error-rgb), 0.15)'
-                }}>
-                  <Bug className="w-5 h-5" style={{ color: "var(--brand-primary)" }} />
-                </div>
-                <div className="flex-1">
-                  <h3 className="card-title">
-                    Bug Tracker / Debug Panel
-                  </h3>
-                  <p className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>
-                    Show technical details and debug tools
-                  </p>
-                </div>
-                <div>
-                  {showBugTracker ? (
-                    <ToggleRight className="w-6 h-6" style={{ color: "var(--brand-primary)" }} />
-                  ) : (
-                    <ToggleLeft className="w-6 h-6" style={{ color: "var(--brand-primary)" }} />
-                  )}
-                </div>
-              </button>
-
-              {/* Handoff mutations toggle — opt-in evolution mode */}
 
               {/* Regenerate Connections */}
               <button
                 onClick={handleRegenerateConnections}
                 disabled={regenerating}
-                className="w-full flex items-center gap-4 p-4 rounded-xl backdrop-blur-xl transition-all text-left group hover:bg-brand-primary/5 hover:border-brand-primary/20 border"
-                style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.05)',
-                  borderColor: 'rgba(var(--brand-primary-rgb), 0.15)'
-                }}
+                className="glass-card w-full flex items-center gap-4 p-4 text-left"
               >
                 <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.15)'
+                  background: 'var(--raised-2)'
                 }}>
                   <RefreshCw className={`w-5 h-5 ${regenerating ? 'animate-spin' : ''}`} style={{ color: "var(--brand-primary)" }} />
                 </div>
@@ -839,14 +400,10 @@ export function SettingsPage() {
               <button
                 onClick={handleTidyThoughts}
                 disabled={tidying}
-                className="w-full flex items-center gap-4 p-4 rounded-xl backdrop-blur-xl transition-all text-left group hover:bg-brand-primary/5 hover:border-brand-primary/20 border"
-                style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.05)',
-                  borderColor: 'rgba(var(--brand-primary-rgb), 0.15)'
-                }}
+                className="glass-card w-full flex items-center gap-4 p-4 text-left"
               >
                 <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.15)'
+                  background: 'var(--raised-2)'
                 }}>
                   <RefreshCw className={`w-5 h-5 ${tidying ? 'animate-spin' : ''}`} style={{ color: "var(--brand-primary)" }} />
                 </div>
@@ -866,14 +423,10 @@ export function SettingsPage() {
               <button
                 onClick={handleRescanTags}
                 disabled={rescanningTags}
-                className="w-full flex items-center gap-4 p-4 rounded-xl backdrop-blur-xl transition-all text-left group hover:bg-brand-primary/5 hover:border-brand-primary/20 border"
-                style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.05)',
-                  borderColor: 'rgba(var(--brand-primary-rgb), 0.15)'
-                }}
+                className="glass-card w-full flex items-center gap-4 p-4 text-left"
               >
                 <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'rgba(var(--brand-primary-rgb), 0.15)'
+                  background: 'var(--raised-2)'
                 }}>
                   <RefreshCw className={`w-5 h-5 ${rescanningTags ? 'animate-spin' : ''}`} style={{ color: "var(--brand-primary)" }} />
                 </div>
@@ -887,92 +440,14 @@ export function SettingsPage() {
                 </div>
               </button>
 
-              {/* Reset Onboarding — dev/debug. Two-tap: first reveals the
-                  confirmation, second actually fires. Wipes memories, list
-                  items, lists, projects, and suggestions created by the
-                  voice chat. */}
-              {!resetConfirm ? (
-                <button
-                  onClick={() => setResetConfirm(true)}
-                  className="w-full flex items-center gap-4 p-4 rounded-xl backdrop-blur-xl transition-all text-left border hover:bg-[var(--glass-surface)]"
-                  style={{ background: 'var(--glass-surface)', borderColor: 'var(--glass-surface)' }}
-                >
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ background: 'rgba(var(--color-error-rgb), 0.15)' }}>
-                    <RotateCcw className="w-5 h-5" style={{ color: 'var(--brand-primary)' }} />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="card-title">
-                      Reset onboarding
-                    </h3>
-                    <p className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>
-                      Wipe onboarding-created memories, lists, and ideas so you can run it again
-                    </p>
-                  </div>
-                </button>
-              ) : (
-                <div
-                  className="p-4 rounded-xl border"
-                  style={{
-                    background: 'rgba(var(--color-error-rgb), 0.05)',
-                    borderColor: 'rgba(var(--color-error-rgb), 0.3)',
-                  }}
-                >
-                  <div className="flex items-start gap-4">
-                    <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                      style={{ background: 'rgba(var(--color-error-rgb), 0.15)' }}>
-                      <RotateCcw className="w-5 h-5" style={{ color: 'var(--brand-primary)' }} />
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="card-title mb-1">
-                        Reset onboarding?
-                      </h3>
-                      <p className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>
-                        This permanently deletes everything the voice chat created — memories, list items, the captured lists (if still empty), projects, and idea suggestions. Items you added manually are kept. Can't be undone.
-                      </p>
-                      <div className="flex gap-2 mt-3">
-                        <button
-                          onClick={handleResetOnboarding}
-                          disabled={resetting}
-                          className="px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-50"
-                          style={{
-                            background: 'rgba(var(--color-error-rgb), 0.8)',
-                            color: 'white',
-                          }}
-                        >
-                          {resetting ? 'Resetting…' : 'Yes, reset'}
-                        </button>
-                        <button
-                          onClick={() => setResetConfirm(false)}
-                          disabled={resetting}
-                          className="px-4 py-2 rounded-lg text-sm transition-all disabled:opacity-50"
-                          style={{
-                            background: 'var(--glass-surface)',
-                            color: 'var(--brand-text-secondary)',
-                          }}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
-            )}
-          </div>
+          )}
         </section>
 
-        <p className="eyebrow max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-3 mt-2">Account</p>
         <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
           <button
             onClick={handleSignOut}
-            className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-[15px] font-medium transition-all"
-            style={{
-              background: 'var(--glass-surface)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              color: 'var(--brand-text-secondary)',
-            }}
+            className="soft-button w-full"
           >
             <LogOut className="h-4 w-4" />
             Sign out
@@ -980,70 +455,5 @@ export function SettingsPage() {
         </section>
       </div>
     </motion.div>
-  )
-}
-
-// Curated palette — twelve well-spaced hues that all look good against
-// dark glass. Tap one to pick. No sliders, no native picker UI.
-const THEME_COLORS: { hex: string; name: string }[] = [
-  { hex: '#38bdf8', name: 'cyan' },
-  { hex: '#0ea5e9', name: 'sky' },
-  { hex: '#3b82f6', name: 'blue' },
-  { hex: '#6366f1', name: 'indigo' },
-  { hex: '#8b5cf6', name: 'violet' },
-  { hex: '#ec4899', name: 'pink' },
-  { hex: '#f43f5e', name: 'rose' },
-  { hex: '#f97316', name: 'orange' },
-  { hex: '#eab308', name: 'amber' },
-  { hex: '#84cc16', name: 'lime' },
-  { hex: '#10b981', name: 'emerald' },
-  { hex: '#14b8a6', name: 'teal' },
-]
-
-interface ColorSwatchRowProps {
-  label: string
-  description: string
-  value: string
-  onChange: (color: string) => void
-}
-
-function ColorSwatchRow({ label, description, value, onChange }: ColorSwatchRowProps) {
-  const normalised = value.toLowerCase()
-  return (
-    <div
-      className="p-4 rounded-xl"
-      style={{
-        background: 'var(--glass-surface)',
-        border: '1px solid var(--glass-surface-hover)',
-      }}
-    >
-      <div className="mb-3">
-        <div className="card-title">{label}</div>
-        <div className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>{description}</div>
-      </div>
-      <div className="flex flex-wrap gap-2.5">
-        {THEME_COLORS.map(({ hex, name }) => {
-          const isSelected = normalised === hex.toLowerCase()
-          return (
-            <button
-              key={hex}
-              onClick={() => onChange(hex)}
-              aria-label={`${name} ${hex}`}
-              className="relative h-9 w-9 rounded-full transition-all press-spring"
-              style={{
-                background: hex,
-                boxShadow: isSelected
-                  ? `0 0 0 2px var(--brand-bg), 0 0 0 4px ${hex}, 0 0 14px ${hex}88`
-                  : 'inset 0 0 0 1px rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.3)',
-              }}
-            >
-              {isSelected && (
-                <Check className="h-4 w-4 absolute inset-0 m-auto text-white drop-shadow-md" strokeWidth={3} />
-              )}
-            </button>
-          )
-        })}
-      </div>
-    </div>
   )
 }

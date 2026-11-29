@@ -48,7 +48,7 @@ export function TakeBriefRow() {
   return (
     <div>
       <p className="text-[13px] mb-3" style={{ color: 'var(--brand-text-secondary)' }}>
-        Say what you want from the to-mull takes, in your own words. What to look for, what to leave alone. New takes follow it.
+        Say what you want from your daily takes, in your own words. What to look for, what to leave alone. New takes follow it.
       </p>
       <textarea
         value={draft}
@@ -56,7 +56,7 @@ export function TakeBriefRow() {
         disabled={!loaded || busy}
         rows={5}
         placeholder="e.g. I like it when a take puts my book next to something I said about music. Leave my dad out of it."
-        className="w-full p-3 rounded-xl text-[15px] leading-relaxed outline-none glass-card-subtle"
+        className="w-full p-3 rounded-xl text-[15px] leading-relaxed outline-none glass-card"
         style={{ color: 'var(--brand-text-primary)' }}
       />
       <div className="flex items-center justify-between gap-3 mt-3 flex-wrap">
@@ -65,15 +65,14 @@ export function TakeBriefRow() {
           <button
             onClick={() => save('')}
             disabled={!loaded || busy || !saved}
-            className="px-4 py-2 rounded-lg text-[13px] disabled:opacity-40"
-            style={{ color: 'var(--brand-text-secondary)', border: '1px solid var(--glass-surface-hover)' }}
+            className="soft-button !min-h-[40px] !text-[14px]"
           >
             Clear
           </button>
           <button
             onClick={() => save(draft)}
             disabled={!loaded || busy || !dirty}
-            className="neon-button px-4 py-2 rounded-lg text-[13px] font-semibold disabled:opacity-40"
+            className="solid-button !min-h-[40px] !text-[14px]"
           >
             {busy ? 'Saving…' : 'Save'}
           </button>

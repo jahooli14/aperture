@@ -98,14 +98,14 @@ describe('the score', () => {
 })
 
 describe('where a take came from', () => {
-  it('stays hidden until you tap the take', async () => {
+  it('shows in the full-screen view when you tap the take', async () => {
     get.mockResolvedValue({ spark: { id: 's2', type: 'mull', text: TAKE, project_id: 'p1', projects: { title: 'The book' }, sources: [{ title: 'Greenhouse note' }, { title: 'The book' }], stake: 'x' } })
     render(<StandingQuestion />)
     const take = await screen.findByText(/one slow sitting/)
     expect(screen.queryByText(/Greenhouse note/)).toBeNull()
     fireEvent.click(take)
     expect(await screen.findByText(/Greenhouse note \+ The book/)).toBeTruthy()
-    fireEvent.click(take)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0])
     await waitFor(() => expect(screen.queryByText(/Greenhouse note/)).toBeNull())
   })
 })

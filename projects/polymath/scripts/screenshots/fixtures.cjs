@@ -4,8 +4,30 @@
  * Anything not listed answers `{}`; add a fixture when a page looks empty
  * for the wrong reason.
  */
+function yearFixture() {
+  const days = []
+  for (let i = 0; i < 365; i++) {
+    const r = Math.sin(i * 12.9898) * 43758.5453; const f = r - Math.floor(r)
+    const busy = i > 120 && i < 200 ? 0.55 : i > 300 ? 0.4 : 0.12
+    if (f < busy) days.push(new Date(Date.now() - (364 - i) * 86400000).toISOString().slice(0, 10))
+  }
+  return {
+    from: new Date(Date.now() - 364 * 86400000).toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10), days,
+    projects: [
+      { project_id: 'p-book', title: 'Going Analogue', days: 58, first: '', last: '' },
+      { project_id: 'p-mixes', title: 'DJ mixes', days: 21, first: '', last: '' },
+      { project_id: 'p-toy', title: "Oscar's wooden duck", days: 6, first: '', last: '' },
+    ],
+    comebacks: [{ project_id: 'p-book', title: 'Going Analogue', day: '2026-10-03', gap: 52 }],
+    busiest_month: { month: '2026-05', days: 17 },
+  }
+}
+
 const now = new Date().toISOString()
 const daysAgo = n => new Date(Date.now() - n * 86400000).toISOString()
+
+const swatch = (a, b) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/><rect x="60" y="70" width="80" height="90" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="4"/></svg>`)
 
 const projects = [
   {
@@ -13,7 +35,7 @@ const projects = [
     description: 'A novel about an insomniac who drops off the internet to finally sleep.',
     created_at: daysAgo(200), updated_at: now, last_active: daysAgo(3),
     metadata: {
-      shape: 'big', tags: ['writing'],
+      stage: 'active', shape: 'big', tags: ['writing'],
       themes: [{ text: 'Every chapter in the new voice', at: daysAgo(3) }, { text: 'Keep the town small', at: daysAgo(3) }],
       parts: [{ id: 'c1', label: 'Chapter 1', done: true }, { id: 'c2', label: 'Chapter 2', done: false }, { id: 'c3', label: 'Chapter 3', done: false }],
       summary: 'He leaves the city for a town with no signal. The twist is that he is the unnamed man.',
@@ -21,26 +43,78 @@ const projects = [
     },
   },
   {
-    id: 'p-toy', user_id: 'u1', title: "Oscar's wooden train", type: 'creative', status: 'active', state: 'warm',
-    description: 'A push-along train from offcuts.', created_at: daysAgo(60), updated_at: now, last_active: daysAgo(10),
-    metadata: { shape: 'quick', tags: ['woodwork'], next_move: { text: 'Cut the base to 30cm.\nDone when the base is cut.', kind: 'move', at: daysAgo(10) } },
+    id: 'p-toy', user_id: 'u1', title: "Oscar's wooden duck", type: 'creative', status: 'active', state: 'mull',
+    description: "A wooden duck for Oscar's first birthday.", created_at: daysAgo(60), updated_at: now, last_active: daysAgo(10),
+    metadata: { stage: 'build', waiting: 'the wood to arrive', shape: 'quick', tags: ['woodwork'], photos: [swatch('#6a8a4a', '#d9c27a')], next_move: { text: 'Cut the base to 30cm.\nDone when the base is cut.', kind: 'move', at: daysAgo(10) } },
   },
   {
-    id: 'p-mixes', user_id: 'u1', title: 'DJ mixes', type: 'creative', status: 'active', state: 'warm',
+    id: 'p-mixes', user_id: 'u1', title: 'DJ mixes', type: 'creative', status: 'active', state: 'mull',
     description: 'One mix a month.', created_at: daysAgo(400), updated_at: now, last_active: daysAgo(25),
-    metadata: { shape: 'keep', tags: ['music'], cycle: { unit: 'mix', done: 4, history: [] } },
+    metadata: { stage: 'build', up_next: true, shape: 'keep', tags: ['music'], themes: [{ text: 'Start from one record I love', at: daysAgo(30) }, { text: 'Keep the transitions slow', at: daysAgo(30) }], cycle: { unit: 'mix', done: 4, history: [] } },
+  },
+  {
+    id: 'p-sleeves', user_id: 'u1', title: 'Record sleeves from receipts', type: 'creative', status: 'dormant', state: 'mull',
+    description: 'Fold old receipts into sleeves for a mix.', created_at: daysAgo(150), updated_at: daysAgo(150), last_active: daysAgo(150),
+    metadata: { stage: 'idea' },
+  },
+  {
+    id: 'p-zine', user_id: 'u1', title: 'Lewes walk map', type: 'creative', status: 'completed', state: 'harvested',
+    description: 'A hand-drawn map.', created_at: daysAgo(500), updated_at: daysAgo(40), last_active: daysAgo(40),
+    metadata: { stage: 'done', shape: 'quick', tags: ['art'] },
+  },
+  {
+    id: 'p-house', user_id: 'u1', title: 'Memory house', type: 'creative', status: 'dormant', state: 'mull',
+    description: 'A short story told room by room through what one family left behind.',
+    created_at: daysAgo(120), updated_at: now, last_active: daysAgo(6),
+    metadata: { stage: 'idea', shape: 'big', tags: ['writing'] },
   },
 ]
 
+// Two small inline pictures, so the photo grid shows without a network.
+const houseMaterial = {
+  notes: [
+    { id: 'h1', text: 'The stairs creak on the third step. Every room should have one sound like that.', at: daysAgo(6), images: [swatch('#3a4a6b', '#c9a46a')], links: [], voice: true },
+    { id: 'h2', text: '', at: daysAgo(9), images: [swatch('#22343c', '#7fb8b0')], links: [], voice: false },
+    { id: 'h3', text: 'Like how this one is told through objects.', at: daysAgo(14), images: [], voice: false,
+      links: [{ url: 'https://www.example.com/stories/the-house-that-remembers', domain: 'example.com', title: 'The house that remembers' }] },
+    { id: 'h4', text: 'Start in the kitchen. The fridge door has the whole family on it.', at: daysAgo(30), images: [], links: [], voice: false },
+  ],
+  made: [],
+  made_available: true,
+}
+
+const madeAt = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10)
+const zineMaterial = {
+  notes: [
+    { id: 'z1', text: 'Printed forty copies and left ten at the bookshop.', at: daysAgo(40), images: [], links: [], voice: true },
+  ],
+  made: [
+    { id: 'mo1', project_id: 'p-zine', kind: 'image', title: 'The finished map', note: 'Hand-drawn, folded into eight.', link: null, link_meta: null, made_on: madeAt(41), created_at: daysAgo(41), number: 1, url: swatch('#7a9a6b', '#e3c97a') },
+    { id: 'mo2', project_id: 'p-zine', kind: 'image', title: 'The cover', note: null, link: null, link_meta: null, made_on: madeAt(50), created_at: daysAgo(50), number: 2, url: swatch('#3a4a6b', '#c9a46a') },
+  ],
+  made_available: true,
+}
+
 const memories = [
-  { id: 'm1', user_id: 'u1', title: 'Dazzle ships and zebras', body: 'Zebra stripes are like dazzle camouflage on ships. They might confuse where it is heading.', tags: [], memory_type: 'insight', created_at: daysAgo(2), audiopen_created_at: daysAgo(2), processed: true },
+  { id: 'm1', user_id: 'u1', title: 'Dazzle ships and zebras', body: 'Zebra stripes are like dazzle camouflage on ships. They might confuse where it is heading.', tags: [], memory_type: 'insight', created_at: daysAgo(2), audiopen_created_at: daysAgo(2), processed: true, audio_path: 'u1/notes/a.webm' },
+  { id: 'm3', user_id: 'u1', title: 'The kitchen as a kettle', body: 'The kitchen is a kettle. Every room should do one thing loudly.', orig_transcript: 'the kitchen is a kettle', tags: [], memory_type: 'insight', created_at: daysAgo(0), audiopen_created_at: daysAgo(0), processed: true, audio_path: 'u1/notes/b.webm', triage: { project_id: 'p-house' } },
   { id: 'm2', user_id: 'u1', title: 'The unnamed man', body: 'What if the narrator never gets a name until the last page.', tags: [], memory_type: 'quick-note', created_at: daysAgo(5), audiopen_created_at: daysAgo(5), processed: true },
 ]
 
+memories.push(
+  { id: 'm4', user_id: 'u1', title: 'Allotment doors', body: 'Walked past the allotments and every shed had a different door.', orig_transcript: 'walked past the allotments', tags: [], memory_type: 'insight', created_at: daysAgo(40), audiopen_created_at: daysAgo(40), processed: true },
+  { id: 'm9', user_id: 'u1', title: 'The door in the dream', body: 'There was a door at the end of the garden that I had never seen.', orig_transcript: 'a door at the end', tags: [], memory_type: 'insight', created_at: daysAgo(366), audiopen_created_at: daysAgo(366), processed: true, audio_path: 'u1/notes/c.webm' },
+)
+
+const yearAgo = {
+  label: 'a year ago this week',
+  note: { id: 'm9', title: 'The door in the dream', body: 'There was a door at the end of the garden that I had never seen. It opened onto the house I grew up in, but smaller.', created_at: daysAgo(366), has_audio: true },
+}
+
 const spark = {
   id: 's1', type: 'mull', project_id: null, projects: null,
-  text: 'You noted zebras are like dazzle ships. Dazzle never hid ships, it distorted their heading. Do stripes hide where a zebra is, or where it is going?',
-  score: 84, sources: [{ kind: 'note', title: 'Dazzle ships and zebras' }],
+  text: 'Dazzle paint never hid a ship. It hid which way it was heading. Imagine your book told only by what the narrator gets wrong about direction. Where does chapter 2 start?',
+  form: 'thought_experiment', score: 84, sources: [{ kind: 'note', title: 'Dazzle ships and zebras' }],
 }
 
 const lists = [
@@ -48,13 +122,52 @@ const lists = [
   { id: 'l2', user_id: 'u1', title: 'Books', type: 'book', created_at: daysAgo(90), updated_at: now, item_count: 1 },
 ]
 
+const art = (i, title, url, mins, extra = {}) => ({
+  id: 'a' + i, url, title, excerpt: 'A short teaser for the piece.', source: null,
+  favicon_url: null, thumbnail_url: null, published_date: null, read_time_minutes: mins, status: 'unread',
+  tags: [], resonance: null, processed: true, created_at: daysAgo(i), pinned_at: null, ...extra,
+})
+const savedArticles = [
+  art(2, 'The sound of rural silence', 'https://longreads.com/rural-silence', 6),
+  art(3, 'Why zebras have stripes', 'https://example.com/zebras', null),
+]
+const goodArticles = [art(20, 'How a dazzle ship disappears', 'https://99percentinvisible.org/dazzle', 8, { resonance: 'good', status: 'archived' })]
+const readFind = {
+  find: {
+    id: 'f1', title: 'The ship that hid by being seen', host: 'theatlantic.com', url: 'https://www.theatlantic.com/dazzle',
+    why: 'Artists painted warships in clashing stripes in 1917, so U-boats could not tell which way they were going.',
+    lead: 'Because you said: “Zebra stripes are like dazzle camouflage on ships”',
+  },
+}
+const activeItems = [{ id: 'i1', list_id: 'l2', content: 'Flowers for Algernon', list: { title: 'Books', type: 'book' } }]
+
+const made = [
+  { id: 'o1', project_id: 'p-book', kind: 'image', title: 'Chapter 1 draft', note: null, link: null, link_meta: null, made_on: '2026-11-20', created_at: now, number: 1, url: swatch('#3a4a6b', '#c9a46a') },
+  { id: 'o2', project_id: 'p-book', kind: 'image', title: null, note: null, link: null, link_meta: null, made_on: '2026-11-25', created_at: now, number: 2, url: swatch('#22343c', '#7fb8b0') },
+  { id: 'o3', project_id: 'p-toy', kind: 'image', title: 'First cut', note: null, link: null, link_meta: null, made_on: '2026-11-10', created_at: now, number: 1, url: swatch('#5b3a3a', '#d9b38c') },
+]
+
 const routes = {
+  'utilities?resource=outputs': { items: made },
+  'lists?scope=items&resource=active-items&limit=3': activeItems,
+  reading: { articles: [...savedArticles, ...goodArticles] },
+  'reading?resonance=good&limit=200': { articles: goodArticles },
+  'reading?resource=read-find': readFind,
   lists,
   projects,
   memories: { memories },
   'utilities?resource=today': { spark },
+  'utilities?resource=mirror&span=year&tz=0': { year: yearFixture() },
+  'projects?resource=material&id=p-house': houseMaterial,
+  'projects?resource=material&id=p-zine': zineMaterial,
+  // A project page asks for its one project by id.
+  ...Object.fromEntries(projects.map(p => [`projects?id=${p.id}`, { project: p }])),
+  'memories?action=year-ago': yearAgo,
+  'utilities?resource=walk-episode&spark_id=s1': { available: true, status: 'none' },
+  'utilities?resource=walk-episode_ready': { available: true, status: 'ready', url: '/walk.wav', seconds: 190, carry: 'Ask where it is going, not where it is.' },
+  'utilities?resource=spotlight': { spotlight: { id: 'p-memory', title: 'A memory house for the unnamed man', description: 'Walk through a house where every room is one thing he forgot.', image: null } },
   'utilities?resource=season': {
-    season: { main: { id: 'p-book', title: 'Going Analogue' }, also: [{ id: 'p-toy', title: "Oscar's wooden train", size: 'weekend' }], until: '2026-12-25', label: 'Christmas', active: true },
+    season: { main: { id: 'p-book', title: 'Going Analogue' }, also: [{ id: 'p-toy', title: "Oscar's wooden duck", size: 'weekend' }], until: '2026-12-25', label: 'Christmas', active: true },
     projects: projects.map(p => ({ id: p.id, title: p.title })),
   },
 }

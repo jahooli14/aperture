@@ -73,9 +73,9 @@ const STRIP_OPTIONS = [
     label: 'Task',
     icon: CheckSquare,
     color: "var(--brand-text-secondary)",
-    activeColor: 'rgba(var(--brand-primary-rgb), 0.55)',
-    border: 'rgba(var(--brand-primary-rgb), 0.5)',
-    glow: 'rgba(var(--brand-primary-rgb), 0.5)',
+    activeColor: 'var(--raised-2)',
+    border: 'var(--edge-bold)',
+    glow: 'var(--raised-2)',
     centerOffsetUp: FAB_SIZE / 2 + PILL_GAP + PILL_H / 2,
   },
   {
@@ -83,9 +83,9 @@ const STRIP_OPTIONS = [
     label: 'Thought',
     icon: Brain,
     color: "var(--brand-text-secondary)",
-    activeColor: 'rgba(var(--brand-primary-rgb), 0.55)',
-    border: 'rgba(var(--brand-primary-rgb), 0.5)',
-    glow: 'rgba(var(--brand-primary-rgb), 0.5)',
+    activeColor: 'var(--raised-2)',
+    border: 'var(--edge-bold)',
+    glow: 'var(--raised-2)',
     centerOffsetUp: FAB_SIZE / 2 + PILL_GAP + (PILL_H + PILL_GAP) * 1 + PILL_H / 2,
   },
   {
@@ -93,9 +93,9 @@ const STRIP_OPTIONS = [
     label: 'Project',
     icon: Layers,
     color: "var(--brand-text-secondary)",
-    activeColor: 'rgba(var(--brand-primary-rgb), 0.55)',
-    border: 'rgba(var(--brand-primary-rgb), 0.5)',
-    glow: 'rgba(var(--brand-primary-rgb), 0.5)',
+    activeColor: 'var(--raised-2)',
+    border: 'var(--edge-bold)',
+    glow: 'var(--raised-2)',
     centerOffsetUp: FAB_SIZE / 2 + PILL_GAP + (PILL_H + PILL_GAP) * 2 + PILL_H / 2,
   },
 ] as const
@@ -380,27 +380,13 @@ export function VoiceFAB({
   // clobber `-translate-x-1/2` and shove the FAB right of centre.
   const fabButton = createPortal(
     <div
-      className="fixed left-1/2 -translate-x-1/2 z-[25001] pointer-events-none"
+      className="fixed z-[25001] pointer-events-none"
       style={{
-        // Raised middle slot — sits above the nav pill so the + reads as
-        // elevated. Uses the same safe-area var as FloatingNav's padding
-        // so the FAB stays in lockstep with the bar across devices.
-        bottom: 'calc(var(--safe-area-inset-bottom, 20px) + 1.75rem)',
+        // Bottom right, clear of the home indicator. No tab bar any more.
+        right: '1.25rem',
+        bottom: 'calc(var(--safe-area-inset-bottom, 20px) + 1rem)',
       }}
     >
-      {/* Soft halo behind the FAB — tightened so it reads as a glow, not a bloom. */}
-      <div
-        aria-hidden
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none floating-nav-capture-glow"
-        style={{
-          width: '72px',
-          height: '72px',
-          background:
-            'radial-gradient(circle, rgba(var(--brand-primary-rgb), 0.16) 0%, rgba(var(--brand-primary-rgb), 0.05) 45%, rgba(var(--brand-primary-rgb), 0) 72%)',
-          opacity: fabConcealed ? 0 : 1,
-          transition: 'opacity 200ms ease-out',
-        }}
-      />
       <motion.button
         id="global-voice-fab"
         ref={fabRef}
@@ -419,40 +405,20 @@ export function VoiceFAB({
         onPointerCancel={onSystemCancel}
         className={cn(
           'relative floating-nav-capture',
-          'h-[54px] w-[54px] md:h-[58px] md:w-[58px] rounded-full',
+          'h-[64px] w-[64px] rounded-[20px]',
           'flex items-center justify-center',
           'group overflow-hidden touch-none',
         )}
         style={{
-          background:
-            'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0) 45%),' +
-            'linear-gradient(160deg, rgb(var(--color-accent-light-rgb)) 0%, rgb(var(--brand-primary-rgb)) 60%, rgb(var(--color-accent-dark-rgb)) 100%)',
-          border: '1px solid rgba(255, 255, 255, 0.22)',
-          boxShadow:
-            '0 10px 24px -8px rgba(var(--brand-primary-rgb), 0.55),' +
-            '0 6px 16px rgba(0, 0, 0, 0.40),' +
-            '0 0 18px rgba(var(--brand-primary-rgb), 0.22),' +
-            'inset 0 1px 0 rgba(255, 255, 255, 0.32),' +
-            'inset 0 -2px 6px rgba(0, 0, 0, 0.22)',
+          background: 'var(--peach)',
+          border: '4px solid var(--ink)',
         }}
-        aria-label="New thought — tap for menu, double-tap or hold to record"
+        aria-label="Record a thought — tap for the menu, double-tap or hold to record"
       >
-        {isDoubleTapRecording ? (
-          <Mic
-            className="h-6 w-6 text-white relative z-10 animate-pulse"
-            strokeWidth={2.25}
-            style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.30))' }}
-          />
-        ) : (
-          <Plus
-            className="h-6 w-6 text-white transition-transform duration-300 group-hover:rotate-90 relative z-10"
-            strokeWidth={2.25}
-            style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.30))' }}
-          />
-        )}
-        <div
-          className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity"
-          style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0))' }}
+        <Mic
+          className={cn('h-7 w-7 relative z-10', isDoubleTapRecording && 'animate-pulse')}
+          strokeWidth={2.25}
+          style={{ color: 'var(--ink)' }}
         />
       </motion.button>
     </div>,
@@ -497,11 +463,11 @@ export function VoiceFAB({
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: '100%', opacity: 0 }}
                 transition={{ type: 'spring', damping: 38, stiffness: 560, mass: 0.4 }}
-                className="sheet-surface relative w-full md:w-[500px] md:!rounded-2xl md:!border md:!border-white/15 z-10 overflow-hidden mb-0 md:mb-12"
+                className="sheet-surface relative w-full md:w-[500px] md:!rounded-2xl md:!border border-[var(--edge)] z-10 overflow-hidden mb-0 md:mb-12"
               >
                 <div style={{ paddingBottom: 'env(safe-area-inset-bottom, 20px)' }}>
                   <div className="flex justify-center pt-4 pb-2 md:hidden">
-                    <div className="w-12 h-1.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
+                    <div className="w-12 h-1.5 rounded-full bg-[var(--raised-2)]" />
                   </div>
                   <div className="flex items-center justify-between gap-3 px-5 sm:px-8 py-5 sm:py-8">
                     <div className="min-w-0 flex-1">
@@ -515,7 +481,7 @@ export function VoiceFAB({
                     </div>
                     <button
                       onClick={() => setIsVoiceOpen(false)}
-                      className="h-11 w-11 sm:h-12 sm:w-12 flex-shrink-0 rounded-full bg-[var(--glass-surface)] hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all border border-white/10"
+                      className="h-11 w-11 sm:h-12 sm:w-12 flex-shrink-0 rounded-full bg-[var(--glass-surface)] hover:bg-[var(--raised-2)] flex items-center justify-center transition-all border border-[var(--edge)]"
                     >
                       <X className="h-5 w-5 sm:h-6 sm:w-6 text-[var(--brand-text-primary)]" />
                     </button>

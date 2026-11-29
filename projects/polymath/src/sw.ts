@@ -236,7 +236,7 @@ self.addEventListener('push', (event: PushEvent) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Aperture', {
+    self.registration.showNotification(data.title || 'Theseus', {
       body: data.body || '',
       // icon.png is opaque (solid white square, no alpha) — great for app icons,
       // but Android needs real transparency here or it renders as a plain white

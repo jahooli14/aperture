@@ -94,7 +94,7 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                     placeholder="Search your lists…"
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pl-10 bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-brand-primary placeholder:text-[var(--brand-text-muted)]"
+                                    className="pl-10 bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
                                     style={{ color: "var(--brand-text-secondary)" }}
                                     data-autofocus
                                 />
@@ -102,34 +102,28 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
 
                             <div className="grid grid-cols-1 gap-2 max-h-[300px] overflow-y-auto pr-1">
                                 {filteredLists.length > 0 ? (
-                                    filteredLists.map((list) => (
+                                    filteredLists.map((list, idx) => (
                                         <button
                                             key={list.id}
                                             onClick={() => setSelectedListId(list.id)}
-                                            className="flex items-center justify-between p-3 rounded-xl border transition-all group hover:bg-[var(--glass-surface)]"
-                                            style={{
-                                                backgroundColor: 'var(--glass-surface)',
-                                                borderColor: 'var(--glass-surface-hover)',
-                                            }}
+                                            className="on-pastel flex items-center justify-between p-3.5 rounded-2xl transition-all group active:scale-[0.99]"
+                                            style={{ backgroundColor: ['var(--peach)', 'var(--butter)', 'var(--mint)', 'var(--lilac)', 'var(--sky)'][idx % 5] }}
                                         >
                                             <div className="flex items-center gap-3">
                                                 <div
-                                                    className="h-8 w-8 rounded-lg flex items-center justify-center border"
-                                                    style={{
-                                                        backgroundColor: 'rgba(var(--brand-primary-rgb), 0.1)',
-                                                        borderColor: 'rgba(var(--brand-primary-rgb), 0.2)',
-                                                    }}
+                                                    className="h-9 w-9 rounded-xl flex items-center justify-center"
+                                                    style={{ backgroundColor: 'rgba(17,21,42,0.12)' }}
                                                 >
                                                     {list.icon
                                                         ? <span className="text-lg">{list.icon}</span>
                                                         : <ListIcon type={list.type} className="h-5 w-5" />}
                                                 </div>
                                                 <div className="text-left">
-                                                    <p className="text-sm font-medium" style={{ color: "var(--brand-text-secondary)" }}>{list.title}</p>
+                                                    <p className="text-[15px] font-bold" style={{ color: "var(--ink)" }}>{list.title}</p>
                                                     <p className="text-xs" style={{ color: "var(--brand-text-muted)" }}>{list.item_count || 0} items</p>
                                                 </div>
                                             </div>
-                                            <ChevronRight className="h-4 w-4 transition-colors" style={{ color: "var(--brand-primary)" }} />
+                                            <ChevronRight className="h-4 w-4" style={{ color: "var(--ink)" }} />
                                         </button>
                                     ))
                                 ) : (
@@ -149,15 +143,15 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                             <div
                                 className="flex items-center gap-3 p-3 rounded-xl border"
                                 style={{
-                                    backgroundColor: 'rgba(var(--brand-primary-rgb), 0.08)',
-                                    borderColor: 'rgba(var(--brand-primary-rgb), 0.2)',
+                                    backgroundColor: 'var(--raised-2)',
+                                    borderColor: 'var(--edge-bold)',
                                 }}
                             >
                                 <div
                                     className="h-10 w-10 rounded-lg flex items-center justify-center border"
                                     style={{
-                                        backgroundColor: 'rgba(var(--brand-primary-rgb), 0.15)',
-                                        borderColor: 'rgba(var(--brand-primary-rgb), 0.25)',
+                                        backgroundColor: 'var(--raised-2)',
+                                        borderColor: 'var(--edge-bold)',
                                     }}
                                 >
                                     <span className="text-xl">{selectedList?.icon || ''}</span>
@@ -168,7 +162,7 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                 </div>
                                 <button
                                     onClick={() => setSelectedListId(null)}
-                                    className="p-2 transition-colors hover:bg-[rgba(255,255,255,0.1)] rounded-lg"
+                                    className="p-2 transition-colors hover:bg-[var(--raised-2)] rounded-lg"
                                     style={{ color: "var(--brand-primary)" }}
                                 >
                                     <X className="h-4 w-4" />
@@ -183,7 +177,7 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                         placeholder="Enter item name..."
                                         value={content}
                                         onChange={(e) => setContent(e.target.value)}
-                                        className="bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-brand-primary placeholder:text-[var(--brand-text-muted)] py-6 text-lg"
+                                        className="bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)] py-6 text-lg"
                                         style={{ color: "var(--brand-text-secondary)" }}
                                     />
                                 </div>
@@ -194,10 +188,9 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                         disabled={isSubmitting || !content.trim()}
                                         className="w-full h-12 font-bold flex items-center justify-center gap-2 touch-manipulation"
                                         style={{
-                                          background: 'rgba(var(--brand-primary-rgb),0.15)',
-                                          border: '1px solid rgba(var(--brand-primary-rgb),0.5)',
+                                          background: 'var(--raised-2)',
+                                          border: '1px solid var(--edge-bold)',
                                           borderRadius: '4px',
-                                          boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
                                           color: 'var(--brand-primary)',
                                         }}
                                     >

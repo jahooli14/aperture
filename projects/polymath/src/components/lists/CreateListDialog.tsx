@@ -74,7 +74,7 @@ export function CreateListDialog({ open, onOpenChange }: Props) {
                         value={title}
                         onChange={e => setTitle(e.target.value)}
                         placeholder="What is it a list of?"
-                        className="h-12 text-base bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-white/30 placeholder:text-white/20"
+                        className="h-12 text-base bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--edge)] placeholder:text-[var(--mut)]"
                         data-autofocus
                         autoComplete="off"
                     />
@@ -90,8 +90,8 @@ export function CreateListDialog({ open, onOpenChange }: Props) {
                                     onClick={() => setType(t.id)}
                                     className={`flex flex-col items-center gap-1.5 py-3 min-h-[64px] rounded-xl border transition-all text-[11px] font-bold uppercase tracking-wide ${
                                         isSelected
-                                            ? 'bg-white text-black border-white'
-                                            : 'border-white/15 text-white/70 hover:border-white/30 hover:text-white'
+                                            ? 'bg-[var(--peach)] text-[var(--ink)] border-[var(--peach)]'
+                                            : 'border-[var(--edge)] text-[var(--mut)] hover:border-[var(--edge-bold)] hover:text-[var(--txt)]'
                                     }`}
                                 >
                                     <Icon className="h-5 w-5" />
@@ -105,7 +105,7 @@ export function CreateListDialog({ open, onOpenChange }: Props) {
                         <Button
                             type="submit"
                             disabled={!title.trim() || loading}
-                            className="w-full h-12 bg-white text-black font-semibold hover:bg-white/90 disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
+                            className="w-full h-12 neon-button font-bold disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
                         >
                             {loading ? 'Creating…' : 'Create list'}
                         </Button>

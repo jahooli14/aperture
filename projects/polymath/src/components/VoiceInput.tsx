@@ -123,10 +123,10 @@ export function VoiceInput({
 
   if (!isSupported) {
     return (
-      <div className="p-6 text-center glass-card border-red-500/30 bg-brand-primary/10">
+      <div className="p-6 text-center glass-card">
         <Mic className="h-10 w-10 mx-auto mb-4 text-brand-text-secondary opacity-75" />
         <p className="text-brand-primary font-medium mb-1">Recording unsupported</p>
-        <p className="text-sm text-brand-primary/70">
+        <p className="text-sm text-[var(--mut)]">
           Your browser doesn't support voice recording. Try using Chrome, Firefox or a recent Safari.
         </p>
       </div>
@@ -139,13 +139,7 @@ export function VoiceInput({
           progress bar filling toward the cap and an explicit "time left" so
           you always know how much you've used and how much remains. */}
       {isRecording && !isProcessing && (
-        <div
-          className="rounded-2xl px-5 py-4"
-          style={{
-            background: 'var(--glass-surface)',
-            boxShadow: 'inset 0 0 0 1px var(--glass-surface-hover)',
-          }}
-        >
+        <div className="rounded-2xl px-5 py-4" style={{ background: 'var(--ink)' }}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               {/* Pulsing live dot */}
@@ -173,16 +167,16 @@ export function VoiceInput({
           </div>
 
           {/* Progress toward the cap */}
-          <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
+          <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--raised-2)' }}>
             <div
               className="h-full rounded-full transition-[width] duration-1000 ease-linear"
               style={{
                 width: `${progressPct}%`,
-                background: lowTime ? WARN_COLOR : 'rgb(var(--brand-primary-rgb))',
+                background: lowTime ? WARN_COLOR : 'var(--peach)',
               }}
             />
           </div>
-          <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-[var(--brand-text-secondary)] opacity-80">
+          <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-[var(--brand-text-secondary)]">
             <span>0:00</span>
             <span>{fmtTime(maxDuration)}</span>
           </div>
@@ -208,15 +202,8 @@ export function VoiceInput({
         type="button"
         onClick={canRetry ? retry : toggleRecording}
         disabled={isProcessing}
-        className={`w-full py-4 rounded-xl flex items-center justify-center gap-3 transition-all duration-300 ${isRecording
-          ? 'bg-brand-primary/20 text-brand-primary'
-          : 'bg-[var(--glass-surface)] text-[var(--brand-text-secondary)] hover:bg-[rgba(255,255,255,0.1)]'
-          }`}
-        style={{
-          boxShadow: isRecording
-            ? 'inset 0 0 0 1px rgba(239,68,68,0.5)'
-            : 'inset 0 0 0 1px rgba(255,255,255,0.1)',
-        }}
+        className="w-full h-14 rounded-2xl flex items-center justify-center gap-3 text-[16px] font-bold hover:brightness-105"
+        style={{ background: 'var(--peach)', color: 'var(--ink)' }}
       >
         {isProcessing ? (
           <>
@@ -245,10 +232,10 @@ export function VoiceInput({
       {/* Processing: a calm moving rule so the wait reads as deliberate work,
           not a frozen spinner. */}
       {isProcessing && (
-        <div className="h-[2px] w-full overflow-hidden rounded-full" style={{ background: 'rgba(var(--brand-primary-rgb), 0.12)' }}>
+        <div className="h-[2px] w-full overflow-hidden rounded-full" style={{ background: 'var(--raised-2)' }}>
           <div
             className="h-full w-1/3 rounded-full animate-voice-progress"
-            style={{ background: 'linear-gradient(90deg, transparent, rgb(var(--brand-primary-rgb)), transparent)' }}
+            style={{ background: 'var(--peach)' }}
           />
         </div>
       )}
@@ -263,7 +250,7 @@ export function VoiceInput({
 
       {/* In a field the words are already in the box, so quoting them again just covers it. */}
       {transcript && !isProcessing && variant !== 'icon' && (
-        <div className="p-4 bg-[var(--glass-surface)] rounded-xl" style={{ boxShadow: 'inset 0 0 0 1px var(--glass-surface-hover)' }}>
+        <div className="p-4 bg-[var(--ink)] rounded-xl">
           <p className="text-sm text-[var(--brand-text-secondary)] italic leading-relaxed">
             "{transcript}"
           </p>

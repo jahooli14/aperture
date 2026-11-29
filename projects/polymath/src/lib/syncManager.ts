@@ -333,6 +333,16 @@ async function processOperation(operation: QueuedOperation): Promise<boolean> {
 
         if (!captureRes.ok) throw new Error(`Capture failed during sync: ${captureRes.status}`)
 
+        // 3b. Keep the recording with the note. Awaited so the blob is still
+        // around, but it can never fail the sync: no audio is the worst case.
+        try {
+          const { memory } = await captureRes.json() as { memory?: { id?: string } }
+          if (memory?.id) {
+            const { uploadNoteAudio } = await import('./voiceAudio')
+            await uploadNoteAudio(memory.id, pending.audio_blob)
+          }
+        } catch { /* the note is saved; only the audio is lost */ }
+
         // 4. Cleanup
         await db.deletePendingCapture(captureId)
         console.log('[SyncManager] Successfully synced media capture')

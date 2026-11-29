@@ -8,13 +8,7 @@
  *   POST ?resource=find-outside             — Weekly cron: one outside find for the live project
  *   GET/POST ?resource=outside-find         — Read / resolve this week's outside find
  *   GET  ?resource=book-search&q=...        — Google Books auto-complete
- *   POST ?resource=analyze                  — Analyse onboarding transcripts → themes, insight, project suggestions
  *   POST ?resource=refine-idea              — Reshape an idea given voice feedback
- *   POST ?resource=onboarding-start         — Bootstrap a coverage grid for the contextual onboarding chat
- *   POST ?resource=onboarding-observe       — Observe-only planner call (no next-question gen) for the Live API hybrid
- *   POST ?resource=onboarding-token         — Mint an ephemeral Live API token for the browser
- *   POST ?resource=onboarding-segment       — Re-read the full voice chat and cut it into coherent memory chunks
- *   POST ?resource=reset-onboarding         — Wipe all onboarding-origin artifacts so the user can redo it
  *   GET  ?resource=project-ideas             — Latest batch of generated project ideas
  *   POST ?resource=project-ideas-feedback    — Mark an idea saved/rejected/built
  *   POST ?resource=generate-project-ideas    — Generate a fresh batch (cron + manual)
@@ -35,19 +29,11 @@ import { GoogleGenAI } from '@google/genai'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseClient } from './_lib/supabase.js'
 import { getUserId } from './_lib/auth.js'
+import { recordCarrySignal } from './_lib/carry-signal.js'
 import { generateText } from './_lib/gemini-chat.js'
-import {
-  newCoverageGrid,
-  applyDecisionToGrid,
-  newlyFilledSlots,
-  computeStoppingHint,
-  ANCHOR_QUESTION,
-  SLOT_CATALOGUE,
-} from './_lib/onboarding/coverage.js'
 import { MODELS } from './_lib/models.js'
 import { PLAIN_ENGLISH_RULES } from './_lib/plain-english.js'
 import { DEFAULT_IDEA_BRIEF } from './_lib/project-ideas/default-prompt.js'
-import type { CoverageGrid } from '../src/types'
 import { shapeProjectFromDump } from './_lib/project-shaping.js'
 import { generateTaskSpine, toStoredTasks } from './_lib/task-spine.js'
 import { writeNextMove, addFeedback, type NextMove } from './_lib/next-move.js'
@@ -81,7 +67,7 @@ const EXECUTION_SESSIONS_RESOURCES = new Set([
   'harvest', 'mirror', 'book',
   'next-cycle', 'move',
 ])
-const EXECUTION_SPARKS_RESOURCES = new Set(['bake', 'today', 'respond', 'spark-followup', 'dismiss-spark', 'reroll-spark', 'spark-further', 'retire-and-rebake', 'topup-bank', 'take-brief', 'prompt-preview', 'project-update', 'project-updates', 'catch-up'])
+const EXECUTION_SPARKS_RESOURCES = new Set(['bake', 'today', 'spotlight', 'respond', 'spark-followup', 'dismiss-spark', 'reroll-spark', 'spark-further', 'retire-and-rebake', 'topup-bank', 'take-brief', 'prompt-preview', 'carry-signal', 'project-update', 'project-updates', 'catch-up'])
 const EXECUTION_PROPOSALS_RESOURCES = new Set([
   'drift-decay', 'reembed-articles', 'backfill-embeddings', 'reprocess-backlog',
 ])
@@ -114,6 +100,15 @@ async function route(req: VercelRequest, res: VercelResponse) {
     const userId = getCronUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
     return res.status(200).json(await findOutside(getSupabaseClient(), userId))
+  }
+
+  // The walk episode on the day's take (walk-episode.ts). Made on tap only,
+  // never nightly; job=walk-episode runs one by hand.
+  if (resource === 'walk-episode') {
+    const userId = getCronUserId(req) ?? await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { handleWalkEpisode } = await import('./_lib/walk-episode.js')
+    return handleWalkEpisode(req, res, getSupabaseClient(), userId)
   }
 
   if (resource === 'outside-find') {
@@ -214,32 +209,8 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return handleBookSearch(req, res)
   }
 
-  if (req.method === 'POST' && resource === 'analyze') {
-    return handleAnalyze(req, res)
-  }
-
   if (req.method === 'POST' && resource === 'refine-idea') {
     return handleRefineIdea(req, res)
-  }
-
-  if (req.method === 'POST' && resource === 'onboarding-start') {
-    return handleOnboardingStart(req, res)
-  }
-
-  if (req.method === 'POST' && resource === 'onboarding-observe') {
-    return handleOnboardingObserve(req, res)
-  }
-
-  if (req.method === 'POST' && resource === 'onboarding-token') {
-    return handleOnboardingToken(req, res)
-  }
-
-  if (req.method === 'POST' && resource === 'onboarding-segment') {
-    return handleOnboardingSegment(req, res)
-  }
-
-  if (req.method === 'POST' && resource === 'reset-onboarding') {
-    return handleResetOnboarding(req, res)
   }
 
 
@@ -260,102 +231,6 @@ async function route(req: VercelRequest, res: VercelResponse) {
   }
 
   return res.status(404).json({ error: 'Not found' })
-}
-
-// ── Reset Onboarding ───────────────────────────────────────────────────────
-// Wipes every artifact created by the onboarding voice chat so the user can
-// run it again. Each surface carries an identifying marker:
-//   memories              → tags contains 'onboarding' (foundational)
-//   list_items            → metadata.origin = 'onboarding'
-//   lists                 → settings.origin = 'onboarding' (only delete if empty
-//                           after items are gone, so we never nuke a list the
-//                           user also added to manually)
-//   projects              → metadata.source = 'onboarding-capture'
-//   project_suggestions   → metadata.source = 'onboarding'
-// Returns per-surface counts so the UI can show a meaningful confirmation.
-async function handleResetOnboarding(req: VercelRequest, res: VercelResponse) {
-  const userId = await getUserId(req)
-  if (!userId) return res.status(401).json({ error: 'Sign in to access your data' })
-  const supabase = getSupabaseClient()
-
-  const result = {
-    memories: 0,
-    list_items: 0,
-    lists: 0,
-    projects: 0,
-    project_suggestions: 0,
-  }
-
-  try {
-    // 1. Memories tagged 'onboarding'. Use `overlaps` against the text[] tags
-    //    column — catches both 'onboarding' and 'live-hybrid' markers.
-    const { data: mems, error: memErr } = await supabase
-      .from('memories')
-      .delete()
-      .eq('user_id', userId)
-      .overlaps('tags', ['onboarding', 'live-hybrid'])
-      .select('id')
-    if (memErr) throw memErr
-    result.memories = mems?.length || 0
-
-    // 2. List items stamped with metadata.origin = 'onboarding'.
-    const { data: items, error: itemsErr } = await supabase
-      .from('list_items')
-      .delete()
-      .eq('user_id', userId)
-      .eq('metadata->>origin', 'onboarding')
-      .select('id, list_id')
-    if (itemsErr) throw itemsErr
-    result.list_items = items?.length || 0
-
-    // 3. Onboarding-origin lists, but only if they now have zero items.
-    //    Avoids clobbering lists the user has since added to manually.
-    const { data: originLists, error: listFetchErr } = await supabase
-      .from('lists')
-      .select('id, items:list_items(count)')
-      .eq('user_id', userId)
-      .eq('settings->>origin', 'onboarding')
-    if (listFetchErr) throw listFetchErr
-    const emptyListIds = (originLists || [])
-      .filter((l: any) => !l.items || l.items[0]?.count === 0)
-      .map((l: any) => l.id)
-    if (emptyListIds.length > 0) {
-      const { data: deletedLists, error: listDelErr } = await supabase
-        .from('lists')
-        .delete()
-        .eq('user_id', userId)
-        .in('id', emptyListIds)
-        .select('id')
-      if (listDelErr) throw listDelErr
-      result.lists = deletedLists?.length || 0
-    }
-
-    // 4. Active projects captured as in-progress during onboarding.
-    const { data: projs, error: projErr } = await supabase
-      .from('projects')
-      .delete()
-      .eq('user_id', userId)
-      .eq('metadata->>source', 'onboarding-capture')
-      .select('id')
-    if (projErr) throw projErr
-    result.projects = projs?.length || 0
-
-    // 5. Project suggestions saved as "idea" from onboarding (these
-    //    feed Mode 1 of The Moment on Home).
-    const { data: sugs, error: sugErr } = await supabase
-      .from('project_suggestions')
-      .delete()
-      .eq('user_id', userId)
-      .eq('metadata->>source', 'onboarding')
-      .select('id')
-    if (sugErr) throw sugErr
-    result.project_suggestions = sugs?.length || 0
-
-    return res.status(200).json({ success: true, deleted: result })
-  } catch (err: any) {
-    console.error('[utilities/reset-onboarding] failed', err)
-    return res.status(500).json({ error: err.message || 'Reset failed', deleted: result })
-  }
 }
 
 // ── Upload Image ───────────────────────────────────────────────────────────
@@ -489,296 +364,6 @@ async function handleBookSearch(req: VercelRequest, res: VercelResponse) {
   }
 }
 
-// ── Analyze ────────────────────────────────────────────────────────────────
-async function handleAnalyze(req: VercelRequest, res: VercelResponse) {
-  const userId = await getUserId(req)
-  if (!userId) return res.status(401).json({ error: 'Sign in to access your data' })
-  const { responses, books, coverage_grid } = req.body as {
-    responses?: Array<{ transcript: string; question_number: number }>
-    books?: Array<{ title: string; author: string }>
-    /** New: adaptive onboarding chat feeds the full coverage grid. */
-    coverage_grid?: {
-      turns: Array<{
-        index: number
-        question: string
-        transcript: string
-        target_slot: string | null
-        skipped: boolean
-      }>
-      slots: Record<string, {
-        id: string
-        status: string
-        confidence: number
-        grounding_phrases: string[]
-      }>
-    }
-  }
-
-  const hasGrid = !!coverage_grid && Array.isArray(coverage_grid.turns) && coverage_grid.turns.length > 0
-  const hasResponses = Array.isArray(responses) && responses.length > 0
-
-  if (!hasGrid && !hasResponses) {
-    return res.status(400).json({ error: 'No responses or coverage_grid provided' })
-  }
-
-  const legacyQuestions = [
-    "What's been on your mind lately — something you're in the middle of?",
-    "What's something you made or figured out recently that felt good?",
-    "Pick a topic you're genuinely curious about and just talk about it.",
-    "What's something you're good at that most people wouldn't guess?",
-    "What's an idea you keep coming back to — something you'd love to build or try?",
-  ]
-
-  try {
-    let transcriptBlock: string
-    let coverageHint = ''
-
-    if (hasGrid) {
-      // Adaptive onboarding path — richer context (question + slot target + phrases)
-      transcriptBlock = coverage_grid!.turns
-        .filter(t => !t.skipped && t.transcript.trim().length > 0)
-        .map(t => {
-          const slotTag = t.target_slot ? ` [slot: ${t.target_slot}]` : ''
-          return `Turn ${t.index}${slotTag}\nQ: ${t.question}\nA: ${t.transcript}`
-        })
-        .join('\n\n')
-
-      const filledSlots = Object.values(coverage_grid!.slots)
-        .filter(s => s.confidence >= 0.6)
-        .map(s => `${s.id}: ${s.grounding_phrases.slice(0, 4).join(' / ')}`)
-
-      if (filledSlots.length > 0) {
-        coverageHint = `\n\nSignal the planner extracted, by dimension:\n${filledSlots.map(s => `- ${s}`).join('\n')}`
-      }
-    } else {
-      // Legacy 5-question path (kept for any unmigrated callers).
-      transcriptBlock = responses!
-        .map((r) => `Q${r.question_number} ("${legacyQuestions[r.question_number - 1] || ''}"): "${r.transcript}"`)
-        .join('\n\n')
-    }
-
-    const bookBlock = books && books.length > 0
-      ? `\n\nThey also shared 3 books they've enjoyed:\n${books.map((b, i) => `${i + 1}. "${b.title}" by ${b.author}`).join('\n')}`
-      : ''
-
-    const prompt = `You've just listened to someone talk about their life, interests, and skills. Read between the lines — notice what connects across what they said. Be specific, not generic.
-
-Below are their responses to an adaptive onboarding chat — spoken out loud as voice notes, so the language is natural and conversational. ${books && books.length > 0 ? 'They also shared a few books they\'ve enjoyed.' : ''}
-
-${transcriptBlock}${coverageHint}${bookBlock}
-
-═══════ HOW TO WRITE ═══════
-${PLAIN_ENGLISH_RULES}
-Never invent hyphenated phrases in scare-quotes ("friction-over-function," "blind-edit"). If a term needs scare-quotes, rewrite it.
-No analyst voice ("Your multifaceted engagement with X reveals..."). Talk like a friend who's been paying attention.
-
-Bad first_insight: "Your multifaceted engagement with both technical systems and emotive craft reveals a creative duality."
-Good first_insight: "There's a thread between your 'I keep drilling down into the same algorithm' and your 'I just want the song to feel right' — both are you refusing to stop until it clicks."
-
-═══════ THE JOB ═══════
-Read deeply between the lines — not just summarise what they said, but notice what links up across the different things they talked about — stuff they probably haven't connected themselves yet.
-
-Return a JSON object with these fields:
-
-{
-  "themes": ["...", "..."],
-  // 4-6 recurring themes. Use short phrases (2-4 words), not single words.
-  // Look for themes that connect ACROSS multiple responses, not just within one.
-
-  "capabilities": ["...", "..."],
-  // 3-5 skills or abilities evident from their responses.
-  // Include both explicit skills they mentioned AND implicit ones
-  // (e.g. if they described debugging a complex system, "systematic debugging" is a capability).
-
-  "patterns": ["...", "..."],
-  // 2-3 meta-patterns about HOW they think (not just what they think about).
-  // e.g. "You gravitate toward problems where craft and logic intersect"
-
-  "first_insight": "...",
-  // THIS IS THE MOST IMPORTANT FIELD. 2-3 sentences.
-  // Connect two DIFFERENT things they actually said${books && books.length > 0 ? ' (or one thing they said + one of their books)' : ''} in a way they probably haven't noticed themselves.
-  // REQUIRED FORMAT: quote one short exact phrase they used (in double quotes), quote a second short exact phrase they used, and link them — "There's a thread between your [phrase 1] and your [phrase 2]: …".
-  // Both quoted phrases MUST be verbatim from their transcript (use grounding_phrases above as your source). Do not paraphrase or invent.
-  // The reader should feel "wow, I never connected those two things before."
-  // Start with the most surprising connection. Don't warm up — go straight to the insight.
-
-  "project_suggestions": [
-    {
-      "title": "...",
-      // Catchy, 3-6 words. Should feel exciting, not corporate.
-
-      "description": "...",
-      // 1-2 sentences. Concrete and actionable — someone should be able to picture what this IS.
-
-      "reasoning": "...",
-      // 1-2 sentences explaining WHY this fits them specifically.
-      // Reference their actual responses and/or books. Don't be generic.
-      // The reader should think "that's so me."
-
-      "is_cross_domain": true | false
-      // Set true on EXACTLY ONE of the three — the one that combines their
-      // cross_domain_curiosity slot with another slot (or, if cross_domain
-      // was skipped, the one combining the two most distant slots). The
-      // other two must be false. This is the "left-field pick" the UI
-      // labels distinctly.
-    }
-  ]
-  // Generate exactly 3 project suggestions.
-  // Exactly ONE must carry is_cross_domain: true (see above).
-  // Each should combine at least 2 different capabilities or interests from their responses.
-  // Make them diverse: one practical/buildable, one creative/expressive, one ambitious/stretch.
-  // They should feel personal and surprising — not obvious.
-  // Each title should be a noun phrase or verb phrase, not a sentence. "Ambient Recipe Engine" not "Build an Ambient Recipe Engine". Think album title, not task description.
-}
-
-Be warm but not sycophantic. Be specific, not generic. Surprise them.`
-
-    const result = await generateText(prompt, {
-      maxTokens: 2048,
-      temperature: 0.8,
-      responseFormat: 'json',
-    })
-
-    const analysis = JSON.parse(result)
-
-    // Normalise suggestions and enforce the "exactly one cross-domain" rule.
-    // If the model forgot to flag any, pick the first; if it flagged several,
-    // keep only the first. Keeps the UI's "left-field pick" label honest.
-    const rawSuggestions = Array.isArray(analysis.project_suggestions)
-      ? analysis.project_suggestions.slice(0, 3)
-      : []
-    const firstFlagged = rawSuggestions.findIndex((s: any) => s?.is_cross_domain === true)
-    const crossDomainIdx = firstFlagged >= 0 ? firstFlagged : 0
-    const suggestions = rawSuggestions.map((s: any, i: number) => ({
-      title: typeof s?.title === 'string' ? s.title : '',
-      description: typeof s?.description === 'string' ? s.description : '',
-      reasoning: typeof s?.reasoning === 'string' ? s.reasoning : '',
-      is_cross_domain: rawSuggestions.length > 0 && i === crossDomainIdx,
-    }))
-
-    const response = {
-      capabilities: analysis.capabilities || [],
-      themes: analysis.themes || [],
-      patterns: analysis.patterns || [],
-      first_insight: analysis.first_insight || 'Your thoughts are saved. Start a project to see how they connect.',
-      project_suggestions: suggestions,
-    }
-
-    return res.status(200).json(response)
-  } catch (error: any) {
-    console.error('[utilities/analyze] Analysis error:', error.message)
-    // Return minimal fallback so the user isn't stuck. `analysis_failed` lets
-    // the client show a gentler "we're still catching up" message rather
-    // than pretending this was a normal empty result.
-    return res.status(200).json({
-      capabilities: [],
-      themes: [],
-      patterns: [],
-      first_insight: 'Your thoughts are saved. Start a project to see how they connect.',
-      project_suggestions: [],
-      analysis_failed: true,
-    })
-  }
-}
-
-// ── Onboarding Segment ─────────────────────────────────────────────────────
-// The Live onboarding chat fires `turnComplete` after every back-and-forth.
-// Previously we saved each user turn as its own foundational memory, which
-// fragmented thoughts that spanned two or three turns. This endpoint replaces
-// that: it reads the whole conversation once at the end and re-cuts it into
-// coherent sections grouped by topic, so related turns stay together and
-// stray asides don't get promoted to standalone notes.
-async function handleOnboardingSegment(req: VercelRequest, res: VercelResponse) {
-  const userId = await getUserId(req)
-  if (!userId) return res.status(401).json({ error: 'Sign in to access your data' })
-  const { coverage_grid } = req.body as {
-    coverage_grid?: {
-      turns: Array<{
-        index: number
-        question: string
-        transcript: string
-        target_slot: string | null
-        skipped: boolean
-      }>
-    }
-  }
-
-  const turns = (coverage_grid?.turns || []).filter(
-    t => !t.skipped && t.transcript && t.transcript.trim().length > 0,
-  )
-
-  if (turns.length === 0) {
-    return res.status(200).json({ memories: [] })
-  }
-
-  const transcriptBlock = turns
-    .map(t => `Interviewer: ${t.question}\nUser: ${t.transcript}`)
-    .join('\n\n')
-
-  const prompt = `A user just finished a voice onboarding chat. Below is the full transcript — treat it as one connected conversation, not a list of turns. Your job is to distil the whole conversation into a small set of thematic notes the user will read later.
-
-Work in two passes:
-
-Pass 1 — read the whole thing end to end. Note what the user actually cares about: the handful of genuine themes running through what they said. Ignore the interviewer's questions except as context. It's fine if a theme is built from fragments scattered across the chat, and fine if a single long answer touches several themes.
-
-Pass 2 — write one note per theme. Draw on every relevant part of the conversation for that theme, wherever it appeared. Aim for 1–5 notes total; fewer is better if the conversation was tight. Drop throwaway replies ("yeah", "I don't know") unless they're part of a larger point.
-
-Body — a note the user will read later, NOT a transcript:
-- Rewrite in clean prose or tight bullets. Whatever reads naturally for the content.
-- Remove filler ("um", "uh", "like", "you know", "sort of", "I mean"), false starts, repetitions, self-corrections, run-ons.
-- Keep the user's own voice, vocabulary, and specifics. First person. Don't paraphrase into corporate-speak or add claims they didn't make.
-- No "Interviewer:"/"User:" markers. No turn numbers. No meta commentary about the conversation itself.
-
-Title — plain English, like a friend describing the note:
-- 3–8 words. Sentence case. No quotes, no trailing punctuation, no colons.
-- Describe the note the way the user would mention it in conversation, not a taxonomy label.
-- Prefer everyday language over jargon. Good: "What I'm building right now", "Why I left my last job", "Books that shaped how I think". Bad: "Current professional endeavours", "Career transition rationale", "Formative literary influences".
-
-Conversation:
-
-${transcriptBlock}
-
-Return JSON of the form:
-{
-  "memories": [
-    { "title": "...", "body": "..." }
-  ]
-}`
-
-  try {
-    const result = await generateText(prompt, {
-      maxTokens: 2048,
-      temperature: 0.3,
-      responseFormat: 'json',
-    })
-    const parsed = JSON.parse(result) as { memories?: Array<{ title?: unknown; body?: unknown }> }
-    const memories = Array.isArray(parsed.memories)
-      ? parsed.memories
-          .map(m => ({
-            title: typeof m?.title === 'string' ? m.title.trim() : '',
-            body: typeof m?.body === 'string' ? m.body.trim() : '',
-          }))
-          .filter(m => m.body.length > 0)
-      : []
-
-    if (memories.length === 0) {
-      return res.status(200).json({ memories: fallbackSingleMemory(turns) })
-    }
-    return res.status(200).json({ memories })
-  } catch (error: any) {
-    console.error('[utilities/onboarding-segment] segmentation failed:', error?.message)
-    return res.status(200).json({ memories: fallbackSingleMemory(turns) })
-  }
-}
-
-function fallbackSingleMemory(
-  turns: Array<{ transcript: string }>,
-): Array<{ title: string; body: string }> {
-  const body = turns.map(t => t.transcript.trim()).filter(Boolean).join('\n\n')
-  if (!body) return []
-  return [{ title: 'Onboarding conversation', body }]
-}
-
 // ── Refine Idea ────────────────────────────────────────────────────────────
 async function handleRefineIdea(req: VercelRequest, res: VercelResponse) {
   const userId = await getUserId(req)
@@ -848,328 +433,6 @@ Respond with JSON only:
   } catch (error) {
     console.error('[utilities/refine-idea] Error:', error)
     return res.status(500).json({ error: 'Failed to refine idea' })
-  }
-}
-
-// ── Onboarding chat — adaptive coverage planner ────────────────────────────
-
-function handleOnboardingStart(_req: VercelRequest, res: VercelResponse) {
-  try {
-    const grid = newCoverageGrid()
-    return res.status(200).json({ grid, anchor_question: ANCHOR_QUESTION })
-  } catch (err: any) {
-    console.error('[utilities/onboarding-start]', err?.message)
-    return res.status(500).json({ error: 'Onboarding start failed' })
-  }
-}
-
-function isOnboardingSkipTranscript(t: string | undefined | null): boolean {
-  if (!t) return true
-  const cleaned = t.trim().toLowerCase()
-  if (cleaned.length === 0) return true
-  if (/^(skip|pass|dunno|i don'?t know|no idea|nothing|idk)\.?$/.test(cleaned)) return true
-  const words = cleaned.split(/\s+/).filter(w => w.length > 2)
-  if (words.length < 3) return true
-  return false
-}
-
-// ── Observe (Live API hybrid mode) ─────────────────────────────────────────
-// The Live model runs the conversation; our planner runs in parallel after
-// each turn just to update slot confidences so the coverage dots fill
-// accurately and the reveal analysis has dense signal. We pass both the
-// user's transcript AND the model's utterance, so the planner can see what
-// was actually asked (since the model decides its own questions).
-
-async function handleOnboardingObserve(req: VercelRequest, res: VercelResponse) {
-  const userId = await getUserId(req)
-  if (!userId) return res.status(401).json({ error: 'Sign in to access your data' })
-  try {
-    const { grid, user_transcript, model_utterance } = (req.body || {}) as {
-      grid: CoverageGrid
-      user_transcript: string
-      model_utterance: string
-    }
-
-    if (!grid || !grid.slots || !Array.isArray(grid.turns)) {
-      return res.status(400).json({ error: 'Invalid grid' })
-    }
-
-    const isSkipped = isOnboardingSkipTranscript(user_transcript)
-    const transcript = isSkipped ? '' : (user_transcript || '').trim()
-    const question = (model_utterance || '').trim() || '(question)'
-
-    const slotCatalogue = Object.values(SLOT_CATALOGUE)
-      .map(s => `- ${s.id}: ${s.what_we_want}`)
-      .join('\n')
-
-    const filledSummary = Object.values(grid.slots)
-      .filter(s => s.confidence >= 0.6)
-      .map(s => `- ${s.id}: ${s.grounding_phrases.slice(0, 3).join(' / ')}`)
-      .join('\n') || '(none yet)'
-
-    // Show the observer the last two turns of context. Without this, the
-    // cross_domain_curiosity slot was chronically under-filled: the observer
-    // couldn't judge whether the current turn was "far from" previous topics,
-    // because it only saw the current turn in isolation.
-    const recentTurnsBlock = grid.turns.slice(-2).length === 0
-      ? '(this is the first real turn)'
-      : grid.turns
-          .slice(-2)
-          .map(t => `Turn ${t.index} [${t.target_slot ?? '—'}]\n  Q: ${t.question}\n  A: ${t.transcript || '(skipped)'}`)
-          .join('\n')
-
-    // Cheap observe prompt — slot updates + named-entity extraction +
-    // explicit project intents.
-    const prompt = `You are observing an onboarding voice chat. Your job is to (1) update a coverage grid, (2) extract any concrete named things the user mentioned, and (3) catch any project the user explicitly said they want to make. No questions, no chat.
-
-COVERAGE SLOTS:
-${slotCatalogue}
-
-CURRENTLY FILLED (confidence >= 0.6):
-${filledSummary}
-
-RECENT CONTEXT (so you can tell when the user has genuinely moved to a different domain):
-${recentTurnsBlock}
-
-LATEST TURN:
-Assistant asked: "${question}"
-User replied: "${transcript || '(empty / skipped)'}"
-
-Return ONLY JSON:
-
-{
-  "slot_updates": {
-    "<slot_id>": { "confidence": 0.0-1.0, "grounding_phrases": ["phrase from user"] }
-  },
-  "depth_signal": "high" | "medium" | "low",
-  "captured_items": [
-    { "type": "book" | "film" | "music" | "game" | "place" | "software" | "article" | "tech" | "event" | "quote", "name": "...", "raw_phrase": "..." }
-  ],
-  "captured_projects": [
-    { "title": "...", "description": "...", "status": "idea" | "in_progress", "raw_phrase": "..." }
-  ]
-}
-
-Rules for slot_updates:
-- Only include slots whose confidence actually changed.
-- grounding_phrases MUST be verbatim from the user's reply, or very near-verbatim (punctuation and capitalisation differences are fine; do not paraphrase, invent, or summarise).
-- cross_domain_curiosity is ONLY filled if the user's reply is in a clearly different domain from RECENT CONTEXT above. Mere topic jumps within the same theme do not count.
-- If the user's reply is empty / skipped, return slot_updates: {} and depth_signal: "low".
-- depth_signal = "high" if the user said something rich and worth probing deeper; "low" if thin.
-
-Rules for captured_items:
-- ONLY include things the user named explicitly. Don't guess at titles/authors from vague allusions.
-- "name" is the clean title (e.g. "Dune", "Half Moon Bay", "Neil Gaiman"). "raw_phrase" is how they said it.
-- Skip generic mentions ("a book I read", "some film"). A specific proper noun must appear in the user's reply.
-- Empty array is fine. Do not invent entries to pad the list.
-
-Rules for captured_projects:
-- A "project" is SOMETHING THE USER IS MAKING OR PLANS TO MAKE. A personal creative or constructive endeavour where THEY are the author/maker.
-- Capture two kinds, distinguished by the "status" field:
-  - status: "idea" — projects the user EXPLICITLY said they WANT to make, build, write, or start but haven't begun. "I'm thinking about making a wooden stool", "I want to write a memoir about my dad", "I've been wanting to start a podcast about urban foraging".
-  - status: "in_progress" — projects the user EXPLICITLY said they're CURRENTLY making, building, writing, or running. "I'm working on my novel", "I've been building a treehouse", "I run a small Etsy shop selling pottery".
-- HARD EXCLUSIONS — never capture these as projects:
-  - Products, apps, services, tools, or platforms the user merely uses or subscribes to. Netflix, Claude Code, GitHub, Spotify, Figma, VS Code, Notion, ChatGPT, etc. are NOT projects — even if they say "I use X a lot" or "I want to try X". Route those to captured_items with type "software" or "tech" instead.
-  - Passive interests ("I love woodworking"), generic ambitions ("I want to be more creative"), consumption habits ("I read a lot of sci-fi"), or work tasks assigned by someone else.
-- "title" is a short noun-phrase project name in their voice ("Wooden stool", "Memoir about Dad", "The novel"). Not a sentence, not a product name.
-- "description" is one sentence, ideally drawing on words they used. Concrete, not aspirational waffle.
-- "raw_phrase" is the part of their reply that triggered the capture (must appear verbatim or near-verbatim in the transcript above). This is our anti-hallucination check.
-- Empty array is fine — and is the default. Most turns won't contain a project. Only flag the obvious ones.`
-
-    let raw: string
-    try {
-      raw = await generateText(prompt, {
-        maxTokens: 700,
-        temperature: 0.3,
-        responseFormat: 'json',
-        model: MODELS.DEFAULT_CHAT,
-      })
-    } catch (err: any) {
-      console.error('[utilities/onboarding-observe] planner call failed:', err?.message)
-      return res.status(200).json({
-        grid,
-        newly_filled_slots: [],
-        stopping_hint: computeStoppingHint(grid, null),
-      })
-    }
-
-    let parsed: any
-    try {
-      parsed = JSON.parse(raw)
-    } catch {
-      parsed = { slot_updates: {}, depth_signal: 'medium' }
-    }
-
-    // Validate the observer's output before trusting it. The model
-    // occasionally hallucinates a grounding_phrase that isn't in the user's
-    // reply — drop any update whose phrases we can't verify, so the
-    // coverage dots don't light up on fiction.
-    const validatedUpdates: Record<string, { confidence: number; grounding_phrases: string[] }> = {}
-    const haystack = transcript.toLowerCase()
-    if (parsed.slot_updates && typeof parsed.slot_updates === 'object') {
-      for (const [slotId, update] of Object.entries(parsed.slot_updates as Record<string, any>)) {
-        if (!Object.prototype.hasOwnProperty.call(SLOT_CATALOGUE, slotId)) continue
-        const confidence = typeof update?.confidence === 'number' ? Math.max(0, Math.min(1, update.confidence)) : 0
-        const rawPhrases: string[] = Array.isArray(update?.grounding_phrases)
-          ? update.grounding_phrases.filter((p: any) => typeof p === 'string')
-          : []
-        const phrases = rawPhrases
-          .map(p => p.trim())
-          .filter(p => p.length > 0)
-          .filter(p => {
-            // Accept if the phrase (or a 12-char substring of it) appears in
-            // the transcript. This softens "exact substring" to verbatim-
-            // or-near while still catching blatant paraphrases.
-            const needle = p.toLowerCase()
-            if (haystack.includes(needle)) return true
-            if (needle.length >= 12 && haystack.includes(needle.slice(0, 12))) return true
-            return false
-          })
-          .slice(0, 5)
-        // Drop the whole update if the model claimed a confidence bump but
-        // gave us no grounded phrases (the main anti-hallucination gate).
-        if (confidence > 0 && phrases.length === 0 && transcript.length > 0) continue
-        validatedUpdates[slotId] = { confidence, grounding_phrases: phrases }
-      }
-    }
-
-    // Build a fake decision object and run through applyDecisionToGrid for
-    // consistency with the non-hybrid path.
-    const decision = {
-      slot_updates: validatedUpdates,
-      depth_signal: parsed.depth_signal || 'medium',
-      next_move: 'deepen' as const,
-      next_slot_target: null,
-      next_question: null,
-      reframe_mode: 'deepen' as const,
-      reframe_text: '',
-      should_stop: false,
-    }
-
-    const nextGrid = applyDecisionToGrid(grid, {
-      question,
-      transcript,
-      target_slot: null, // Live decides its own targets
-      skipped: isSkipped,
-      decision,
-    })
-
-    const filled = newlyFilledSlots(grid, nextGrid)
-    const stopping_hint = computeStoppingHint(nextGrid, decision.depth_signal)
-
-    // Captured named entities — validate against the transcript so we don't
-    // persist hallucinated items to the user's lists.
-    const allowedTypes = new Set(['book', 'film', 'music', 'game', 'place', 'software', 'article', 'tech', 'event', 'quote'])
-    const capturedItems: Array<{ type: string; name: string; raw_phrase: string }> = []
-    if (Array.isArray(parsed.captured_items)) {
-      for (const raw of parsed.captured_items as any[]) {
-        if (!raw || typeof raw !== 'object') continue
-        const type = typeof raw.type === 'string' ? raw.type.toLowerCase() : ''
-        const name = typeof raw.name === 'string' ? raw.name.trim() : ''
-        const rawPhrase = typeof raw.raw_phrase === 'string' ? raw.raw_phrase.trim() : ''
-        if (!allowedTypes.has(type) || !name || name.length > 120) continue
-        // At least one of the two strings must appear in the transcript
-        // (case-insensitive) — otherwise the observer invented it.
-        const haystackLc = haystack
-        const nameLc = name.toLowerCase()
-        const phraseLc = rawPhrase.toLowerCase()
-        if (!haystackLc.includes(nameLc) && (!phraseLc || !haystackLc.includes(phraseLc))) continue
-        capturedItems.push({ type, name, raw_phrase: rawPhrase || name })
-      }
-    }
-
-    // Captured projects — both new ideas and in-progress work the user
-    // mentioned. Same anti-hallucination gate: the raw_phrase must appear
-    // in their reply or we drop the capture. Status splits the routing
-    // downstream — "idea" lands in project_suggestions (carousel),
-    // "in_progress" becomes a real Project (Projects pillar).
-    const capturedProjects: Array<{
-      title: string
-      description: string
-      status: 'idea' | 'in_progress'
-      raw_phrase: string
-    }> = []
-    if (Array.isArray(parsed.captured_projects)) {
-      for (const raw of parsed.captured_projects as any[]) {
-        if (!raw || typeof raw !== 'object') continue
-        const title = typeof raw.title === 'string' ? raw.title.trim() : ''
-        const description = typeof raw.description === 'string' ? raw.description.trim() : ''
-        const rawPhrase = typeof raw.raw_phrase === 'string' ? raw.raw_phrase.trim() : ''
-        const status: 'idea' | 'in_progress' =
-          raw.status === 'in_progress' ? 'in_progress' : 'idea'
-        if (!title || title.length > 120) continue
-        // Same near-verbatim check we use for slot grounding phrases.
-        const needle = rawPhrase.toLowerCase()
-        const phraseGrounded =
-          needle.length > 0 &&
-          (haystack.includes(needle) ||
-            (needle.length >= 12 && haystack.includes(needle.slice(0, 12))))
-        if (!phraseGrounded) continue
-        capturedProjects.push({
-          title,
-          description: description.slice(0, 400),
-          status,
-          raw_phrase: rawPhrase,
-        })
-      }
-    }
-
-    return res.status(200).json({
-      grid: stopping_hint.should_stop
-        ? { ...nextGrid, completed_at: new Date().toISOString() }
-        : nextGrid,
-      newly_filled_slots: filled,
-      stopping_hint,
-      captured_items: capturedItems,
-      captured_projects: capturedProjects,
-    })
-  } catch (err: any) {
-    console.error('[utilities/onboarding-observe]', err?.message, err?.stack)
-    return res.status(500).json({ error: 'Observe failed' })
-  }
-}
-
-// ── Ephemeral Live API token ───────────────────────────────────────────────
-
-async function handleOnboardingToken(req: VercelRequest, res: VercelResponse) {
-  const userId = await getUserId(req)
-  if (!userId) return res.status(401).json({ error: 'Sign in to access your data' })
-  try {
-    if (!process.env.GEMINI_API_KEY) {
-      console.error('[utilities/onboarding-token] GEMINI_API_KEY missing')
-      return res.status(500).json({ error: 'Server misconfigured' })
-    }
-
-    const client = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
-      httpOptions: { apiVersion: 'v1alpha' },
-    })
-
-    // 30-min total lifetime, 5-min handshake window. Single use.
-    // No liveConnectConstraints — they enforce an exact match on the client's
-    // connect config, which breaks when the client adds speechConfig, system
-    // instructions, transcription configs, etc. (→ 401 on handshake). Token
-    // is still tightly scoped via uses:1 + expireTime.
-    const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString()
-    const newSessionExpireTime = new Date(Date.now() + 5 * 60 * 1000).toISOString()
-
-    const token = await client.authTokens.create({
-      config: {
-        uses: 1,
-        expireTime,
-        newSessionExpireTime,
-        httpOptions: { apiVersion: 'v1alpha' },
-      },
-    })
-
-    return res.status(200).json({
-      token: token.name,
-      model: MODELS.FLASH_LIVE,
-      expiresAt: expireTime,
-    })
-  } catch (err: any) {
-    console.error('[utilities/onboarding-token]', err?.message)
-    return res.status(500).json({ error: 'Token mint failed' })
   }
 }
 
@@ -1667,6 +930,13 @@ async function insertSparks(
   if (!missing(first.error)) return first as any
   const withSelect = (payload: Record<string, unknown>[], sel: string | undefined) =>
     supabase.from('sparks').insert(payload).select(sel || 'id')
+  // Stage -1: only `form` (20261128_spark_form.sql) is likely missing.
+  const noForm = rows.map(({ form: _form, ...rest }) => rest)
+  const formless = (select ?? '').replace(/,\s*form\b/, '')
+  const minus = await withSelect(noForm, formless)
+  if (!missing(minus.error)) return minus as any
+  rows = noForm
+  select = formless
   // Stage 0: only `score` (20261016) is likely missing.
   const noScore = rows.map(({ score: _score, ...rest }) => rest)
   const scoreless = (select ?? '').replace(/,\s*score\b/, '')
@@ -1858,6 +1128,9 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       return res.status(200).json({ move })
     }
 
+    const ctx = await loadMoveContext(supabase, userId, project_id)
+    if (!ctx) return res.status(404).json({ error: 'project not found' })
+    // Only once the project is known to be theirs: the fragment names project_id.
     if (action === 'answer' && said) {
       // The answer is theirs and it's about the project, so it's kept the
       // same way the planner's own questions always kept answers.
@@ -1867,8 +1140,6 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       if (fragErr) console.warn('[utilities/move] could not keep the answer as a note:', fragErr.message)
     }
 
-    const ctx = await loadMoveContext(supabase, userId, project_id)
-    if (!ctx) return res.status(404).json({ error: 'project not found' })
     if (action === 'get' && ctx.current) return res.status(200).json({ move: ctx.current })
 
     let feedback = ctx.input.feedback
@@ -2037,7 +1308,9 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
     const { aggregateMonthlyMirror, monthStart } = await import('./_lib/mirror.js')
     const { isAppAuthored } = await import('./_lib/corpus-provenance.js')
     const { explicitProjectId } = await import('./_lib/explicit-project.js')
-    const start = monthStart(new Date())
+    // `span=year` lays the same days out over twelve months (year-ledger.ts).
+    const wantYear = req.query.span === 'year'
+    const start = wantYear ? new Date(Date.now() - 366 * 86_400_000) : monthStart(new Date())
     // Days, not minutes: nobody remembers to press start and stop. A day
     // counts when something you did leaves a trace on the project: a session
     // or close-out, or a note filed under it (not one the app prompted).
@@ -2056,7 +1329,10 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
         .select('created_at, tags, triage, source_reference')
         .eq('user_id', userId)
         .gte('created_at', start.toISOString()),
-      supabase.from('projects').select('id, title, state').eq('user_id', userId).neq('state', 'harvested'),
+      // The year keeps finished projects: the work on them still happened.
+      wantYear
+        ? supabase.from('projects').select('id, title, state').eq('user_id', userId)
+        : supabase.from('projects').select('id, title, state').eq('user_id', userId).neq('state', 'harvested'),
       // Something made on it that day (a painting, a mix), dated by the day made.
       supabase
         .from('project_outputs')
@@ -2082,6 +1358,10 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
         .map(m => ({ project_id: explicitProjectId(m.source_reference) ?? m.triage?.project_id ?? '', at: m.created_at }))
         .filter(t => t.project_id),
     ]
+    if (wantYear) {
+      const { buildYear } = await import('./_lib/year-ledger.js')
+      return res.status(200).json({ year: buildYear(traces, (projectsData ?? []) as any, new Date(), tzOffsetMin) })
+    }
     const rows = aggregateMonthlyMirror(traces, (projectsData ?? []) as any, tzOffsetMin)
     return res.status(200).json({ month: start.toISOString().slice(0, 7), rows })
   }
@@ -2283,9 +1563,10 @@ async function retireAndRebake(
       subject_kind: spark.subject_kind ?? null,
       sources: spark.sources ?? null,
       score: spark.score ?? null,
+      form: spark.form ?? null,
       shown_at: i === 0 ? nowIso : null,
     })),
-    'id, type, text, project_id, shown_at, sources, score, projects(title)',
+    'id, type, text, project_id, shown_at, sources, score, form, projects(title)',
   )
 
   if (insertErr) {
@@ -2341,6 +1622,7 @@ async function topUpBank(
       subject_kind: spark.subject_kind ?? null,
       sources: spark.sources ?? null,
       score: spark.score ?? null,
+      form: spark.form ?? null,
       shown_at: null,
     })),
     'id',
@@ -2467,6 +1749,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
       subject_kind: spark.subject_kind ?? null,
       sources: spark.sources ?? null,
       score: spark.score ?? null,
+      form: spark.form ?? null,
     }))
 
     const { error: insertErr } = await insertSparks(supabase, rows)
@@ -2476,6 +1759,15 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     }
 
     return res.status(200).json({ baked: true, count: rows.length, type: baked[0].type })
+  }
+
+  // ─── SPOTLIGHT (this week's idea, spotlight.ts) ─────────────────────
+  if (resource === 'spotlight') {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'GET required' })
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { loadSpotlight } = await import('./_lib/spotlight-load.js')
+    return res.status(200).json({ spotlight: await loadSpotlight(supabase, userId) })
   }
 
   // ─── TODAY ──────────────────────────────────────────────────────────
@@ -2508,7 +1800,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     // isn't there yet.
     let data: any[] | null = null
     let error: { code?: string; message: string } | null = null
-    for (const cols of [`${BASE_COLS}, sources, stake, score`, `${BASE_COLS}, sources, stake`, `${BASE_COLS}, sources`, BASE_COLS]) {
+    for (const cols of [`${BASE_COLS}, sources, stake, score, form`, `${BASE_COLS}, sources, stake, score`, `${BASE_COLS}, sources, stake`, `${BASE_COLS}, sources`, BASE_COLS]) {
       ;({ data, error } = (await standing(cols)) as { data: any[] | null; error: { code?: string; message: string } | null })
       if (error?.code !== '42703') break
     }
@@ -2798,6 +2090,20 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
   }
 
   // ─── RESPOND ────────────────────────────────────────────────────────
+  // "That landed" and "it showed up while I was out" on the daily item:
+  // counted for its form so the next ones lean the way that works (carry-signal.ts).
+  if (resource === 'carry-signal') {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { spark_id, signal } = req.body || {}
+    if (typeof spark_id !== 'string' || (signal !== 'landed' && signal !== 'showed_up')) {
+      return res.status(400).json({ error: 'spark_id and signal (landed or showed_up) required' })
+    }
+    const out = await recordCarrySignal(supabase, userId, spark_id, signal)
+    return res.status(out.ok ? 200 : 500).json(out)
+  }
+
   if (resource === 'respond') {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
     const userId = await getUserId(req)
@@ -2832,6 +2138,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
         ;({ error: tapErr } = await mark(false))
       }
       if (tapErr) return res.status(500).json({ error: tapErr.message })
+      if (stance) await recordCarrySignal(supabase, userId, spark_id, stance)
       return res.status(200).json({ success: true, processed: false })
     }
 
@@ -2910,6 +2217,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
       console.error('[utilities/sparks] respond spark update failed:', updateErr)
       return res.status(500).json({ error: updateErr.message })
     }
+    if (stance) await recordCarrySignal(supabase, userId, spark_id, stance)
 
     // Process it BEFORE returning. This was fire-and-forget, and a Vercel
     // function has no obligation to finish work started after the response is

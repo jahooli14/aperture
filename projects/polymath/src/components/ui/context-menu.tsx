@@ -53,7 +53,7 @@ export function ContextMenu({ items, isOpen, onClose, title }: ContextMenuProps)
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-black/75"
+            className="absolute inset-0 modal-backdrop"
             onClick={onClose}
           />
 
@@ -70,7 +70,7 @@ export function ContextMenu({ items, isOpen, onClose, title }: ContextMenuProps)
           >
             {/* Drag handle */}
             <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-white/20" />
+              <div className="w-10 h-1 rounded-full bg-[var(--raised-2)]" />
             </div>
 
             {/* Header */}
@@ -102,7 +102,7 @@ export function ContextMenu({ items, isOpen, onClose, title }: ContextMenuProps)
             {/* Destructive actions — visually separated */}
             {destructive.length > 0 && (
               <>
-                <div className="mx-5 my-2 h-px bg-white/5" />
+                <div className="mx-5 my-2 h-px bg-[var(--raised-2)]" />
                 <div className="px-3 pb-2 space-y-1">
                   {destructive.map((item, i) => (
                     <ActionRow key={i} item={item} onClose={onClose} />
@@ -117,9 +117,8 @@ export function ContextMenu({ items, isOpen, onClose, title }: ContextMenuProps)
                 onClick={onClose}
                 className="w-full h-12 rounded-xl text-sm font-semibold transition-colors active:scale-[0.98]"
                 style={{
-                  background: 'rgba(255,255,255,0.04)',
+                  background: 'var(--raised-2)',
                   color: 'var(--brand-text-muted)',
-                  border: '1px solid rgba(255,255,255,0.06)',
                 }}
               >
                 Cancel
@@ -147,16 +146,15 @@ function ActionRow({ item, onClose }: { item: ContextMenuItem; onClose: () => vo
       disabled={item.disabled}
       className="w-full flex items-center gap-3 h-12 px-3 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98]"
       style={{
-        background: isDestructive ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)',
-        border: `1px solid ${isDestructive ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)'}`,
-        color: isDestructive ? 'rgb(248,113,113)' : 'var(--brand-text-primary)',
+        background: isDestructive ? 'var(--rose)' : 'var(--raised-2)',
+        color: isDestructive ? 'var(--ink)' : 'var(--brand-text-primary)',
       }}
     >
       {item.icon && (
         <span
           className="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center"
           style={{
-            background: isDestructive ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.04)',
+            background: isDestructive ? 'rgba(17,21,42,0.12)' : 'var(--raised)',
           }}
         >
           {item.icon}

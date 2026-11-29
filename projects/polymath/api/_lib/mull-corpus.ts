@@ -124,7 +124,7 @@ export async function loadCorpus(
   const [memoriesRes, fragmentsRes, projectsRes, listItemsRes, readingRes] = await Promise.all([
     withRetry(() => supabase.from('memories').select('id, title, body, created_at, tags, triage, source_reference')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/memories'),
-    withRetry(() => supabase.from('fragments').select('id, text, created_at, memory_id, project_id, projects(title, state, status)')
+    withRetry(() => supabase.from('fragments').select('id, text, created_at, memory_id, project_id, projects(title, state, status, metadata)')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/fragments'),
     withRetry(() => supabase.from('projects').select('id, title, description, state, status, created_at, last_active, metadata')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/projects'),

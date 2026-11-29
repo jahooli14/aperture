@@ -86,6 +86,16 @@ export async function fetchLinkMeta(link: string): Promise<LinkMeta | null> {
   }
 }
 
+/** Every piece on one project (or all of them), newest made first, with readable URLs. */
+export async function listOutputs(supabase: SupabaseClient, userId: string, projectId?: string) {
+  let q = supabase.from('project_outputs').select(COLS).eq('user_id', userId)
+  if (projectId) q = q.eq('project_id', projectId)
+  const { data, error } = await q.order('made_on', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(500)
+  if (isNotSetUp(error)) return { items: [], available: false }
+  if (error) return { error: error.message }
+  return { items: await withUrls(supabase, (data ?? []) as Row[]), available: true }
+}
+
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
 
 export async function handleProjectOutputs(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient, userId: string) {
@@ -97,15 +107,10 @@ export async function handleProjectOutputs(req: VercelRequest, res: VercelRespon
 
   if (req.method === 'GET') {
     const projectId = req.query.project_id
-    let q = supabase.from('project_outputs').select(COLS).eq('user_id', userId)
-    if (typeof projectId === 'string') {
-      if (!UUID.test(projectId)) return res.status(400).json({ error: 'project_id required' })
-      q = q.eq('project_id', projectId)
-    }
-    const { data, error } = await q.order('made_on', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(500)
-    if (isNotSetUp(error)) return res.status(200).json({ items: [], available: false })
-    if (error) return res.status(500).json({ error: error.message })
-    return res.status(200).json({ items: await withUrls(supabase, (data ?? []) as Row[]), available: true })
+    if (typeof projectId === 'string' && !UUID.test(projectId)) return res.status(400).json({ error: 'project_id required' })
+    const out = await listOutputs(supabase, userId, typeof projectId === 'string' ? projectId : undefined)
+    if ('error' in out) return res.status(500).json({ error: out.error })
+    return res.status(200).json(out)
   }
 
   if (req.method === 'POST' && req.body?.action === 'upload-url') {

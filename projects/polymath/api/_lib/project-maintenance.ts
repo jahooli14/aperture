@@ -1,6 +1,7 @@
 import { getSupabaseClient } from './supabase.js'
 import { generateText } from './gemini-chat.js'
 import { PLAIN_ENGLISH_RULES } from './plain-english.js'
+import { readStage } from './project-state.js'
 
 const supabase = getSupabaseClient()
 
@@ -9,7 +10,7 @@ export async function identifyRottingProjects(userId: string): Promise<any[]> {
 
   const { data: projects, error } = await supabase
     .from('projects')
-    .select('id, title, description, last_active, created_at, status')
+    .select('id, title, description, last_active, created_at, status, metadata')
     .eq('user_id', userId)
     .in('status', ['active', 'dormant', 'upcoming']) // Only consider projects that are not yet buried/completed
 
@@ -18,7 +19,11 @@ export async function identifyRottingProjects(userId: string): Promise<any[]> {
     throw error
   }
 
+  // Ideas and the build list are never "rotting": they wait, and are never
+  // nagged about (the owner's sort, project-state.ts).
   const rottingProjects = projects.filter(p => {
+    const stage = readStage(p.metadata)
+    if (stage === 'idea' || stage === 'build') return false
     const lastActive = new Date(p.last_active || p.created_at)
     const now = new Date()
     const daysInactive = Math.floor((now.getTime() - lastActive.getTime()) / (1000 * 60 * 60 * 24))
@@ -49,7 +54,8 @@ export async function generateZebraReport(project: any): Promise<string> {
 export async function buryProject(projectId: string, userId: string): Promise<void> {
   const { error } = await supabase
     .from('projects')
-    .update({ status: 'graveyard' })
+    .update({ status: 'abandoned', state: 'mull', is_priority: false, up_next_position: null })
+    // 'graveyard' is not allowed by projects_status_check; 'abandoned' is the stored word.
     .eq('id', projectId)
     .eq('user_id', userId)
 
@@ -83,7 +89,7 @@ export async function pickSynthesisResurfaceCandidate(userId: string): Promise<a
     .from('projects')
     .select('id, title, description, metadata, updated_at, created_at, status')
     .eq('user_id', userId)
-    .eq('status', 'graveyard')
+    .in('status', ['abandoned', 'graveyard'])
 
   if (error) {
     console.error('[pickSynthesisResurfaceCandidate] Error fetching graveyard projects:', error)

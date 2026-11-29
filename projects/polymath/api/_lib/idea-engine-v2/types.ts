@@ -195,6 +195,8 @@ export interface GenerationPlan {
 export interface GeminiResponse {
   title: string;
   description: string;
+  /** Something to do or picture this week, no lab. Stored in ie_ideas.metadata.try_it. */
+  try_it?: string;
   reasoning: string;
   tractability_estimate: string;
 }

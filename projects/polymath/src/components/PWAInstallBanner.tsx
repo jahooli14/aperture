@@ -66,6 +66,7 @@ export function PWAInstallBanner() {
           {/* Close Button */}
           <button
             onClick={handleDismiss}
+            aria-label="Dismiss"
             className="absolute top-3 right-3 p-1 rounded-lg hover:bg-[rgba(255,255,255,0.1)] transition-colors"
             style={{ color: "var(--brand-primary)" }}
           >
@@ -85,7 +86,7 @@ export function PWAInstallBanner() {
 
             <div className="flex-1 min-w-0">
               <h3 className="text-lg font-bold mb-1" style={{ color: "var(--brand-text-primary)" }}>
-                Install Aperture
+                Install Theseus
               </h3>
               <p className="text-sm leading-relaxed" style={{ color: "var(--brand-text-secondary)" }}>
                 Add to your home screen. Works offline, loads faster.

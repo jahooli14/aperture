@@ -267,13 +267,13 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
             placeholder="Title (optional)"
             value={formData.title}
             onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-            className="h-9 border-0 border-b rounded-none bg-transparent px-0 text-sm focus:ring-0 focus:border-b focus:border-white/20 placeholder:opacity-20"
+            className="h-9 border-0 border-b rounded-none bg-transparent px-0 text-sm focus:ring-0 focus:border-b focus:border-[var(--edge)] placeholder:opacity-20"
             style={{ color: "var(--brand-text-secondary)" }}
             autoComplete="off"
           />
 
           {/* Bottom bar: Photo + Options toggle */}
-          <div className="flex items-center gap-0.5 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+          <div className="flex items-center gap-0.5 pt-2" style={{ borderTop: '1px solid var(--edge)' }}>
             {/* Photo */}
             <div className="relative ml-0.5">
               <input
@@ -302,7 +302,7 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
             <button
               type="button"
               onClick={() => setShowOptions(!showOptions)}
-              className="flex items-center gap-1 text-[12px] font-semibold text-[var(--brand-text-secondary)] hover:text-[var(--brand-text-primary)] transition-colors min-h-[36px] px-2 -mr-1 rounded-md hover:bg-white/5"
+              className="flex items-center gap-1 text-[12px] font-semibold text-[var(--brand-text-secondary)] hover:text-[var(--brand-text-primary)] transition-colors min-h-[36px] px-2 -mr-1 rounded-md hover:bg-[var(--raised-2)]"
             >
               <ChevronDown className={`h-4 w-4 transition-transform ${showOptions ? 'rotate-180' : ''}`} />
               {showOptions ? 'Less' : 'Type & Tags'}
@@ -323,13 +323,13 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
                   <motion.div
                     layout key={`existing-${url}-${index}`}
                     className="relative rounded-xl overflow-hidden aspect-square"
-                    style={{ boxShadow: 'inset 0 0 0 1px var(--glass-surface-hover)' }}
+                    style={{ border: '1px solid var(--edge)' }}
                   >
                     <img src={url} alt="Attachment" className="w-full h-full object-cover" />
                     <button
                       type="button"
                       onClick={() => removeExistingImage(url)}
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 backdrop-blur-md"
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-[var(--ink)] "
                       style={{ color: 'var(--brand-text-primary)' }}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -339,14 +339,14 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
                 {selectedFiles.map((file, index) => (
                   <motion.div
                     layout key={`new-${file.name}-${index}`}
-                    className="relative rounded-xl overflow-hidden aspect-square border border-dashed border-white/20"
+                    className="relative rounded-xl overflow-hidden aspect-square border border-dashed border-[var(--edge)]"
                   >
                     <img src={previewUrls[index]} alt="New upload" className="w-full h-full object-cover opacity-80" />
                     <span className="absolute bottom-2 left-2 bg-black/50 text-[var(--brand-text-primary)] text-[11px] px-1.5 py-0.5 rounded-full">New</span>
                     <button
                       type="button"
                       onClick={() => removeNewFile(index)}
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 backdrop-blur-md"
+                      className="absolute top-2 right-2 p-1.5 rounded-full bg-[var(--ink)] "
                       style={{ color: 'var(--brand-text-primary)' }}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -382,8 +382,8 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
                         onClick={() => setFormData({ ...formData, memory_type: type.value as any })}
                         className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${
                           formData.memory_type === type.value
-                            ? 'border-white/30 bg-white/10 opacity-100'
-                            : 'border-white/10 opacity-40 hover:opacity-70'
+                            ? 'border-[var(--peach)] bg-[var(--peach)] !text-[var(--ink)]'
+                            : 'border-[var(--edge)] hover:border-[var(--edge-bold)]'
                         }`}
                         style={{ color: 'var(--brand-text-secondary)' }}
                       >

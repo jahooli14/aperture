@@ -87,8 +87,11 @@ export function ProjectBrief({ project, updates, onUpdate, oneOff, hideMove }: {
   const since = sinceLastTime(updates, where?.at ?? null, where?.own ? where.text : null).slice(0, 3)
   const open = summary?.open ?? []
 
+  // With nothing to say yet it is just the button, not a box around it.
+  const hasContent = (loading && !where) || !!where || open.length > 0 || since.length > 0 || (showMove && !!(move || fork || moveBusy))
+
   return (
-    <section aria-label="Where this project is" className="glass-card p-5 space-y-5">
+    <section aria-label="Where this project is" className={hasContent ? 'glass-card p-5 space-y-5' : ''}>
       {loading && !where && (
         <p className="flex items-center gap-2 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
           <Loader2 size={14} className="animate-spin" /> Reading your notes on this…

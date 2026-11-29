@@ -113,25 +113,20 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
               {/* Close button */}
               <button
                 onClick={onClose}
-                className="absolute top-4 right-4 h-8 w-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors"
+                className="absolute top-4 right-4 h-8 w-8 flex items-center justify-center rounded-lg hover:bg-[var(--raised-2)] transition-colors"
                 style={{ color: 'var(--brand-text-secondary)' }}
               >
                 <X className="h-4 w-4" />
               </button>
-
-              {/* Glow */}
-              <div className="absolute inset-0 pointer-events-none" style={{
-                background: 'radial-gradient(ellipse at 50% 0%, rgba(var(--brand-primary-rgb), 0.12), transparent 70%)'
-              }} />
 
               <AnimatePresence mode="wait">
                 {step === 'celebration' ? (
                   <motion.div key="celebration" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="relative z-10 text-center">
                     {/* Check icon */}
                     <div className="mx-auto mb-4 h-16 w-16 rounded-full flex items-center justify-center"
-                      style={{ background: 'rgba(52, 211, 153, 0.15)', border: '1px solid rgba(52, 211, 153, 0.3)' }}
+                      style={{ background: 'var(--mint)' }}
                     >
-                      <Check className="h-8 w-8" style={{ color: 'rgb(var(--color-accent-light-rgb))' }} />
+                      <Check className="h-8 w-8" style={{ color: 'var(--ink)' }} />
                     </div>
 
                     <span className="meta-caps mb-2 block">You built this</span>
@@ -143,11 +138,11 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
                     {/* Origin thought */}
                     {firstSpark && (
                       <div className="mt-6 p-4 rounded-xl text-left"
-                        style={{ background: 'rgba(var(--brand-primary-rgb), 0.06)', border: '1px solid rgba(var(--brand-primary-rgb), 0.2)' }}
+                        style={{ background: 'var(--raised-2)' }}
                       >
                         <div className="flex items-center gap-2 mb-2">
-                          <Sprout className="h-3.5 w-3.5" style={{ color: 'rgb(var(--color-accent-light-rgb))' }} />
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: 'rgb(var(--color-accent-light-rgb))' }}>
+                          <Sprout className="h-3.5 w-3.5" style={{ color: 'var(--peach)' }} />
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: 'var(--peach)' }}>
                             This started as a thought
                           </span>
                         </div>
@@ -162,19 +157,14 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
 
                     <button
                       onClick={handleDone}
-                      className="mt-6 w-full py-3 rounded-xl font-semibold uppercase text-xs tracking-widest transition-all"
-                      style={{
-                        background: 'rgba(var(--brand-primary-rgb), 0.15)',
-                        border: '1px solid rgba(var(--brand-primary-rgb), 0.3)',
-                        color: 'rgb(var(--color-accent-light-rgb))'
-                      }}
+                      className="neon-button mt-6 w-full py-3.5 rounded-2xl font-bold text-[16px]"
                     >
                       Done
                     </button>
                   </motion.div>
                 ) : (
                   <motion.div key="reflection" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="relative z-10 text-center">
-                    <Brain className="h-10 w-10 mb-4 mx-auto" style={{ color: 'rgb(var(--color-accent-light-rgb))' }} />
+                    <Brain className="h-10 w-10 mb-4 mx-auto" style={{ color: 'var(--peach)' }} />
                     <span className="meta-caps mb-2 block">What did you learn?</span>
                     <h2 className="section-title mb-1">{project.title}</h2>
                     <p className="meta-serif mb-5">
@@ -194,15 +184,14 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
                       <button
                         onClick={handleSaveReflection}
                         disabled={saving}
-                        className="flex-1 py-2.5 rounded-xl font-semibold uppercase text-xs tracking-widest transition-all"
-                        style={{ background: 'rgba(var(--brand-primary-rgb), 0.15)', border: '1px solid rgba(var(--brand-primary-rgb), 0.3)', color: 'rgb(var(--color-accent-light-rgb))' }}
+                        className="neon-button flex-1 py-3 rounded-2xl font-bold text-[15px]"
                       >
                         {saving ? 'Saving…' : reflection.trim() ? 'Save reflection' : 'Done'}
                       </button>
                       <button
                         onClick={onClose}
-                        className="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors"
-                        style={{ border: '1px solid rgba(255,255,255,0.08)', color: 'var(--brand-text-secondary)' }}
+                        className="px-4 py-3 rounded-2xl text-[15px] font-bold"
+                        style={{ background: 'var(--raised-2)', color: 'var(--brand-text-primary)' }}
                       >
                         Skip
                       </button>

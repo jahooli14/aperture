@@ -59,14 +59,14 @@ export function DateRule({
     <span
       aria-hidden
       className="h-px w-8 flex-shrink-0"
-      style={{ background: 'linear-gradient(to right, transparent, rgba(var(--brand-primary-rgb), 0.45), transparent)' }}
+      style={{ background: 'var(--edge)' }}
     />
   )
 
   return (
     <div
       className={`flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] font-semibold ${className}`}
-      style={{ color: 'rgba(var(--brand-primary-rgb), 0.7)' }}
+      style={{ color: 'var(--peach)' }}
     >
       {(ruleSide === 'left' || ruleSide === 'both') && Rule}
       {label && <span className="opacity-65">{label}</span>}

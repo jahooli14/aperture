@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import type { Idea, OpusVerdict, RejectionCategory } from './types.js';
 import { MODELS } from './models.js';
 import { thinkingFragment } from '../gemini-thinking.js';
+import { isLabOnly, tryItOf } from './idea-voice.js';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -32,11 +33,17 @@ export interface FlashGateVerdict {
  * time. Bias is towards PASS — Pro has the final say on borderline calls.
  */
 export async function flashGateIdea(idea: Idea): Promise<FlashGateVerdict> {
-  const prompt = `You are the first-pass gate in a two-stage idea review pipeline. A slower, more expensive reviewer (Gemini Pro) comes after you. Your only job is to filter out obviously bad ideas so Pro's time isn't wasted. Lean towards PASS — if it's borderline or you're uncertain, PASS it through. Pro will make the final call.
+  const tryIt = tryItOf(idea);
+  // Checked, not just asked for: a lab protocol can't be done by the reader.
+  if (tryIt && isLabOnly(tryIt)) {
+    return { pass: false, reasoning: `The try-it line needs a lab: ${tryIt}`, rejection_category: 'not_tractable' };
+  }
+  const prompt = `You are the first-pass gate in a two-stage idea review pipeline. A stronger reviewer comes after you. Your only job is to filter out obviously bad ideas. Lean towards PASS: if it's borderline or you're uncertain, PASS it through. The next reviewer makes the final call.
 
 **Idea:**
 Title: ${idea.title}
 Description: ${idea.description}
+Try it: ${tryIt || 'N/A'}
 Reasoning: ${idea.reasoning || 'N/A'}
 Domain Pair: ${idea.domain_pair.join(' × ')}
 Frontier Mode: ${idea.frontier_mode}
@@ -47,6 +54,7 @@ Frontier Mode: ${idea.frontier_mode}
 - Completely not novel, well-trodden ground
 - Requires years of unsolved fundamental research to even attempt
 - Fundamentally flawed approach
+- Lab-only: the only way to try or see it needs a lab, a clinic, special equipment or a research team (not_tractable)
 
 **Otherwise PASS.**
 
@@ -88,16 +96,15 @@ Frontier Mode: ${idea.frontier_mode}
   };
 }
 
-/**
- * Review a pending idea using Gemini
- * Returns BUILD, SPARK, or REJECT verdict
- */
-export async function reviewIdea(idea: Idea): Promise<OpusVerdict> {
-  const prompt = `You are reviewing a research idea for an ambitious personal explorer. Be rigorous but not pedantic.
+/** The full review prompt, exported so it can be run by hand against a model. */
+export function reviewPrompt(idea: Idea): string {
+  const tryIt = tryItOf(idea);
+  return `You are reviewing an idea for a daily email. The reader is a curious non-specialist who reads it on a phone. The idea is a crossover on the frontier of human knowledge. Be rigorous but not pedantic.
 
 **Idea:**
 Title: ${idea.title}
 Description: ${idea.description}
+Try it: ${tryIt || 'N/A (older idea, judge the description alone)'}
 Reasoning: ${idea.reasoning || 'N/A'}
 Domain Pair: ${idea.domain_pair.join(' × ')}
 Frontier Mode: ${idea.frontier_mode}
@@ -106,31 +113,25 @@ Cross-Domain Distance: ${idea.cross_domain_distance?.toFixed(2) || 'N/A'}
 Tractability Score: ${idea.tractability_score?.toFixed(2) || 'N/A'}
 
 **Review Criteria:**
-1. **Clarity (hard gate)** - Can a smart non-specialist understand it on first read? REJECT if it leans on academic dress-up like "endogenous", "isomorphism", "stochastic", "modular", "paradigm", "leverage", "systemic", "polymorphic", "cascading", "entropy", "robust control", "autonomous" (when "runs by itself" would do), "dynamically adjust", or stacked abstract nouns.
-2. **Specific first move (BUILD gate)** - The description must name a concrete thing you could actually build, run, or measure first — a real workpiece, dataset, experiment, or prototype. A good idea passes the test: *what do you do on day one?*
-
-BAD (not BUILD): "Build a system that models how ideas spread through social networks to optimize information flow." — no concrete first move; "system", "optimize", and "information flow" hide the absence of a thing to do.
-GOOD (BUILD): "Take the 2.5M-edge Twitter retweet graph and check whether the same equation that predicts forest-fire size predicts how big a retweet cascade gets. One afternoon's work to fit it; if it holds you can predict a tweet's reach from its first hour."
-
-If the concept is real and interesting but the first move is vague or generic ("research X", "create a framework for", "explore the relationship between"), give it **SPARK** — the underlying connection may be worth developing even though it isn't ready to build yet.
-
-3. **Insight** - Does this reveal something genuinely new or useful, not a restatement of the obvious?
-4. **Tractable** - Could someone actually build/test this within 3-12 months without an unsolved breakthrough first?
-5. **Interesting** - Would this be exciting to work on or talk about?
+1. **One read (hard gate)** - Would a curious non-specialist understand it the first time through? REJECT if it leans on academic dress-up ("endogenous", "isomorphism", "stochastic", "paradigm", "leverage", "systemic", "robust control"), stacks clauses, or is written as "we" from a lab.
+2. **Doable without a lab (hard gate when a try-it line is given)** - Could a curious person do or picture the try-it line this week with a kitchen, a phone, a walk, a library card or a free website? REJECT if it needs cultured cells, microscopes, lasers, scanners, sequencing, animals, volunteers, a grant or a team.
+BAD (REJECT): "We grow human white blood cells inside microscopic glass channels and blast them with a tiny laser."
+GOOD: "Heat a shallow pan of oil with ground pepper on top. Watch the ripples settle into honeycomb cells."
+3. **The try-it shows the idea** - After doing it, would the reader get the crossing better? A try-it in the same general area but not about this idea is a SPARK at best.
+4. **Real frontier** - A specialist in both fields would find it new and real: a specific mechanism, result or open question. A loose likeness ("X is like Y because both change") is not_novel.
+5. **Interesting** - Would this be fun to think about on a walk, or tell someone about?
 
 **Verdicts:**
-- **BUILD**: Clear, specific (names a real first move), insightful, tractable, and exciting. Worth dedicating serious time.
-- **SPARK**: A real kernel — interesting concept, real cross-domain insight — but the first move isn't concrete yet, or needs sharpening. Save for later.
-- **REJECT**: Jargon-heavy with no substance underneath, obviously well-trodden ground, or genuinely not feasible (would require years of unsolved research). Do NOT REJECT for a vague first move — that is a SPARK.
-
-Hold the line on the clarity gate: jargon-heavy ideas with nothing concrete underneath get REJECT. For the first-move gate: an idea with a real, interesting concept but an imprecise first move is a SPARK, not a BUILD, and **not a REJECT**. Only reach for REJECT when the idea itself is junk — not when the description just needs sharpening.
+- **BUILD**: Passes 1-5. Worth putting in the email.
+- **SPARK**: A real crossing, but the try-it is weak or doesn't show the idea, or it needs sharpening. Save for later.
+- **REJECT**: Fails gate 1 or 2, is a loose likeness, or is well-trodden ground.
 
 **Rejection Categories** (if REJECT):
-- poor_fit: Doesn't match personal interests or skills
+- poor_fit: Not something a curious person would want to think about
 - not_novel: Obvious or well-trodden ground
 - wrong_approach: Approach is fundamentally flawed
 - too_vague: Not specific enough to act on - what would you actually *do*?
-- not_tractable: Requires years of work or unsolved problems
+- not_tractable: Only a lab or research team could try it
 
 **IMPORTANT: Respond with ONLY the JSON object below, no additional text:**
 {
@@ -139,6 +140,14 @@ Hold the line on the clarity gate: jargon-heavy ideas with nothing concrete unde
   "rejection_category": "poor_fit" | "not_novel" | "wrong_approach" | "too_vague" | "not_tractable" (only if REJECT),
   "frontier_advancement_score": 0.0-1.0 (how much new ground does this break?)
 }`;
+}
+
+/**
+ * Review a pending idea. Returns BUILD, SPARK, or REJECT.
+ * Runs on MODELS.REVIEW (Hydrogen at low thinking; see models.ts).
+ */
+export async function reviewIdea(idea: Idea): Promise<OpusVerdict> {
+  const prompt = reviewPrompt(idea);
 
   const result = await getReviewerModel().generateContent({
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -146,7 +155,7 @@ Hold the line on the clarity gate: jargon-heavy ideas with nothing concrete unde
       temperature: 0.3,
       maxOutputTokens: 2000, // Increased significantly to ensure full response
       responseMimeType: 'application/json',
-      ...thinkingFragment('low'),
+      ...thinkingFragment('low', MODELS.REVIEW),
     },
   });
 

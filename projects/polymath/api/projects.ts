@@ -11,7 +11,6 @@ import { generateEmbedding, cosineSimilarity } from './_lib/gemini-embeddings.js
 import { generateText } from './_lib/gemini-chat.js'
 import { MODELS } from './_lib/models.js'
 import { PLAIN_ENGLISH_RULES } from './_lib/plain-english.js'
-import { generateBedtimePrompts, generateCatalystPrompts, generateBreakPrompts } from './_lib/bedtime-ideas.js'
 import { extractCapabilities } from './_lib/capabilities-extraction.js'
 import { analyzeTaskEnergy } from './_lib/task-energy-analyzer.js'
 import { identifyRottingProjects, generateZebraReport, buryProject, resurrectProject, pickSynthesisResurfaceCandidate } from './_lib/project-maintenance.js'
@@ -19,6 +18,7 @@ import { updateItemConnections } from './_lib/connection-logic.js'
 import { backfillProjectTags } from './_lib/project-tags.js'
 import { isGraveyarded } from './_lib/project-state.js'
 import { preserveServerOwned } from './_lib/server-owned-metadata.js'
+import { setProjectStage } from './_lib/project-stage.js'
 import { withErrorLog } from './_lib/error-log.js'
 
 // Validation schema for rating suggestions
@@ -63,6 +63,13 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
   const isCronResource = CRON_RESOURCES.includes(resource as string)
   const userId = isCronResource ? getCronUserId(req) : await getUserId(req)
   if (!userId) return res.status(401).json({ error: 'Sign in to access your data' })
+
+  // Idea / build list / active / done (api/_lib/project-stage.ts).
+  if (resource === 'stage') {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
+    const out = await setProjectStage(supabase, userId, req.body || {})
+    return res.status(out.status).json(out.body)
+  }
 
   // DEFAULT RESOURCE (Projects CRUD)
   if (!resource) {
@@ -772,142 +779,6 @@ Return JSON only:
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  // BEDTIME IDEAS RESOURCE (merged from bedtime.ts)
-  if (resource === 'bedtime') {
-    const action = req.query.action as string
-
-    // GET - Fetch today's prompts (or latest)
-    if (req.method === 'GET') {
-      // GET last breakthrough prompt (for morning follow-up)
-      if (action === 'last-breakthrough') {
-        try {
-          const { data } = await supabase
-            .from('bedtime_prompts')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('resulted_in_breakthrough', true)
-            .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .single()
-
-          return res.json({ prompt: data || null })
-        } catch (error) {
-          console.error('[bedtime] last-breakthrough error:', error)
-          return res.json({ prompt: null })
-        }
-      }
-
-      return handleGetBedtimePrompts(req, res, supabase, userId)
-    }
-
-    // POST - Generate new prompts (manual trigger or catalyst prompts)
-    if (req.method === 'POST') {
-      // Catalyst prompts endpoint: POST with inputs array
-      if (action === 'catalyst') {
-        return handleGenerateCatalystPrompts(req, res, supabase, userId)
-      }
-
-      // Morning follow-up: link response to bedtime prompt
-      if (action === 'follow-up') {
-        try {
-          const { id } = req.query
-          const { response } = req.body
-
-          // Create memory from follow-up
-          const { data: memory } = await supabase.from('memories').insert({
-            user_id: userId,
-            title: 'Morning insight',
-            body: response,
-            audiopen_id: `morning_${Date.now()}`,
-            tags: ['morning-followup', 'bedtime-synthesis'],
-            memory_type: 'insight',
-            audiopen_created_at: new Date().toISOString(),
-            processed: false
-          }).select().single()
-
-          // Link memory to the bedtime prompt. follow_up_memory_ids is an
-          // array — append so a second morning's follow-up doesn't wipe the
-          // first instead of overwriting it.
-          if (memory && id) {
-            const { data: prompt } = await supabase
-              .from('bedtime_prompts')
-              .select('follow_up_memory_ids')
-              .eq('id', id)
-              .eq('user_id', userId)
-              .single()
-            const existing: string[] = prompt?.follow_up_memory_ids ?? []
-            await supabase.from('bedtime_prompts').update({
-              follow_up_memory_ids: [...existing, memory.id]
-            }).eq('id', id).eq('user_id', userId)
-          }
-
-          return res.json({ success: true, memory })
-        } catch (error) {
-          console.error('[bedtime] follow-up error:', error)
-          return res.status(500).json({ error: 'Failed to save follow-up' })
-        }
-      }
-
-      // Update prompt type scoring
-      if (action === 'update-type-score') {
-        try {
-          const { prompt_type, is_breakthrough } = req.body
-
-          // Upsert the type score
-          const { data: existing } = await supabase
-            .from('prompt_type_scores')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('prompt_type', prompt_type)
-            .single()
-
-          const shownCount = (existing?.shown_count || 0) + 1
-          const breakthroughCount = (existing?.breakthrough_count || 0) + (is_breakthrough ? 1 : 0)
-          const score = Math.max(0.1, breakthroughCount / Math.max(shownCount, 1))
-
-          await supabase.from('prompt_type_scores').upsert({
-            user_id: userId,
-            prompt_type,
-            shown_count: shownCount,
-            breakthrough_count: breakthroughCount,
-            score,
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'user_id,prompt_type' })
-
-          return res.json({ success: true })
-        } catch (error) {
-          console.error('[bedtime] update-type-score error:', error)
-          return res.status(500).json({ error: 'Failed to update type score' })
-        }
-      }
-
-      // Standard bedtime prompts
-      return handleGenerateBedtimePrompts(req, res, supabase, userId)
-    }
-
-    // PATCH - Mark prompts as viewed
-    if (req.method === 'PATCH') {
-      return handleMarkBedtimeViewed(req, res, supabase, userId)
-    }
-
-    return res.status(405).json({ error: 'Method not allowed' })
-  }
-
-  // BREAK PROMPTS RESOURCE (Daytime Drift)
-  if (resource === 'break') {
-    if (req.method === 'GET') {
-      try {
-        const prompts = await generateBreakPrompts(userId)
-        return res.status(200).json({ prompts, generated: true })
-      } catch (error) {
-        console.error('[break] Error:', error)
-        return res.status(500).json({ error: 'Failed to generate break prompts' })
-      }
-    }
-    return res.status(405).json({ error: 'Method not allowed' })
-  }
-
   // NEXT STEPS RESOURCE (AI Suggestions)
   if (resource === 'next-steps') {
     const id = req.query.id as string
@@ -1005,6 +876,12 @@ Return JSON only:
     }
 
     return res.status(405).json({ error: 'Method not allowed' })
+  }
+
+  // MATERIAL: everything on a project in their own words (api/_lib/project-space.ts)
+  if (resource === 'material') {
+    const { handleProjectSpace } = await import('./_lib/project-space.js')
+    return handleProjectSpace(req, res, supabase, userId)
   }
 
   // NOTES RESOURCE
@@ -1179,8 +1056,11 @@ Return JSON only:
         try {
           await generateProjectEmbeddingAndConnect(project.id, project.title, project.description, userId)
 
-          const { ensureProjectHasTasks } = await import('./_lib/project-repair.js')
-          await ensureProjectHasTasks(project.id, userId)
+          // An idea is a building block: no steps, no next move.
+          if (project.metadata?.stage !== 'idea') {
+            const { ensureProjectHasTasks } = await import('./_lib/project-repair.js')
+            await ensureProjectHasTasks(project.id, userId)
+          }
 
           try {
             const { seedSlotsForProject } = await import('./_lib/slot-seed.js')
@@ -1770,194 +1650,6 @@ async function generateProjectEmbeddingAndConnect(
 
   } catch (error) {
     console.error('[projects] Embedding/connection generation failed:', error)
-  }
-}
-
-/**
- * Bedtime Prompts Handlers (merged from bedtime.ts)
- */
-async function handleGetBedtimePrompts(req: VercelRequest, res: VercelResponse, supabase: any, userId: string) {
-  try {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-
-    let data = []
-    try {
-      const result = await supabase
-        .from('bedtime_prompts')
-        .select('*')
-        .eq('user_id', userId)
-        .gte('created_at', today.toISOString())
-        .order('created_at', { ascending: false })
-
-      if (result.error) throw result.error
-      data = result.data
-    } catch (dbError: any) {
-      console.warn('[bedtime] Failed to fetch prompts (table might be missing):', dbError.message)
-      // Fallback to generation if table is missing (generation handles storage, might also fail but we'll see)
-      // Actually, if table missing, generation storage will also fail.
-      // Return empty for now to prevent crash
-      return res.status(200).json({
-        prompts: [],
-        generated: false,
-        message: 'Feature unavailable (migration pending)'
-      })
-    }
-
-    // If no prompts today, generate them — time-gating is handled client-side
-    // (the floating moon icon only appears after 9:30pm local time). The server
-    // runs UTC which differs from the user's timezone, so we don't gate here.
-    if (!data || data.length === 0) {
-      const prompts = await generateBedtimePrompts(userId)
-      return res.status(200).json({
-        prompts,
-        generated: true,
-        message: "Tonight's prompts are ready"
-      })
-    }
-
-    return res.status(200).json({
-      prompts: data,
-      generated: false
-    })
-  } catch (error) {
-    console.error('[bedtime] Error:', error)
-    return res.status(500).json({
-      error: 'Failed to fetch bedtime prompts',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    })
-  }
-}
-
-async function handleGenerateBedtimePrompts(req: VercelRequest, res: VercelResponse, supabase: any, userId: string) {
-  try {
-    const prompts = await generateBedtimePrompts(userId)
-    return res.status(201).json({
-      prompts,
-      generated: true,
-      message: `Generated ${prompts.length} bedtime prompts`
-    })
-  } catch (error) {
-    console.error('[bedtime] Error:', error)
-    return res.status(500).json({
-      error: 'Failed to generate bedtime prompts',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    })
-  }
-}
-
-async function handleGenerateCatalystPrompts(req: VercelRequest, res: VercelResponse, supabase: any, userId: string) {
-  try {
-    const { inputs } = req.body
-
-    // Validate inputs
-    if (!inputs || !Array.isArray(inputs)) {
-      return res.status(400).json({
-        error: 'Invalid request',
-        details: 'Request body must include "inputs" array'
-      })
-    }
-
-    if (inputs.length === 0) {
-      return res.status(400).json({
-        error: 'Invalid inputs',
-        details: 'At least one input required'
-      })
-    }
-
-    // Validate each input
-    for (const input of inputs) {
-      if (!input.title || !input.type || !input.id) {
-        return res.status(400).json({
-          error: 'Invalid input format',
-          details: 'Each input must have: title (string), type (project|article|thought), id (string)'
-        })
-      }
-      if (!['project', 'article', 'thought'].includes(input.type)) {
-        return res.status(400).json({
-          error: 'Invalid input type',
-          details: 'Input type must be one of: project, article, thought'
-        })
-      }
-    }
-
-    const prompts = await generateCatalystPrompts(inputs, userId)
-
-    return res.status(201).json({
-      prompts,
-      generated: true,
-      message: `Generated ${prompts.length} catalyst prompts`,
-      inputs
-    })
-  } catch (error) {
-    console.error('[catalyst] Error:', error)
-    return res.status(500).json({
-      error: 'Failed to generate catalyst prompts',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    })
-  }
-}
-
-async function handleMarkBedtimeViewed(req: VercelRequest, res: VercelResponse, supabase: any, userId: string) {
-  try {
-    const { ids, id, rating, resulted_in_breakthrough } = req.body
-
-    // Handle bulk "mark as viewed" (legacy support)
-    if (ids && Array.isArray(ids)) {
-      const { error } = await supabase
-        .from('bedtime_prompts')
-        .update({
-          viewed: true,
-          viewed_at: new Date().toISOString()
-        })
-        .in('id', ids)
-        .eq('user_id', userId)
-
-      if (error) throw error
-
-      return res.status(200).json({ success: true, updated: ids.length })
-    }
-
-    // Handle single prompt update (rating or breakthrough)
-    if (!id) {
-      return res.status(400).json({ error: 'id or ids required' })
-    }
-
-    const updates: any = {}
-
-    if (rating !== undefined) {
-      if (typeof rating !== 'number' || rating < 1 || rating > 5) {
-        return res.status(400).json({ error: 'rating must be a number between 1 and 5' })
-      }
-      updates.rating = rating
-    }
-
-    if (resulted_in_breakthrough !== undefined) {
-      if (typeof resulted_in_breakthrough !== 'boolean') {
-        return res.status(400).json({ error: 'resulted_in_breakthrough must be a boolean' })
-      }
-      updates.resulted_in_breakthrough = resulted_in_breakthrough
-    }
-
-    if (Object.keys(updates).length === 0) {
-      return res.status(400).json({ error: 'No updates provided' })
-    }
-
-    const { error } = await supabase
-      .from('bedtime_prompts')
-      .update(updates)
-      .eq('id', id)
-      .eq('user_id', userId)
-
-    if (error) throw error
-
-    return res.status(200).json({ success: true, updated: updates })
-  } catch (error) {
-    console.error('[bedtime] Error:', error)
-    return res.status(500).json({
-      error: 'Failed to update bedtime prompt',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    })
   }
 }
 
