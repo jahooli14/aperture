@@ -83,7 +83,7 @@ export function EverythingElseMini({
           <div key={p.id} className="flex-shrink-0 w-[70vw] max-w-[260px] snap-start flex">
             <ProjectMiniCard
               project={p}
-              variant="ghost"
+              variant="glass"
               meta={p.up_next_position != null ? `#${p.up_next_position} in queue` : 'in queue'}
             />
           </div>
