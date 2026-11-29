@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useMemo, memo, useCallback } from 'react'
-import { useParams, useNavigate, Navigate } from 'react-router-dom'
+import { useParams, Navigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X } from 'lucide-react'
+import { Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X } from 'lucide-react'
 import {
     DndContext,
     DragOverlay,
@@ -21,7 +21,6 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useListStore } from '../stores/useListStore'
-import { useMemoryStore } from '../stores/useMemoryStore'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { RichTextEditor } from '../components/ui/RichTextEditor'
@@ -647,33 +646,19 @@ type ItemReaction = typeof ITEM_REACTIONS[number]['id']
 const StandardItemCard = memo(({
     item,
     listType,
-    isExpanded,
     onItemClick,
-    onDelete,
     onStatusChange,
-    onRate,
-    onReact,
     onMarkDone,
-    rgb,
-    hasThought,
     hasStatus = true,
     coverOverride,
-    dragHandleProps,
 }: {
     item: ListItem
     listType: string
-    isExpanded: boolean
     onItemClick: (id: string) => void
-    onDelete: (id: string, listId: string) => void
     onStatusChange?: (id: string, status: 'active' | 'completed' | 'pending') => void
-    onRate: (id: string, rating: number) => void
-    onReact?: (id: string, reaction: ItemReaction | null) => void
     onMarkDone: (item: ListItem) => void
-    rgb: string
-    hasThought?: boolean
     hasStatus?: boolean
     coverOverride?: string
-    dragHandleProps?: Record<string, unknown>
 }) => {
     const meta = item.metadata as any
     const imageUrl = coverOverride || meta?.image || meta?.cover_url || meta?.poster_url
@@ -790,135 +775,20 @@ const StandardItemCard = memo(({
                         </button>
                     )
                 })()}
-                {/* Rating stars — shown once the item HAS a rating (it's real
-                    information then), and offered on the expanded card so you
-                    can set one. An empty five-star row on every card in a
-                    forty-item grid is two hundred grey stars of pure chrome
-                    sitting on top of the covers. */}
-                {(item.user_rating || isExpanded) && (
-                    <div className="mb-1 mt-1">
+                {/* Star rating — shown quietly when the item has been rated */}
+                {item.user_rating ? (
+                    <div className="mt-1.5">
                         <StarRating
                             rating={item.user_rating}
-                            onRate={(r) => onRate(item.id, r)}
                             size="sm"
+                            readonly
                             onDarkScrim={hasImage}
                         />
                     </div>
-                )}
-
-                {/* Key metadata on expanded */}
-                {isExpanded && (
-                    <div
-                        className="space-y-2 p-2.5 rounded-lg mt-1.5"
-                        style={{
-                            background: hasImage ? 'rgba(17, 21, 42, 0.9)' : 'var(--brand-bg)',
-                            border: hasImage ? '1px solid rgba(247, 243, 234, 0.2)' : '1px solid var(--edge-bold)',
-                        }}
-                    >
-                        {/* Type-aware meta line */}
-                        {(() => {
-                            const line = getMetaLine(item, listType)
-                            return line.length > 0 ? (
-                                <p
-                                    className="text-[11px] font-semibold tracking-wide leading-relaxed"
-                                    style={{ color: hasImage ? 'rgba(247, 243, 234, 0.85)' : 'var(--brand-text-secondary)' }}
-                                >
-                                    {line.join(' · ')}
-                                </p>
-                            ) : null
-                        })()}
-                        {/* Description */}
-                        {item.metadata?.description && (
-                            <p
-                                className="text-[12px] leading-relaxed line-clamp-3"
-                                style={{ color: hasImage ? 'rgba(247, 243, 234, 0.8)' : 'var(--brand-text-secondary)' }}
-                            >
-                                {item.metadata.description}
-                            </p>
-                        )}
-                        {/* Tags — filtered */}
-                        {item.metadata?.tags && item.metadata.tags.length > 0 && (() => {
-                            const cleanTags = (item.metadata.tags as string[])
-                                .filter(t => t.length >= 4 && !INTERNAL_SPEC_KEYS.has(t))
-                                .slice(0, 3)
-                            return cleanTags.length > 0 ? (
-                                <div className="flex flex-wrap gap-1">
-                                    {cleanTags.map((tag: string) => (
-                                        <span
-                                            key={tag}
-                                            className="text-[11px] px-1.5 py-0.5 rounded-md font-bold"
-                                            style={{
-                                                background: hasImage ? 'rgba(247, 243, 234, 0.14)' : 'var(--raised-2)',
-                                                border: hasImage ? '1px solid rgba(247, 243, 234, 0.25)' : '1px solid var(--edge-bold)',
-                                                color: hasImage ? '#f7f3ea' : 'var(--txt)',
-                                            }}
-                                        >
-                                            {tag}
-                                        </span>
-                                    ))}
-                                </div>
-                            ) : null
-                        })()}
-                        {/* Details link */}
-                        {item.metadata?.link && (
-                            <a
-                                href={item.metadata.link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[11px] font-bold transition-colors uppercase tracking-widest flex items-center gap-1 mt-1 min-h-[28px] underline"
-                                style={{ color: hasImage ? '#f6e3a0' : 'var(--txt)' }}
-                                onClick={e => e.stopPropagation()}
-                            >
-                                Details →
-                            </a>
-                        )}
-                    </div>
-                )}
-
-                {/* Reaction row — the identity signal ("this sparked me").
-                    Revealed on tap, or kept up permanently once you've
-                    answered, since the answer is the signal. Three unlabelled
-                    emoji buttons under a rule on every resting card read as
-                    chrome and buried the covers; the same three buttons one
-                    tap in read as a question. */}
-                {onReact && (isExpanded || item.metadata?.reaction) && (
-                    <div
-                        className="flex flex-wrap items-center gap-1 pt-1.5 mt-1.5"
-                        style={{ borderTop: hasImage ? '1px solid rgba(247, 243, 234, 0.15)' : '1px solid var(--edge)' }}
-                    >
-                        {ITEM_REACTIONS.map(r => {
-                            const active = item.metadata?.reaction === r.id
-                            // Once answered, the two roads not taken collapse
-                            // away — the card states what you said, it doesn't
-                            // keep re-asking.
-                            if (item.metadata?.reaction && !isExpanded && !active) return null
-                            return (
-                                <button
-                                    key={r.id}
-                                    onClick={e => { e.stopPropagation(); onReact(item.id, active ? null : r.id) }}
-                                    className="flex items-center justify-center gap-1 h-7 min-w-[28px] px-2 rounded-full text-[11px] font-semibold transition-all"
-                                    style={{
-                                        background: active ? 'var(--butter)' : (hasImage ? 'rgba(17, 21, 42, 0.78)' : 'var(--raised-2)'),
-                                        border: active ? '1.5px solid #11152a' : (hasImage ? '1px solid rgba(247, 243, 234, 0.25)' : '1px solid var(--edge-bold)'),
-                                        color: active ? '#11152a' : (hasImage ? '#f7f3ea' : 'var(--brand-text-secondary)'),
-                                    }}
-                                    title={r.label}
-                                    aria-label={r.label}
-                                    aria-pressed={active}
-                                >
-                                    {/* Always the words. As three bare emoji
-                                        (⚡ ✕ 💡) nobody could tell what the
-                                        row was for — it read as decoration on
-                                        a card, not a question being asked. */}
-                                    <span>{r.label}</span>
-                                </button>
-                            )
-                        })}
-                    </div>
-                )}
+                ) : null}
 
                 {/* Enriching status */}
-                {!isExpanded && item.enrichment_status === 'pending' && (
+                {item.enrichment_status === 'pending' && (
                     <div
                         className="flex items-center gap-1.5 text-[11px] font-bold animate-pulse mt-1"
                         style={{ color: hasImage ? '#f6e3a0' : 'var(--brand-text-muted)' }}
@@ -927,44 +797,227 @@ const StandardItemCard = memo(({
                         Enriching...
                     </div>
                 )}
-
-                {/* Thought captured — a mark, not a label. 8px black caps is
-                    below the size where words are read anyway; the icon says
-                    the same thing and the tooltip carries the sentence. */}
-                {hasThought && (
-                    <div
-                        className="flex items-center mt-1.5"
-                        title="You captured a thought about this"
-                        aria-label="You captured a thought about this"
-                    >
-                        <Brain className="w-3 h-3" style={{ color: hasImage ? '#f6e3a0' : 'var(--txt)' }} />
-                    </div>
-                )}
             </div>
-
-            {/* Delete — on the expanded card only (and on hover, for mouse).
-                Removing an item is the rarest thing you do to it, and a solid
-                black chip parked over every cover in the grid was the loudest
-                control on the page. Tap the card, then delete. */}
-            <div className={`absolute top-2 right-2 flex gap-1 transition-opacity ${isExpanded ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto'}`}>
-                <button
-                    onClick={(e) => { e.stopPropagation(); onDelete(item.id, item.list_id) }}
-                    aria-label="Delete item"
-                    tabIndex={isExpanded ? 0 : -1}
-                    className="flex items-center justify-center h-10 w-10 rounded-xl active:scale-95 transition-all"
-                    style={{
-                        background: hasImage ? 'rgba(17, 21, 42, 0.85)' : 'var(--raised-2)',
-                        border: hasImage ? '1px solid rgba(247, 243, 234, 0.25)' : '1.5px solid var(--edge-bold)',
-                        color: hasImage ? '#f7f3ea' : 'var(--txt)',
-                    }}
-                >
-                    <Trash2 className="h-4 w-4" />
-                </button>
-            </div>
-
         </motion.div>
     )
 })
+
+// ============================================================================
+// Item Detail Sheet (full-width BottomSheet for all item controls)
+// ============================================================================
+
+function ItemDetailSheet({
+    item,
+    listType,
+    hasStatus,
+    statusLabels,
+    coverOverride,
+    onClose,
+    onStatusChange,
+    onMarkDone,
+    onRate,
+    onReact,
+    onSaveNote,
+    onDelete,
+}: {
+    item: ListItem | null
+    listType: string
+    hasStatus: boolean
+    statusLabels: Record<SectionStatus, string>
+    coverOverride?: string
+    onClose: () => void
+    onStatusChange: (id: string, status: 'active' | 'completed' | 'pending') => void
+    onMarkDone: (item: ListItem) => void
+    onRate: (id: string, rating: number) => void
+    onReact: (id: string, reaction: ItemReaction | null) => void
+    onSaveNote: (id: string, note: string) => void
+    onDelete: (id: string, listId: string) => void
+}) {
+    const [noteDraft, setNoteDraft] = useState('')
+    useEffect(() => {
+        setNoteDraft(item?.metadata?.note ?? '')
+    }, [item?.id, item?.metadata?.note])
+
+    if (!item) {
+        return <BottomSheet open={false} onOpenChange={(open) => { if (!open) onClose() }}><BottomSheetContent><></></BottomSheetContent></BottomSheet>
+    }
+
+    const meta = item.metadata as any
+    const imageUrl = coverOverride || meta?.image || meta?.cover_url || meta?.poster_url
+    const metaLine = getMetaLine(item, listType)
+    const currentReaction = meta?.reaction as ItemReaction | undefined
+    const currentStatus = sectionForItem(item.status)
+
+    const commitNote = () => {
+        const trimmed = noteDraft.trim()
+        const existing = (meta?.note ?? '').trim()
+        if (trimmed !== existing) {
+            onSaveNote(item.id, trimmed)
+        }
+    }
+
+    return (
+        <BottomSheet open={!!item} onOpenChange={(open) => { if (!open) { commitNote(); onClose() } }}>
+            <BottomSheetContent>
+                <BottomSheetHeader>
+                    <div className="flex items-start gap-3.5 text-left">
+                        {imageUrl && (
+                            <div className="w-16 h-20 rounded-lg overflow-hidden shrink-0 border border-[var(--edge-bold)]">
+                                <OptimizedImage
+                                    src={imageUrl}
+                                    alt={item.content}
+                                    className="w-full h-full object-cover"
+                                    aspectRatio="4/5"
+                                    priority={false}
+                                    sizes="64px"
+                                />
+                            </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                            <BottomSheetTitle className="text-left leading-snug">{item.content}</BottomSheetTitle>
+                            {metaLine.length > 0 && (
+                                <p className="text-xs mt-1" style={{ color: 'var(--brand-text-muted)' }}>
+                                    {metaLine.join(' · ')}
+                                </p>
+                            )}
+                            {meta?.link && (
+                                <a
+                                    href={meta.link}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest underline mt-1.5"
+                                    style={{ color: 'var(--txt)' }}
+                                >
+                                    Details →
+                                </a>
+                            )}
+                        </div>
+                    </div>
+                </BottomSheetHeader>
+
+                <div className="mt-5 space-y-5">
+                    {meta?.description && (
+                        <p className="text-sm leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
+                            {meta.description}
+                        </p>
+                    )}
+
+                    {/* Status */}
+                    {hasStatus && (
+                        <div>
+                            <p className="text-[11px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--brand-text-muted)' }}>
+                                Status
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                {(['active', 'pending', 'completed'] as const).map((statusKey) => {
+                                    const active = currentStatus === statusKey
+                                    return (
+                                        <button
+                                            key={statusKey}
+                                            type="button"
+                                            onClick={() => {
+                                                if (statusKey === 'completed' && currentStatus !== 'completed') {
+                                                    onMarkDone(item)
+                                                    onClose()
+                                                } else {
+                                                    onStatusChange(item.id, statusKey)
+                                                }
+                                            }}
+                                            className="px-3.5 py-2 rounded-full text-[12px] font-bold uppercase tracking-wider transition-all"
+                                            style={{
+                                                background: active ? 'var(--butter)' : 'var(--raised-2)',
+                                                border: active ? '1.5px solid #11152a' : '1.5px solid var(--edge-bold)',
+                                                color: active ? '#11152a' : 'var(--brand-text-secondary)',
+                                            }}
+                                        >
+                                            {statusLabels[statusKey]}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Rating */}
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--brand-text-muted)' }}>
+                            Rating
+                        </p>
+                        <StarRating
+                            rating={item.user_rating}
+                            onRate={(r) => onRate(item.id, r)}
+                            size="md"
+                        />
+                    </div>
+
+                    {/* Reaction */}
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--brand-text-muted)' }}>
+                            Reaction
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                            {ITEM_REACTIONS.map((r) => {
+                                const active = currentReaction === r.id
+                                return (
+                                    <button
+                                        key={r.id}
+                                        type="button"
+                                        onClick={() => onReact(item.id, active ? null : r.id)}
+                                        aria-pressed={active}
+                                        className="px-3.5 py-2 rounded-full text-[12px] font-semibold transition-all"
+                                        style={{
+                                            background: active ? 'var(--butter)' : 'var(--raised-2)',
+                                            border: active ? '1.5px solid #11152a' : '1.5px solid var(--edge-bold)',
+                                            color: active ? '#11152a' : 'var(--brand-text-secondary)',
+                                        }}
+                                    >
+                                        {r.label}
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Note */}
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--brand-text-muted)' }}>
+                            Note
+                        </p>
+                        <textarea
+                            value={noteDraft}
+                            onChange={(e) => setNoteDraft(e.target.value)}
+                            onBlur={commitNote}
+                            placeholder="Add a note…"
+                            rows={3}
+                            className="w-full rounded-xl px-3.5 py-2.5 text-sm resize-none focus:outline-none"
+                            style={{
+                                background: 'var(--brand-bg)',
+                                border: '1.5px solid var(--edge-bold)',
+                                color: 'var(--brand-text-primary)',
+                            }}
+                        />
+                    </div>
+
+                    {/* Delete */}
+                    <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
+                        <button
+                            type="button"
+                            onClick={() => { onClose(); void onDelete(item.id, item.list_id) }}
+                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors"
+                            style={{
+                                color: 'rgb(var(--color-error-rgb))',
+                                border: '1.5px solid rgba(var(--color-error-rgb), 0.35)',
+                            }}
+                        >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Remove from list
+                        </button>
+                    </div>
+                </div>
+            </BottomSheetContent>
+        </BottomSheet>
+    )
+}
 
 // ============================================================================
 // Masonry Grid
@@ -1086,29 +1139,17 @@ const SortableItemCard = memo((props: React.ComponentProps<typeof StandardItemCa
 function MasonryListGrid({
     items,
     listType,
-    expandedItemId,
     onItemClick,
-    onDelete,
     onStatusChange,
-    onRate,
-    onReact,
     onMarkDone,
-    rgb,
-    thoughtCapturedIds,
     hasStatus = true,
     coverOverrides = {},
 }: {
     items: ListItem[]
     listType: string
-    expandedItemId: string | null
     onItemClick: (id: string) => void
-    onDelete: (id: string, listId: string) => void
     onStatusChange?: (id: string, status: 'active' | 'completed' | 'pending') => void
-    onRate: (id: string, rating: number) => void
-    onReact?: (id: string, reaction: ItemReaction | null) => void
     onMarkDone: (item: ListItem) => void
-    rgb: string
-    thoughtCapturedIds?: Set<string>
     hasStatus?: boolean
     coverOverrides?: Record<string, string>
 }) {
@@ -1141,15 +1182,9 @@ function MasonryListGrid({
                             key={item.id}
                             item={item}
                             listType={listType}
-                            isExpanded={expandedItemId === item.id}
                             onItemClick={onItemClick}
-                            onDelete={onDelete}
                             onStatusChange={onStatusChange}
-                            onRate={onRate}
-                            onReact={onReact}
                             onMarkDone={onMarkDone}
-                            rgb={rgb}
-                            hasThought={thoughtCapturedIds?.has(item.id)}
                             hasStatus={hasStatus}
                             coverOverride={coverOverrides[item.id]}
                         />
@@ -1166,38 +1201,27 @@ function MasonryListGrid({
 
 export default function ListDetailPage() {
     const { id } = useParams<{ id: string }>()
-    const navigate = useNavigate()
     const { lists, loading, fetchListItems, addListItem, fetchLists, deleteListItem, reorderItems, updateListItemStatus, updateListItemMetadata, updateListSettings, updateList } = useListStore()
     // Pull items for this specific list directly from the persistent cache
     // map. This makes switching lists instantaneous and survives page reloads
     // (Google-Keep-style): if we've ever seen this list before, its items
     // render on the first paint with zero loading flicker.
     const cachedItems = useListStore(state => (id ? state.itemsByListId[id] : undefined))
-    const { memories } = useMemoryStore()
     const { addToast } = useToast()
 
     const list = lists.find(l => l.id === id)
-
-    // Set of list-item IDs that have at least one captured thought
-    const thoughtCapturedIds = useMemo(() => {
-        const ids = new Set<string>()
-        memories.forEach(m => {
-            if (m.source_reference?.type === 'list_item' && m.source_reference.id) {
-                ids.add(m.source_reference.id)
-            }
-        })
-        return ids
-    }, [memories])
 
     const displayItems = cachedItems ?? []
     const hasCachedItems = displayItems.length > 0
 
     const [inputText, setInputText] = useState('')
     const [searchQuery, setSearchQuery] = useState('')
-    const [showSearch, setShowSearch] = useState(false)
+    const [statusFilter, setStatusFilter] = useState<'all' | SectionStatus>('all')
+    const [showFilterMenu, setShowFilterMenu] = useState(false)
 
     const [isVoiceMode, setIsVoiceMode] = useState(false)
-    const [expandedItemId, setExpandedItemId] = useState<string | null>(null)
+    const [expandedQuoteId, setExpandedQuoteId] = useState<string | null>(null)
+    const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
     const [sortOption, setSortOption] = useState<SortOption>('manual')
     const [activeDragId, setActiveDragId] = useState<string | null>(null)
     const [showSortMenu, setShowSortMenu] = useState(false)
@@ -1287,17 +1311,20 @@ export default function ListDetailPage() {
         }
     }, [displayItems, list?.type])
 
-    // Close sort menu on outside click
+    // Close sort/filter menus on outside click
     useEffect(() => {
-        if (!showSortMenu) return
-        const handler = () => setShowSortMenu(false)
+        if (!showSortMenu && !showFilterMenu) return
+        const handler = () => { setShowSortMenu(false); setShowFilterMenu(false) }
         document.addEventListener('click', handler)
         return () => document.removeEventListener('click', handler)
-    }, [showSortMenu])
+    }, [showSortMenu, showFilterMenu])
 
-    // Search-filter + baseline sort
+    // Search + status filter + baseline sort
     const filteredItems = useMemo(() => {
         let items = displayItems
+        if (hasStatus && statusFilter !== 'all') {
+            items = items.filter(i => sectionForItem(i.status) === statusFilter)
+        }
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase()
             items = items.filter(i =>
@@ -1307,7 +1334,7 @@ export default function ListDetailPage() {
             )
         }
         return sortItems(items, sortOption)
-    }, [displayItems, sortOption, searchQuery])
+    }, [displayItems, sortOption, searchQuery, hasStatus, statusFilter])
 
     // Group items into sections by status. Only used when the list has status tracking.
     const sections = useMemo(() => {
@@ -1448,6 +1475,17 @@ export default function ListDetailPage() {
         void updateListItemMetadata(itemId, { ...item.metadata, reaction: reaction ?? undefined })
     }, [displayItems, updateListItemMetadata])
 
+    const handleSaveNote = useCallback((itemId: string, note: string) => {
+        const item = displayItems.find(i => i.id === itemId)
+        if (!item) return
+        void updateListItemMetadata(itemId, { ...item.metadata, note: note || undefined })
+    }, [displayItems, updateListItemMetadata])
+
+    const selectedItem = useMemo(
+        () => (selectedItemId ? displayItems.find(i => i.id === selectedItemId) ?? null : null),
+        [displayItems, selectedItemId]
+    )
+
     // Rate from celebration
     const handleCelebrationRate = useCallback(async (rating: number) => {
         if (!celebrationItem) return
@@ -1493,15 +1531,7 @@ export default function ListDetailPage() {
             <div className="px-4 sm:px-6 lg:px-8 pb-4">
                 <header className="page-masthead">
                     <div className="page-masthead-text">
-                        <button onClick={() => navigate('/lists')} className="back-link">
-                            <ArrowLeft className="h-3.5 w-3.5" /> All lists
-                        </button>
-
                         <h1 className="page-hero-sm mb-1 break-words">{list.title}</h1>
-                        {/* One eyebrow line instead of two floating pills. Every
-                            other tab states what it is this way ("73 captured",
-                            "8 collections"); two bordered chips above the title
-                            was this page inventing its own header language. */}
                         <div className="page-eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
                             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                                 <ListIcon type={list.type} className="h-3 w-3" style={{ color: 'var(--txt)' }} />
@@ -1511,58 +1541,6 @@ export default function ListDetailPage() {
                         {list.description && <MarkdownRenderer content={list.description} className="text-[var(--brand-text-secondary)] text-sm max-w-xl mb-2 leading-relaxed" />}
                     </div>
                     <div className="page-masthead-actions">
-                        {/* Sort picker */}
-                        <div className="relative">
-                            <button
-                                onClick={(e) => { e.stopPropagation(); setShowSortMenu(v => !v) }}
-                                aria-label="Sort"
-                                className="h-11 flex items-center gap-1.5 px-3 rounded-full transition-all"
-                                style={{
-                                    border: sortOption !== 'added' ? '1.5px solid var(--txt)' : '1.5px solid var(--edge-bold)',
-                                    color: 'var(--txt)',
-                                    background: sortOption !== 'added' ? 'var(--raised-2)' : 'var(--raised)',
-                                }}
-                            >
-                                <SortAsc className="h-3.5 w-3.5" />
-                                <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-widest">
-                                    {SORT_OPTIONS.find(o => o.value === sortOption)?.label ?? 'Sort'}
-                                </span>
-                                <ChevronDown className="h-3.5 w-3.5" />
-                            </button>
-                            <AnimatePresence>
-                                {showSortMenu && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: -8, scale: 0.95 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, y: -8, scale: 0.95 }}
-                                        transition={{ duration: 0.15 }}
-                                        onClick={e => e.stopPropagation()}
-                                        className="absolute right-0 top-full mt-2 z-20 rounded-2xl py-2 w-[160px] max-w-[calc(100vw-2rem)]"
-                                        style={{
-                                            backgroundColor: 'var(--raised)',
-                                            border: '1.5px solid var(--edge-bold)',
-                                            boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.28)'
-                                        }}
-                                    >
-                                        {SORT_OPTIONS.map(opt => (
-                                            <button
-                                                key={opt.value}
-                                                onClick={() => { setSortOption(opt.value); setShowSortMenu(false) }}
-                                                className="w-full text-left px-4 py-3 text-sm transition-colors flex items-center justify-between min-h-[44px]"
-                                                style={{
-                                                    color: sortOption === opt.value ? 'var(--txt)' : 'var(--brand-text-secondary)',
-                                                    background: sortOption === opt.value ? 'var(--raised-2)' : 'transparent',
-                                                }}
-                                            >
-                                                <span className="text-[12px] font-bold uppercase tracking-widest">{opt.label}</span>
-                                                {sortOption === opt.value && <Check className="h-4 w-4" />}
-                                            </button>
-                                        ))}
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-                        </div>
-
                         {/* List settings */}
                         <button
                             onClick={() => setShowListSettings(true)}
@@ -1651,49 +1629,152 @@ export default function ListDetailPage() {
                     </div>
             </div>
 
-            {/* Search — toggle is always visible when there are items; no
-                arbitrary count threshold. Users with 3 items still sometimes
-                want to filter. */}
+            {/* Unified Search, Filter & Sort toolbar */}
             {displayItems.length > 0 && (
-                <div className="px-4 sm:px-6 lg:px-8 max-w-5xl">
-                    {showSearch ? (
-                        <div className="relative mb-4">
-                            <div className="flex items-center gap-2 rounded-xl px-3 py-2"
-                                style={{ background: 'var(--soft-surface)', border: '1px solid var(--soft-border-focus)' }}>
-                                <Search className="h-4 w-4 flex-shrink-0" style={{ color: 'var(--brand-text-muted)' }} />
-                                <input
-                                    type="text"
-                                    value={searchQuery}
-                                    onChange={e => setSearchQuery(e.target.value)}
-                                    placeholder="Search this list…"
-                                    className="flex-1 bg-transparent text-sm text-[var(--brand-text-primary)] focus:outline-none"
-                                    style={{ fontFamily: 'var(--brand-font-serif)' }}
-                                    autoFocus
-                                />
-                                <button
-                                    onClick={() => { setSearchQuery(''); setShowSearch(false) }}
-                                    aria-label="Close search"
-                                    className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
-                                    style={{ color: 'var(--brand-text-muted)' }}
-                                >
-                                    <X className="h-3.5 w-3.5" />
-                                </button>
-                            </div>
-                        </div>
-                    ) : (
-                        <button
-                            onClick={() => setShowSearch(true)}
-                            className="mb-4 flex items-center gap-1.5 px-3 py-2 rounded-full transition-all min-h-[36px]"
+                <div className="px-4 sm:px-6 lg:px-8 max-w-5xl mb-5">
+                    <div className="flex items-center gap-2">
+                        {/* Search */}
+                        <div
+                            className="flex-1 min-w-0 flex items-center gap-2 h-9 px-3 rounded-full"
                             style={{
-                                background: 'var(--raised)',
-                                border: '1.5px solid var(--edge-bold)',
-                                color: 'var(--brand-text-muted)',
+                                background: 'var(--soft-surface)',
+                                border: searchQuery ? '1.5px solid var(--txt)' : '1px solid var(--soft-border)',
                             }}
                         >
-                            <Search className="h-3.5 w-3.5" />
-                            <span className="text-[11px] font-medium">Search</span>
-                        </button>
-                    )}
+                            <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--brand-text-muted)' }} />
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={e => setSearchQuery(e.target.value)}
+                                placeholder="Search…"
+                                aria-label="Search this list"
+                                className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-[var(--brand-text-primary)] focus:outline-none"
+                                style={{ fontFamily: 'var(--brand-font-serif)' }}
+                            />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchQuery('')}
+                                    aria-label="Clear search"
+                                    className="h-6 w-6 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors shrink-0"
+                                    style={{ color: 'var(--brand-text-muted)' }}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            )}
+                        </div>
+
+                        {/* Status filter */}
+                        {hasStatus && (
+                            <div className="relative shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); setShowSortMenu(false); setShowFilterMenu(v => !v) }}
+                                    aria-label="Filter by status"
+                                    className="h-9 flex items-center gap-1 px-3 rounded-full transition-all"
+                                    style={{
+                                        border: statusFilter !== 'all' ? '1.5px solid var(--txt)' : '1.5px solid var(--edge-bold)',
+                                        color: 'var(--txt)',
+                                        background: statusFilter !== 'all' ? 'var(--raised-2)' : 'var(--raised)',
+                                    }}
+                                >
+                                    <span className="text-[11px] font-bold uppercase tracking-wider">
+                                        {statusFilter === 'all' ? 'All' : statusLabels[statusFilter]}
+                                    </span>
+                                    <ChevronDown className="h-3 w-3" />
+                                </button>
+                                <AnimatePresence>
+                                    {showFilterMenu && (
+                                        <motion.div
+                                            initial={{ opacity: 0, y: -8, scale: 0.95 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            exit={{ opacity: 0, y: -8, scale: 0.95 }}
+                                            transition={{ duration: 0.15 }}
+                                            onClick={e => e.stopPropagation()}
+                                            className="absolute right-0 top-full mt-2 z-20 rounded-2xl py-2 w-[160px] max-w-[calc(100vw-2rem)]"
+                                            style={{
+                                                backgroundColor: 'var(--raised)',
+                                                border: '1.5px solid var(--edge-bold)',
+                                                boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.28)'
+                                            }}
+                                        >
+                                            {(['all', 'active', 'pending', 'completed'] as const).map(opt => (
+                                                <button
+                                                    key={opt}
+                                                    type="button"
+                                                    onClick={() => { setStatusFilter(opt); setShowFilterMenu(false) }}
+                                                    className="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center justify-between min-h-[40px]"
+                                                    style={{
+                                                        color: statusFilter === opt ? 'var(--txt)' : 'var(--brand-text-secondary)',
+                                                        background: statusFilter === opt ? 'var(--raised-2)' : 'transparent',
+                                                    }}
+                                                >
+                                                    <span className="text-[11px] font-bold uppercase tracking-widest">
+                                                        {opt === 'all' ? 'All' : statusLabels[opt]}
+                                                    </span>
+                                                    {statusFilter === opt && <Check className="h-3.5 w-3.5" />}
+                                                </button>
+                                            ))}
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+                        )}
+
+                        {/* Sort picker */}
+                        <div className="relative shrink-0">
+                            <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setShowFilterMenu(false); setShowSortMenu(v => !v) }}
+                                aria-label="Sort"
+                                className="h-9 flex items-center gap-1 px-3 rounded-full transition-all"
+                                style={{
+                                    border: sortOption !== 'manual' ? '1.5px solid var(--txt)' : '1.5px solid var(--edge-bold)',
+                                    color: 'var(--txt)',
+                                    background: sortOption !== 'manual' ? 'var(--raised-2)' : 'var(--raised)',
+                                }}
+                            >
+                                <SortAsc className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider">
+                                    {SORT_OPTIONS.find(o => o.value === sortOption)?.label ?? 'Sort'}
+                                </span>
+                                <ChevronDown className="h-3 w-3" />
+                            </button>
+                            <AnimatePresence>
+                                {showSortMenu && (
+                                    <motion.div
+                                        initial={{ opacity: 0, y: -8, scale: 0.95 }}
+                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                        exit={{ opacity: 0, y: -8, scale: 0.95 }}
+                                        transition={{ duration: 0.15 }}
+                                        onClick={e => e.stopPropagation()}
+                                        className="absolute right-0 top-full mt-2 z-20 rounded-2xl py-2 w-[160px] max-w-[calc(100vw-2rem)]"
+                                        style={{
+                                            backgroundColor: 'var(--raised)',
+                                            border: '1.5px solid var(--edge-bold)',
+                                            boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.28)'
+                                        }}
+                                    >
+                                        {SORT_OPTIONS.map(opt => (
+                                            <button
+                                                key={opt.value}
+                                                type="button"
+                                                onClick={() => { setSortOption(opt.value); setShowSortMenu(false) }}
+                                                className="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center justify-between min-h-[40px]"
+                                                style={{
+                                                    color: sortOption === opt.value ? 'var(--txt)' : 'var(--brand-text-secondary)',
+                                                    background: sortOption === opt.value ? 'var(--raised-2)' : 'transparent',
+                                                }}
+                                            >
+                                                <span className="text-[11px] font-bold uppercase tracking-widest">{opt.label}</span>
+                                                {sortOption === opt.value && <Check className="h-3.5 w-3.5" />}
+                                            </button>
+                                        ))}
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
+                    </div>
                 </div>
             )}
 
@@ -1708,9 +1789,9 @@ export default function ListDetailPage() {
                 ) : filteredItems.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-40 text-[var(--brand-text-muted)]">
                         <p className="text-brand-text-muted font-medium text-lg mb-1">
-                            {searchQuery.trim() ? 'No matches.' : 'Add the first one.'}
+                            {searchQuery.trim() || statusFilter !== 'all' ? 'No matches.' : 'Add the first one.'}
                         </p>
-                        {!searchQuery.trim() && (
+                        {!searchQuery.trim() && statusFilter === 'all' && (
                             <p className="text-sm text-brand-text-muted opacity-80">{
                                 list.type === 'film' ? 'A film you want to watch.' :
                                 list.type === 'book' ? 'A book you\'re curious about.' :
@@ -1735,8 +1816,8 @@ export default function ListDetailPage() {
                                     <SortableQuote
                                         key={item.id}
                                         item={item}
-                                        isExpanded={expandedItemId === item.id}
-                                        onItemClick={(itemId) => setExpandedItemId(expandedItemId === itemId ? null : itemId)}
+                                        isExpanded={expandedQuoteId === item.id}
+                                        onItemClick={(itemId) => setExpandedQuoteId(expandedQuoteId === itemId ? null : itemId)}
                                         onDelete={handleDeleteItem}
                                     />
                                 ))}
@@ -1770,15 +1851,9 @@ export default function ListDetailPage() {
                             <MasonryListGrid
                                 items={filteredItems}
                                 listType={list.type}
-                                expandedItemId={expandedItemId}
-                                onItemClick={(itemId) => setExpandedItemId(expandedItemId === itemId ? null : itemId)}
-                                onDelete={handleDeleteItem}
+                                onItemClick={(itemId) => setSelectedItemId(itemId)}
                                 onStatusChange={handleStatusChange}
-                                onRate={handleRate}
-                                onReact={handleReact}
                                 onMarkDone={handleMarkDone}
-                                rgb={rgb}
-                                thoughtCapturedIds={thoughtCapturedIds}
                                 hasStatus={hasStatus}
                                 coverOverrides={coverOverrides}
                             />
@@ -1791,12 +1866,8 @@ export default function ListDetailPage() {
                                         <StandardItemCard
                                             item={item}
                                             listType={list.type}
-                                            isExpanded={false}
                                             onItemClick={() => {}}
-                                            onDelete={() => {}}
-                                            onRate={() => {}}
                                             onMarkDone={() => {}}
-                                            rgb={rgb}
                                             hasStatus={hasStatus}
                                             coverOverride={coverOverrides[item.id]}
                                         />
@@ -1814,6 +1885,7 @@ export default function ListDetailPage() {
                     >
                         <div className="flex flex-col gap-10">
                             {SECTION_ORDER.map(status => {
+                                if (statusFilter !== 'all' && status !== statusFilter) return null
                                 const sectionItems = sections[status]
                                 if (sectionItems.length === 0 && status !== 'pending') return null
                                 return (
@@ -1829,15 +1901,9 @@ export default function ListDetailPage() {
                                                 <MasonryListGrid
                                                     items={sectionItems}
                                                     listType={list.type}
-                                                    expandedItemId={expandedItemId}
-                                                    onItemClick={(itemId) => setExpandedItemId(expandedItemId === itemId ? null : itemId)}
-                                                    onDelete={handleDeleteItem}
+                                                    onItemClick={(itemId) => setSelectedItemId(itemId)}
                                                     onStatusChange={handleStatusChange}
-                                                    onRate={handleRate}
-                                                    onReact={handleReact}
                                                     onMarkDone={handleMarkDone}
-                                                    rgb={rgb}
-                                                    thoughtCapturedIds={thoughtCapturedIds}
                                                     hasStatus={hasStatus}
                                                     coverOverrides={coverOverrides}
                                                 />
@@ -1857,12 +1923,8 @@ export default function ListDetailPage() {
                                         <StandardItemCard
                                             item={item}
                                             listType={list.type}
-                                            isExpanded={false}
                                             onItemClick={() => {}}
-                                            onDelete={() => {}}
-                                            onRate={() => {}}
                                             onMarkDone={() => {}}
-                                            rgb={rgb}
                                             hasStatus={hasStatus}
                                             coverOverride={coverOverrides[item.id]}
                                         />
@@ -1873,6 +1935,21 @@ export default function ListDetailPage() {
                     </DndContext>
                 )}
             </div>
+
+            <ItemDetailSheet
+                item={selectedItem}
+                listType={list.type}
+                hasStatus={hasStatus}
+                statusLabels={statusLabels}
+                coverOverride={selectedItem ? coverOverrides[selectedItem.id] : undefined}
+                onClose={() => setSelectedItemId(null)}
+                onStatusChange={handleStatusChange}
+                onMarkDone={handleMarkDone}
+                onRate={handleRate}
+                onReact={handleReact}
+                onSaveNote={handleSaveNote}
+                onDelete={handleDeleteItem}
+            />
 
             {confirmDialog}
 

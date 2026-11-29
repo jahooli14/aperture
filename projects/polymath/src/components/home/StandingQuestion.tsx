@@ -22,7 +22,7 @@ import { useProjectStore } from '../../stores/useProjectStore'
 import { MAX_THEMES, readThemes } from '../../lib/projectThemes'
 import { WalkEpisode } from './WalkEpisode'
 import { CarryFullScreen } from './CarryFullScreen'
-import { CarryExtras, readCarrying, setCarrying } from './CarryExtras'
+import { setCarrying } from './CarryExtras'
 
 const FORM_LABELS: Record<string, string> = {
   thought_experiment: 'A thought experiment',
@@ -323,6 +323,8 @@ export function StandingQuestion() {
   const origin = (spark.sources ?? []).filter(x => x.kind !== 'link')
   const link = (spark.sources ?? []).find(x => x.kind === 'link' && x.url)
   const freshNote = freshNoteLabel(spark.sources)
+  const rawFormLabel = spark.form ? FORM_LABELS[spark.form] : undefined
+  const formLabel = rawFormLabel && rawFormLabel.length <= 16 ? rawFormLabel : undefined
 
   return reveal(
     <div className="riso-ticket on-pastel rounded-[16px] p-4 sm:p-5 border-[1.5px] border-[#11152a]" style={ticketSurfaceStyle}>
@@ -330,7 +332,7 @@ export function StandingQuestion() {
       <div className="mb-2.5">
         <div className="flex items-center justify-between gap-2">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
-            ONE THING TO CARRY · {FORM_LABELS[spark.form ?? ''] ?? 'to mull'}
+            ONE THING TO CARRY{formLabel ? ` · ${formLabel}` : ''}
           </p>
           {typeof spark.score === 'number' && (
             <span
@@ -413,31 +415,29 @@ export function StandingQuestion() {
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                className="min-h-[40px] px-4 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-40"
+                disabled={furthering || rerolling}
+                onClick={() => { haptic.light(); void further() }}
+              >
+                {furthering ? 'following it…' : 'go further'}
+              </button>
+              <button
+                className="min-h-[40px] px-3.5 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors"
+                onClick={() => { setStance(null); setAnswering(true) }}
+              >
+                say something
+              </button>
+            </div>
             <button
-              className="min-h-[40px] px-4 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-40"
-              disabled={furthering || rerolling}
-              onClick={() => { haptic.light(); void further() }}
-            >
-              {furthering ? 'following it…' : 'go further'}
-            </button>
-            <button
-              className="min-h-[40px] px-3.5 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors"
-              onClick={() => { setStance(null); setAnswering(true) }}
-            >
-              say something
-            </button>
-            <button
-              className="min-h-[40px] px-2.5 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-30"
+              className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-30 shrink-0"
               disabled={rerolling || furthering}
               onClick={() => reroll()}
             >
               {rerolling ? 'thinking…' : 'something else'}
             </button>
-          </div>
-
-          <div className="pt-1 border-t border-[#11152a]/12">
-            <CarryExtras key={spark.id} sparkId={spark.id} carrying={readCarrying() === spark.id} />
           </div>
         </div>
       )}
