@@ -90,15 +90,10 @@ export function VoiceInput({
     }
   }, [shouldStop, isRecording, stopRecording])
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (isRecording) {
-        console.log('[VoiceInput] Unmounting while recording - stopping...')
-        stopRecording()
-      }
-    }
-  }, [isRecording, stopRecording])
+  // Unmount cleanup (releasing mic, timer, and MediaRecorder without transcribing)
+  // is handled directly inside useMediaRecorderVoice's mount/unmount effect.
+  // Calling stopRecording() from an effect keyed on [isRecording] would fire on
+  // every true -> false transition and race with the in-flight stopRecording().
 
   // Recording progress: elapsed counts up, the bar fills toward the cap, and
   // both turn amber in the final 15s so the auto-stop isn't a surprise.

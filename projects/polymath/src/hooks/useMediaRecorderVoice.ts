@@ -41,6 +41,8 @@ export function useMediaRecorderVoice({
   const recordingStartTimeRef = useRef<number>(0)
   // The last recorded blob, retained so retry() can resend it.
   const lastBlobRef = useRef<Blob | null>(null)
+  const mountedRef = useRef(true)
+  const isNativeRecordingRef = useRef(false)
 
   const MIN_RECORDING_MS = 2000 // Discard recordings shorter than 2 seconds
 
@@ -53,9 +55,9 @@ export function useMediaRecorderVoice({
   }, [])
 
   /**
-   * Get best supported audio format for MediaRecorder
+   * Get best supported audio format for MediaRecorder, or undefined to let the browser choose.
    */
-  const getBestAudioFormat = useCallback((): string => {
+  const getBestAudioFormat = useCallback((): string | undefined => {
     const formats = [
       'audio/webm;codecs=opus', // Chrome, Firefox, Safari 18.4+
       'audio/webm',              // Chrome, Firefox
@@ -70,8 +72,8 @@ export function useMediaRecorderVoice({
       }
     }
 
-    console.warn('[MediaRecorder] No supported format found, using default')
-    return 'audio/webm'
+    console.warn('[MediaRecorder] No listed format supported, letting browser use default')
+    return undefined
   }, [])
 
   /**
@@ -102,6 +104,8 @@ export function useMediaRecorderVoice({
       fileName = 'recording.wav'
     } else if (audioBlob.type.includes('aac')) {
       fileName = 'recording.aac'
+    } else if (audioBlob.type.includes('ogg')) {
+      fileName = 'recording.ogg'
     }
 
     formData.append('audio', audioBlob, fileName)
@@ -172,17 +176,21 @@ export function useMediaRecorderVoice({
    */
   const processAndTranscribe = async (audioBlob: Blob, mimeType: string) => {
     lastBlobRef.current = audioBlob
-    setError(null)
-    setCanRetry(false)
-    setIsProcessing(true)
+    if (mountedRef.current) {
+      setError(null)
+      setCanRetry(false)
+      setIsProcessing(true)
+    }
     try {
       const text = await transcribeAudio(audioBlob)
       // Held for the code that saves the note to attach (never blocks it).
       holdRecording(text, audioBlob)
-      setTranscript(text)
-      onTranscript(text)
       lastBlobRef.current = null
-      if (autoSubmit) setTranscript('')
+      if (mountedRef.current) {
+        setTranscript(text)
+        onTranscript(text)
+        if (autoSubmit) setTranscript('')
+      }
     } catch (transcribeError: any) {
       console.error('[Transcribe] Failed:', transcribeError?.message)
 
@@ -210,8 +218,8 @@ export function useMediaRecorderVoice({
           detail: { message: 'Voice note saved offline and will be transcribed when back online' }
         }))
         lastBlobRef.current = null
-        setTranscript('')
-      } else {
+        if (mountedRef.current) setTranscript('')
+      } else if (mountedRef.current) {
         // Server/API error while online — keep the recording so the user can
         // retry without speaking again, and surface a plain-English message.
         setError("Couldn't transcribe that — your recording is safe. Tap to try again.")
@@ -219,7 +227,7 @@ export function useMediaRecorderVoice({
         onError?.("Couldn't transcribe that — tap to try again.")
       }
     } finally {
-      setIsProcessing(false)
+      if (mountedRef.current) setIsProcessing(false)
     }
   }
 
@@ -239,8 +247,10 @@ export function useMediaRecorderVoice({
   const startNativeRecording = async () => {
     try {
       const result = await VoiceRecorder.hasAudioRecordingPermission()
+      if (!mountedRef.current) return
       if (!result.value) {
         const permResult = await VoiceRecorder.requestAudioRecordingPermission()
+        if (!mountedRef.current) return
         if (!permResult.value) {
           onError?.('Microphone permission is required for voice recording')
           return
@@ -248,6 +258,11 @@ export function useMediaRecorderVoice({
       }
 
       await VoiceRecorder.startRecording()
+      if (!mountedRef.current) {
+        try { await VoiceRecorder.stopRecording() } catch { /* ignore */ }
+        return
+      }
+      isNativeRecordingRef.current = true
       setHasPermission(true)
       setIsRecording(true)
       recordingStartTimeRef.current = Date.now()
@@ -255,7 +270,9 @@ export function useMediaRecorderVoice({
       console.log('[Native] Recording started')
     } catch (error) {
       console.error('[Native] Failed to start recording:', error)
-      onError?.('Failed to start recording. Please try again.')
+      if (mountedRef.current) {
+        onError?.('Failed to start recording. Please try again.')
+      }
     }
   }
 
@@ -299,20 +316,26 @@ export function useMediaRecorderVoice({
         }
       })
 
+      if (!mountedRef.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
+
       streamRef.current = stream
       setHasPermission(true)
 
-      // Determine best audio format
+      // Determine best audio format; omit mimeType if none matched so browser uses its default
       const mimeType = getBestAudioFormat()
-
-      // Create MediaRecorder with lower bitrate for voice
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType,
+      const recorderOptions: MediaRecorderOptions = {
         // Voice quality: ~180 KB a minute in opus. The recording is kept
         // with the note now (lib/voiceAudio.ts), so this is the size of
         // every note's audio, not just of the upload to transcribe.
-        audioBitsPerSecond: 24000
-      })
+        audioBitsPerSecond: 24000,
+        ...(mimeType ? { mimeType } : {}),
+      }
+
+      // Create MediaRecorder with lower bitrate for voice
+      const mediaRecorder = new MediaRecorder(stream, recorderOptions)
 
       mediaRecorderRef.current = mediaRecorder
       chunksRef.current = []
@@ -348,9 +371,10 @@ export function useMediaRecorderVoice({
       recordingStartTimeRef.current = Date.now()
       startTimer()
 
-      console.log('[Web] Recording started with format:', mimeType)
+      console.log('[Web] Recording started with format:', mimeType ?? 'browser-default')
     } catch (error: any) {
       console.error('[Web] Failed to start recording:', error)
+      if (!mountedRef.current) return
 
       if (error.name === 'NotAllowedError') {
         onError?.('Microphone access denied. Please allow microphone access and try again.')
@@ -367,8 +391,11 @@ export function useMediaRecorderVoice({
    */
   const stopNativeRecording = async () => {
     const elapsed = Date.now() - recordingStartTimeRef.current
-    setIsRecording(false)
-    stopTimer()
+    isNativeRecordingRef.current = false
+    if (mountedRef.current) {
+      setIsRecording(false)
+      stopTimer()
+    }
 
     if (elapsed < MIN_RECORDING_MS) {
       console.log('[Native] Recording too short:', elapsed, 'ms  discarding')
@@ -380,7 +407,7 @@ export function useMediaRecorderVoice({
     try {
       // Show the processing state immediately while we stop + transcribe so
       // the button never flashes back to "Tap to talk" mid-flight.
-      setIsProcessing(true)
+      if (mountedRef.current) setIsProcessing(true)
       const result = await VoiceRecorder.stopRecording()
 
       if (!result.value || !result.value.recordDataBase64) {
@@ -390,12 +417,15 @@ export function useMediaRecorderVoice({
       console.log('[Native] Recording stopped, transcribing...')
 
       // Convert to blob and hand off to the shared transcribe/retry/offline path.
-      const audioBlob = base64ToBlob(result.value.recordDataBase64, 'audio/aac')
-      await processAndTranscribe(audioBlob, 'audio/aac')
+      const mimeType = result.value.mimeType || 'audio/aac'
+      const audioBlob = base64ToBlob(result.value.recordDataBase64, mimeType)
+      await processAndTranscribe(audioBlob, mimeType)
     } catch (error) {
       console.error('[Native] Failed to process recording:', error)
-      onError?.('Failed to process recording. Please try again.')
-      setIsProcessing(false)
+      if (mountedRef.current) {
+        onError?.('Failed to process recording. Please try again.')
+        setIsProcessing(false)
+      }
     }
   }
 
@@ -463,6 +493,8 @@ export function useMediaRecorderVoice({
       // Release microphone
       streamRef.current?.getTracks().forEach(track => track.stop())
 
+      if (!mountedRef.current) return
+
       if (chunksRef.current.length === 0) {
         console.error('[Web] No audio chunks recorded - this indicates the dataavailable event never fired')
         onError?.('No audio was recorded. Please try again and make sure to speak.')
@@ -484,9 +516,11 @@ export function useMediaRecorderVoice({
       await processAndTranscribe(audioBlob, mimeType)
     } catch (error) {
       console.error('[Web] Failed to process recording:', error)
-      const message = error instanceof Error ? error.message : 'Unknown error'
-      onError?.(`Failed to process recording: ${message}`)
-      setIsProcessing(false)
+      if (mountedRef.current) {
+        const message = error instanceof Error ? error.message : 'Unknown error'
+        onError?.(`Failed to process recording: ${message}`)
+        setIsProcessing(false)
+      }
     } finally {
       chunksRef.current = []
     }
@@ -532,17 +566,31 @@ export function useMediaRecorderVoice({
   // transcribe here — navigating away abandons the take, and leaving the
   // MediaStream live keeps the OS mic indicator on and holds the device.
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       if (timerRef.current) {
         clearInterval(timerRef.current)
         timerRef.current = null
       }
       streamRef.current?.getTracks().forEach((t) => t.stop())
-      try {
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-          mediaRecorderRef.current.stop()
-        }
-      } catch { /* already stopped */ }
+      streamRef.current = null
+      const mr = mediaRecorderRef.current
+      if (mr) {
+        mr.ondataavailable = null
+        mr.onstop = null
+        mr.onerror = null
+        try {
+          if (mr.state !== 'inactive') {
+            mr.stop()
+          }
+        } catch { /* already stopped */ }
+        mediaRecorderRef.current = null
+      }
+      if (isNativeRecordingRef.current) {
+        isNativeRecordingRef.current = false
+        void VoiceRecorder.stopRecording().catch(() => {})
+      }
     }
   }, [])
 

@@ -22,20 +22,28 @@ export function NoteAudioButton({ memoryId, hasAudio, label = true, round = fals
   const mounted = useRef(true)
   const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'gone'>('idle')
 
+  const clearAudio = () => {
+    if (!audio.current) return
+    audio.current.pause()
+    audio.current.onplay = null
+    audio.current.onpause = null
+    audio.current.onended = null
+    audio.current.onerror = null
+    audio.current = null
+  }
+
   useEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
-      if (audio.current) {
-        audio.current.pause()
-        audio.current.onplay = null
-        audio.current.onpause = null
-        audio.current.onended = null
-        audio.current.onerror = null
-        audio.current = null
-      }
+      clearAudio()
     }
   }, [])
+
+  useEffect(() => {
+    clearAudio()
+    setState('idle')
+  }, [memoryId])
 
   if (!hasAudio || state === 'gone') return null
 
@@ -43,18 +51,31 @@ export function NoteAudioButton({ memoryId, hasAudio, label = true, round = fals
     e.stopPropagation()
     if (state === 'loading') return
     if (state === 'playing') { audio.current?.pause(); return }
-    if (audio.current) { void audio.current.play(); return }
+    if (audio.current) {
+      try { await audio.current.play() } catch { clearAudio(); if (mounted.current) setState('idle') }
+      return
+    }
     setState('loading')
     const url = await noteAudioUrl(memoryId)
     if (!mounted.current) return
     if (!url) { setState('gone'); return }
     const el = new Audio(url)
-    el.onplay = () => setState('playing')
-    el.onpause = () => setState('paused')
-    el.onended = () => setState('paused')
-    el.onerror = () => setState('gone')
+    el.onplay = () => { if (mounted.current) setState('playing') }
+    el.onpause = () => { if (mounted.current) setState('paused') }
+    el.onended = () => { if (mounted.current) setState('paused') }
+    el.onerror = () => {
+      // Signed URL may have expired (1h TTL) or network blipped; clear stale
+      // element so the next tap fetches a fresh noteAudioUrl() instead of
+      // permanently hiding the button.
+      clearAudio()
+      if (mounted.current) setState('idle')
+    }
     audio.current = el
-    try { await el.play() } catch { setState('paused') }
+    try {
+      await el.play()
+    } catch {
+      if (mounted.current) setState(audio.current ? 'paused' : 'idle')
+    }
   }
 
   const Icon = state === 'loading' ? Loader2 : state === 'playing' ? Pause : Play

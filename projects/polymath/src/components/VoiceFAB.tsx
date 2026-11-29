@@ -176,6 +176,9 @@ export function VoiceFAB({
 
   const onStart = useCallback((e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch { /* synthetic or unsupported pointer */ }
     setIsLongPressRecording(false)
     pressStartTimeRef.current = Date.now()
     pressStartPosRef.current = { x: e.clientX, y: e.clientY }
@@ -234,7 +237,12 @@ export function VoiceFAB({
     }
   }, [])
 
-  const onEnd = useCallback((_e: React.PointerEvent) => {
+  const onEnd = useCallback((e: React.PointerEvent) => {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      }
+    } catch { /* ignore */ }
     if (pressTimerRef.current) {
       clearTimeout(pressTimerRef.current)
       pressTimerRef.current = null
@@ -451,7 +459,7 @@ export function VoiceFAB({
                         <span className="truncate">Capture a thought.</span>
                       </h3>
                       <p className="meta-serif mt-1">
-                        {isOnline ? 'Transcribing in real-time' : 'Offline — will sync later'}
+                        {isOnline ? 'Records your voice, then transcribes' : 'Offline — will sync later'}
                       </p>
                     </div>
                     <button

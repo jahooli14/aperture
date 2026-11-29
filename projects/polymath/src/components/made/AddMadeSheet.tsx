@@ -5,7 +5,7 @@
  * photo, so seven years of paintings is one pick, not three hundred forms.
  */
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Camera, Link2, Loader2, Mic } from 'lucide-react'
 import { addFile, addLink, dateOfFile, type ProjectOutput } from '../../lib/projectOutputs'
 import { haptic } from '../../utils/haptics'
@@ -34,6 +34,12 @@ export function AddMadeSheet({ projectId, projectTitle, unit, onAdded, onClose }
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview)
+    }
+  }, [preview])
+
   const pick = async (list: FileList | null) => {
     const chosen = Array.from(list ?? [])
     if (!chosen.length) return
@@ -41,8 +47,10 @@ export function AddMadeSheet({ projectId, projectTitle, unit, onAdded, onClose }
     setFiles(chosen)
     setMode('file')
     if (chosen.length === 1) {
-      if (chosen[0].type.startsWith('image/')) setPreview(URL.createObjectURL(chosen[0]))
+      setPreview(chosen[0].type.startsWith('image/') ? URL.createObjectURL(chosen[0]) : null)
       setMadeOn((await dateOfFile(chosen[0])) ?? today())
+    } else {
+      setPreview(null)
     }
   }
 

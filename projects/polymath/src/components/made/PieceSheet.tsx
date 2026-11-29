@@ -1,8 +1,8 @@
 /** One piece, big: the photo, the player or the link, and its title, words and day, all editable. */
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Loader2 } from 'lucide-react'
-import { editOutput, removeOutput, type ProjectOutput } from '../../lib/projectOutputs'
+import { editOutput, listOutputs, removeOutput, type ProjectOutput } from '../../lib/projectOutputs'
 import { pieceLabel, pieceName } from '../../lib/projectOutputsOps'
 import { Sheet, PieceFieldsForm } from './Sheet'
 
@@ -18,6 +18,34 @@ export function PieceSheet({ item, total, projectTitle, onChanged, onRemoved, on
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [audioUrl, setAudioUrl] = useState<string | null>(item.url)
+  const refreshedAudioRef = useRef(false)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+
+  useEffect(() => {
+    setAudioUrl(item.url)
+    refreshedAudioRef.current = false
+  }, [item.id, item.url])
+
+  const recoverAudioUrl = async () => {
+    if (refreshedAudioRef.current) return
+    refreshedAudioRef.current = true
+    try {
+      const { items } = await listOutputs(item.project_id)
+      if (!mountedRef.current) return
+      const fresh = items.find(i => i.id === item.id)
+      if (fresh?.url && fresh.url !== audioUrl) {
+        setAudioUrl(fresh.url)
+        onChanged(fresh)
+      }
+    } catch { /* offline or transient */ }
+  }
+
   const changed = title !== (item.title ?? '') || note !== (item.note ?? '') || madeOn !== item.made_on
 
   const save = async () => {
@@ -52,7 +80,16 @@ export function PieceSheet({ item, total, projectTitle, onChanged, onRemoved, on
           <img src={item.url} alt={pieceName(item)} className="w-full max-h-[50vh] object-contain rounded-xl" />
         </a>
       )}
-      {item.kind === 'audio' && item.url && <audio controls preload="metadata" src={item.url} className="w-full" />}
+      {item.kind === 'audio' && audioUrl && (
+        <audio
+          controls
+          preload="metadata"
+          src={audioUrl}
+          onLoadedMetadata={() => { refreshedAudioRef.current = false }}
+          onError={() => { void recoverAudioUrl() }}
+          className="w-full"
+        />
+      )}
       {item.kind === 'link' && item.link && (
         <a href={item.link} target="_blank" rel="noreferrer" className="glass-card-subtle flex items-center gap-3 p-3 rounded-xl">
           {item.link_meta?.image && <img src={item.link_meta.image} alt="" className="h-14 w-14 rounded-lg object-cover flex-shrink-0" />}

@@ -22,10 +22,76 @@ interface Episode {
 }
 
 const BASE = 'utilities?resource=walk-episode'
+const WALK_CACHE = 'walk-episodes-v1'
 /** About how long making one takes, for the progress bar. */
 const EXPECTED_SECONDS = 60
 const SPEEDS = [1, 1.25, 1.5] as const
 const BAR_COUNT = 38
+
+function metaCacheRequest(sparkId: string): Request {
+  return new Request(`/__walk-episode-cache/${encodeURIComponent(sparkId)}/meta.json`)
+}
+
+function audioCacheRequest(sparkId: string): Request {
+  return new Request(`/__walk-episode-cache/${encodeURIComponent(sparkId)}/audio`)
+}
+
+async function readCachedEpisode(sparkId: string): Promise<{ ep: Episode | null; blobUrl: string | null }> {
+  if (typeof caches === 'undefined') return { ep: null, blobUrl: null }
+  try {
+    const cache = await caches.open(WALK_CACHE)
+    const [metaRes, audioRes] = await Promise.all([
+      cache.match(metaCacheRequest(sparkId)),
+      cache.match(audioCacheRequest(sparkId)),
+    ])
+    const ep = metaRes ? ((await metaRes.json()) as Episode) : null
+    const blobUrl = audioRes ? URL.createObjectURL(await audioRes.blob()) : null
+    return { ep, blobUrl }
+  } catch {
+    return { ep: null, blobUrl: null }
+  }
+}
+
+async function cacheEpisodeMeta(sparkId: string, ep: Episode): Promise<void> {
+  if (typeof caches === 'undefined') return
+  try {
+    const cache = await caches.open(WALK_CACHE)
+    await cache.put(
+      metaCacheRequest(sparkId),
+      new Response(JSON.stringify(ep), { headers: { 'Content-Type': 'application/json' } })
+    )
+  } catch { /* ignore quota / restricted context */ }
+}
+
+async function cacheEpisodeAudio(sparkId: string, url: string): Promise<string | null> {
+  if (typeof caches === 'undefined') return null
+  try {
+    const cache = await caches.open(WALK_CACHE)
+    const existing = await cache.match(audioCacheRequest(sparkId))
+    if (existing) {
+      return URL.createObjectURL(await existing.blob())
+    }
+    const res = await fetch(url)
+    if (!res.ok) return null
+    await cache.put(audioCacheRequest(sparkId), res.clone())
+    return URL.createObjectURL(await res.blob())
+  } catch {
+    return null
+  }
+}
+
+function syncMediaPositionState(el: HTMLAudioElement | null, fallbackSeconds: number | null | undefined, rate: number): void {
+  if (!el || !('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return
+  const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : (fallbackSeconds ?? 0)
+  if (dur <= 0) return
+  try {
+    navigator.mediaSession.setPositionState({
+      duration: dur,
+      playbackRate: el.playbackRate || rate || 1,
+      position: Math.min(dur, Math.max(0, el.currentTime || 0)),
+    })
+  } catch { /* unsupported or invalid state */ }
+}
 
 /** How far along the bar sits: steady at first, never quite full until done. */
 export function progressFor(elapsedSeconds: number): number {
@@ -70,11 +136,22 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [speedIdx, setSpeedIdx] = useState(0)
+  const [cachedAudioUrl, setCachedAudioUrl] = useState<string | null>(null)
 
   const audio = useRef<HTMLAudioElement | null>(null)
   const waveformRef = useRef<HTMLDivElement | null>(null)
   const activeSparkId = useRef(sparkId)
+  const objectUrlRef = useRef<string | null>(null)
+  const refreshedOnErrorRef = useRef(false)
   activeSparkId.current = sparkId
+
+  const setManagedAudioUrl = (nextUrl: string | null) => {
+    if (objectUrlRef.current && objectUrlRef.current !== nextUrl) {
+      URL.revokeObjectURL(objectUrlRef.current)
+    }
+    objectUrlRef.current = nextUrl
+    setCachedAudioUrl(nextUrl)
+  }
 
   const bars = useMemo(() => buildWaveformBars(sparkId), [sparkId])
   const speed = SPEEDS[speedIdx]
@@ -82,18 +159,45 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
 
   useEffect(() => {
     let live = true
+    refreshedOnErrorRef.current = false
     setEp(null)
     setFailed(false)
     setMaking(false)
     setPlaying(false)
     setCurrentTime(0)
     setDuration(0)
+    setManagedAudioUrl(null)
+
     api.get(`${BASE}&spark_id=${encodeURIComponent(sparkId)}&_t=${Date.now()}`)
-      .then((d: Episode | null) => { if (live) setEp(d) })
-      .catch(() => {})
+      .then(async (d: Episode | null) => {
+        if (!live) return
+        setEp(d)
+        if (d?.status === 'ready' && d.url) {
+          void cacheEpisodeMeta(sparkId, d)
+          const blobUrl = await cacheEpisodeAudio(sparkId, d.url)
+          if (!live) {
+            if (blobUrl) URL.revokeObjectURL(blobUrl)
+            return
+          }
+          if (blobUrl) setManagedAudioUrl(blobUrl)
+        }
+      })
+      .catch(async () => {
+        const cached = await readCachedEpisode(sparkId)
+        if (!live) {
+          if (cached.blobUrl) URL.revokeObjectURL(cached.blobUrl)
+          return
+        }
+        if (cached.ep) setEp(cached.ep)
+        if (cached.blobUrl) setManagedAudioUrl(cached.blobUrl)
+      })
     return () => {
       live = false
       audio.current?.pause()
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current)
+        objectUrlRef.current = null
+      }
     }
   }, [sparkId])
 
@@ -122,18 +226,23 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
   useEffect(() => {
     if (audio.current) {
       audio.current.playbackRate = speed
+      syncMediaPositionState(audio.current, ep?.seconds, speed)
     }
-  }, [speed, ep?.url])
+  }, [speed, ep?.url, ep?.seconds, cachedAudioUrl])
 
   // Media Session API for lock-screen controls
   useEffect(() => {
-    if (ep?.status !== 'ready' || !ep.url || !('mediaSession' in navigator)) return
+    const activeSrc = cachedAudioUrl || ep?.url
+    if (ep?.status !== 'ready' || !activeSrc || !('mediaSession' in navigator)) return
     const ms = navigator.mediaSession
     if (typeof MediaMetadata !== 'undefined') {
       ms.metadata = new MediaMetadata({
         title: ep.carry ? `Walk Episode: ${ep.carry}` : 'Walk Episode',
         artist: 'Polymath',
         album: 'One Thing to Carry',
+        artwork: [
+          { src: '/icon.png', sizes: '1024x1024', type: 'image/png' },
+        ],
       })
     }
     const el = audio.current
@@ -145,16 +254,20 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
     safeSet('seekbackward', (details) => {
       if (!el) return
       el.currentTime = Math.max(0, el.currentTime - (details.seekOffset ?? 15))
+      syncMediaPositionState(el, ep.seconds, speed)
     })
     safeSet('seekforward', (details) => {
       if (!el) return
       const max = Number.isFinite(el.duration) ? el.duration : (ep.seconds ?? 0)
       el.currentTime = Math.min(max, el.currentTime + (details.seekOffset ?? 15))
+      syncMediaPositionState(el, ep.seconds, speed)
     })
     safeSet('seekto', (details) => {
       if (!el || typeof details.seekTime !== 'number') return
       el.currentTime = details.seekTime
+      syncMediaPositionState(el, ep.seconds, speed)
     })
+    syncMediaPositionState(el, ep.seconds, speed)
     return () => {
       safeSet('play', null)
       safeSet('pause', null)
@@ -162,7 +275,7 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
       safeSet('seekforward', null)
       safeSet('seekto', null)
     }
-  }, [ep?.status, ep?.url, ep?.carry, ep?.seconds])
+  }, [ep?.status, ep?.url, ep?.carry, ep?.seconds, cachedAudioUrl, speed])
 
   if (!ep?.available) return null
 
@@ -210,35 +323,66 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
     const nextTime = ratio * totalSeconds
     el.currentTime = nextTime
     setCurrentTime(nextTime)
+    syncMediaPositionState(el, ep.seconds, speed)
   }
 
-  if (ep.status === 'ready' && ep.url) {
+  const refreshSignedUrlOnError = async () => {
+    if (cachedAudioUrl) {
+      // Cached blob failed; drop it and fall back to network URL.
+      setManagedAudioUrl(null)
+      return
+    }
+    if (refreshedOnErrorRef.current) return
+    refreshedOnErrorRef.current = true
+    const targetSparkId = sparkId
+    try {
+      const d = (await api.get(`${BASE}&spark_id=${encodeURIComponent(targetSparkId)}&_t=${Date.now()}`)) as Episode | null
+      if (activeSparkId.current !== targetSparkId || !d) return
+      if (d.status === 'ready' && d.url) {
+        setEp(d)
+        void cacheEpisodeMeta(targetSparkId, d)
+      }
+    } catch { /* offline or transient */ }
+  }
+
+  const audioSrc = cachedAudioUrl || ep.url
+
+  if (ep.status === 'ready' && audioSrc) {
     return (
       <div className="mt-3">
         <audio
           ref={audio}
-          src={ep.url}
+          src={audioSrc}
           preload="metadata"
           className="hidden"
           aria-label="Walk episode"
-          onPlay={() => {
+          onPlay={(e) => {
             setPlaying(true)
+            refreshedOnErrorRef.current = false
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'
+            syncMediaPositionState(e.currentTarget, ep.seconds, speed)
           }}
-          onPause={() => {
+          onPause={(e) => {
             setPlaying(false)
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
+            syncMediaPositionState(e.currentTarget, ep.seconds, speed)
           }}
           onEnded={() => {
             setPlaying(false)
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
           }}
-          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            setCurrentTime(e.currentTarget.currentTime)
+            syncMediaPositionState(e.currentTarget, ep.seconds, speed)
+          }}
           onLoadedMetadata={(e) => {
+            refreshedOnErrorRef.current = false
             if (Number.isFinite(e.currentTarget.duration)) {
               setDuration(e.currentTarget.duration)
             }
+            syncMediaPositionState(e.currentTarget, ep.seconds, speed)
           }}
+          onError={() => { void refreshSignedUrlOnError() }}
         />
 
         {/* Tactile Dictaphone / TE-style embedded ink deck */}
