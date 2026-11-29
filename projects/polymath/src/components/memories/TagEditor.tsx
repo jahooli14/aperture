@@ -100,7 +100,7 @@ export function TagEditor({ memoryId, initialTags, onChange }: TagEditorProps) {
           key={tag}
           className="group inline-flex items-center gap-1 pl-3 pr-1 py-1 text-xs font-medium rounded-full"
           style={{
-            backgroundColor: 'rgba(148, 163, 184, 0.12)',
+            backgroundColor: 'var(--raised-2)',
             color: 'var(--brand-text-secondary)',
           }}
         >
@@ -109,7 +109,7 @@ export function TagEditor({ memoryId, initialTags, onChange }: TagEditorProps) {
             type="button"
             onClick={() => removeTag(tag)}
             disabled={saving}
-            className="h-5 w-5 rounded-full inline-flex items-center justify-center opacity-50 hover:opacity-100 hover:bg-white/10 transition-opacity disabled:opacity-30"
+            className="h-5 w-5 rounded-full inline-flex items-center justify-center opacity-50 hover:opacity-100 hover:bg-[var(--raised-2)] transition-opacity disabled:opacity-30"
             aria-label={`Remove ${tag}`}
           >
             <X className="h-3 w-3" />
@@ -121,10 +121,10 @@ export function TagEditor({ memoryId, initialTags, onChange }: TagEditorProps) {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-full border border-dashed transition-colors hover:bg-white/5"
+          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-full border border-dashed transition-colors hover:bg-[var(--raised-2)]"
           style={{
             color: 'var(--brand-text-muted)',
-            borderColor: 'rgba(148, 163, 184, 0.35)',
+            borderColor: 'var(--edge)',
           }}
         >
           <Plus className="h-3 w-3" />
@@ -150,19 +150,19 @@ export function TagEditor({ memoryId, initialTags, onChange }: TagEditorProps) {
               setTimeout(() => { setAdding(false); setDraft('') }, 120)
             }}
             placeholder="tag name"
-            className="px-3 py-1 text-xs rounded-full bg-[var(--glass-surface)] border outline-none focus:border-brand-primary/60 transition-colors"
+            className="px-3 py-1 text-xs rounded-full bg-[var(--glass-surface)] border outline-none focus:border-[var(--peach)] transition-colors"
             style={{
               color: 'var(--brand-text-primary)',
-              borderColor: 'rgba(148, 163, 184, 0.35)',
+              borderColor: 'var(--edge)',
               minWidth: '8rem',
             }}
           />
           {suggestions.length > 0 && (
             <div
-              className="absolute top-full left-0 mt-1 z-20 min-w-[10rem] rounded-lg backdrop-blur-xl py-1 shadow-lg border"
+              className="absolute top-full left-0 mt-1 z-20 min-w-[10rem] rounded-lg py-1 border"
               style={{
-                background: 'rgba(15, 24, 41, 0.95)',
-                borderColor: 'rgba(148, 163, 184, 0.2)',
+                background: 'var(--raised-2)',
+                borderColor: 'var(--edge)',
               }}
             >
               {suggestions.map(s => (
@@ -175,7 +175,7 @@ export function TagEditor({ memoryId, initialTags, onChange }: TagEditorProps) {
                     e.preventDefault()
                     addTag(s.tag)
                   }}
-                  className="w-full text-left px-3 py-1.5 text-xs hover:bg-white/10 flex items-center justify-between"
+                  className="w-full text-left px-3 py-1.5 text-xs hover:bg-[var(--raised-2)] flex items-center justify-between"
                   style={{ color: 'var(--brand-text-secondary)' }}
                 >
                   <span>{s.tag}</span>

@@ -94,12 +94,9 @@ const DialogOverlay = React.forwardRef<
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
       className={cn(
-        "fixed inset-0 z-50",
+        "fixed inset-0 z-50 modal-backdrop",
         className
       )}
-      style={{
-        backgroundColor: 'rgba(6, 9, 18, 0.78)'
-      }}
       onClick={() => onOpenChange(false)}
       {...(props as any)}
     />
@@ -141,16 +138,15 @@ const DialogContent = React.forwardRef<
           }}
           className={cn(
             "relative w-full max-w-lg pointer-events-auto",
-            "rounded-2xl shadow-2xl border",
+            "rounded-2xl border",
             "p-5 sm:p-6 pb-6 sm:pb-8",
             "max-h-[calc(100vh-3rem)] sm:max-h-[calc(100vh-4rem)]",
             "overflow-auto overscroll-contain",
             className
           )}
           style={{
-            background: 'rgb(20, 27, 38)',
-            borderColor: 'rgba(255, 255, 255, 0.15)',
-            boxShadow: '0 12px 48px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1)'
+            background: 'var(--raised)',
+            borderColor: 'var(--edge)',
           }}
           onClick={(e) => e.stopPropagation()}
           {...(props as any)}
@@ -163,16 +159,16 @@ const DialogContent = React.forwardRef<
               "h-11 w-11",
               "flex items-center justify-center",
               "rounded-full",
-              "border shadow-md hover:shadow-lg",
+              "border",
               "transition-all duration-150",
               "focus:outline-none focus:ring-2",
               "active:scale-95",
               "z-10"
             )}
             style={{
-              background: 'rgba(var(--brand-primary-rgb), 0.15)',
-              borderColor: 'rgba(255, 255, 255, 0.2)',
-              color: 'var(--brand-primary)'
+              background: 'var(--raised-2)',
+              borderColor: 'var(--raised-2)',
+              color: 'var(--txt)'
             }}
           >
             <X className="h-5 w-5" />
@@ -220,7 +216,7 @@ const DialogTitle = React.forwardRef<
   <h2
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-tight tracking-tight",
+      "page-hero-sm text-xl leading-tight",
       className
     )}
     style={{ color: 'var(--brand-text-primary)' }}

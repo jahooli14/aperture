@@ -30,8 +30,7 @@ function MiniWaveform() {
           style={{ backgroundColor: 'var(--brand-primary)' }}
           animate={{
             height: [3, 6 + Math.random() * 8, 3],
-            opacity: [0.35, 0.8, 0.35],
-          }}
+                      }}
           transition={{
             duration: 0.7 + Math.random() * 0.5,
             repeat: Infinity,
@@ -62,7 +61,7 @@ function ThoughtsVisual() {
       >
         <div
           className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-          style={{ backgroundColor: 'rgba(var(--brand-primary-rgb),0.14)' }}
+          style={{ backgroundColor: 'var(--raised-2)' }}
         >
           <Mic className="w-3 h-3" style={{ color: 'var(--brand-primary)' }} />
         </div>
@@ -94,8 +93,7 @@ function ThoughtsVisual() {
         className="flex items-start gap-3 px-3 py-2.5 rounded-xl text-left"
         style={{
           backgroundColor: 'var(--glass-surface)',
-          border: '1px solid rgba(var(--brand-primary-rgb),0.22)',
-          boxShadow: '0 0 18px -6px rgba(var(--brand-primary-rgb),0.25)',
+          border: '1px solid var(--edge-bold)',
         }}
       >
         <div className="w-1.5 h-1.5 rounded-full mt-2 flex-shrink-0" style={{ backgroundColor: 'var(--brand-primary)' }} />
@@ -150,8 +148,7 @@ function ProjectsVisual() {
         className="w-full rounded-xl p-4"
         style={{
           backgroundColor: 'var(--glass-surface)',
-          border: '1px solid rgba(var(--brand-primary-rgb),0.22)',
-          boxShadow: '0 6px 24px -12px rgba(var(--brand-primary-rgb),0.35)',
+          border: '1px solid var(--edge-bold)',
         }}
       >
         <div className="flex items-center gap-2.5 mb-1">
@@ -216,19 +213,15 @@ function ListsVisual() {
               animate={{
                 opacity: 1,
                 scale: isTarget ? [1, 1.06, 1] : 1,
-                boxShadow: isTarget
-                  ? ['0 0 0px 0px rgba(var(--project-business-rgb),0)', '0 0 18px 0px rgba(var(--project-business-rgb),0.45)', '0 0 0px 0px rgba(var(--project-business-rgb),0)']
-                  : 'none',
               }}
               transition={{
                 opacity: { delay: 0.3 + i * 0.1 },
                 scale: isTarget ? { delay: 1.55, duration: 0.8, ease: 'easeOut' } : { delay: 0.3 + i * 0.1 },
-                boxShadow: isTarget ? { delay: 1.55, duration: 0.8, ease: 'easeOut' } : {},
               }}
               className="w-20 h-24 rounded-xl flex flex-col items-center justify-center gap-1.5"
               style={{
                 backgroundColor: 'var(--glass-surface)',
-                border: `1px solid ${isTarget ? 'rgba(var(--project-business-rgb),0.35)' : 'var(--glass-surface-hover)'}`,
+                border: `1px solid ${isTarget ? 'var(--peach)' : 'var(--edge)'}`,
               }}
             >
               <Icon className="h-5 w-5" style={{ color: list.color }} />
@@ -290,7 +283,7 @@ export function SignInNudge({ variant }: SignInNudgeProps) {
           className="mx-auto mb-5 rounded-2xl p-4 inline-flex"
           style={{
             background:
-              'linear-gradient(135deg, rgba(var(--brand-primary-rgb), 0.12), rgba(var(--brand-primary-rgb), 0.06))',
+              'var(--raised-2)',
           }}
         >
           <Icon className="h-7 w-7" style={{ color: 'var(--brand-primary)' }} />
@@ -323,7 +316,7 @@ export function SignInNudge({ variant }: SignInNudgeProps) {
           onClick={() => navigate('/onboarding')}
           className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-sm transition-all hover:opacity-90 active:scale-[0.98] aperture-header"
           style={{
-            background: 'linear-gradient(135deg, var(--brand-primary), rgb(var(--color-accent-light-rgb)))',
+            background: 'var(--peach)',
             color: 'var(--brand-text-primary)',
           }}
         >

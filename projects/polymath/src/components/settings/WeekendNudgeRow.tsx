@@ -60,7 +60,7 @@ export function WeekendNudgeRow() {
       </div>
       {error && (
         <div className="px-4 pb-3.5">
-          <p className="text-[13px]" style={{ color: 'rgba(var(--color-error-rgb), 1)' }}>{error}</p>
+          <p className="text-[13px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>
         </div>
       )}
     </div>

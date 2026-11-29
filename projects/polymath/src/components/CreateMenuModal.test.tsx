@@ -5,7 +5,7 @@ import { CreateMenuModal } from './CreateMenuModal'
 describe('CreateMenuModal', () => {
   it('says what the plus is for anywhere else', () => {
     render(<CreateMenuModal isOpen onClose={vi.fn()} onAction={vi.fn()} />)
-    expect(screen.getByText('pick one')).toBeTruthy()
+    expect(screen.getByText('Pick one.')).toBeTruthy()
     expect(screen.getByText('Starts recording now')).toBeTruthy()
   })
 

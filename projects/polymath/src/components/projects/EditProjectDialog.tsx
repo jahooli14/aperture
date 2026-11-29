@@ -112,7 +112,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                             value={formData.title}
                             onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                             onFocus={handleInputFocus}
-                            className="text-lg h-12 font-semibold bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-brand-primary focus:ring-0 transition-all"
+                            className="text-lg h-12 font-semibold bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] focus:ring-0 transition-all"
                             autoComplete="off"
                         />
                     </div>
@@ -127,10 +127,10 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                                     type="button"
                                     onClick={() => setFormData({ ...formData, type: cat })}
                                     className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition-all ${formData.type === cat
-                                        ? 'border-[rgba(var(--brand-primary-rgb),0.4)] text-[var(--brand-primary)]'
-                                        : 'border-[var(--glass-surface-hover)] text-[var(--brand-text-secondary)] hover:border-white/20'
+                                        ? 'border-[var(--peach)] text-[var(--ink)]'
+                                        : 'border-[var(--glass-surface-hover)] text-[var(--brand-text-secondary)] hover:border-[var(--edge-bold)]'
                                         }`}
-                                    style={formData.type === cat ? { background: 'rgba(var(--brand-primary-rgb),0.12)' } : { background: 'var(--glass-surface)' }}
+                                    style={formData.type === cat ? { background: 'var(--peach)' } : { background: 'var(--glass-surface)' }}
                                 >
                                     {cat}
                                 </button>
@@ -148,7 +148,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                             value={formData.description}
                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                             onFocus={handleInputFocus}
-                            className="h-12 bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-brand-primary"
+                            className="h-12 bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)]"
                             autoComplete="off"
                         />
                     </div>
@@ -164,7 +164,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                             value={formData.end_goal}
                             onChange={(e) => setFormData({ ...formData, end_goal: e.target.value })}
                             onFocus={handleInputFocus}
-                            className="h-12 bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-brand-primary placeholder:text-[var(--brand-text-muted)]"
+                            className="h-12 bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
                             autoComplete="off"
                         />
                     </div>
@@ -184,7 +184,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                                 value={formData.target_date}
                                 onChange={(e) => setFormData({ ...formData, target_date: e.target.value })}
                                 onFocus={handleInputFocus}
-                                className="h-12 bg-[var(--glass-surface)] border-[var(--glass-surface-hover)] focus:border-brand-primary"
+                                className="h-12 bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)]"
                             />
                         </div>
                     )}

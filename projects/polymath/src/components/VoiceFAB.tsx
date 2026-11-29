@@ -73,9 +73,9 @@ const STRIP_OPTIONS = [
     label: 'Task',
     icon: CheckSquare,
     color: "var(--brand-text-secondary)",
-    activeColor: 'rgba(var(--brand-primary-rgb), 0.55)',
-    border: 'rgba(var(--brand-primary-rgb), 0.5)',
-    glow: 'rgba(var(--brand-primary-rgb), 0.5)',
+    activeColor: 'var(--raised-2)',
+    border: 'var(--edge-bold)',
+    glow: 'var(--raised-2)',
     centerOffsetUp: FAB_SIZE / 2 + PILL_GAP + PILL_H / 2,
   },
   {
@@ -83,9 +83,9 @@ const STRIP_OPTIONS = [
     label: 'Thought',
     icon: Brain,
     color: "var(--brand-text-secondary)",
-    activeColor: 'rgba(var(--brand-primary-rgb), 0.55)',
-    border: 'rgba(var(--brand-primary-rgb), 0.5)',
-    glow: 'rgba(var(--brand-primary-rgb), 0.5)',
+    activeColor: 'var(--raised-2)',
+    border: 'var(--edge-bold)',
+    glow: 'var(--raised-2)',
     centerOffsetUp: FAB_SIZE / 2 + PILL_GAP + (PILL_H + PILL_GAP) * 1 + PILL_H / 2,
   },
   {
@@ -93,9 +93,9 @@ const STRIP_OPTIONS = [
     label: 'Project',
     icon: Layers,
     color: "var(--brand-text-secondary)",
-    activeColor: 'rgba(var(--brand-primary-rgb), 0.55)',
-    border: 'rgba(var(--brand-primary-rgb), 0.5)',
-    glow: 'rgba(var(--brand-primary-rgb), 0.5)',
+    activeColor: 'var(--raised-2)',
+    border: 'var(--edge-bold)',
+    glow: 'var(--raised-2)',
     centerOffsetUp: FAB_SIZE / 2 + PILL_GAP + (PILL_H + PILL_GAP) * 2 + PILL_H / 2,
   },
 ] as const
@@ -463,11 +463,11 @@ export function VoiceFAB({
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: '100%', opacity: 0 }}
                 transition={{ type: 'spring', damping: 38, stiffness: 560, mass: 0.4 }}
-                className="sheet-surface relative w-full md:w-[500px] md:!rounded-2xl md:!border md:!border-white/15 z-10 overflow-hidden mb-0 md:mb-12"
+                className="sheet-surface relative w-full md:w-[500px] md:!rounded-2xl md:!border border-[var(--edge)] z-10 overflow-hidden mb-0 md:mb-12"
               >
                 <div style={{ paddingBottom: 'env(safe-area-inset-bottom, 20px)' }}>
                   <div className="flex justify-center pt-4 pb-2 md:hidden">
-                    <div className="w-12 h-1.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
+                    <div className="w-12 h-1.5 rounded-full bg-[var(--raised-2)]" />
                   </div>
                   <div className="flex items-center justify-between gap-3 px-5 sm:px-8 py-5 sm:py-8">
                     <div className="min-w-0 flex-1">
@@ -481,7 +481,7 @@ export function VoiceFAB({
                     </div>
                     <button
                       onClick={() => setIsVoiceOpen(false)}
-                      className="h-11 w-11 sm:h-12 sm:w-12 flex-shrink-0 rounded-full bg-[var(--glass-surface)] hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all border border-white/10"
+                      className="h-11 w-11 sm:h-12 sm:w-12 flex-shrink-0 rounded-full bg-[var(--glass-surface)] hover:bg-[var(--raised-2)] flex items-center justify-center transition-all border border-[var(--edge)]"
                     >
                       <X className="h-5 w-5 sm:h-6 sm:w-6 text-[var(--brand-text-primary)]" />
                     </button>

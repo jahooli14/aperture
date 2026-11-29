@@ -389,7 +389,8 @@ export function CreateProjectDialog({
                   <button
                     type="button"
                     onClick={() => setMode('idea')}
-                    className="quiet-pill self-start mb-3 min-h-[36px]"
+                    className="self-start mb-3 min-h-[36px] px-4 rounded-full text-[13px] font-bold"
+                    style={{ background: 'var(--butter)', color: 'var(--ink)' }}
                   >
                     Just file an idea
                   </button>
@@ -426,11 +427,9 @@ export function CreateProjectDialog({
                                     )}
                                     className="text-[13px] px-3 py-1.5 rounded-full text-left transition-all active:scale-[0.97]"
                                     style={{
-                                      background: 'rgba(var(--brand-primary-rgb),0.08)',
-                                      border: '1px solid rgba(var(--brand-primary-rgb),0.25)',
-                                      color: chip === 'None of these' || chip === 'Not sure yet'
-                                        ? 'var(--brand-text-secondary)'
-                                        : 'var(--brand-text-primary)',
+                                      background: chip === 'None of these' ? 'var(--raised-2)' : 'var(--lilac)',
+                                      color: chip === 'None of these' ? 'var(--brand-text-primary)' : 'var(--ink)',
+                                      fontWeight: 600,
                                     }}
                                   >
                                     {chip}
@@ -468,7 +467,7 @@ export function CreateProjectDialog({
                 </div>
 
                 {/* Voice on by default, listening the moment it's your turn. */}
-                <div className="pt-3 mt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                <div className="pt-3 mt-2" style={{ borderTop: '1px solid var(--edge)' }}>
                   {voiceTurn && !thinking ? (
                     <div className="space-y-2">
                       <VoiceInput
@@ -514,8 +513,8 @@ export function CreateProjectDialog({
                         disabled={!canSend}
                         className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-all disabled:opacity-20"
                         style={{
-                          background: canSend ? 'rgba(255,255,255,0.12)' : 'transparent',
-                          color: 'var(--brand-text-secondary)',
+                          background: canSend ? 'var(--peach)' : 'transparent',
+                          color: canSend ? 'var(--ink)' : 'var(--brand-text-secondary)',
                         }}
                       >
                         <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -530,7 +529,7 @@ export function CreateProjectDialog({
                       type="button"
                       onClick={() => void shapeIt()}
                       className="mt-3 text-[12px] font-medium mx-auto block transition-all"
-                      style={{ color: 'rgb(var(--brand-primary-rgb))', opacity: 0.9 }}
+                      style={{ color: 'var(--peach)'  }}
                     >
                       That's enough — plan it →
                     </button>
@@ -558,7 +557,7 @@ export function CreateProjectDialog({
                 exit={{ opacity: 0 }}
                 className="flex flex-col items-center justify-center gap-3 py-14"
               >
-                <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
+                <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--peach)' }} />
                 <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)', opacity: 0.81 }}>
                   Working out the first steps…
                 </p>
@@ -599,7 +598,7 @@ export function CreateProjectDialog({
                   />
 
                   {shaped?.summary && (
-                    <p className="mt-1.5 text-[14px] leading-snug" style={{ color: 'var(--brand-text-secondary)', opacity: 0.84 }}>
+                    <p className="mt-1.5 text-[14px] leading-snug" style={{ color: 'var(--brand-text-secondary)'  }}>
                       {shaped.summary}
                     </p>
                   )}
@@ -607,7 +606,7 @@ export function CreateProjectDialog({
                   {/* What done looks like, only when they said it. Shown as
                       a fact, not a field: it's already been captured. */}
                   {shaped?.end_goal && (
-                    <p className="mt-2 text-[13px] italic leading-snug" style={{ color: 'var(--brand-text-secondary)', opacity: 0.75 }}>
+                    <p className="mt-2 text-[13px] italic leading-snug" style={{ color: 'var(--brand-text-secondary)'  }}>
                       Done when: {shaped.end_goal}
                     </p>
                   )}
@@ -619,9 +618,8 @@ export function CreateProjectDialog({
                           key={tag}
                           className="text-[11px] px-2 py-0.5 rounded-full"
                           style={{
-                            background: 'rgba(var(--brand-primary-rgb),0.08)',
-                            color: 'rgb(var(--brand-primary-rgb))',
-                            opacity: 0.9,
+                            background: 'var(--lilac)',
+                            color: 'var(--ink)',
                           }}
                         >
                           {tag}
@@ -641,7 +639,7 @@ export function CreateProjectDialog({
                         type="button"
                         onClick={() => void shapeIt()}
                         className="text-[11px]"
-                        style={{ color: 'rgb(var(--brand-primary-rgb))', opacity: 0.87 }}
+                        style={{ color: 'var(--peach)'  }}
                       >
                         redo
                       </button>
@@ -649,18 +647,15 @@ export function CreateProjectDialog({
 
                     {shaped?.question && draftTasks.length === 0 ? (
                       <div
-                        className="rounded-xl px-3.5 py-3 space-y-1"
-                        style={{
-                          background: 'rgba(var(--brand-primary-rgb),0.06)',
-                          border: '1px solid rgba(var(--brand-primary-rgb),0.2)',
-                        }}
+                        className="on-pastel rounded-2xl px-4 py-3.5 space-y-1"
+                        style={{ background: 'var(--butter)' }}
                       >
                         <p className="text-[14px] leading-snug">{shaped.question}</p>
                         <button
                           type="button"
                           onClick={() => setMode('chat')}
                           className="text-[12px] font-medium"
-                          style={{ color: 'rgb(var(--brand-primary-rgb))' }}
+                          style={{ color: 'var(--ink)', textDecoration: 'underline', fontWeight: 700 }}
                         >
                           Answer it →
                         </button>
@@ -681,7 +676,7 @@ export function CreateProjectDialog({
                               className="h-3 w-3 flex-shrink-0 cursor-grab active:cursor-grabbing opacity-20 group-hover:opacity-50"
                               style={{ color: 'var(--brand-text-secondary)' }}
                             />
-                            <span className="text-[11px] tabular-nums flex-shrink-0 w-3" style={{ color: 'rgba(var(--brand-primary-rgb),0.7)' }}>
+                            <span className="text-[11px] tabular-nums flex-shrink-0 w-3" style={{ color: 'var(--peach)' }}>
                               {i + 1}
                             </span>
                             <input
@@ -755,12 +750,7 @@ export function CreateProjectDialog({
                   type="button"
                   onClick={() => void handleCreate(false)}
                   disabled={saving || !title.trim()}
-                  className="w-full h-12 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 flex-shrink-0"
-                  style={{
-                    background: 'rgba(var(--brand-primary-rgb),0.14)',
-                    border: '1px solid rgba(var(--brand-primary-rgb),0.35)',
-                    color: 'rgb(var(--brand-primary-rgb))',
-                  }}
+                  className="neon-button w-full h-14 rounded-2xl font-bold text-[16px] flex items-center justify-center gap-2 disabled:opacity-40 flex-shrink-0"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {saving ? 'Saving…' : 'Start with this'}

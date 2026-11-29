@@ -23,11 +23,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     <div className="flex items-center justify-between gap-4 py-3.5">
       <span
         className="text-[13px]"
-        style={{ fontFamily: 'var(--brand-font-body)', color: 'rgba(255,255,255,0.6)' }}
+        style={{ fontFamily: 'var(--brand-font-body)', color: 'var(--mut)' }}
       >
         {label}
       </span>
-      <div className="flex items-center gap-1 p-1 rounded-full" style={{ background: 'rgba(255,255,255,0.05)' }}>
+      <div className="flex items-center gap-1 p-1 rounded-full" style={{ background: 'var(--ink)' }}>
         {children}
       </div>
     </div>
@@ -51,8 +51,8 @@ function Segment({
       aria-pressed={active}
       className={`${wide ? 'px-4' : 'px-3'} h-8 rounded-full text-[12px] font-semibold transition-all press-spring`}
       style={{
-        background: active ? 'rgba(var(--brand-primary-rgb), 0.9)' : 'transparent',
-        color: active ? '#fff' : 'rgba(255,255,255,0.55)',
+        background: active ? 'var(--peach)' : 'transparent',
+        color: active ? 'var(--ink)' : 'var(--mut)',
       }}
     >
       {children}
@@ -75,7 +75,7 @@ export function ReaderSettingsSheet({ open, prefs, onChange, onClose }: ReaderSe
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[21000] flex items-end md:items-center md:justify-center">
+        <div className="fixed inset-0 z-[21000] flex items-end md:items-center md:justify-center" role="dialog" aria-modal="true" aria-label="Reader settings">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -88,23 +88,23 @@ export function ReaderSettingsSheet({ open, prefs, onChange, onClose }: ReaderSe
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 38, stiffness: 560, mass: 0.4 }}
-            className="sheet-surface relative w-full md:w-[420px] md:!rounded-2xl md:!border md:!border-white/15 z-10 overflow-hidden"
+            className="sheet-surface relative w-full md:w-[420px] md:!rounded-2xl md:!border z-10 overflow-hidden"
           >
             <div style={{ paddingBottom: 'env(safe-area-inset-bottom, 16px)' }}>
               <div className="flex justify-center pt-3 pb-1 md:hidden">
-                <div className="w-10 h-1 rounded-full bg-white/10" />
+                <div className="w-10 h-1 rounded-full bg-[var(--raised-2)]" />
               </div>
 
               <div className="flex items-center justify-between px-6 pt-4 pb-1">
                 <span
                   className="text-[11px] uppercase tracking-[0.14em] font-semibold"
-                  style={{ color: 'rgba(255,255,255,0.4)' }}
+                  style={{ color: 'var(--mut)' }}
                 >
                   Reading
                 </span>
                 <button
                   onClick={onClose}
-                  className="h-9 w-9 -mr-2 rounded-full flex items-center justify-center hover:bg-white/5 transition-colors"
+                  className="h-9 w-9 -mr-2 rounded-full flex items-center justify-center hover:bg-[var(--raised-2)] transition-colors"
                   aria-label="Close"
                 >
                   <X className="h-4 w-4 opacity-60" />

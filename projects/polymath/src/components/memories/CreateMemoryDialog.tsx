@@ -87,20 +87,20 @@ function VoiceSeeds({
   return (
     <div
       className="pt-2 pb-1"
-      style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+      style={{ borderTop: '1px solid var(--edge)' }}
     >
       <div className="flex items-center gap-1.5 mb-2">
-        <span className="w-1 h-1 rounded-full opacity-30" style={{ background: 'var(--brand-primary)' }} />
+        <span className="w-1 h-1 rounded-full" style={{ background: 'var(--peach)' }} />
         <span
           className="text-[11px] font-medium tracking-widest uppercase"
-          style={{ color: 'var(--brand-text-secondary)', opacity: 0.63 }}
+          style={{ color: 'var(--brand-text-secondary)' }}
         >
           Worth thinking about
         </span>
         <button
           type="button"
           onClick={() => setDismissed(true)}
-          className="ml-auto opacity-20 hover:opacity-40 transition-opacity"
+          className="ml-auto"
           style={{ color: 'var(--brand-text-secondary)' }}
         >
           <X className="h-3 w-3" />
@@ -120,9 +120,8 @@ function VoiceSeeds({
             }}
             className="text-left text-sm px-3 py-1.5 rounded-lg transition-all active:scale-[0.98]"
             style={{
-              background: 'rgba(255,255,255,0.03)',
+              background: 'var(--raised-2)',
               color: 'var(--brand-text-secondary)',
-              boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.05)',
             }}
           >
             {seed.text}
@@ -151,14 +150,13 @@ function ToolbarBtn({
       style={emphasized ? {
         padding: '6px 10px',
         borderRadius: '999px',
-        background: 'rgba(255,255,255,0.06)',
-        border: '1px solid rgba(255,255,255,0.10)',
+        background: 'var(--raised-2)',
+        border: '1px solid var(--edge)',
         color: 'var(--brand-text-secondary)',
       } : {
         padding: '8px',
         borderRadius: '8px',
-        color: active ? 'var(--brand-primary)' : 'var(--brand-text-secondary)',
-        opacity: active ? 1 : 0.4,
+        color: active ? 'var(--peach)' : 'var(--brand-text-muted)',
       }}
     >
       {children}
@@ -230,7 +228,7 @@ function ChecklistEditor({
               type="button"
               onClick={() => toggleItem(item.id)}
               className="flex-shrink-0 transition-all"
-              style={{ color: item.checked ? 'var(--brand-primary)' : 'rgba(255,255,255,0.25)' }}
+              style={{ color: item.checked ? 'var(--brand-primary)' : 'var(--mut)' }}
             >
               {item.checked
                 ? <CheckSquare className="h-4 w-4" />
@@ -246,7 +244,7 @@ function ChecklistEditor({
               onKeyDown={(e) => handleKeyDown(e, item.id, index)}
               className="flex-1 bg-transparent border-0 focus:outline-none focus:ring-0 py-1 text-lg"
               style={{
-                color: item.checked ? 'rgba(255,255,255,0.3)' : 'var(--brand-text-primary)',
+                color: item.checked ? 'var(--mut)' : 'var(--brand-text-primary)',
                 lineHeight: '1.5',
                 textDecoration: item.checked ? 'line-through' : 'none',
               }}
@@ -255,7 +253,7 @@ function ChecklistEditor({
               type="button"
               onClick={() => removeItem(item.id)}
               aria-label="Remove item"
-              className="flex-shrink-0 opacity-30 hover:opacity-80 transition-opacity p-2 rounded-lg min-h-[32px] min-w-[32px] flex items-center justify-center"
+              className="flex-shrink-0 p-2 rounded-lg min-h-[32px] min-w-[32px] flex items-center justify-center"
               style={{ color: 'var(--brand-text-secondary)' }}
             >
               <X className="h-3.5 w-3.5" />
@@ -266,7 +264,7 @@ function ChecklistEditor({
       <button
         type="button"
         onClick={addItem}
-        className="flex items-center gap-2 py-1 transition-opacity opacity-30 hover:opacity-60 w-fit"
+        className="flex items-center gap-2 py-1 w-fit"
         style={{ color: 'var(--brand-text-secondary)' }}
       >
         <Plus className="h-4 w-4" />
@@ -580,7 +578,6 @@ export function CreateMemoryDialog({
               className="w-full border-0 focus:outline-none focus:ring-0 bg-transparent appearance-none mb-3 text-xs"
               style={{
                 color: 'var(--brand-text-secondary)',
-                opacity: formData.title ? 0.7 : 0.35,
               }}
             />
 
@@ -605,13 +602,13 @@ export function CreateMemoryDialog({
                         selectedFiles.length === 3 && index === 0 ? 'col-span-2 aspect-[2/1]' :
                         selectedFiles.length === 1 ? 'aspect-[16/9]' : 'aspect-square'
                       }`}
-                      style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.08)' }}
+                      style={{ border: '1px solid var(--edge)' }}
                     >
                       <img src={previewUrls[index]} alt="Preview" className="w-full h-full object-cover" />
                       <button
                         type="button"
                         onClick={() => removeFile(index)}
-                        className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 backdrop-blur-md"
+                        className="absolute top-2 right-2 p-1.5 rounded-full bg-[var(--ink)] "
                         style={{ color: 'var(--brand-text-primary)' }}
                       >
                         <X className="h-3.5 w-3.5" />
@@ -625,7 +622,7 @@ export function CreateMemoryDialog({
             {/* ── Toolbar ── */}
             <div
               className="flex items-center gap-0.5 pt-2"
-              style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+              style={{ borderTop: '1px solid var(--edge)' }}
             >
               {/* Checklist toggle */}
               <ToolbarBtn
@@ -668,7 +665,7 @@ export function CreateMemoryDialog({
                   </span>
                 )}
                 {isChecklistMode && (
-                  <span className="text-[11px]" style={{ color: 'var(--brand-text-secondary)', opacity: 0.63 }}>
+                  <span className="text-[11px]" style={{ color: 'var(--brand-text-secondary)' }}>
                     {checklistItems.filter((i) => i.checked).length}/{checklistItems.filter((i) => i.text).length} done
                   </span>
                 )}
@@ -676,7 +673,7 @@ export function CreateMemoryDialog({
                   <span
                     className="text-[11px] tracking-widest uppercase font-semibold"
                     style={{
-                      color: isOnline ? 'rgba(var(--brand-primary-rgb), 0.6)' : 'rgba(255, 200, 80, 0.65)',
+                      color: isOnline ? 'var(--peach)' : 'var(--butter)',
                       opacity: 0.7,
                     }}
                   >
@@ -699,9 +696,8 @@ export function CreateMemoryDialog({
                       onClick={() => setFormData({ ...formData, memory_type: type.value as '' | 'foundational' | 'event' | 'insight' | 'quick-note' })}
                       className="px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-all flex-shrink-0"
                       style={{
-                        background: formData.memory_type === type.value ? 'rgba(255,255,255,0.1)' : 'transparent',
-                        color: 'var(--brand-text-secondary)',
-                        opacity: formData.memory_type === type.value ? 1 : 0.7,
+                        background: formData.memory_type === type.value ? 'var(--peach)' : 'transparent',
+                        color: formData.memory_type === type.value ? 'var(--ink)' : 'var(--brand-text-secondary)',
                       }}
                     >
                       {type.label}
@@ -717,11 +713,8 @@ export function CreateMemoryDialog({
                 aria-label="Done"
                 className="flex-shrink-0 px-3 h-9 rounded-full text-[12px] font-bold uppercase tracking-[0.1em] transition-all touch-manipulation disabled:opacity-30"
                 style={{
-                  background: hasContent ? 'rgba(var(--brand-primary-rgb), 0.18)' : 'transparent',
-                  color: hasContent ? 'rgb(var(--brand-primary-rgb))' : 'var(--brand-text-secondary)',
-                  border: hasContent
-                    ? '1px solid rgba(var(--brand-primary-rgb), 0.35)'
-                    : '1px solid transparent',
+                  background: hasContent ? 'var(--peach)' : 'transparent',
+                  color: hasContent ? 'var(--ink)' : 'var(--brand-text-secondary)',
                 }}
                 title="Done"
               >
@@ -754,13 +747,10 @@ export function CreateMemoryDialog({
                       className="px-2.5 py-1 rounded-full text-[11px] font-medium transition-all active:scale-95"
                       style={{
                         background: isSelected
-                          ? 'rgba(var(--brand-primary-rgb),0.15)'
-                          : 'rgba(255,255,255,0.04)',
-                        border: isSelected
-                          ? '1px solid rgba(var(--brand-primary-rgb),0.35)'
-                          : '1px solid rgba(255,255,255,0.08)',
+                          ? 'var(--lilac)'
+                          : 'var(--raised-2)',
                         color: isSelected
-                          ? 'rgba(165,148,249,0.9)'
+                          ? 'var(--ink)'
                           : 'var(--brand-text-muted)',
                       }}
                     >

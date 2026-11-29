@@ -27,7 +27,7 @@ const DEMO_STORIES: DemoStory[] = [
     project: {
       title: 'Relocation Plan',
       status: 'next step: research cost of living',
-      color: 'rgb(var(--brand-primary-rgb))',
+      color: 'var(--peach)',
     },
     fromCount: 6,
   },
@@ -37,7 +37,7 @@ const DEMO_STORIES: DemoStory[] = [
     project: {
       title: 'Standup rewrite',
       status: 'draft outline ready',
-      color: 'rgb(var(--brand-primary-rgb))',
+      color: 'var(--peach)',
     },
     fromCount: 4,
   },
@@ -47,7 +47,7 @@ const DEMO_STORIES: DemoStory[] = [
     project: {
       title: 'Reading Companion App',
       status: 'next step: sketch the core flow',
-      color: 'rgb(var(--brand-primary-rgb))',
+      color: 'var(--peach)',
     },
     fromCount: 8,
   },
@@ -137,8 +137,6 @@ export function UnauthHome() {
           className="rounded-2xl p-5 overflow-hidden"
           style={{
             backgroundColor: 'var(--brand-glass-bg)',
-            backdropFilter: 'var(--brand-glass-blur)',
-            WebkitBackdropFilter: 'var(--brand-glass-blur)',
             border: '1px solid var(--glass-border)',
           }}
         >
@@ -154,7 +152,7 @@ export function UnauthHome() {
               <div className="flex items-center gap-3 mb-3">
                 <div
                   className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
-                  style={{ backgroundColor: 'rgba(var(--brand-primary-rgb), 0.12)' }}
+                  style={{ backgroundColor: 'var(--raised-2)' }}
                 >
                   <Mic className="w-3.5 h-3.5" style={{ color: 'var(--brand-primary)' }} />
                 </div>
@@ -257,7 +255,7 @@ export function UnauthHome() {
           onClick={() => navigate('/login?next=/onboarding')}
           className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-sm transition-all hover:opacity-90 active:scale-[0.98] aperture-header"
           style={{
-            background: 'linear-gradient(135deg, var(--brand-primary), rgb(var(--color-accent-light-rgb)))',
+            background: 'var(--peach)',
             color: 'var(--brand-text-primary)',
           }}
         >

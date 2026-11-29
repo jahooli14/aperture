@@ -60,7 +60,7 @@ export function PieceSheet({ item, total, projectTitle, onChanged, onRemoved, on
             <span className="block text-[15px] truncate" style={{ color: 'var(--brand-text-primary)' }}>{item.link_meta?.title ?? item.link}</span>
             <span className="block text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>{item.link_meta?.site ?? new URL(item.link).hostname}</span>
           </span>
-          <ExternalLink size={15} style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
+          <ExternalLink size={15} style={{ color: 'var(--peach)' }} />
         </a>
       )}
 

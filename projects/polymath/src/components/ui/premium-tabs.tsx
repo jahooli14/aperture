@@ -38,7 +38,7 @@ export function PremiumTabs({ tabs, activeTab, onChange, className }: PremiumTab
   return (
     <div
       ref={rowRef}
-      className={cn('flex border-b border-white/10 overflow-x-auto scrollbar-hide', className)}
+      className={cn('flex border-b border-[var(--edge)] overflow-x-auto scrollbar-hide', className)}
       style={{ gap: 0, maskImage: moreRight ? MORE_FADE : undefined, WebkitMaskImage: moreRight ? MORE_FADE : undefined }}
     >
       {tabs.map((tab) => {
@@ -60,9 +60,8 @@ export function PremiumTabs({ tabs, activeTab, onChange, className }: PremiumTab
               <span
                 className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold min-w-[20px] text-center"
                 style={{
-                  backgroundColor: isActive ? 'rgba(var(--brand-primary-rgb),0.2)' : 'var(--glass-surface)',
-                  color: isActive ? 'rgb(var(--brand-primary-rgb))' : 'var(--brand-text-secondary)',
-                  border: `1px solid ${isActive ? 'rgba(var(--brand-primary-rgb),0.3)' : 'transparent'}`,
+                  backgroundColor: isActive ? 'var(--ink)' : 'var(--raised-2)',
+                  color: isActive ? 'var(--txt)' : 'var(--brand-text-secondary)',
                 }}
               >
                 {tab.count}

@@ -32,10 +32,10 @@ const TYPE_ICONS: Record<string, typeof Layers> = {
 }
 
 const TYPE_COLORS: Record<string, string> = {
-  project: 'rgb(var(--brand-primary-rgb))',
-  thought: 'rgb(var(--brand-primary-rgb))',
-  memory: 'rgb(var(--brand-primary-rgb))',
-  article: 'rgb(var(--brand-primary-rgb))',
+  project: 'var(--peach)',
+  thought: 'var(--peach)',
+  memory: 'var(--peach)',
+  article: 'var(--peach)',
 }
 
 export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSelect }: ConnectionPathPickerProps) {
@@ -151,7 +151,7 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
           className="dialog-surface relative w-full max-w-lg overflow-hidden"
         >
           {/* Search input */}
-          <div className="flex items-center gap-3 px-5 py-4 border-b border-white/5">
+          <div className="flex items-center gap-3 px-5 py-4 border-b border-[var(--edge)]">
             <Search className="w-5 h-5 text-[var(--brand-text-muted)] flex-shrink-0" />
             <input
               ref={inputRef}
@@ -161,7 +161,7 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
               placeholder="See how this connects to..."
               className="flex-1 bg-transparent text-[var(--brand-text-primary)] text-base outline-none placeholder:text-[var(--brand-text-muted)]"
             />
-            <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/5">
+            <button onClick={onClose} className="p-1 rounded-lg hover:bg-[var(--raised-2)]">
               <X className="w-4 h-4 text-[var(--brand-text-muted)]" />
             </button>
           </div>
@@ -170,7 +170,7 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
           <div className="max-h-[50vh] overflow-y-auto">
             {loading ? (
               <div className="px-5 py-8 flex items-center justify-center gap-3">
-                <div className="h-4 w-4 border-2 border-brand-primary/30 border-t-blue-500 animate-spin rounded-full" />
+                <div className="h-4 w-4 border-2 border-[var(--edge-bold)] border-t-blue-500 animate-spin rounded-full" />
                 <span className="text-sm text-[var(--brand-text-muted)]">Finding related items...</span>
               </div>
             ) : displayItems.length === 0 ? (
@@ -193,7 +193,7 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
 
                 {displayItems.map((item, i) => {
                   const Icon = TYPE_ICONS[item.type] || Layers
-                  const color = TYPE_COLORS[item.type] || 'rgb(var(--brand-primary-rgb))'
+                  const color = TYPE_COLORS[item.type] || 'var(--peach)'
 
                   return (
                     <motion.button
@@ -202,7 +202,7 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: i * 0.03 }}
                       onClick={() => onSelect(item)}
-                      className="w-full px-5 py-3 flex items-center gap-3 text-left hover:bg-white/5 transition-colors group"
+                      className="w-full px-5 py-3 flex items-center gap-3 text-left hover:bg-[var(--raised-2)] transition-colors group"
                     >
                       <div
                         className="flex-shrink-0 p-1.5 rounded-lg"
@@ -212,7 +212,7 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-[var(--brand-text-primary)] truncate group-hover:text-white">
+                        <p className="text-sm font-medium text-[var(--brand-text-primary)] truncate group-hover:text-[var(--txt)]">
                           {item.title}
                         </p>
                         {item.subtitle && (
@@ -223,7 +223,7 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
                       </div>
 
                       {item.similarity && (
-                        <span className="flex-shrink-0 text-[11px] font-bold text-brand-primary px-2 py-0.5 rounded-full bg-brand-primary/10">
+                        <span className="flex-shrink-0 text-[11px] font-bold text-brand-primary px-2 py-0.5 rounded-full bg-[var(--raised-2)]">
                           {Math.round(item.similarity * 100)}%
                         </span>
                       )}
