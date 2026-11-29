@@ -36,6 +36,8 @@
 
   /* Pastels — vibrant risograph inks against warm paper (all take #11152a ink at AA+) */
   --peach: #f9bc8b;
+  /* Accessible peach-terracotta ink for text/icons/UI on Warm Paper (>= 4.5:1) */
+  --peach-ink: #a64512;
   --mint: #9fe3bd;
   --lilac: #c7b4f0;
   --butter: #f7dc79;
@@ -146,6 +148,7 @@
   --premium-text-primary: var(--txt);
 
   --glass-surface-active: #2a3160;
+  --peach-ink: var(--peach);
   --soft-border-focus: var(--peach);
   --shadow-offset: 3px 3px 0 rgba(0, 0, 0, 0.45);
   --shadow-offset-pressed: 1px 1px 0 rgba(0, 0, 0, 0.45);
@@ -170,7 +173,9 @@ body::before { display: none !important; }
 .home-atmosphere,
 .calm-wash::before { display: none !important; }
 
-:focus-visible { outline: 2px solid var(--peach); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--soft-border-focus); outline-offset: 2px; }
+.on-pastel:focus-visible,
+.on-pastel :focus-visible { outline-color: var(--ink); }
 ::selection { background: var(--peach); color: var(--ink); }
 ::-webkit-scrollbar-thumb { background: var(--edge); }
 
@@ -235,13 +240,13 @@ body::before { display: none !important; }
   border: 1px solid transparent;
   border-radius: 12px;
 }
-.field:focus { background: var(--raised-2); border-color: var(--peach); }
+.field:focus { background: var(--raised-2); border-color: var(--soft-border-focus); }
 .soft-input { font-family: var(--brand-font-body); font-style: normal; background: var(--brand-bg); color: var(--txt); }
-.soft-input:focus { border-color: var(--peach); }
+.soft-input:focus { border-color: var(--soft-border-focus); }
 .post-it { background: var(--raised); border: 1px solid var(--edge); transform: none; box-shadow: none; border-radius: 14px; }
 
 .brand-gradient { background: var(--peach); }
-.brand-gradient-text { background: none; -webkit-text-fill-color: currentColor; color: var(--peach); }
+.brand-gradient-text { background: none; -webkit-text-fill-color: currentColor; color: var(--peach-ink); }
 
 /* ─── The one lit action & tactile pressable buttons ─────────────── */
 .neon-button,
@@ -361,7 +366,7 @@ body::before { display: none !important; }
 }
 .switch[data-on='true'] > span { left: 24px; background: var(--ink); }
 
-.quiet-pill[data-on='true'] { color: var(--ink); background: var(--peach); border-color: var(--peach); }
+.quiet-pill[data-on='true'] { color: var(--ink); background: var(--peach); border-color: var(--ink); }
 
 .mull-text,
 .thought-quote,
@@ -642,35 +647,10 @@ body::before { display: none !important; }
 
 .riso-stack {
   position: relative;
-  margin-bottom: 10px;
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
 }
 .riso-stack:active {
   transform: translate(1px, 1px);
-}
-.riso-stack::before,
-.riso-stack::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-  background: var(--raised);
-  border: 1.5px solid var(--edge);
-  pointer-events: none;
-}
-.riso-stack::before {
-  transform: translate(0, 8px) scale(0.955);
-  opacity: 0.72;
-  z-index: 0;
-}
-.riso-stack::after {
-  transform: translate(0, 4px) scale(0.98);
-  background: var(--raised-2);
-  z-index: 1;
-}
-.riso-stack > * {
-  position: relative;
-  z-index: 2;
 }
 
 .click-arrow {
@@ -691,7 +671,7 @@ body::before { display: none !important; }
 *:hover > .click-arrow,
 .group:hover .click-arrow {
   transform: translateX(2px);
-  border-color: var(--peach);
+  border-color: var(--soft-border-focus);
 }
 
 /* ─── On a pastel panel ──────────────────────────────────────────────

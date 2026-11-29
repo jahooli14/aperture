@@ -7,7 +7,7 @@
  * `< Back` tactile button, title, count, and full interactive children.
  */
 
-import React, { useEffect, useId, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -121,6 +121,8 @@ export function CardStack({
   const isControlled = controlledOpen !== undefined
   const isOpen = isControlled ? controlledOpen : internalOpen
   const headingId = useId()
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const backButtonRef = useRef<HTMLButtonElement>(null)
 
   const setOpen = (next: boolean) => {
     if (!isControlled) setInternalOpen(next)
@@ -129,18 +131,43 @@ export function CardStack({
 
   useEffect(() => {
     if (!isOpen) return
+    const previousFocus = document.activeElement as HTMLElement | null
+    const focusTimer = window.requestAnimationFrame(() => {
+      backButtonRef.current?.focus()
+    })
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
         setOpen(false)
+        return
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null)
+        if (focusable.length === 0) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
       }
     }
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', onKeyDown)
     return () => {
+      window.cancelAnimationFrame(focusTimer)
       document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', onKeyDown)
+      previousFocus?.focus?.()
     }
   }, [isOpen])
 
@@ -164,20 +191,20 @@ export function CardStack({
   const layerStyle: React.CSSProperties = {
     borderRadius: 14,
     border: isPastel ? '1.5px solid rgba(17, 21, 42, 0.45)' : '1.5px solid var(--edge)',
-    background: isPastel ? 'var(--raised-2)' : 'var(--raised-2)',
+    background: 'var(--raised-2)',
   }
 
   return (
     <>
       <div className={`riso-stack relative pb-3 ${className}`}>
-        {/* Two subtle peeking card layers behind the top card */}
+        {/* Two clean peeking paper layers behind the top card */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 bottom-3 transition-transform duration-150"
           style={{
             ...layerStyle,
-            transform: 'translateY(11px) scale(0.945)',
-            opacity: 0.6,
+            transform: 'translateY(10px) scale(0.95)',
+            opacity: 0.65,
             zIndex: 1,
           }}
         />
@@ -186,8 +213,8 @@ export function CardStack({
           className="pointer-events-none absolute inset-x-0 top-0 bottom-3 transition-transform duration-150"
           style={{
             ...layerStyle,
-            transform: 'translateY(5.5px) scale(0.972)',
-            opacity: 0.85,
+            transform: 'translateY(5px) scale(0.975)',
+            opacity: 0.88,
             zIndex: 2,
           }}
         />
@@ -196,7 +223,7 @@ export function CardStack({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`relative z-[3] w-full text-left rounded-[14px] p-4 transition-transform duration-150 active:translate-x-[2px] active:translate-y-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--peach)] ${isPastel ? 'on-pastel' : ''}`}
+          className={`relative z-[3] w-full text-left rounded-[14px] p-4 transition-transform duration-150 active:translate-x-[2px] active:translate-y-[2px] focus-visible:outline-none focus-visible:ring-2 ${isPastel ? 'on-pastel focus-visible:ring-[var(--ink)]' : 'focus-visible:ring-[var(--soft-border-focus)]'}`}
           style={topCardStyle}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
@@ -291,6 +318,7 @@ export function CardStack({
 
                 {/* Tactile Stack Detail Sheet */}
                 <motion.div
+                  ref={dialogRef}
                   initial={{ opacity: 0, y: 18 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 14 }}
@@ -312,9 +340,10 @@ export function CardStack({
                     }}
                   >
                     <button
+                      ref={backButtonRef}
                       type="button"
                       onClick={() => setOpen(false)}
-                      className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-full text-[13px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full text-[13px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
                       style={{
                         background: 'var(--raised-2)',
                         color: 'var(--txt)',
@@ -347,7 +376,7 @@ export function CardStack({
                     </div>
                   </header>
 
-                  <div className="flex-1 overflow-y-auto px-[18px] py-5 pb-12">
+                  <div className="flex-1 overflow-y-auto px-[18px] py-5 pb-[max(3rem,env(safe-area-inset-bottom))]">
                     {renderStaggeredDeck(children)}
                   </div>
                 </motion.div>

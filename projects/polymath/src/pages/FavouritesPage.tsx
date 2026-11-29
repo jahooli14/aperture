@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { OptimizedImage } from '../components/ui/optimized-image'
 import { ListIcon } from '../lib/listTheme'
 import { fetchWithTimeout } from '../lib/network'
@@ -211,53 +211,25 @@ export default function FavouritesPage() {
 
     return (
         <div className="min-h-screen page-bottom">
-            <div className="px-4 sm:px-6 lg:px-8 pb-4 max-w-7xl mx-auto">
-              <header className="page-masthead">
-                <div className="page-masthead-text">
-                <button
-                    onClick={() => navigate('/lists')}
-                    className="back-link"
-                >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    All lists
-                </button>
-
-                <div className="flex items-center gap-3 mb-3">
-                    <div
-                        className="on-pastel flex items-center gap-2 px-3 py-1.5 rounded-full"
-                        style={{
-                            backgroundColor: 'var(--butter)',
-                            color: '#11152a',
-                            border: '1.5px solid #11152a',
-                            boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.25)',
-                        }}
-                    >
-                        <Star className="h-3.5 w-3.5 fill-current" />
-                        <span className="text-[11px] font-black uppercase tracking-widest">
-                            Favourites
-                        </span>
-                    </div>
+            <div className="px-5 sm:px-6 lg:px-8 pt-3 pb-4 max-w-7xl mx-auto">
+                <div className="flex items-center justify-between gap-3">
+                    <p className="page-eyebrow">Four stars &amp; up, across every collection</p>
                     {items && (
-                        <div
-                            className="px-3 py-1.5 rounded-full text-xs font-mono"
+                        <span
+                            className="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold flex-shrink-0"
                             style={{
                                 background: 'var(--raised)',
-                                border: '1.5px solid var(--edge-bold)',
+                                border: '1px solid var(--edge)',
                                 color: 'var(--brand-text-muted)',
                             }}
                         >
                             {items.length} {items.length === 1 ? 'item' : 'items'}
-                        </div>
+                        </span>
                     )}
                 </div>
-
-                <h1 className="page-hero">Your top-rated.</h1>
-                <div className="page-eyebrow">Four stars &amp; up, across every collection</div>
-                </div>
-              </header>
             </div>
 
-            <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div className="px-5 sm:px-6 lg:px-8 max-w-7xl mx-auto">
                 {error ? (
                     <div className="py-16 text-center text-brand-text-muted text-sm">{error}</div>
                 ) : items === null ? (
@@ -276,7 +248,7 @@ export default function FavouritesPage() {
                         <p className="text-brand-text-muted font-medium text-lg mb-1">
                             No favourites yet.
                         </p>
-                        <p className="text-sm text-brand-text-muted opacity-80 max-w-sm">
+                        <p className="text-sm text-brand-text-muted max-w-sm">
                             Rate items four stars or higher in any collection and they'll show up here.
                         </p>
                     </div>

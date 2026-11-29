@@ -66,14 +66,15 @@ export function EverythingElseMini({
 
   return (
     <div className="space-y-3">
-      {/* scroll-pl-4 matters: with `snap-mandatory`, the browser snaps the
+      {/* scroll-pl-5 matters: with `snap-mandatory`, the browser snaps the
           first card's start edge to the SCROLLPORT edge, which ignores
-          padding-left — so the row's px-4 got eaten and card one sat flush
-          against the screen. scroll-padding moves the snap line itself.
+          padding-left — so the row's px-5 got eaten and card one sat flush
+          against the screen. scroll-padding moves the snap line itself, and
+          matches HomePage's px-5 / sm:px-6 / lg:px-8 gutters.
           items-stretch + h-full on the card (not just the wrapper) is what
           keeps a 2-line title and a 1-line title the same height; without
           it the wrapper stretched but the card inside stayed content-sized. */}
-      <div ref={rowRef} className="shelf-fade flex items-stretch gap-3 overflow-x-auto pb-2 -mx-4 px-4 scroll-pl-4 scroll-pr-4 snap-x snap-mandatory scrollbar-hide">
+      <div ref={rowRef} className="shelf-fade flex items-stretch gap-3 overflow-x-auto pb-2 -mx-5 px-5 scroll-pl-5 scroll-pr-5 sm:-mx-6 sm:px-6 sm:scroll-pl-6 sm:scroll-pr-6 lg:-mx-8 lg:px-8 lg:scroll-pl-8 lg:scroll-pr-8 snap-x snap-mandatory scrollbar-hide">
         {recent.map(p => (
           <div key={p.id} className="flex-shrink-0 w-[70vw] max-w-[260px] snap-start flex">
             <ProjectMiniCard project={p} variant="glass" meta={metaFor(p)} />
