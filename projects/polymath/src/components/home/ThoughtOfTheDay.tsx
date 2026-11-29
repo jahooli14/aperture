@@ -47,39 +47,28 @@ export function ThoughtOfTheDay() {
   return (
     <section className="pb-6">
       <h2 className="section-header">thought of the <span>day</span></h2>
-      <motion.div
-        initial={{ opacity: 0, y: 12, rotate: -0.8 }}
-        animate={{ opacity: 1, y: 0, rotate: -0.6 }}
-        transition={{ duration: 0.55, ease: 'easeOut' }}
-        className="riso-slip on-pastel relative rounded-[14px] p-5 border-[1.5px] border-[#11152a]"
-        style={{
-          background: 'var(--rose)',
-          boxShadow: '3px 3px 0 #11152a',
-        }}
+      <motion.blockquote
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: 'easeOut' }}
+        className="py-5 px-1 border-t border-b"
+        style={{ borderColor: 'var(--edge-bold)' }}
       >
-        {/* Dog-ear corner fold */}
-        <span
-          aria-hidden="true"
-          className="absolute top-0 right-0 w-5 h-5 pointer-events-none"
-          style={{
-            background: 'linear-gradient(225deg, #11152a 48%, rgba(17,21,42,0.18) 50%, transparent 54%)',
-            borderTopRightRadius: '12px',
-          }}
-        />
         <p
-          className="mb-4 leading-[1.5] text-[19px] pr-4 text-[#11152a]"
+          className="mb-3 leading-[1.55] text-[19px]"
           style={{
             fontFamily: 'var(--brand-font-reading)',
             fontStyle: 'italic',
             fontWeight: 500,
+            color: 'var(--txt)',
           }}
         >
           “{card.body}”
         </p>
-        <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#343a63]">
+        <footer className="font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
           {new Date(card.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-        </span>
-      </motion.div>
+        </footer>
+      </motion.blockquote>
     </section>
   )
 }

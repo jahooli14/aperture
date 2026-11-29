@@ -29,11 +29,21 @@ export function YearAgo() {
   return (
     <section className="pb-6">
       <h2 className="section-header">{first} <span>{rest.join(' ')}</span></h2>
-      <div className="pastel-panel on-pastel" style={{ background: 'var(--lilac)', marginBottom: 0 }}>
-        {note.title && <p className="eyebrow mb-1.5">{note.title}</p>}
-        <p className="text-[15px] leading-[1.5] line-clamp-8" style={{ color: 'var(--brand-text-primary)' }}>{note.body}</p>
+      <div className="py-5 px-1 border-t border-b" style={{ borderColor: 'var(--edge-bold)' }}>
+        {note.title && (
+          <p className="eyebrow mb-2" style={{ color: 'var(--mut)' }}>{note.title}</p>
+        )}
+        <p
+          className="text-[16px] leading-[1.55] line-clamp-8"
+          style={{
+            fontFamily: 'var(--brand-font-reading)',
+            color: 'var(--txt)',
+          }}
+        >
+          {note.body}
+        </p>
         <div className="flex items-center gap-3 mt-3">
-          <span className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>
+          <span className="font-mono text-[11px] uppercase tracking-[0.1em]" style={{ color: 'var(--mut)' }}>
             {new Date(note.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
           </span>
           <NoteAudioButton memoryId={note.id} hasAudio={note.has_audio} />
