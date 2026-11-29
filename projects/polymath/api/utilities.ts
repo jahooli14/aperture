@@ -220,6 +220,8 @@ async function route(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'GET' && resource === 'book-search') {
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
     return handleBookSearch(req, res)
   }
 

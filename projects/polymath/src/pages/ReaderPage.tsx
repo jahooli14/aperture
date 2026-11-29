@@ -21,6 +21,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowLeft, ExternalLink, Loader2, Highlighter, Clock, Type, Mic, X, Check, WifiOff } from 'lucide-react'
 import DOMPurify from 'dompurify'
+import { safeHref } from '../lib/sanitizeUrl'
 import { useMemoryStore } from '../stores/useMemoryStore'
 import { useReadingStore } from '../stores/useReadingStore'
 import { useArticle } from '../hooks/useArticle'
@@ -37,6 +38,17 @@ import { DateRule } from '../components/ui/DateRule'
 import { loadPrefs, savePrefs, typeStyle, type ReaderPrefs } from '../lib/readerPrefs'
 import type { ArticleResonance } from '../types/reading'
 import { spring, ease } from '../lib/motion'
+
+const READER_SANITIZE_CONFIG = {
+  ALLOWED_TAGS: [
+    'p', 'br', 'strong', 'em', 'u', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'blockquote', 'ul', 'ol', 'li', 'a', 'img', 'figure', 'figcaption',
+    'pre', 'code', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr',
+    'div', 'span'
+  ],
+  ALLOWED_ATTR: ['href', 'src', 'srcset', 'sizes', 'alt', 'title', 'class', 'width', 'height', 'loading', 'decoding', 'referrerpolicy'],
+  FORBID_ATTR: ['style', 'id']
+}
 
 export function ReaderPage() {
   const { id } = useParams<{ id: string }>()
@@ -158,16 +170,7 @@ export function ReaderPage() {
     if (!article?.content) return ''
 
     // 1. Sanitize first to ensure safety
-    const cleanHtml = DOMPurify.sanitize(article.content, {
-      ALLOWED_TAGS: [
-        'p', 'br', 'strong', 'em', 'u', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-        'blockquote', 'ul', 'ol', 'li', 'a', 'img', 'figure', 'figcaption',
-        'pre', 'code', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr',
-        'div', 'span'
-      ],
-      ALLOWED_ATTR: ['href', 'src', 'srcset', 'sizes', 'alt', 'title', 'class', 'width', 'height', 'loading', 'decoding', 'referrerpolicy'],
-      FORBID_ATTR: ['style', 'id']
-    })
+    const cleanHtml = DOMPurify.sanitize(article.content, READER_SANITIZE_CONFIG)
 
     // 2. Parse and hydrate images (Proxy or Cache)
     const parser = new DOMParser()
@@ -627,7 +630,7 @@ export function ReaderPage() {
               </button>
 
               <a
-                href={article.url}
+                href={safeHref(article.url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-10 w-10 rounded-full flex items-center justify-center hover:bg-[var(--raised-2)] transition-colors"
@@ -747,7 +750,9 @@ export function ReaderPage() {
               }}
               onMouseUp={handleTextSelection}
               onTouchEnd={handleTextSelection}
-              dangerouslySetInnerHTML={{ __html: processedContent || article.content || '' }}
+              dangerouslySetInnerHTML={{
+                __html: processedContent || (article.content ? DOMPurify.sanitize(article.content, READER_SANITIZE_CONFIG) : ''),
+              }}
             />
           ) : (
             <div
@@ -763,7 +768,7 @@ export function ReaderPage() {
                   <WifiOff className="h-4 w-4" />
                   Couldn’t get the text for this one.
                   <a
-                    href={article.url}
+                    href={safeHref(article.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[var(--brand-primary)] underline"

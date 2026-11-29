@@ -5,6 +5,8 @@
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { lookup as dnsLookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import { getSupabaseClient } from './_lib/supabase.js'
 import { getUserId } from './_lib/auth.js'
 import { marked } from 'marked'
@@ -2049,31 +2051,64 @@ Return ONLY the JSON, no other text.`
         return res.status(400).json({ error: 'url required' })
       }
 
-      // Reject blob URLs - they're browser-specific and can't be fetched from server
-      if (imageUrl.startsWith('blob:')) {
-        console.warn(`[Image Proxy] Rejected blob URL: ${imageUrl}`)
-        return res.status(400).json({ error: 'Blob URLs cannot be proxied. They are browser-specific and only exist in client memory.' })
+      // Validate scheme + SSRF protection, following redirects safely
+      let currentUrl = imageUrl
+      let imgRes: Response | null = null
+      const maxRedirects = 3
+
+      for (let hop = 0; hop <= maxRedirects; hop++) {
+        const validation = await validateProxyTarget(currentUrl)
+        if (!validation.ok) {
+          console.warn(`[Image Proxy] Blocked URL (${validation.reason}): ${currentUrl}`)
+          return res.status(400).json({ error: validation.reason })
+        }
+
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), 10000)
+        try {
+          imgRes = await fetch(currentUrl, {
+            redirect: 'manual',
+            signal: controller.signal,
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+              'Accept': 'image/avif,image/webp,image/apng,image/png,image/jpeg,image/gif,*/*;q=0.8',
+              'Accept-Encoding': 'gzip, deflate, br',
+            },
+          })
+        } finally {
+          clearTimeout(timeout)
+        }
+
+        if (imgRes.status >= 300 && imgRes.status < 400) {
+          const location = imgRes.headers.get('location')
+          if (!location || hop === maxRedirects) {
+            return res.status(502).json({ error: 'Too many or invalid redirects' })
+          }
+          currentUrl = new URL(location, currentUrl).toString()
+          continue
+        }
+        break
       }
 
-      console.log(`[Image Proxy] Fetching: ${imageUrl}`)
-      const imgRes = await fetch(imageUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
-          'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-          'Accept-Encoding': 'gzip, deflate, br',
-        },
-      })
-
-      if (!imgRes.ok) {
-        // A picture that no longer exists is normal for old articles: say so, don't log an error.
-        console.warn(`[Image Proxy] Upstream returned ${imgRes.status}: ${imageUrl}`)
-        return res.status(imgRes.status === 404 || imgRes.status === 410 ? 404 : 502).json({ error: 'Image not available' })
+      if (!imgRes || !imgRes.ok) {
+        console.warn(`[Image Proxy] Upstream returned ${imgRes?.status}: ${currentUrl}`)
+        return res.status(imgRes?.status === 404 || imgRes?.status === 410 ? 404 : 502).json({ error: 'Image not available' })
       }
 
-      const contentType = imgRes.headers.get('content-type') || 'image/jpeg'
+      const rawContentType = imgRes.headers.get('content-type') || ''
+      const mimeType = rawContentType.split(';')[0].trim().toLowerCase()
+
+      // Only allow safe raster image MIME types; block SVG/HTML/XML/scripts
+      if (!mimeType.startsWith('image/') || mimeType === 'image/svg+xml') {
+        console.warn(`[Image Proxy] Blocked non-raster Content-Type "${mimeType}": ${currentUrl}`)
+        return res.status(415).json({ error: 'Unsupported media type' })
+      }
+
       const buffer = await imgRes.arrayBuffer()
 
-      res.setHeader('Content-Type', contentType)
+      res.setHeader('Content-Type', mimeType)
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'none'; script-src 'none'; sandbox")
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
       return res.status(200).send(Buffer.from(buffer))
 
@@ -2084,6 +2119,95 @@ Return ONLY the JSON, no other text.`
   }
 
   return res.status(405).json({ error: 'Method not allowed' })
+}
+
+function isBlockedIp(rawIp: string): boolean {
+  const ip = rawIp.split('%')[0].toLowerCase()
+  const version = isIP(ip)
+  if (version === 4) {
+    const [a, b, c] = ip.split('.').map(Number)
+    if (a === 0) return true // 0.0.0.0/8 (unspecified)
+    if (a === 10) return true // 10.0.0.0/8 (RFC 1918 private)
+    if (a === 100 && b >= 64 && b <= 127) return true // 100.64.0.0/10 (CGNAT)
+    if (a === 127) return true // 127.0.0.0/8 (loopback)
+    if (a === 169 && b === 254) return true // 169.254.0.0/16 (link-local / cloud metadata)
+    if (a === 172 && b >= 16 && b <= 31) return true // 172.16.0.0/12 (RFC 1918 private)
+    if (a === 192 && b === 0 && c === 0) return true // 192.0.0.0/24 (IETF protocol)
+    if (a === 192 && b === 168) return true // 192.168.0.0/16 (RFC 1918 private)
+    if (a === 198 && (b === 18 || b === 19)) return true // 198.18.0.0/15 (benchmarking)
+    if (a >= 224) return true // 224.0.0.0/4 multicast & 240.0.0.0/4 reserved
+    return false
+  }
+
+  if (version === 6) {
+    if (ip === '::' || ip === '::1') return true
+    if (ip.startsWith('fc') || ip.startsWith('fd')) return true // fc00::/7 unique local
+    if (/^fe[89ab]/.test(ip)) return true // fe80::/10 link-local
+    if (ip.startsWith('ff')) return true // ff00::/8 multicast
+
+    const mappedDotted = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
+    if (mappedDotted) return isBlockedIp(mappedDotted[1])
+
+    const mappedHex = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)
+    if (mappedHex) {
+      const hi = parseInt(mappedHex[1], 16)
+      const lo = parseInt(mappedHex[2], 16)
+      const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`
+      return isBlockedIp(ipv4)
+    }
+    return false
+  }
+
+  return true
+}
+
+async function validateProxyTarget(rawUrl: string): Promise<{ ok: true } | { ok: false; reason: string }> {
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    return { ok: false, reason: 'Invalid URL' }
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, reason: 'Only http and https URLs are allowed' }
+  }
+
+  if (parsed.username || parsed.password) {
+    return { ok: false, reason: 'URLs with credentials are not allowed' }
+  }
+
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  if (
+    !hostname ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal') ||
+    hostname === 'metadata'
+  ) {
+    return { ok: false, reason: 'Blocked host' }
+  }
+
+  if (isIP(hostname)) {
+    return isBlockedIp(hostname)
+      ? { ok: false, reason: 'Blocked IP address' }
+      : { ok: true }
+  }
+
+  try {
+    const records = await dnsLookup(hostname, { all: true })
+    if (!records.length) return { ok: false, reason: 'Host resolution failed' }
+    for (const record of records) {
+      if (isBlockedIp(record.address)) {
+        return { ok: false, reason: 'Blocked IP address' }
+      }
+    }
+  } catch {
+    return { ok: false, reason: 'Host resolution failed' }
+  }
+
+  return { ok: true }
 }
 
 /**
