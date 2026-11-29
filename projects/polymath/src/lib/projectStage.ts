@@ -40,6 +40,7 @@ export function projectStage(p: StageInput): Stage {
   if (p.status === 'completed') return 'done'
   if (p.state === 'live') return 'active'
   const stored = storedStage(p.metadata)
+  if (p.status === 'active' && isOngoing(p) && stored !== 'idea' && stored !== 'build') return 'active'
   if (stored === 'active') return 'build'
   if (stored) return stored
   if (p.status === 'abandoned' || p.status === 'graveyard' || p.status === 'archived' || p.state === 'harvested') return 'idea'
