@@ -436,8 +436,14 @@ export async function syncPendingOperations(): Promise<{
     const operations = await getPendingOperations()
     let success = 0
     let failed = 0
+    let capturesHandled = 0
     const idRemap = new Map<string, string>()
     const preDeadLettered = new Set<number>()
+    const pendingCreateTempIds = new Set<string>(
+      operations
+        .map((o) => o.data?.tempId)
+        .filter((tid): tid is string => typeof tid === 'string' && tid.length > 0)
+    )
 
     console.log(`[SyncManager] Starting sync of ${operations.length} operations`)
 
@@ -477,9 +483,15 @@ export async function syncPendingOperations(): Promise<{
       }
 
       // Defer an edit/delete whose target row hasn't been created server-side
-      // yet (its create failed earlier this pass). Keep it queued, no retry
-      // bump — it'll resolve once the create succeeds.
+      // yet (its create failed earlier this pass). If its parent create is no
+      // longer in the queue at all, it's an orphan that can never sync — drop it
+      // so the offline indicator doesn't stay stuck at "1 note waiting to save".
       if (isTempId(operation.data?.id)) {
+        if (!pendingCreateTempIds.has(operation.data.id)) {
+          console.warn(`[SyncManager] Removing orphaned temp-id ${operation.type} (no matching create):`, operation.data.id)
+          await removeOperation(operation.id)
+          continue
+        }
         console.warn(`[SyncManager] Deferring ${operation.type} until its create syncs:`, operation.data.id)
         continue
       }
@@ -521,6 +533,7 @@ export async function syncPendingOperations(): Promise<{
         if (capture.audio_blob || !capture.transcript?.trim()) {
           if (!activeCaptureIds.has(capture.id)) {
             await db.deletePendingCapture(capture.id)
+            capturesHandled++
           }
           continue
         }
@@ -535,6 +548,7 @@ export async function syncPendingOperations(): Promise<{
           })
           if (resp.ok || resp.status === 400) {
             await db.deletePendingCapture(capture.id)
+            capturesHandled++
             if (resp.ok) success++
           } else {
             failed++
@@ -547,23 +561,32 @@ export async function syncPendingOperations(): Promise<{
       console.warn('[SyncManager] Failed to drain/prune pendingCaptures:', err)
     }
 
+    const total = operations.length + capturesHandled
     console.log(
-      `[SyncManager] Sync complete: ${success} succeeded, ${failed} failed, ${operations.length} total`
+      `[SyncManager] Sync complete: ${success} succeeded, ${failed} failed, ${total} total`
     )
 
     // Tell the UI to swap optimistic offline memories for the freshly-titled
     // server rows. The MemoriesPage listens for this and re-fetches.
-    if (success > 0) {
+    if (success > 0 && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('memories-synced', {
-        detail: { success, failed, total: operations.length },
+        detail: { success, failed, total },
       }))
     }
 
     // Trigger AI enrichment for projects that had task updates (immediate, no debounce)
 
-    return { success, failed, total: operations.length }
+    return { success, failed, total }
       } finally {
         isSyncing = false
+
+        // Keep OfflineIndicator badge in sync even when only orphans were pruned
+        try {
+          const { useOfflineStore } = await import('../stores/useOfflineStore')
+          await useOfflineStore.getState().updateQueueSize()
+        } catch {
+          // Ignore in non-browser test environments
+        }
 
         // If another sync was requested while we were syncing, start it now
         if (syncScheduled) {

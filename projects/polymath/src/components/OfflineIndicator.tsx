@@ -139,7 +139,7 @@ export function OfflineIndicator() {
       })
       if (confirmed) {
         setIsExpanded(false)
-        await Promise.all([clearQueue(), db.clearAllPendingCaptures()])
+        await Promise.all([clearQueue(), clearDeadLetter(), db.clearAllPendingCaptures()])
         await updateQueueSize()
       }
     }
