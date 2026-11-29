@@ -147,11 +147,14 @@ export function FinishedItButton({ project }: { project: Project }) {
               Cancel
             </button>
           </div>
+          <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
+            Any photos or links under What you made will carry over into the collection.
+          </p>
           <input
             type="text"
             value={note}
             onChange={e => setNote(e.target.value)}
-            placeholder="Optional note to carry over…"
+            placeholder="Optional reflection to carry over…"
             disabled={saving}
             className="field w-full px-3 py-2 text-[14px]"
           />

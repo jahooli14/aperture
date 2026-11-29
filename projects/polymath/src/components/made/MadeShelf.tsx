@@ -84,9 +84,16 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-2">
-          {shown.map(item => <MadeTile key={item.id} item={item} showNumber={items.length > 1} onOpen={() => setOpen(item)} />)}
-        </div>
+        <>
+          <div className="grid grid-cols-3 gap-2">
+            {shown.map(item => <MadeTile key={item.id} item={item} showNumber={items.length > 1} onOpen={() => setOpen(item)} />)}
+          </div>
+          {items.slice(0, 6).some(i => !i.note?.trim()) && (
+            <p className="text-[12px] pt-1" style={{ color: 'var(--brand-text-muted)' }}>
+              Tap any piece to voice-note what worked or what you'd push next — it feeds tomorrow's sparks.
+            </p>
+          )}
+        </>
       )}
 
       <div className="flex items-center gap-4">

@@ -467,7 +467,7 @@ export function StandingQuestion() {
       <div className="my-3.5 border-t-2 border-dashed border-[#11152a]/25" aria-hidden="true" />
 
       {/* WalkEpisode surfaced directly on the ticket */}
-      <WalkEpisode sparkId={spark.id} />
+      <WalkEpisode sparkId={spark.id} onReply={() => { setStance(null); setAnswering(true) }} />
 
       {/* Tactile action controls */}
       {!answering && (

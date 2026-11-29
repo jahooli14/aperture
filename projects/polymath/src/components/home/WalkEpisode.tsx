@@ -126,7 +126,7 @@ function buildWaveformBars(seedStr: string): number[] {
   return bars
 }
 
-export function WalkEpisode({ sparkId }: { sparkId: string }) {
+export function WalkEpisode({ sparkId, onReply }: { sparkId: string; onReply?: () => void }) {
   const [ep, setEp] = useState<Episode | null>(null)
   const [making, setMaking] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -238,7 +238,7 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
     if (typeof MediaMetadata !== 'undefined') {
       ms.metadata = new MediaMetadata({
         title: ep.carry ? `Walk Episode: ${ep.carry}` : 'Walk Episode',
-        artist: 'Polymath',
+        artist: 'Theseus',
         album: 'One Thing to Carry',
         artwork: [
           { src: '/icon.png', sizes: '1024x1024', type: 'image/png' },
@@ -527,6 +527,23 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
               {speed}×
             </button>
           </div>
+          {onReply && (currentTime > 10 || (duration > 0 && currentTime >= duration - 1)) && (
+            <button
+              type="button"
+              onClick={() => {
+                if (audio.current && !audio.current.paused) audio.current.pause()
+                onReply()
+              }}
+              className="w-full mt-1 py-2 px-3 rounded-lg text-[12px] font-semibold text-center transition-colors hover:bg-white/15"
+              style={{
+                background: 'rgba(247, 201, 163, 0.14)',
+                border: '1px solid rgba(247, 201, 163, 0.35)',
+                color: '#f7c9a3',
+              }}
+            >
+              Sparked a thought? Reply to this episode →
+            </button>
+          )}
         </div>
       </div>
     )
@@ -546,7 +563,7 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
       >
         <p className="text-[13px] font-mono flex items-center gap-2 text-[#f4efe4]">
           <Loader2 className="h-4 w-4 animate-spin text-[#f7c9a3]" />
-          Making your walk episode. About a minute.
+          Making your walk episode. About 20–30 seconds.
         </p>
         <div className="mt-2.5 h-2 rounded-full overflow-hidden bg-white/15" aria-hidden>
           <div
