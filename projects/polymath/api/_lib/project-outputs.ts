@@ -123,6 +123,63 @@ export async function handleProjectOutputs(req: VercelRequest, res: VercelRespon
     return res.status(200).json({ path, signedUrl: data.signedUrl })
   }
 
+  if (req.method === 'POST' && req.body?.action === 'archive-to') {
+    const fromId = req.body?.from_project_id
+    const toId = req.body?.to_project_id
+    if (typeof fromId !== 'string' || !UUID.test(fromId) || typeof toId !== 'string' || !UUID.test(toId) || fromId === toId) {
+      return res.status(400).json({ error: 'Valid distinct from_project_id and to_project_id required' })
+    }
+    const [fromRes, toRes] = await Promise.all([
+      supabase.from('projects').select('id, title, metadata').eq('id', fromId).eq('user_id', userId).maybeSingle(),
+      supabase.from('projects').select('id, title').eq('id', toId).eq('user_id', userId).maybeSingle(),
+    ])
+    if (!fromRes.data || !toRes.data) return res.status(404).json({ error: 'project not found' })
+
+    const { data: sourceOutputs, error: outErr } = await supabase
+      .from('project_outputs')
+      .select('path, bucket, kind, title, note, link, link_meta, made_on')
+      .eq('project_id', fromId)
+      .eq('user_id', userId)
+    if (outErr && !isNotSetUp(outErr)) return res.status(500).json({ error: outErr.message })
+
+    const noteText = str(req.body?.note, NOTE_MAX)
+    const rows = (sourceOutputs ?? []) as Array<Omit<Row, 'id' | 'project_id' | 'created_at'>>
+    let copied = 0
+    if (rows.length > 0) {
+      const inserts = rows.map(r => ({
+        user_id: userId,
+        project_id: toId,
+        path: r.path,
+        bucket: r.bucket,
+        kind: r.kind,
+        title: r.title || str(fromRes.data!.title, TITLE_MAX),
+        note: [r.note, noteText].filter(Boolean).join('\n').slice(0, NOTE_MAX) || null,
+        link: r.link,
+        link_meta: r.link_meta,
+        made_on: r.made_on ?? new Date().toISOString().slice(0, 10),
+      }))
+      const { error: insErr } = await supabase.from('project_outputs').insert(inserts)
+      if (insErr) return res.status(500).json({ error: insErr.message })
+      copied = inserts.length
+    }
+
+    const fromMeta = (fromRes.data.metadata && typeof fromRes.data.metadata === 'object' ? fromRes.data.metadata : {}) as Record<string, unknown>
+    await Promise.all([
+      supabase.from('projects').update({
+        status: 'completed',
+        state: 'harvested',
+        is_priority: false,
+        up_next_position: null,
+        metadata: { ...fromMeta, stage: 'done', archived_into: toId },
+      }).eq('id', fromId).eq('user_id', userId),
+      supabase.from('projects').update({
+        last_active: new Date().toISOString(),
+      }).eq('id', toId).eq('user_id', userId),
+    ])
+
+    return res.status(200).json({ ok: true, copied, target_title: toRes.data.title })
+  }
+
   if (req.method === 'POST') {
     const b = (req.body ?? {}) as Record<string, unknown>
     if (!(await owns(b.project_id))) return res.status(404).json({ error: 'project not found' })
