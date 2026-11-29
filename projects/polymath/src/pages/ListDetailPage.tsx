@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState, useRef, useMemo, memo, useCallback } from 'react'
-import { useParams, Navigate } from 'react-router-dom'
+import { useParams, Navigate, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X, MessageSquare } from 'lucide-react'
 import {
@@ -105,11 +105,13 @@ const CompletionCelebration = ({
     item,
     listType,
     onRate,
+    onSaveNote,
     onClose
 }: {
     item: ListItem
     listType: string
     onRate: (rating: number) => void
+    onSaveNote: (note: string) => void
     onClose: () => void
 }) => {
     const [step, setStep] = useState<'rating' | 'thought'>('rating')
@@ -122,14 +124,18 @@ const CompletionCelebration = ({
     }
 
     const handleSaveThought = async () => {
-        if (!thoughtText.trim()) { onClose(); return }
+        const trimmed = thoughtText.trim()
+        if (!trimmed) { onClose(); return }
         setSavingThought(true)
+        const existingNote = typeof item.metadata?.note === 'string' ? item.metadata.note.trim() : ''
+        const combinedNote = existingNote ? `${existingNote}\n${trimmed}` : trimmed
+        onSaveNote(combinedNote)
         try {
             await fetch('/api/memories?capture=true', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    transcript: thoughtText.trim(),
+                    transcript: trimmed,
                     source_reference: {
                         type: 'list_item',
                         id: item.id,
@@ -1254,7 +1260,8 @@ function MasonryListGrid({
 
 export default function ListDetailPage() {
     const { id } = useParams<{ id: string }>()
-    const { lists, loading, fetchListItems, addListItem, fetchLists, deleteListItem, reorderItems, updateListItemStatus, updateListItemMetadata, updateListSettings, updateList } = useListStore()
+    const navigate = useNavigate()
+    const { lists, loading, fetchListItems, addListItem, fetchLists, deleteListItem, deleteList, reorderItems, updateListItemStatus, updateListItemMetadata, updateListSettings, updateList } = useListStore()
     // Pull items for this specific list directly from the persistent cache
     // map. This makes switching lists instantaneous and survives page reloads
     // (Google-Keep-style): if we've ever seen this list before, its items
@@ -2115,6 +2122,33 @@ export default function ListDetailPage() {
                                 <p className="text-[11px] text-brand-text-muted mt-3 opacity-80">Tap a label to edit. Press Enter or tap away to save.</p>
                             </div>
                         )}
+
+                        {/* Delete shelf */}
+                        <div className="pt-4 border-t border-[var(--glass-surface-hover)]">
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    if (!list) return
+                                    const ok = await confirm({
+                                        title: `Delete ${list.title}?`,
+                                        description: 'The shelf and everything on it will be removed.',
+                                        confirmText: 'Delete',
+                                        cancelText: 'Keep it',
+                                        variant: 'destructive',
+                                    })
+                                    if (ok) {
+                                        setShowListSettings(false)
+                                        await deleteList(list.id)
+                                        navigate('/lists')
+                                    }
+                                }}
+                                className="w-full min-h-[44px] rounded-xl px-4 py-2.5 flex items-center justify-center gap-2 text-sm font-bold text-red-400 hover:bg-red-500/10 transition-colors"
+                                style={{ border: '1.5px solid rgba(248, 113, 113, 0.35)' }}
+                            >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                Delete shelf
+                            </button>
+                        </div>
                     </div>
                 </BottomSheetContent>
             </BottomSheet>
@@ -2126,6 +2160,7 @@ export default function ListDetailPage() {
                         item={celebrationItem}
                         listType={list?.type || 'generic'}
                         onRate={handleCelebrationRate}
+                        onSaveNote={(note) => handleSaveNote(celebrationItem.id, note)}
                         onClose={() => setCelebrationItem(null)}
                     />
                 )}

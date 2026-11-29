@@ -4,7 +4,7 @@
  * article found for you on tap, and the ones you voted good.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Plus, Star } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
@@ -13,7 +13,6 @@ import { useListStore } from '../stores/useListStore'
 import { useReadingStore } from '../stores/useReadingStore'
 import { useShallow } from 'zustand/react/shallow'
 import { useArticleIntake } from '../hooks/useArticleIntake'
-import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { CardStack } from '../components/ui/CardStack'
 import { CreateListDialog } from '../components/lists/CreateListDialog'
 import { PasteLink } from '../components/taste/PasteLink'
@@ -25,7 +24,6 @@ import { isGood, savedToRead } from '../lib/savedReads'
 import { useListCover } from '../hooks/useProjectCover'
 import type { List, ListType } from '../types'
 
-const LONG_PRESS_MS = 550
 const SHOWN_SAVED = 4
 const SHOWN_GOOD = 3
 
@@ -106,11 +104,8 @@ function TastePage() {
     })),
   )
   const { saveLink, saving } = useArticleIntake()
-  const { confirm, dialog } = useConfirmDialog()
   const [createOpen, setCreateOpen] = useState(false)
   const [active, setActive] = useState<ActiveItem[]>([])
-  const press = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pressed = useRef(false)
 
   useEffect(() => {
     void fetchLists()
@@ -128,25 +123,8 @@ function TastePage() {
   const saved = useMemo(() => savedToRead(articles), [articles])
   const good = useMemo(() => articles.filter(isGood), [articles])
 
-  const startPress = (list: List) => {
-    pressed.current = false
-    press.current = setTimeout(async () => {
-      pressed.current = true
-      const ok = await confirm({
-        title: `Delete ${list.title}?`,
-        description: 'The shelf and everything on it will be removed.',
-        confirmText: 'Delete',
-        cancelText: 'Keep it',
-        variant: 'destructive',
-      })
-      if (ok) void useListStore.getState().deleteList(list.id)
-    }, LONG_PRESS_MS)
-  }
-  const endPress = () => { if (press.current) clearTimeout(press.current) }
-
   return (
     <div className="max-w-2xl mx-auto px-[18px] pt-3 page-bottom space-y-8">
-      {dialog}
 
       {active.length > 0 && (
         <section>
@@ -253,12 +231,7 @@ function TastePage() {
                     border: '1.5px solid var(--ink)',
                     boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.28)',
                   }}
-                  onPointerDown={() => startPress(list)}
-                  onPointerUp={endPress}
-                  onPointerLeave={endPress}
-                  onPointerCancel={endPress}
-                  onClick={() => { if (!pressed.current) navigate(`/lists/${list.id}`) }}
-                  onContextMenu={e => e.preventDefault()}
+                  onClick={() => navigate(`/lists/${list.id}`)}
                 >
                   <ShelfCover list={list} />
                   <div className="p-3.5 w-full flex-1 flex flex-col justify-end">
@@ -303,7 +276,6 @@ function TastePage() {
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </Link>
         </div>
-        {shelves.length > 0 && <p className="text-[13px] mt-2" style={{ color: 'var(--brand-text-muted)' }}>Hold a shelf to delete it.</p>}
       </section>
 
       <section className="space-y-3">

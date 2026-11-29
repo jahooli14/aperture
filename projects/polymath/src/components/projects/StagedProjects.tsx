@@ -14,12 +14,15 @@ import type { Project } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
-import { groupByStage, ideaLine, isUpNext, noteProjectId, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
+import { api } from '../../lib/apiClient'
+import { groupByStage, ideaLine, noteProjectId, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
 import { nextPart } from '../../lib/projectShape'
 import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
 import { CardStack } from '../ui/CardStack'
+import { useToast } from '../ui/toast'
 import { GraveyardSection } from './GraveyardSection'
+import { applyStageLocally, isBuildUpNext } from './StagePicker'
 
 export type ProjectStageFilter = 'all' | 'active' | 'build' | 'idea' | 'done'
 
@@ -337,8 +340,9 @@ function BuildUpNextCard({
               border: '1.5px solid var(--ink)',
               boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.28)',
             }}
+            title="Promote to Making now and focus on Today"
           >
-            Put on Today
+            Make now
           </button>
         </div>
       </div>
@@ -527,6 +531,7 @@ export function StagedProjects({
   onRevive: (p: Project) => void
 }) {
   const navigate = useNavigate()
+  const { addToast } = useToast()
   const groups = useMemo(() => groupByStage(projects), [projects])
 
   // A photo on a note filed under a project is its thumbnail.
@@ -545,9 +550,23 @@ export function StagedProjects({
     const photos = p.metadata?.photos
     return thumbs.get(p.id) ?? (Array.isArray(photos) && typeof photos[0] === 'string' ? photos[0] : null)
   }
-  const handlePutOnToday = (projectId: string) => {
+  const handlePutOnToday = async (projectId: string) => {
+    const before = useProjectStore.getState()
+    const prevAll = before.allProjects
+    const prevProjects = before.projects
+    useProjectStore.setState({
+      allProjects: applyStageLocally(prevAll, projectId, 'active'),
+      projects: applyStageLocally(prevProjects, projectId, 'active'),
+    })
     useHomeAnswerStore.getState().setOverride(projectId)
     navigate('/')
+    try {
+      await api.post('projects?resource=stage', { project_id: projectId, stage: 'active' })
+      void useProjectStore.getState().fetchProjects()
+    } catch {
+      useProjectStore.setState({ allProjects: prevAll, projects: prevProjects })
+      addToast({ title: "Couldn't promote project", description: 'Try again in a moment.', variant: 'destructive' })
+    }
   }
 
   if (loading && projects.length === 0) {
@@ -562,8 +581,8 @@ export function StagedProjects({
     )
   }
 
-  const upNext = groups.build.filter(isUpNext)
-  const later = groups.build.filter(p => !isUpNext(p))
+  const upNext = groups.build.filter(isBuildUpNext)
+  const later = groups.build.filter(p => !isBuildUpNext(p))
 
   const handleMoveUpNext = (index: number, delta: -1 | 1) => {
     const target = index + delta
@@ -574,8 +593,25 @@ export function StagedProjects({
     void useProjectStore.getState().reorderUpNext(next.map(p => p.id))
   }
 
-  const handleToggleUpNext = (projectId: string) => {
-    void useProjectStore.getState().setUpNext(projectId)
+  const handleToggleUpNext = async (projectId: string) => {
+    try {
+      const target = projects.find(p => p.id === projectId)
+      if (target && target.up_next_position == null && isBuildUpNext(target)) {
+        await useProjectStore.getState().updateProject(projectId, {
+          metadata: { ...(target.metadata ?? {}), up_next: false },
+        })
+        return
+      }
+      await useProjectStore.getState().setUpNext(projectId)
+    } catch (err: any) {
+      const isCapReached = err?.code === 'up_next_cap_reached'
+        || (typeof err?.message === 'string' && err.message.toLowerCase().includes('up next'))
+      addToast({
+        title: isCapReached ? 'Up next is full (max 3)' : "Couldn't move that",
+        description: isCapReached ? 'Move one to Later first.' : 'Try again in a moment.',
+        variant: 'destructive',
+      })
+    }
   }
 
   const renderBuildContent = () => (
