@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useMemo, memo, useCallback } from 'react'
 import { useParams, Navigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X } from 'lucide-react'
+import { Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X, MessageSquare } from 'lucide-react'
 import {
     DndContext,
     DragOverlay,
@@ -787,6 +787,17 @@ const StandardItemCard = memo(({
                     </div>
                 ) : null}
 
+                {/* Personal note snippet — subtle indicator that you left thoughts on this item */}
+                {typeof meta?.note === 'string' && meta.note.trim() && (
+                    <div
+                        className="mt-1.5 flex items-center gap-1.5 text-[11px] leading-snug"
+                        style={{ color: hasImage ? 'rgba(247, 243, 234, 0.86)' : 'var(--brand-text-secondary)' }}
+                    >
+                        <MessageSquare className="w-3 h-3 flex-shrink-0 opacity-80" />
+                        <span className="truncate">{meta.note.trim()}</span>
+                    </div>
+                )}
+
                 {/* Enriching status */}
                 {item.enrichment_status === 'pending' && (
                     <div
@@ -896,6 +907,45 @@ function ItemDetailSheet({
                 </BottomSheetHeader>
 
                 <div className="mt-5 space-y-5">
+                    {/* What you thought — surfaced first when opening a book or list item */}
+                    {(item.user_rating || currentReaction || (typeof meta?.note === 'string' && meta.note.trim())) && (
+                        <div
+                            className="rounded-xl p-3.5 space-y-2"
+                            style={{
+                                background: 'var(--butter)',
+                                border: '1.5px solid #11152a',
+                                color: '#11152a',
+                            }}
+                        >
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <span className="text-[11px] font-black uppercase tracking-widest opacity-75">
+                                    What you thought
+                                </span>
+                                <div className="flex items-center gap-2">
+                                    {item.user_rating ? (
+                                        <StarRating rating={item.user_rating} size="sm" readonly />
+                                    ) : null}
+                                    {currentReaction && (
+                                        <span
+                                            className="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                                            style={{
+                                                background: 'rgba(17, 21, 42, 0.1)',
+                                                color: '#11152a',
+                                            }}
+                                        >
+                                            {ITEM_REACTIONS.find((r) => r.id === currentReaction)?.label ?? currentReaction}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                            {typeof meta?.note === 'string' && meta.note.trim() && (
+                                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                                    {meta.note.trim()}
+                                </p>
+                            )}
+                        </div>
+                    )}
+
                     {meta?.description && (
                         <p className="text-sm leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
                             {meta.description}
@@ -981,13 +1031,13 @@ function ItemDetailSheet({
                     {/* Note */}
                     <div>
                         <p className="text-[11px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--brand-text-muted)' }}>
-                            Note
+                            Your notes
                         </p>
                         <textarea
                             value={noteDraft}
                             onChange={(e) => setNoteDraft(e.target.value)}
                             onBlur={commitNote}
-                            placeholder="Add a note…"
+                            placeholder="What did you think of it? Any notes or quotes to remember…"
                             rows={3}
                             className="w-full rounded-xl px-3.5 py-2.5 text-sm resize-none focus:outline-none"
                             style={{

@@ -263,6 +263,7 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
       created_at: li.created_at as string,
       reaction: (li.metadata?.reaction as 'sparked' | 'off' | 'make' | undefined) ?? null,
       user_rating: typeof li.user_rating === 'number' ? li.user_rating : null,
+      note: typeof li.metadata?.note === 'string' && li.metadata.note.trim() ? li.metadata.note.trim() : null,
     }))
 
   const pickString = (v: unknown) => (typeof v === 'string' && v.trim().length > 0) ? v.trim() : null

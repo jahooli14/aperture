@@ -128,7 +128,7 @@ export async function loadCorpus(
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/fragments'),
     withRetry(() => supabase.from('projects').select('id, title, description, state, status, created_at, last_active, metadata')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/projects'),
-    withRetry(() => supabase.from('list_items').select('id, content, user_rating, status, created_at, lists(title, type)')
+    withRetry(() => supabase.from('list_items').select('id, content, user_rating, status, created_at, metadata, lists(title, type)')
       .eq('user_id', userId).in('status', ['pending', 'active', 'completed'])
       .order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/list_items'),
     withRetry(() => supabase.from('reading_queue').select('id, title, excerpt, content, resonance, created_at')
@@ -229,11 +229,16 @@ export async function loadCorpus(
       meta: `${readableDate(m.created_at)}, their answer to one of the app's questions${m.source_reference?.type === 'spark' && m.source_reference.title ? ` ("${String(m.source_reference.title).slice(0, 120)}")` : ''}`,
       at: m.created_at || undefined,
     })),
-    ...listItems.map((l: any, i: number): CorpusRow => ({
-      kind: 'list_item', id: l.id, captureId: l.id, ref: `L${i + 1}`, projectId: null,
-      title: l.lists?.title ?? 'a list', text: l.content,
-      meta: `on their "${l.lists?.title ?? 'list'}" list, ${l.status}${l.user_rating ? `, rated ${l.user_rating}` : ''}, added ${readableDate(l.created_at)}`,
-    })),
+    ...listItems.map((l: any, i: number): CorpusRow => {
+      const note = typeof l.metadata?.note === 'string' ? l.metadata.note.trim() : ''
+      const reaction = typeof l.metadata?.reaction === 'string' ? l.metadata.reaction : ''
+      return {
+        kind: 'list_item', id: l.id, captureId: l.id, ref: `L${i + 1}`, projectId: null,
+        title: l.lists?.title ?? 'a list',
+        text: note ? `${l.content} — their note: "${note}"` : l.content,
+        meta: `on their "${l.lists?.title ?? 'list'}" list, ${l.status}${l.user_rating ? `, rated ${l.user_rating}` : ''}${reaction ? `, reaction: ${reaction}` : ''}, added ${readableDate(l.created_at)}`,
+      }
+    }),
     ...articles.map((a: any, i: number): CorpusRow => ({
       kind: 'article', id: a.id, captureId: a.id, ref: `A${i + 1}`, projectId: null,
       title: a.title ?? 'an article', text: a.body.slice(0, ARTICLE_CHARS), meta: `saved ${readableDate(a.created_at)}`,
@@ -250,7 +255,7 @@ export async function loadCorpus(
     section('memory', 'NOTES -- voice notes, tidied, in their words'),
     section('fragment', 'FRAGMENTS -- short things said in passing'),
     ...(answers.length ? [section('answer', 'ANSWERS -- what they said back to the app, in their words')] : []),
-    section('list_item', 'LIST ITEMS -- films, books, music, places they chose. Taste, not their words'),
+    section('list_item', 'LIST ITEMS -- films, books, music, places they chose, plus any rating, reaction, or note they wrote'),
     section('article', 'ARTICLES THEY FINISHED AND VOUCHED FOR -- not their words'),
   ].join('\n\n')
 

@@ -192,3 +192,105 @@ export async function handleProjectCover(
     return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
   }
 }
+
+interface ListRow {
+  id: string
+  title: string
+  description: string | null
+  type: string | null
+  settings: Record<string, unknown> | null
+}
+
+export async function handleListCover(
+  req: VercelRequest,
+  res: VercelResponse,
+  supabase: SupabaseClient,
+  userId: string,
+) {
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return res.status(405).json({ error: 'GET or POST required' })
+  }
+
+  const listId = req.method === 'GET' ? req.query.list_id : req.body?.list_id
+  if (typeof listId !== 'string' || !listId) {
+    return res.status(400).json({ error: 'list_id required' })
+  }
+
+  const { data: list, error: fetchError } = await supabase
+    .from('lists')
+    .select('id, title, description, type, settings')
+    .eq('id', listId)
+    .eq('user_id', userId)
+    .single<ListRow>()
+
+  if (fetchError || !list) {
+    return res.status(404).json({ error: 'List not found' })
+  }
+
+  const existingPath = typeof list.settings?.cover_path === 'string' && list.settings.cover_path
+    ? list.settings.cover_path
+    : null
+
+  if (req.method === 'GET') {
+    if (!existingPath) {
+      return res.status(200).json({ url: null })
+    }
+    try {
+      const url = await createCoverSignedUrl(supabase, existingPath)
+      return res.status(200).json({ url })
+    } catch (err) {
+      return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+
+  const force = Boolean(req.body?.force)
+
+  if (existingPath && !force) {
+    try {
+      const url = await createCoverSignedUrl(supabase, existingPath)
+      return res.status(200).json({ url })
+    } catch (err) {
+      console.warn('[list-cover] Failed to sign existing cover, regenerating:', err)
+    }
+  }
+
+  try {
+    const context = [list.type ? `${list.type} collection` : null, list.description?.trim() || null]
+      .filter(Boolean)
+      .join(' — ')
+    const { buffer, mimeType } = await generateRisographCover(list.title, context || null)
+    const storagePath = `${userId}/list-covers/${listId}.png`
+
+    const { error: uploadError } = await supabase.storage
+      .from(VOICE_BUCKET)
+      .upload(storagePath, buffer, {
+        contentType: mimeType,
+        upsert: true,
+      })
+
+    if (uploadError) {
+      throw new Error(uploadError.message)
+    }
+
+    const nextSettings = {
+      ...(list.settings && typeof list.settings === 'object' ? list.settings : {}),
+      cover_path: storagePath,
+    }
+
+    const { error: updateError } = await supabase
+      .from('lists')
+      .update({ settings: nextSettings })
+      .eq('id', listId)
+      .eq('user_id', userId)
+
+    if (updateError) {
+      throw new Error(updateError.message)
+    }
+
+    const url = await createCoverSignedUrl(supabase, storagePath)
+    return res.status(200).json({ url })
+  } catch (err) {
+    console.error('[list-cover] Generation failed:', err)
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+}

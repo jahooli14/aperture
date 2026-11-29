@@ -21,6 +21,7 @@ import { ReadRows } from '../components/taste/ReadRows'
 import { labelPastel } from '../lib/pastel'
 import { ListIcon } from '../lib/listTheme'
 import { isGood, savedToRead } from '../lib/savedReads'
+import { useListCover } from '../hooks/useProjectCover'
 import type { List, ListType } from '../types'
 
 const LONG_PRESS_MS = 550
@@ -37,6 +38,45 @@ interface ActiveItem {
 
 const TYPE_WORD: Record<string, string> = {
   film: 'Film', book: 'Book', music: 'Record', place: 'Place', game: 'Game', tech: 'Tech', event: 'Event', quote: 'Phrase',
+}
+
+function ShelfCover({ list }: { list: List }) {
+  const [imgFailed, setImgFailed] = useState(false)
+  const primaryBroken = !list.cover_image || imgFailed
+  const cartoonUrl = useListCover(list, primaryBroken)
+  const src = !primaryBroken ? list.cover_image! : cartoonUrl
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => {
+          if (!imgFailed && src === list.cover_image) {
+            setImgFailed(true)
+          }
+        }}
+        className="w-full aspect-[16/9] object-cover border-b"
+        style={{ borderColor: 'rgba(17, 21, 42, 0.18)' }}
+      />
+    )
+  }
+
+  return (
+    <div
+      className="w-full aspect-[16/9] border-b flex items-center justify-center relative overflow-hidden"
+      style={{
+        background: '#f7f3ea',
+        borderColor: 'rgba(17, 21, 42, 0.18)',
+        color: '#11152a',
+      }}
+      aria-hidden="true"
+    >
+      <ListIcon type={list.type} className="w-8 h-8 opacity-45" />
+    </div>
+  )
 }
 
 export default function ListsPage() {
@@ -211,15 +251,7 @@ function TastePage() {
                   onClick={() => { if (!pressed.current) navigate(`/lists/${list.id}`) }}
                   onContextMenu={e => e.preventDefault()}
                 >
-                  {list.cover_image && (
-                    <img
-                      src={list.cover_image}
-                      alt=""
-                      loading="lazy"
-                      className="w-full aspect-[16/9] object-cover border-b"
-                      style={{ borderColor: 'rgba(17, 21, 42, 0.18)' }}
-                    />
-                  )}
+                  <ShelfCover list={list} />
                   <div className="p-3.5 w-full flex-1 flex flex-col justify-end">
                     <div className="flex items-start justify-between gap-2">
                       <span className="card-title leading-snug line-clamp-2" style={{ fontSize: 19 }}>{list.title}</span>

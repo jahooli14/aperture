@@ -45,7 +45,7 @@ function corpus() {
       { user_id: 'u1', id: 'f-dead', text: 'blue really should dominate the left third', created_at: ago(450), memory_id: null, project_id: 'p-dead', projects: { title: 'Abandoned mural', state: 'mull', status: 'abandoned' } },
     ],
     list_items: [
-      { user_id: 'u1', id: 'l1', content: 'Learn to solder properly', user_rating: 4, status: 'active', created_at: ago(600), lists: { title: 'To do', type: 'skill' } },
+      { user_id: 'u1', id: 'l1', content: 'Learn to solder properly', user_rating: 4, status: 'active', metadata: {}, created_at: ago(600), lists: { title: 'To do', type: 'skill' } },
     ],
     reading_queue: [
       { user_id: 'u1', id: 'r-good', title: 'On first takes', excerpt: '', content: 'The recording is not a document of the performance, it is the performance itself, and once you accept that the whole practice of fixing things afterwards starts to look like a mistake nobody questioned.', resonance: 'good', created_at: ago(400) },

@@ -96,3 +96,87 @@ export function useProjectCover(
 
   return noteThumb || signedCoverUrl || null
 }
+
+const listCoverCache = new Map<string, string>()
+const listInFlight = new Set<string>()
+const listAttempted = new Set<string>()
+const listListeners = new Map<string, Set<(url: string) => void>>()
+const listQueue: string[] = []
+let listActiveCount = 0
+const MAX_CONCURRENT_LIST_COVERS = 2
+
+function notifyListListeners(listId: string, url: string) {
+  const subs = listListeners.get(listId)
+  if (!subs) return
+  for (const cb of subs) {
+    cb(url)
+  }
+}
+
+function drainListCoverQueue() {
+  while (listActiveCount < MAX_CONCURRENT_LIST_COVERS && listQueue.length > 0) {
+    const listId = listQueue.shift()!
+    if (listCoverCache.has(listId) || listInFlight.has(listId)) continue
+    listInFlight.add(listId)
+    listActiveCount++
+    void api
+      .post('utilities?resource=list-cover', { list_id: listId }, { timeout: 60_000 })
+      .then(res => {
+        const url = (res as { url?: string | null } | null)?.url
+        if (typeof url === 'string' && url) {
+          listCoverCache.set(listId, url)
+          notifyListListeners(listId, url)
+        }
+      })
+      .catch(() => {
+        // Fallback placeholder remains visible if generation fails
+      })
+      .finally(() => {
+        listInFlight.delete(listId)
+        listActiveCount--
+        drainListCoverQueue()
+      })
+  }
+}
+
+export function useListCover(
+  list: { id: string } | null | undefined,
+  needsCover: boolean,
+): string | null {
+  const listId = list?.id
+  const [signedCoverUrl, setSignedCoverUrl] = useState<string | null>(() =>
+    listId ? listCoverCache.get(listId) ?? null : null,
+  )
+
+  useEffect(() => {
+    if (!listId || !needsCover) {
+      setSignedCoverUrl(listId ? listCoverCache.get(listId) ?? null : null)
+      return
+    }
+
+    setSignedCoverUrl(listCoverCache.get(listId) ?? null)
+
+    let subs = listListeners.get(listId)
+    if (!subs) {
+      subs = new Set()
+      listListeners.set(listId, subs)
+    }
+    const handleUpdate = (url: string) => setSignedCoverUrl(url)
+    subs.add(handleUpdate)
+
+    if (!listCoverCache.has(listId) && !listAttempted.has(listId) && !listInFlight.has(listId)) {
+      listAttempted.add(listId)
+      listQueue.push(listId)
+      drainListCoverQueue()
+    }
+
+    return () => {
+      subs?.delete(handleUpdate)
+      if (subs && subs.size === 0) {
+        listListeners.delete(listId)
+      }
+    }
+  }, [listId, needsCover])
+
+  return signedCoverUrl
+}
