@@ -37,7 +37,7 @@ const SPARK_ID = /^[0-9a-zA-Z-]{1,64}$/
 
 type Status = 'making' | 'ready' | 'failed'
 interface EpisodeRow { spark_id: string; status: Status; audio_path: string | null; seconds: number | null; carry: string | null; error: string | null; updated_at: string }
-interface SparkRow { id: string; text: string; stake?: string | null; sources?: { kind?: string; title?: string }[] | null; projects?: { title?: string } | null }
+interface SparkRow { id: string; text: string; project_id?: string | null; stake?: string | null; sources?: { kind?: string; title?: string }[] | null; projects?: { title?: string } | null; metadata?: Record<string, unknown> | null }
 
 function notSetUp(error: { code?: string } | null | undefined): boolean {
   return ['42P01', 'PGRST205', '42703', 'PGRST204'].includes(error?.code ?? '')
@@ -61,7 +61,7 @@ async function view(supabase: SupabaseClient, row: EpisodeRow | null) {
 }
 
 async function loadSpark(supabase: SupabaseClient, userId: string, sparkId: string | null): Promise<SparkRow | null> {
-  for (const cols of ['id, text, stake, sources, projects(title)', 'id, text, sources, projects(title)', 'id, text, projects(title)']) {
+  for (const cols of ['id, text, project_id, stake, sources, metadata, projects(title)', 'id, text, stake, sources, projects(title)', 'id, text, sources, projects(title)', 'id, text, projects(title)']) {
     let q = supabase.from('sparks').select(cols).eq('user_id', userId)
     q = sparkId ? q.eq('id', sparkId) : q.is('answered_at', null).gt('expires_at', new Date().toISOString()).eq('type', 'mull').order('expires_at', { ascending: true })
     const { data, error } = await q.limit(1)
@@ -72,7 +72,7 @@ async function loadSpark(supabase: SupabaseClient, userId: string, sparkId: stri
   return null
 }
 
-/** The take, its sources and the notes it was built on: everything the script may use. */
+/** The take, its project context, 5★ taste, thread history, and source notes: everything the script may use. */
 async function walkInput(supabase: SupabaseClient, userId: string, spark: SparkRow): Promise<WalkInput> {
   const sources = (spark.sources ?? []).filter(s => typeof s?.title === 'string')
   const titles = sources.filter(s => s.kind !== 'link').map(s => s.title!).slice(0, 8)
@@ -83,7 +83,50 @@ async function walkInput(supabase: SupabaseClient, userId: string, spark: SparkR
       .filter(n => n.body && !isSensitive(n.body))
       .map(n => ({ title: n.title, body: n.body }))
   }
-  return { take: spark.text, stake: spark.stake ?? null, sources: sources.map(s => s.title!), notes, project: spark.projects?.title ?? null }
+
+  let projectContext: string | null = null
+  if (spark.project_id) {
+    const { data: proj } = await supabase
+      .from('projects')
+      .select('description, last_closeout_text, metadata')
+      .eq('user_id', userId)
+      .eq('id', spark.project_id)
+      .maybeSingle()
+    if (proj) {
+      const p = proj as { description?: string | null; last_closeout_text?: string | null; metadata?: Record<string, unknown> | null }
+      const themes = Array.isArray(p.metadata?.themes) ? (p.metadata.themes as string[]).filter(t => typeof t === 'string').slice(0, 3) : []
+      const parts = [
+        p.description ? p.description.slice(0, 260) : null,
+        themes.length ? `Themes: ${themes.join('; ')}` : null,
+        p.last_closeout_text ? `Last stopped at: ${p.last_closeout_text.slice(0, 180)}` : null,
+      ].filter(Boolean)
+      if (parts.length) projectContext = parts.join(' | ')
+    }
+  }
+
+  const { data: favs } = await supabase
+    .from('list_items')
+    .select('content, user_rating, lists(title, type)')
+    .eq('user_id', userId)
+    .gte('user_rating', 4)
+    .order('user_rating', { ascending: false })
+    .limit(6)
+  const taste = ((favs ?? []) as { content?: string; user_rating?: number; lists?: { title?: string; type?: string } | null }[])
+    .filter(f => typeof f.content === 'string' && f.content.trim())
+    .map(f => `${f.content}${f.lists?.title ? ` (${f.lists.title}, ${f.user_rating}★)` : ''}`)
+
+  const earlierRaw = Array.isArray(spark.metadata?.earlier) ? (spark.metadata.earlier as unknown[]).filter((x): x is string => typeof x === 'string') : []
+
+  return {
+    take: spark.text,
+    stake: spark.stake ?? null,
+    sources: sources.map(s => s.title!),
+    notes,
+    project: spark.projects?.title ?? null,
+    projectContext,
+    taste,
+    earlier: earlierRaw,
+  }
 }
 
 async function writeScript(input: WalkInput, deadline: number, trace: string[]): Promise<WalkScript> {
@@ -91,7 +134,7 @@ async function writeScript(input: WalkInput, deadline: number, trace: string[]):
     const left = deadline - Date.now()
     if (left < 55_000) break
     const t0 = Date.now()
-    const text = await generateText(buildWalkScriptPrompt(input), { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 4096, timeoutMs: 25_000 })
+    const text = await generateText(buildWalkScriptPrompt(input), { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'medium', maxTokens: 4096, timeoutMs: 25_000 })
     const parsed = parseWalkScript(text)
     if (!parsed) { trace.push(`script ${attempt}: unreadable (${((Date.now() - t0) / 1000).toFixed(1)}s)`); continue }
     const g = groundScript(parsed, input)
