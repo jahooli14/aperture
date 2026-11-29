@@ -146,6 +146,15 @@ export function MadeView() {
           onClose={() => setOpen(null)}
         />
       )}
+      {addingFor && (
+        <AddMadeSheet
+          projectId={addingFor.id}
+          projectTitle={addingFor.title}
+          unit={unitOf(addingFor)}
+          onClose={() => setAddingFor(null)}
+          onAdded={() => { setAddingFor(null); void load() }}
+        />
+      )}
     </div>
   )
 }
