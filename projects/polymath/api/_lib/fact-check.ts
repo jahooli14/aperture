@@ -118,12 +118,20 @@ export async function checkFact(claim: string, timeoutMs: number): Promise<FactC
     }
   }
 
-  for (const candidate of candidates) {
-    const left = timeoutMs - (Date.now() - start)
-    if (left < 1_000) break
-    const problem = await checkPage(candidate, Math.min(PAGE_TIMEOUT_MS, left))
-    if (!problem) {
-      return { verdict: 'true', why: read.why, source: candidate, ...citationExtra }
+  // Race top 2 candidate pages in parallel (2.5s cap) instead of checking serially.
+  const topCandidates = candidates.slice(0, 2)
+  const left = timeoutMs - (Date.now() - start)
+  if (topCandidates.length > 0 && left >= 1_000) {
+    const pageBudget = Math.min(2_500, left)
+    const results = await Promise.all(
+      topCandidates.map(async candidate => ({
+        candidate,
+        ok: !(await checkPage(candidate, pageBudget)),
+      })),
+    )
+    const good = results.find(r => r.ok)
+    if (good) {
+      return { verdict: 'true', why: read.why, source: good.candidate, ...citationExtra }
     }
   }
   return { verdict: 'true', why: read.why, ...citationExtra }
