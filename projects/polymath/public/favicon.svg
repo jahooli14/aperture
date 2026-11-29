@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg-paper" cx="32%" cy="24%" r="80%">
+      <stop offset="0%" stop-color="#fcf9f2"/>
+      <stop offset="100%" stop-color="#ece4d3"/>
+    </radialGradient>
+    <linearGradient id="thread-warm" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#dd7c3f"/>
+      <stop offset="100%" stop-color="#f3b072"/>
+    </linearGradient>
+    <linearGradient id="ink-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1b2244"/>
+      <stop offset="100%" stop-color="#0e1226"/>
+    </linearGradient>
+    <linearGradient id="sail-butter-p" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fae797"/>
+      <stop offset="100%" stop-color="#e7be56"/>
+    </linearGradient>
+    <linearGradient id="sail-mint-p" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#bee9d0"/>
+      <stop offset="100%" stop-color="#7ec8a0"/>
+    </linearGradient>
+    <linearGradient id="prow-peach-p" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8bd8c"/>
+      <stop offset="100%" stop-color="#dc8049"/>
+    </linearGradient>
+    <clipPath id="main-sail-clip-p">
+      <path d="M 250 92 A 196 196 0 0 1 334 264 L 250 264 Z"/>
+    </clipPath>
+  </defs>
+  <rect width="512" height="512" rx="114" fill="url(#bg-paper)"/>
+  <path d="M 436.7 314.7 A 190 190 0 0 1 128.9 397.2" fill="none" stroke="url(#ink-grad)" stroke-width="20" stroke-linecap="round"/>
+  <path d="M 85.2 339.3 A 190 190 0 0 1 197.3 75.3" fill="none" stroke="url(#ink-grad)" stroke-width="20" stroke-linecap="round"/>
+  <path d="M 347.0 357.1 A 136 136 0 1 1 165.0 154.9" fill="none" stroke="url(#ink-grad)" stroke-width="18" stroke-linecap="round"/>
+  <path d="M 138.7 369.2 A 163 163 0 0 0 407.1 317.1 A 36 36 0 0 0 374 268" fill="none" stroke="url(#thread-warm)" stroke-width="14" stroke-linecap="round"/>
+  <g transform="translate(8, -12)">
+    <path d="M 226 122 A 158 158 0 0 0 162 266 L 228 256 Z" fill="url(#sail-butter-p)"/>
+    <g clip-path="url(#main-sail-clip-p)">
+      <rect x="240" y="88" width="110" height="184" fill="url(#ink-grad)"/>
+      <polygon points="240,214 350,176 350,272 240,272" fill="url(#sail-mint-p)"/>
+    </g>
+    <path d="M 142 288 L 378 264 L 336 318 L 172 318 Z" fill="url(#prow-peach-p)"/>
+    <path d="M 142 288 L 246 277 L 222 318 L 172 318 Z" fill="url(#ink-grad)"/>
+  </g>
+</svg>

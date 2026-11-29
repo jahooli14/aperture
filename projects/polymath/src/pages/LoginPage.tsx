@@ -154,7 +154,13 @@ export function LoginPage() {
         className="relative w-full max-w-sm"
       >
         {/* Brand mark — quiet, not hero */}
-        <div className="mb-10 text-center">
+        <div className="mb-10 flex flex-col items-center gap-3 text-center">
+          <img
+            src="/favicon.svg"
+            alt="Theseus"
+            className="w-12 h-12 rounded-xl shadow-sm"
+            style={{ border: '1.5px solid var(--edge-bold)' }}
+          />
           <h1
             className="aperture-header text-xl"
             style={{

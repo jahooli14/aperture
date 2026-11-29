@@ -107,7 +107,16 @@ export function NavSheet({ open, onClose, current }: NavSheetProps) {
           </div>
         </div>
 
-        <p className="font-display text-[28px] mb-3" style={{ fontWeight: 600, color: 'var(--txt)' }}>Theseus</p>
+        <div className="flex items-center gap-2.5 mb-3">
+          <img
+            src="/favicon.svg"
+            alt=""
+            aria-hidden="true"
+            className="w-7 h-7 rounded-lg flex-shrink-0"
+            style={{ border: '1px solid var(--edge-bold)' }}
+          />
+          <p className="font-display text-[28px] leading-none" style={{ fontWeight: 600, color: 'var(--txt)' }}>Theseus</p>
+        </div>
 
         <div className="grid grid-cols-2 gap-2.5">
           {PLACES.map(place => {
