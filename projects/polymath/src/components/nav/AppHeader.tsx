@@ -46,11 +46,13 @@ export function setTheseusTheme(theme: TheseusTheme): void {
 // Initialize theme immediately on module load so first paint matches preference.
 applyTheseusTheme(getStoredTheme())
 
-function formatTodayLabel(): string {
+function todayStampParts(): { day: string; weekday: string; month: string } {
   const now = new Date()
-  const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(now).toUpperCase()
-  const monthDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(now).toUpperCase()
-  return `${weekday} · ${monthDay}`
+  return {
+    day: new Intl.DateTimeFormat('en-US', { day: 'numeric' }).format(now),
+    weekday: new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(now).toUpperCase(),
+    month: new Intl.DateTimeFormat('en-US', { month: 'short' }).format(now).toUpperCase(),
+  }
 }
 
 export function AppHeader() {
@@ -63,6 +65,7 @@ export function AppHeader() {
   if (!user || state.hidden) return null
 
   const isTopTab = !state.backTo && state.place !== null
+  const stamp = state.place === 'today' ? todayStampParts() : null
 
   return (
     <>
@@ -73,20 +76,35 @@ export function AppHeader() {
               <ChevronLeft className="h-4 w-4" aria-hidden /> {state.label}
             </Link>
           ) : isTopTab ? (
-            <div className="min-w-0 flex items-baseline gap-2.5">
+            <div className="min-w-0 flex items-center gap-2.5">
+              {stamp && (
+                <div
+                  className="on-pastel inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[10px] shrink-0"
+                  style={{
+                    background: 'var(--butter)',
+                    color: '#11152a',
+                    border: '1.5px solid #11152a',
+                    boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.28)',
+                  }}
+                  aria-label={`${stamp.weekday} ${stamp.month} ${stamp.day}`}
+                >
+                  <span className="font-display text-[19px] font-extrabold leading-none tabular-nums">
+                    {stamp.day}
+                  </span>
+                  <span
+                    className="flex flex-col leading-[1.05] text-[9px] font-bold uppercase tracking-[0.1em]"
+                    style={{ fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)' }}
+                  >
+                    <span>{stamp.weekday}</span>
+                    <span>{stamp.month}</span>
+                  </span>
+                </div>
+              )}
               <h1
-                className="font-display text-[22px] font-bold tracking-tight text-[var(--txt)] leading-none truncate"
+                className="font-display text-[24px] font-bold tracking-tight text-[var(--txt)] leading-none truncate"
               >
                 {state.label}
               </h1>
-              {state.place === 'today' && (
-                <span
-                  className="mono-meta whitespace-nowrap"
-                  style={{ color: 'var(--mut)' }}
-                >
-                  {formatTodayLabel()}
-                </span>
-              )}
             </div>
           ) : (
             <h1 className="font-display text-[22px] font-bold tracking-tight text-[var(--txt)] leading-none truncate">

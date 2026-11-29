@@ -34,14 +34,14 @@
   --txt: #11152a;
   --mut: #555c7e;
 
-  /* Pastels (all take ink text at AA or better) */
-  --peach: #f7c9a3;
-  --mint: #bde8cf;
-  --lilac: #d4c6f0;
-  --butter: #f6e3a0;
-  --lime: #c2e08f;
-  --sky: #b8d8f2;
-  --rose: #f2bccb;
+  /* Pastels — vibrant risograph inks against warm paper (all take #11152a ink at AA+) */
+  --peach: #f9bc8b;
+  --mint: #9fe3bd;
+  --lilac: #c7b4f0;
+  --butter: #f7dc79;
+  --lime: #b5dc74;
+  --sky: #9ecdf2;
+  --rose: #f2a7bc;
 
   /* Map the old tokens onto the new ones */
   --brand-bg: #f7f3ea;
