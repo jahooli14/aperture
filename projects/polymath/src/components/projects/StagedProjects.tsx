@@ -554,11 +554,14 @@ export function StagedProjects({
     const before = useProjectStore.getState()
     const prevAll = before.allProjects
     const prevProjects = before.projects
+    const hasLockedPriority = prevAll.some(p => p.is_priority)
     useProjectStore.setState({
       allProjects: applyStageLocally(prevAll, projectId, 'active'),
       projects: applyStageLocally(prevProjects, projectId, 'active'),
     })
-    useHomeAnswerStore.getState().setOverride(projectId)
+    if (!hasLockedPriority) {
+      useHomeAnswerStore.getState().setOverride(projectId)
+    }
     navigate('/')
     try {
       await api.post('projects?resource=stage', { project_id: projectId, stage: 'active' })

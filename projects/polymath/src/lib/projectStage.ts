@@ -72,6 +72,10 @@ export function isUpNext(p: Partial<Pick<Project, 'metadata'>>): boolean {
   return meta(p).up_next === true
 }
 
+export function isOngoing(p: Partial<Pick<Project, 'metadata'>>): boolean {
+  return meta(p).ongoing === true
+}
+
 /** What a build-list project is waiting on, in their words, if anything. */
 export function waitingLine(p: Partial<Pick<Project, 'metadata'>>): string | null {
   const m = meta(p)
@@ -122,16 +126,18 @@ export function groupByStage(projects: Project[]): StageGroups {
   return out
 }
 
-/** Ideas and the build list are never nagged: no "quiet", no day counts. */
-export function mayNag(p: StageInput): boolean {
+/** Ideas, ongoing projects, and the build list are never nagged: no "quiet", no day counts. */
+export function mayNag(p: StageInput & Partial<Pick<Project, 'metadata'>>): boolean {
+  if (isOngoing(p)) return false
   const s = projectStage(p)
   return s !== 'idea' && s !== 'build'
 }
 
-/** A build-list card's quiet line: what it waits on, or where it sits. */
+/** A build-list or ongoing card's quiet line: what it waits on, ongoing, or where it sits. */
 export function buildListMeta(p: Partial<Pick<Project, 'metadata'>>): string {
   const waiting = waitingLine(p)
   if (waiting) return `waiting on ${waiting}`
+  if (isOngoing(p)) return 'ongoing'
   return isUpNext(p) ? 'up next' : 'on the build list'
 }
 

@@ -9,6 +9,7 @@
  * same reason, as reviewRotationOps.
  */
 
+import { isOngoing, waitingLine } from '../lib/projectStage'
 import type { Project } from '../types'
 
 /** A project you could actually sit down to: live enough to work on, and
@@ -125,11 +126,19 @@ export function warmRow(
   overrideProjectId: string | null,
   limit: number,
 ): Project[] {
-  const rest = recentExcluding(projects, focusId)
+  // Keep blocked ("waiting on ...") projects off Today's strip so they don't nag.
+  const rest = recentExcluding(projects, focusId).filter(p => !waitingLine(p))
+  const ongoing = projects.filter(p => p.id !== focusId && isOngoing(p) && !waitingLine(p) && p.status !== 'completed' && p.status !== 'abandoned' && p.status !== 'archived' && p.state !== 'harvested')
   const displacedId = displacedFocusProjectId(projects, overrideProjectId)
   const displaced = displacedId ? rest.find(p => p.id === displacedId) : undefined
-  const ordered = displaced ? [displaced, ...rest.filter(p => p.id !== displaced.id)] : rest
-  return ordered.slice(0, limit)
+  const merged = [
+    ...(displaced ? [displaced] : []),
+    ...ongoing,
+    ...rest,
+  ]
+  const seen = new Set<string>()
+  const unique = merged.filter(p => (seen.has(p.id) ? false : (seen.add(p.id), true)))
+  return unique.slice(0, Math.max(limit, ongoing.length))
 }
 
 /** Queued projects that aren't the focus and aren't already on the warm
@@ -142,6 +151,6 @@ export function queueRow(
 ): Project[] {
   const shown = new Set(warmRow(projects, focusId, overrideProjectId, warmLimit).map(p => p.id))
   return projects
-    .filter(p => p.up_next_position != null && p.id !== focusId && !shown.has(p.id))
+    .filter(p => p.up_next_position != null && p.id !== focusId && !shown.has(p.id) && !waitingLine(p))
     .sort((a, b) => (a.up_next_position ?? 99) - (b.up_next_position ?? 99))
 }
