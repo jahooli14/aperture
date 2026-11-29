@@ -54,19 +54,39 @@ export function ReadingPage() {
   }, [articles, tab])
 
   return (
-    <PullToRefresh onRefresh={() => fetchArticles(undefined, true)} className="min-h-screen page-bottom">
+    <PullToRefresh onRefresh={() => fetchArticles(undefined, true)} className="min-h-screen page-bottom bg-[var(--brand-bg)] text-[var(--txt)]">
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-5">
+        <header className="pt-2 pb-1">
+          <h1 className="page-hero-sm mb-1" style={{ color: 'var(--txt)' }}>Reading</h1>
+          <p className="meta-serif" style={{ color: 'var(--mut)' }}>
+            Saved pieces, quiet margins, no hurry.
+          </p>
+        </header>
+
         <PasteLink onSave={saveLink} saving={saving} />
 
-        <div role="tablist" aria-label="Reading" className="flex gap-1 p-1 rounded-2xl" style={{ background: 'var(--raised)', border: '1px solid var(--edge)' }}>
+        <div
+          role="tablist"
+          aria-label="Reading"
+          className="flex gap-1.5 p-1.5 rounded-2xl"
+          style={{
+            background: 'var(--raised)',
+            border: '1.5px solid var(--edge-bold)',
+            boxShadow: 'var(--shadow-offset)',
+          }}
+        >
           {TABS.map(t => (
             <button
               key={t.id}
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className="flex-1 min-h-[44px] rounded-xl text-[15px] font-semibold"
-              style={tab === t.id ? { background: 'var(--peach)', color: 'var(--ink)' } : { color: 'var(--brand-text-muted)' }}
+              className="flex-1 min-h-[44px] rounded-xl text-[15px] font-semibold transition-colors"
+              style={
+                tab === t.id
+                  ? { background: 'var(--peach)', color: 'var(--ink)', border: '1.5px solid var(--ink)' }
+                  : { color: 'var(--mut)', border: '1.5px solid transparent' }
+              }
             >
               {t.label}
             </button>
@@ -74,11 +94,21 @@ export function ReadingPage() {
         </div>
 
         {[...processing.entries()].map(([id, { status, url }]) => (
-          <div key={id} className="glass-card p-4 flex items-center gap-3">
-            <Loader2 className="h-5 w-5 animate-spin flex-shrink-0" aria-hidden />
+          <div
+            key={id}
+            className="p-4 rounded-[14px] flex items-center gap-3"
+            style={{
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
+            }}
+          >
+            <Loader2 className="h-5 w-5 animate-spin flex-shrink-0" style={{ color: 'var(--txt)' }} aria-hidden />
             <div className="flex-1 min-w-0">
-              <p className="text-[15px] font-semibold">{status === 'retrying' ? 'Trying again…' : 'Getting the text…'}</p>
-              <p className="text-[13px] truncate" style={{ color: 'var(--brand-text-muted)' }}>{hostOf(url)}</p>
+              <p className="text-[15px] font-semibold" style={{ color: 'var(--txt)' }}>
+                {status === 'retrying' ? 'Trying again…' : 'Getting the text…'}
+              </p>
+              <p className="text-[13px] truncate" style={{ color: 'var(--mut)' }}>{hostOf(url)}</p>
             </div>
             <button type="button" className="quiet-pill min-h-[44px] px-4" onClick={() => cancel(id)}>Cancel</button>
           </div>
@@ -91,10 +121,33 @@ export function ReadingPage() {
         ) : (
           <div className="space-y-4">
             {list.slice(0, visible).map(a => (
-              <ArticleCard key={a.id} article={a} onClick={() => navigate(`/reading/${a.id}`)} />
+              <div
+                key={a.id}
+                className="rounded-[14px] overflow-hidden transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                  boxShadow: 'var(--shadow-offset)',
+                }}
+              >
+                <ArticleCard article={a} onClick={() => navigate(`/reading/${a.id}`)} />
+                <button
+                  type="button"
+                  onClick={() => navigate(`/reading/${a.id}`)}
+                  className="w-full px-4 py-2.5 flex items-center justify-between text-[13px] font-semibold transition-colors"
+                  style={{
+                    borderTop: '1px solid var(--edge)',
+                    color: 'var(--txt)',
+                    background: 'var(--raised-2)',
+                  }}
+                >
+                  <span>Read piece</span>
+                  <span aria-hidden>→</span>
+                </button>
+              </div>
             ))}
             {visible < list.length && (
-              <div className="flex justify-center">
+              <div className="flex justify-center pt-1">
                 <button type="button" className="quiet-pill min-h-[44px] px-5" onClick={() => setVisible(v => v + PAGE)}>Show more</button>
               </div>
             )}

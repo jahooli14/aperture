@@ -258,7 +258,7 @@ body::before { display: none !important; }
   border-radius: 12px;
   box-shadow: var(--shadow-offset);
   overflow: visible;
-  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease, filter 0.15s ease;
 }
 .riso-btn-ink {
   background: var(--raised-2);
@@ -307,7 +307,7 @@ body::before { display: none !important; }
   background: var(--raised-2);
   border: 1.5px solid var(--edge-bold);
   box-shadow: var(--shadow-offset);
-  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease, background 0.15s ease;
 }
 .quiet-pill:active {
   transform: translate(2px, 2px);
@@ -326,7 +326,7 @@ body::before { display: none !important; }
   font-weight: 700;
   border: 1.5px solid var(--edge-bold);
   box-shadow: var(--shadow-offset);
-  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
 }
 .solid-button { background: var(--peach); color: var(--ink); border-color: var(--ink); }
 .soft-button { background: var(--raised-2); color: var(--txt); }
@@ -442,6 +442,9 @@ body::before { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .mull-line { animation: none; opacity: 1; }
+  .riso-stack,
+  .riso-stack > button,
+  .riso-stack > a,
   .neon-button,
   .riso-btn,
   .quiet-pill,
@@ -640,6 +643,10 @@ body::before { display: none !important; }
 .riso-stack {
   position: relative;
   margin-bottom: 10px;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+.riso-stack:active {
+  transform: translate(1px, 1px);
 }
 .riso-stack::before,
 .riso-stack::after {
@@ -735,6 +742,20 @@ body::before { display: none !important; }
   padding: 16px;
   margin-bottom: 12px;
   position: relative;
+}
+
+/* Subtle risograph print-stock paper grain */
+.pastel-panel::before,
+.riso-ticket::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  z-index: 0;
 }
 
 .pb-floating-nav {

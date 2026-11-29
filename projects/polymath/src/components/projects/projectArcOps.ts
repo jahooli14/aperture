@@ -14,7 +14,7 @@ export function targetDateLine(days: number): string {
   if (days === 0) return 'Target date is today.'
   if (days > 0) return `${days} day${days === 1 ? '' : 's'} until the target date.`
   const overdue = Math.abs(days)
-  return `${overdue} day${overdue === 1 ? '' : 's'} past the target date.`
+  return `Target was ${overdue} day${overdue === 1 ? '' : 's'} ago.`
 }
 
 export function shortDate(iso: string): string {

@@ -180,7 +180,7 @@ export const ArticleCard = React.memo(function ArticleCard({ article, onClick }:
               }}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0 hover:bg-[rgba(255,255,255,0.1)] shrink-0"
+              className="h-8 w-8 p-0 hover:bg-[var(--raised-2)] shrink-0"
             >
               <MoreVertical className="h-4 w-4 text-[var(--brand-text-secondary)]" />
             </Button>
@@ -293,17 +293,17 @@ export const ArticleCard = React.memo(function ArticleCard({ article, onClick }:
         )}
 
         {/* Action strip — always visible on mobile */}
-        <div className="flex items-center gap-1 mt-1 pt-3 border-t border-white/10">
+        <div className="flex items-center gap-1 mt-1 pt-3 border-t border-[var(--edge)]">
           <button
             onClick={(e) => { e.stopPropagation(); openOriginal() }}
-            className="flex items-center gap-1.5 px-2.5 min-h-[36px] text-[11px] font-bold uppercase tracking-widest rounded-lg active:bg-[rgba(255,255,255,0.08)] transition-colors text-[var(--brand-text-secondary)]"
+            className="flex items-center gap-1.5 px-2.5 min-h-[36px] text-[11px] font-bold uppercase tracking-widest rounded-lg active:bg-[var(--raised-2)] transition-colors text-[var(--brand-text-secondary)]"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             Open
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); handleMarkAsRead() }}
-            className="ml-auto flex items-center gap-1.5 px-2.5 min-h-[36px] text-[11px] font-bold uppercase tracking-widest rounded-lg active:bg-[rgba(255,255,255,0.08)] transition-colors text-[var(--brand-text-secondary)]"
+            className="ml-auto flex items-center gap-1.5 px-2.5 min-h-[36px] text-[11px] font-bold uppercase tracking-widest rounded-lg active:bg-[var(--raised-2)] transition-colors text-[var(--brand-text-secondary)]"
           >
             <Archive className="h-3.5 w-3.5" />
             Archive

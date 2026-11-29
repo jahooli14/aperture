@@ -290,7 +290,7 @@ export const MemoryCard = memo(function MemoryCard({ memory, onEdit, onDelete }:
         className="glass-card break-inside-avoid cursor-pointer select-none touch-pan-y"
         style={{
           // glass-card supplies base translucent fill + hairline border + blur.
-          border: isOfflinePending ? '1px solid rgba(255,255,255,0.08)' : undefined,
+          border: isOfflinePending ? '1px solid var(--edge)' : undefined,
         }}
       >
         {/* Title row — no buttons */}
@@ -353,7 +353,7 @@ export const MemoryCard = memo(function MemoryCard({ memory, onEdit, onDelete }:
               >
                 {item.checked
                   ? <CheckSquare className="h-3.5 w-3.5 flex-shrink-0" style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
-                  : <Square className="h-3.5 w-3.5 flex-shrink-0" style={{ color: 'rgba(255,255,255,0.35)' }} />
+                  : <Square className="h-3.5 w-3.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
                 }
                 <span
                   className="text-[12px] leading-relaxed truncate"
@@ -391,7 +391,7 @@ export const MemoryCard = memo(function MemoryCard({ memory, onEdit, onDelete }:
                   <img src={url} alt="Attachment" className="w-full h-auto block" loading="lazy" decoding="async" />
                   {i === 1 && memory.image_urls!.length > 2 && (
                     <div className="absolute inset-0 bg-black/55 flex items-center justify-center">
-                      <span className="text-white font-semibold text-xs">+{memory.image_urls!.length - 2}</span>
+                      <span className="text-[#f7f3ea] font-semibold text-xs">+{memory.image_urls!.length - 2}</span>
                     </div>
                   )}
                 </div>

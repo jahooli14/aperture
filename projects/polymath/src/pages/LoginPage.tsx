@@ -136,11 +136,11 @@ export function LoginPage() {
     if (step === 'otp-sent' && otp.length === 6) void verifyCode(otp)
   }, [otp, step, verifyCode])
 
-  // The lit button when it can be pressed; a plain raised one when it can't.
+  // The lit button when it can be pressed; disabled styling via .solid-button:disabled.
   // Never faded with opacity: faded text on pastel is what failed contrast.
   const ready = (on: boolean): React.CSSProperties => on && !loading
-    ? { background: 'rgb(var(--brand-primary-rgb))', color: 'var(--ink)' }
-    : { background: '#b59c8c', color: 'var(--ink)', border: '1px solid transparent', cursor: 'not-allowed' }
+    ? { background: 'var(--peach)', color: '#11152a', border: '1.5px solid #11152a' }
+    : {}
 
   return (
     <div
@@ -226,15 +226,15 @@ export function LoginPage() {
                   onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   className="w-full px-5 py-4 rounded-2xl text-center text-xl tracking-[0.14em] outline-none transition-all min-h-[56px]"
                   style={{
-                    background: 'var(--raised-2)',
-                    color: 'var(--brand-text-primary)',
-                    border: '1px solid transparent',
+                    background: 'var(--raised)',
+                    color: 'var(--txt)',
+                    border: '1.5px solid var(--edge-bold)',
                     fontFamily: 'var(--brand-font-body)',
                     fontWeight: 500,
                     caretColor: 'rgb(var(--brand-primary-rgb))',
                   }}
                   onFocus={e => { e.currentTarget.style.borderColor = 'rgb(var(--brand-primary-rgb))' }}
-                  onBlur={e => { e.currentTarget.style.borderColor = 'transparent' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--edge-bold)' }}
                   autoFocus
                 />
                 {error && (
@@ -243,7 +243,7 @@ export function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading || otp.length < 6}
-                  className="flex items-center justify-center gap-2 w-full min-h-[52px] rounded-2xl text-[15px] font-semibold transition-all active:scale-[0.99]"
+                  className="solid-button w-full min-h-[52px] rounded-2xl text-[15px]"
                   style={ready(otp.length === 6)}
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
@@ -255,8 +255,8 @@ export function LoginPage() {
                     type="button"
                     onClick={handleResend}
                     disabled={cooldown > 0 || loading}
-                    className="text-[13px] min-h-[44px] font-medium"
-                    style={{ color: cooldown > 0 ? 'var(--brand-text-muted)' : 'rgb(var(--brand-primary-rgb))' }}
+                    className={`text-[13px] min-h-[44px] font-medium ${cooldown > 0 ? '' : 'underline underline-offset-2'}`}
+                    style={{ color: cooldown > 0 ? 'var(--mut)' : 'var(--txt)' }}
                   >
                     {cooldown > 0 ? `Send again in ${cooldown}s` : resent ? 'Sent. Send another' : 'Send a new code'}
                   </button>
@@ -264,7 +264,7 @@ export function LoginPage() {
                     type="button"
                     onClick={() => { setStep('initial'); setOtp(''); setError(null); setResent(false) }}
                     className="text-[13px] min-h-[44px]"
-                    style={{ color: 'var(--brand-text-secondary)' }}
+                    style={{ color: 'var(--mut)' }}
                   >
                     Use a different email
                   </button>
@@ -301,13 +301,13 @@ export function LoginPage() {
               {/* Email OTP — primary path */}
               <form onSubmit={handleEmailOTP} className="flex flex-col gap-3 mb-5">
                 <div
-                  className="flex items-center gap-3 px-5 py-3.5 rounded-2xl transition-colors"
+                  className="flex items-center gap-3 px-5 py-3.5 rounded-2xl transition-colors min-h-[52px]"
                   style={{
-                    background: 'var(--raised-2)',
-                    border: '1px solid transparent',
+                    background: 'var(--raised)',
+                    border: '1.5px solid var(--edge-bold)',
                   }}
                 >
-                  <Mail className="h-4 w-4 flex-shrink-0" style={{ color: 'var(--brand-text-muted)' }} />
+                  <Mail className="h-4 w-4 flex-shrink-0" style={{ color: 'var(--mut)' }} />
                   <input
                     type="email"
                     name="email"
@@ -319,7 +319,7 @@ export function LoginPage() {
                     onChange={e => setEmail(e.target.value)}
                     className="flex-1 bg-transparent outline-none text-[15px]"
                     style={{
-                      color: 'var(--brand-text-primary)',
+                      color: 'var(--txt)',
                       caretColor: 'rgb(var(--brand-primary-rgb))',
                     }}
                   />
@@ -330,7 +330,7 @@ export function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading || !email.trim()}
-                  className="flex items-center justify-center gap-2 w-full min-h-[52px] rounded-2xl text-[15px] font-semibold transition-all active:scale-[0.99]"
+                  className="solid-button w-full min-h-[52px] rounded-2xl text-[15px]"
                   style={ready(!!email.trim())}
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
@@ -341,26 +341,21 @@ export function LoginPage() {
 
               {/* Divider */}
               <div className="flex items-center gap-3 mb-5">
-                <div className="flex-1 h-px" style={{ background: 'transparent' }} />
+                <div className="flex-1 h-px" style={{ background: 'var(--edge)' }} />
                 <span
                   className="text-[11px] uppercase tracking-[0.14em]"
-                  style={{ color: 'var(--brand-text-muted)' }}
+                  style={{ color: 'var(--mut)' }}
                 >
                   or
                 </span>
-                <div className="flex-1 h-px" style={{ background: 'transparent' }} />
+                <div className="flex-1 h-px" style={{ background: 'var(--edge)' }} />
               </div>
 
               {/* Google — secondary, lower weight */}
               <button
                 onClick={handleGoogleLogin}
                 disabled={loading}
-                className="flex items-center justify-center gap-3 w-full min-h-[52px] rounded-2xl text-[14px] font-medium transition-all"
-                style={{
-                  background: 'var(--raised-2)',
-                  color: 'var(--brand-text-primary)',
-                  border: '1px solid transparent',
-                }}
+                className="soft-button w-full min-h-[52px] rounded-2xl text-[14px]"
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

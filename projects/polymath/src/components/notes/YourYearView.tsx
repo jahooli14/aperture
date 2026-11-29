@@ -67,24 +67,20 @@ function buildHeatmap(notes: Memory[], now: Date = new Date()) {
     }
   }
 
-  // Active days & streaks over the last 365 days
+  // Active days and active months over the last 365 days
   let activeDays = 0
-  let bestStreak = 0
-  let running = 0
+  const activeMonthKeys = new Set<string>()
   for (let i = 364; i >= 0; i--) {
     const d = new Date(today)
     d.setDate(today.getDate() - i)
     const c = counts.get(localDayKey(d)) ?? 0
     if (c > 0) {
       activeDays++
-      running++
-      if (running > bestStreak) bestStreak = running
-    } else {
-      running = 0
+      activeMonthKeys.add(`${d.getFullYear()}-${d.getMonth()}`)
     }
   }
 
-  return { cells, maxCount, activeDays, bestStreak }
+  return { cells, maxCount, activeDays, activeMonths: activeMonthKeys.size }
 }
 
 function cellFill(count: number, maxCount: number): string {
@@ -245,10 +241,10 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
                 }}
               >
                 <span>
-                  <strong style={{ color: 'var(--txt)', fontWeight: 600 }}>{heatmap.activeDays}</strong> active days
+                  <strong style={{ color: 'var(--txt)', fontWeight: 600 }}>{heatmap.activeDays}</strong> active {heatmap.activeDays === 1 ? 'day' : 'days'}
                 </span>
                 <span>
-                  <strong style={{ color: 'var(--txt)', fontWeight: 600 }}>{heatmap.bestStreak}d</strong> best streak
+                  <strong style={{ color: 'var(--txt)', fontWeight: 600 }}>{heatmap.activeMonths}</strong> active {heatmap.activeMonths === 1 ? 'month' : 'months'}
                 </span>
               </div>
             </div>

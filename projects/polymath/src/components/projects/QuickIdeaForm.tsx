@@ -58,7 +58,7 @@ export function QuickIdeaForm({ initialWords = '', onDone, onBuildInstead }: {
         aria-label="A few words about it"
         rows={3}
         className="w-full rounded-xl p-3 text-[15px] bg-transparent focus:outline-none resize-none"
-        style={{ color: 'var(--brand-text-primary)', border: '1px solid rgba(255,255,255,0.1)' }}
+        style={{ color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
       />
       <button
         type="button"

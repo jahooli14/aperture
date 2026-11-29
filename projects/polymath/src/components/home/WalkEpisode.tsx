@@ -9,7 +9,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Headphones, Loader2, Pause, Play } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { api } from '../../lib/apiClient'
+import { spring } from '../../lib/motion'
 
 interface Episode {
   available?: boolean
@@ -76,6 +78,7 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
 
   const bars = useMemo(() => buildWaveformBars(sparkId), [sparkId])
   const speed = SPEEDS[speedIdx]
+  const shouldReduceMotion = useReducedMotion()
 
   useEffect(() => {
     let live = true
@@ -302,11 +305,14 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
               {bars.map((amp, i) => {
                 const barProgress = (i + 0.5) / bars.length
                 const active = barProgress <= progress
+                const playheadIdx = progress * bars.length
+                const nearPlayhead = Math.abs(i - playheadIdx) <= 3.5
                 const h = Math.max(4, Math.round(amp * 30))
                 const y = Math.round((34 - h) / 2)
                 const x = i * 8
+                const breathe = playing && !shouldReduceMotion && nearPlayhead
                 return (
-                  <rect
+                  <motion.rect
                     key={i}
                     x={x}
                     y={y}
@@ -314,6 +320,18 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
                     height={h}
                     rx={2}
                     fill={active ? '#f7c9a3' : 'rgba(244, 239, 228, 0.25)'}
+                    style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+                    animate={breathe ? { scaleY: [1, 1.18, 0.9, 1] } : { scaleY: 1 }}
+                    transition={
+                      breathe
+                        ? {
+                            duration: 0.72 + (i % 3) * 0.14,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                            delay: (i % 4) * 0.08,
+                          }
+                        : { duration: 0.18 }
+                    }
                   />
                 )
               })}
@@ -321,27 +339,41 @@ export function WalkEpisode({ sparkId }: { sparkId: string }) {
           </div>
 
           <div className="mt-2.5 flex items-center justify-between gap-3">
-            <button
+            <motion.button
               type="button"
               onClick={togglePlay}
               aria-label={playing ? 'Pause walk episode' : 'Play walk episode'}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[38px] rounded-lg text-[13px] font-bold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+              whileTap={shouldReduceMotion ? undefined : { x: 1.5, y: 1.5 }}
+              transition={spring.snap}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[42px] min-w-[96px] rounded-lg text-[13px] font-bold"
               style={{
-                background: '#f7c9a3',
+                background: playing ? '#bde8cf' : '#f7c9a3',
                 color: '#11152a',
                 border: '1.5px solid #07080d',
-                boxShadow: '2px 2px 0 #07080d',
+                boxShadow: playing ? '1px 1px 0 #07080d' : '2px 2px 0 #07080d',
+                transition: 'background-color 140ms ease, box-shadow 140ms ease',
               }}
             >
-              {playing ? <Pause className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-              <span>{playing ? 'Pause' : 'Play'}</span>
-            </button>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={playing ? 'pause' : 'play'}
+                  initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, scale: 0.85 }}
+                  transition={{ duration: 0.12 }}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  {playing ? <Pause className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+                  <span>{playing ? 'Pause' : 'Play'}</span>
+                </motion.span>
+              </AnimatePresence>
+            </motion.button>
 
             <button
               type="button"
               onClick={cycleSpeed}
               aria-label={`Playback speed ${speed}x`}
-              className="font-mono text-[11px] font-medium px-2.5 py-1.5 min-h-[36px] rounded-md transition-colors hover:bg-white/15"
+              className="font-mono text-[11px] font-medium px-3.5 py-2 min-h-[42px] rounded-md transition-colors hover:bg-white/15"
               style={{
                 background: 'rgba(255, 255, 255, 0.08)',
                 border: '1px solid rgba(255, 255, 255, 0.2)',

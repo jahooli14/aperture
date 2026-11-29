@@ -26,8 +26,8 @@ describe('targetDateLine', () => {
   })
 
   it('says overdue rather than a negative number, singular and plural', () => {
-    expect(targetDateLine(-1)).toBe('1 day past the target date.')
-    expect(targetDateLine(-14)).toBe('14 days past the target date.')
+    expect(targetDateLine(-1)).toBe('Target was 1 day ago.')
+    expect(targetDateLine(-14)).toBe('Target was 14 days ago.')
   })
 })
 

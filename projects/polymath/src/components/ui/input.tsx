@@ -15,8 +15,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           // Reset native browser styling that causes white backgrounds on mobile
           "appearance-none",
           // Flat ink well
-          "bg-[var(--ink)] border border-[var(--edge)]",
-          "text-[var(--brand-text-primary)] placeholder:text-[var(--brand-text-muted)]",
+          "bg-[var(--raised)] border border-[var(--edge-bold)]",
+          "text-[var(--txt)] placeholder:text-[var(--brand-text-muted)]",
           // Focus: peach edge
           "focus:outline-none focus:border-[var(--peach)]",
           // Smooth transitions

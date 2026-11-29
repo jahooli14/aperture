@@ -164,8 +164,8 @@ function ProjectCard({ project, prominent = false }: { project: Project, promine
         // fill + hairline + blur from theme.css), the type accent
         // paints a soft ring + wash on top.
         boxShadow: prominent || project.is_priority
-          ? `0 10px 32px rgba(0,0,0,0.45), 0 0 36px rgba(${theme.rgb}, 0.22), inset 0 1px 0 rgba(255,255,255,0.06)`
-          : `0 6px 18px rgba(0,0,0,0.35), 0 0 20px rgba(${theme.rgb}, 0.1), inset 0 1px 0 rgba(255,255,255,0.04)`,
+          ? `0 10px 32px rgba(0,0,0,0.45), 0 0 36px rgba(${theme.rgb}, 0.22), inset 0 1px 0 var(--edge)`
+          : `0 6px 18px rgba(0,0,0,0.35), 0 0 20px rgba(${theme.rgb}, 0.1), inset 0 1px 0 var(--edge)`,
         border: `1px solid ${prominent || project.is_priority ? `rgba(${theme.rgb}, 0.55)` : `rgba(${theme.rgb}, 0.3)`}`,
         backgroundImage: `linear-gradient(165deg, rgba(${theme.rgb}, 0.14) 0%, rgba(${theme.rgb}, 0.04) 45%, transparent 100%)`,
         // Block the browser's own long-press menu (Copy link / Share link)
@@ -199,13 +199,13 @@ function ProjectCard({ project, prominent = false }: { project: Project, promine
             <>
               <button
                 onClick={handleToggleUpNext}
-                className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
+                className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-[var(--raised-2)] transition-colors"
                 title={project.up_next_position != null ? `In Up Next (#${project.up_next_position})` : 'Add to Up Next'}
               >
                 <ListOrdered
                   className="h-4 w-4"
                   style={{
-                    color: project.up_next_position != null ? 'var(--brand-primary)' : 'rgba(255,255,255,0.35)',
+                    color: project.up_next_position != null ? 'var(--brand-primary)' : 'var(--mut)',
                   }}
                 />
               </button>
@@ -215,13 +215,13 @@ function ProjectCard({ project, prominent = false }: { project: Project, promine
                   e.stopPropagation()
                   setPriority(project.id)
                 }}
-                className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
+                className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-[var(--raised-2)] transition-colors"
                 title={project.is_priority ? 'Remove priority' : 'Set as priority'}
               >
                 <Star
                   className="h-4 w-4"
                   style={{
-                    color: project.is_priority ? 'var(--brand-primary)' : 'rgba(255,255,255,0.35)',
+                    color: project.is_priority ? 'var(--brand-primary)' : 'var(--mut)',
                     fill: project.is_priority ? 'var(--brand-primary)' : 'none'
                   }}
                 />
@@ -263,11 +263,11 @@ function ProjectCard({ project, prominent = false }: { project: Project, promine
       ) : null}
 
       {/* Footer / Meta */}
-      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/10">
+      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--edge)]">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {totalTasks > 0 ? (
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <div className="h-1.5 flex-1 min-w-[2rem] bg-white/10 rounded-full overflow-hidden">
+              <div className="h-1.5 flex-1 min-w-[2rem] bg-[var(--raised-2)] rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full"
                   style={{
@@ -277,10 +277,10 @@ function ProjectCard({ project, prominent = false }: { project: Project, promine
                   }}
                 />
               </div>
-              <span className="text-[11px] font-bold text-white/75 aperture-header uppercase tracking-wider flex-shrink-0">{completedTasks}/{totalTasks}</span>
+              <span className="text-[11px] font-bold text-[var(--txt)] aperture-header uppercase tracking-wider flex-shrink-0">{completedTasks}/{totalTasks}</span>
             </div>
           ) : (
-            <span className="text-[11px] font-bold text-white/60 flex items-center gap-1 aperture-header uppercase tracking-wider truncate">
+            <span className="text-[11px] font-bold text-[var(--mut)] flex items-center gap-1 aperture-header uppercase tracking-wider truncate">
               <Clock className="h-3 w-3 flex-shrink-0" />
               {new Date(project.last_active || project.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
             </span>

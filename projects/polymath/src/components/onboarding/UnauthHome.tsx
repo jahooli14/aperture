@@ -63,7 +63,7 @@ function Waveform() {
         <motion.div
           key={i}
           className="w-[2px] rounded-full"
-          style={{ backgroundColor: 'var(--brand-primary)' }}
+          style={{ backgroundColor: 'rgb(var(--brand-primary-rgb))' }}
           animate={{
             height: [4, 8 + Math.random() * 12, 4],
             opacity: [0.3, 0.8, 0.3],
@@ -105,7 +105,7 @@ export function UnauthHome() {
         transition={{ duration: 0.5 }}
         className="aperture-header mb-3"
         style={{
-          color: 'var(--brand-primary)',
+          color: 'var(--txt)',
           letterSpacing: '-0.04em',
         }}
       >
@@ -118,10 +118,10 @@ export function UnauthHome() {
         animate={{ opacity: 1 }}
         transition={{ delay: 0.3, duration: 0.5 }}
         className="text-lg sm:text-xl mb-10 text-center font-medium leading-snug px-4"
-        style={{ color: 'var(--brand-text-primary)', letterSpacing: '-0.01em' }}
+        style={{ color: 'var(--txt)', letterSpacing: '-0.01em' }}
       >
         Three minutes of talking.<br />
-        <span style={{ color: 'var(--brand-primary)' }}>
+        <span style={{ color: 'rgb(var(--brand-primary-rgb))' }}>
           A project you'd never have thought of.
         </span>
       </motion.p>
@@ -136,8 +136,9 @@ export function UnauthHome() {
         <div
           className="rounded-2xl p-5 overflow-hidden"
           style={{
-            backgroundColor: 'var(--brand-glass-bg)',
-            border: '1px solid var(--glass-border)',
+            backgroundColor: 'var(--raised)',
+            border: '1.5px solid var(--edge-bold)',
+            boxShadow: 'var(--shadow-offset)',
           }}
         >
           <AnimatePresence mode="wait">
@@ -151,17 +152,20 @@ export function UnauthHome() {
               {/* Voice note — the messy input */}
               <div className="flex items-center gap-3 mb-3">
                 <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
-                  style={{ backgroundColor: 'var(--raised-2)' }}
+                  className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                  style={{
+                    backgroundColor: 'var(--raised-2)',
+                    border: '1.5px solid var(--edge-bold)',
+                  }}
                 >
-                  <Mic className="w-3.5 h-3.5" style={{ color: 'var(--brand-primary)' }} />
+                  <Mic className="w-3.5 h-3.5" style={{ color: 'var(--txt)' }} />
                 </div>
                 <Waveform />
               </div>
 
               <motion.p
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 0.7 }}
+                animate={{ opacity: 1 }}
                 transition={{ delay: 0.3, duration: 0.6 }}
                 className="text-sm leading-relaxed mb-5 italic"
                 style={{ color: 'var(--brand-text-secondary)' }}
@@ -172,16 +176,16 @@ export function UnauthHome() {
               {/* The transformation arrow */}
               <motion.div
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 0.3 }}
+                animate={{ opacity: 1 }}
                 transition={{ delay: 1.2, duration: 0.3 }}
                 className="flex items-center gap-2 mb-4 text-xs"
-                style={{ color: 'var(--brand-text-muted)' }}
+                style={{ color: 'var(--mut)' }}
               >
-                <div className="flex-1 h-px" style={{ backgroundColor: 'var(--glass-surface-hover)' }} />
+                <div className="flex-1 h-px" style={{ backgroundColor: 'var(--edge-bold)' }} />
                 <span>
                   from {story.fromCount} voice notes
                 </span>
-                <div className="flex-1 h-px" style={{ backgroundColor: 'var(--glass-surface-hover)' }} />
+                <div className="flex-1 h-px" style={{ backgroundColor: 'var(--edge-bold)' }} />
               </motion.div>
 
               {/* The outcome — a shaped project */}
@@ -191,18 +195,21 @@ export function UnauthHome() {
                 transition={{ delay: 1.6, duration: 0.4 }}
                 className="rounded-xl p-3.5"
                 style={{
-                  backgroundColor: 'var(--glass-surface)',
-                  border: '1px solid var(--glass-surface-hover)',
+                  backgroundColor: 'var(--raised-2)',
+                  border: '1.5px solid var(--edge-bold)',
                 }}
               >
                 <div className="flex items-center gap-2.5 mb-2">
                   <div
-                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: story.project.color }}
+                    className="w-3 h-3 rounded-full flex-shrink-0"
+                    style={{
+                      backgroundColor: story.project.color,
+                      border: '1.5px solid #11152a',
+                    }}
                   />
                   <span
                     className="text-sm font-semibold"
-                    style={{ color: 'var(--brand-text-primary)' }}
+                    style={{ color: 'var(--txt)' }}
                   >
                     {story.project.title}
                   </span>
@@ -212,7 +219,7 @@ export function UnauthHome() {
                   animate={{ opacity: 1 }}
                   transition={{ delay: 2.2, duration: 0.4 }}
                   className="flex items-center gap-1 text-xs pl-5"
-                  style={{ color: story.project.color, opacity: 0.8 }}
+                  style={{ color: 'var(--mut)' }}
                 >
                   <ChevronRight className="w-3 h-3" />
                   {story.project.status}
@@ -229,11 +236,10 @@ export function UnauthHome() {
               key={i}
               className="rounded-full"
               animate={{
-                width: i === activeIndex ? 16 : 5,
-                height: 5,
+                width: i === activeIndex ? 16 : 6,
+                height: 6,
                 backgroundColor:
-                  i === activeIndex ? 'var(--brand-primary)' : 'var(--brand-text-muted)',
-                opacity: i === activeIndex ? 1 : 0.3,
+                  i === activeIndex ? 'rgb(var(--brand-primary-rgb))' : 'var(--edge-bold)',
               }}
               transition={{ duration: 0.3 }}
             />
@@ -253,10 +259,11 @@ export function UnauthHome() {
             /onboarding ready to begin, one fewer tap on the way in. */}
         <button
           onClick={() => navigate('/login?next=/onboarding')}
-          className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-sm transition-all hover:opacity-90 active:scale-[0.98] aperture-header"
+          className="solid-button w-full min-h-[52px] rounded-2xl text-[15px] aperture-header"
           style={{
             background: 'var(--peach)',
-            color: 'var(--brand-text-primary)',
+            color: '#11152a',
+            border: '1.5px solid #11152a',
           }}
         >
           start talking <ArrowRight className="h-4 w-4" />
@@ -264,10 +271,16 @@ export function UnauthHome() {
 
         <button
           onClick={() => navigate('/login')}
-          className="text-sm transition-opacity hover:opacity-80"
-          style={{ color: 'var(--brand-text-muted)' }}
+          className="min-h-[44px] inline-flex items-center justify-center px-3 text-sm"
+          style={{ color: 'var(--mut)' }}
         >
-          already have an account? <span style={{ color: 'var(--brand-primary)' }}>sign in</span>
+          already have an account?
+          <span
+            className="font-semibold underline underline-offset-2 ml-1.5"
+            style={{ color: 'var(--txt)' }}
+          >
+            sign in
+          </span>
         </button>
       </motion.div>
     </div>

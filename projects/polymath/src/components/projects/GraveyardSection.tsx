@@ -14,16 +14,16 @@ export function GraveyardSection({ projects, onOpen, onRevive }: {
   return (
     <section className="mt-10 pt-5" style={{ borderTop: '1px solid var(--edge)' }}>
       <button onClick={() => setExpanded(e => !e)} className="w-full flex items-center justify-between text-left min-h-[44px]" aria-expanded={expanded}>
-        <span className="eyebrow">Graveyard ({projects.length})</span>
+        <span className="eyebrow">Parked ({projects.length})</span>
         <span className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>{expanded ? 'Hide' : 'Show'}</span>
       </button>
       {expanded && (
         <div className="space-y-2 mt-3">
-          <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>Projects you sent here. You can bring any of them back.</p>
+          <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>Put aside for now. You can bring any of them back.</p>
           {projects.map(p => (
             <div key={p.id} className="glass-card-subtle flex items-center gap-3 p-3.5">
               <button onClick={() => onOpen(p.id)} className="flex-1 min-w-0 text-left card-title line-clamp-1">{p.title}</button>
-              <button onClick={() => onRevive(p)} className="quiet-pill min-h-[40px]"><Sprout className="h-3.5 w-3.5" /> Revive</button>
+              <button onClick={() => onRevive(p)} className="quiet-pill min-h-[40px]"><Sprout className="h-3.5 w-3.5" /> Bring back</button>
             </div>
           ))}
         </div>

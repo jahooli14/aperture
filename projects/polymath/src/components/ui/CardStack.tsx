@@ -10,6 +10,70 @@
 import React, { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { spring } from '../../lib/motion'
+
+const deckVariants = {
+  hidden: {},
+  visible: {
+    transition: {
+      staggerChildren: 0.035,
+    },
+  },
+}
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const },
+  },
+}
+
+function renderStaggeredDeck(children: React.ReactNode) {
+  const items = React.Children.toArray(children)
+  if (
+    items.length === 1 &&
+    React.isValidElement<{ children?: React.ReactNode; className?: string; style?: React.CSSProperties }>(items[0]) &&
+    items[0].type === 'div'
+  ) {
+    const innerItems = React.Children.toArray(items[0].props.children)
+    if (innerItems.length > 1) {
+      return (
+        <motion.div
+          className={items[0].props.className}
+          style={items[0].props.style}
+          variants={deckVariants}
+          initial="hidden"
+          animate="visible"
+        >
+          {innerItems.map((child, idx) => (
+            <motion.div
+              key={React.isValidElement(child) && child.key != null ? child.key : idx}
+              variants={cardVariants}
+            >
+              {child}
+            </motion.div>
+          ))}
+        </motion.div>
+      )
+    }
+  }
+
+  return (
+    <motion.div variants={deckVariants} initial="hidden" animate="visible">
+      {items.map((child, idx) => (
+        <motion.div
+          key={React.isValidElement(child) && child.key != null ? child.key : idx}
+          variants={cardVariants}
+        >
+          {child}
+        </motion.div>
+      ))}
+    </motion.div>
+  )
+}
 
 export type CardStackAccent = 'ink' | 'mint' | 'lilac' | 'butter' | 'peach' | 'sky' | 'rose'
 
@@ -150,8 +214,8 @@ export function CardStack({
             <span
               className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
               style={{
-                background: isPastel ? 'var(--ink)' : 'var(--peach)',
-                color: isPastel ? 'var(--txt)' : 'var(--ink)',
+                background: isPastel ? '#11152a' : 'var(--peach)',
+                color: isPastel ? '#f7f3ea' : 'var(--ink)',
               }}
               aria-hidden="true"
             >
@@ -201,84 +265,95 @@ export function CardStack({
         </button>
       </div>
 
-      {isOpen &&
-        typeof document !== 'undefined' &&
+      {typeof document !== 'undefined' &&
         createPortal(
-          <div
-            className="fixed inset-0 z-50 flex flex-col"
-            style={{
-              paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--global-banner-h, 0px))',
-            }}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={headingId}
-          >
-            {/* Backdrop */}
-            <div
-              className="fixed inset-0 bg-black/70"
-              onClick={() => setOpen(false)}
-              aria-hidden="true"
-            />
-
-            {/* Tactile Stack Detail Sheet */}
-            <div
-              className="relative z-10 flex flex-col w-full h-full md:max-w-2xl md:mx-auto md:my-6 md:h-[calc(100%-3rem)] md:rounded-[18px] overflow-hidden"
-              style={{
-                background: 'var(--ink)',
-                color: 'var(--txt)',
-                border: '1.5px solid var(--edge-bold)',
-                boxShadow: '4px 4px 0 rgba(0, 0, 0, 0.45)',
-              }}
-              onClick={e => e.stopPropagation()}
-            >
-              <header
-                className="flex items-center justify-between gap-3 px-4 py-3 border-b"
+          <AnimatePresence>
+            {isOpen && (
+              <div
+                className="fixed inset-0 z-50 flex flex-col"
                 style={{
-                  background: 'var(--raised)',
-                  borderColor: 'var(--edge)',
+                  paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--global-banner-h, 0px))',
                 }}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={headingId}
               >
-                <button
-                  type="button"
+                {/* Backdrop */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  className="fixed inset-0 bg-black/70"
                   onClick={() => setOpen(false)}
-                  className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-full text-[13px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+                  aria-hidden="true"
+                />
+
+                {/* Tactile Stack Detail Sheet */}
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 14 }}
+                  transition={spring.gentle}
+                  className="relative z-10 flex flex-col w-full h-full md:max-w-2xl md:mx-auto md:my-6 md:h-[calc(100%-3rem)] md:rounded-[18px] overflow-hidden"
                   style={{
-                    background: 'var(--raised-2)',
+                    background: 'var(--brand-bg)',
                     color: 'var(--txt)',
                     border: '1.5px solid var(--edge-bold)',
-                    boxShadow: '2px 2px 0 rgba(0, 0, 0, 0.35)',
+                    boxShadow: '4px 4px 0 rgba(0, 0, 0, 0.45)',
                   }}
+                  onClick={e => e.stopPropagation()}
                 >
-                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                  <span>Back</span>
-                </button>
-
-                <div className="flex-1 min-w-0 text-center">
-                  <h2 id={headingId} className="card-title text-[17px] truncate">
-                    {title}
-                  </h2>
-                </div>
-
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  {detailHeaderExtra}
-                  <span
-                    className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-[0.08em] uppercase"
+                  <header
+                    className="flex items-center justify-between gap-3 px-4 py-3 border-b"
                     style={{
-                      fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                      background: isPastel ? PASTEL_VAR[accent] : 'var(--raised-2)',
-                      color: isPastel ? 'var(--ink)' : 'var(--txt)',
+                      background: 'var(--raised)',
+                      borderColor: 'var(--edge)',
                     }}
                   >
-                    {resolvedCountLabel}
-                  </span>
-                </div>
-              </header>
+                    <button
+                      type="button"
+                      onClick={() => setOpen(false)}
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-full text-[13px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+                      style={{
+                        background: 'var(--raised-2)',
+                        color: 'var(--txt)',
+                        border: '1.5px solid var(--edge-bold)',
+                        boxShadow: '2px 2px 0 rgba(0, 0, 0, 0.35)',
+                      }}
+                    >
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                      <span>Back</span>
+                    </button>
 
-              <div className="flex-1 overflow-y-auto px-[18px] py-5 pb-12">
-                {children}
+                    <div className="flex-1 min-w-0 text-center">
+                      <h2 id={headingId} className="card-title text-[17px] truncate">
+                        {title}
+                      </h2>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {detailHeaderExtra}
+                      <span
+                        className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-[0.08em] uppercase"
+                        style={{
+                          fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
+                          background: isPastel ? PASTEL_VAR[accent] : 'var(--raised-2)',
+                          color: isPastel ? 'var(--ink)' : 'var(--txt)',
+                        }}
+                      >
+                        {resolvedCountLabel}
+                      </span>
+                    </div>
+                  </header>
+
+                  <div className="flex-1 overflow-y-auto px-[18px] py-5 pb-12">
+                    {renderStaggeredDeck(children)}
+                  </div>
+                </motion.div>
               </div>
-            </div>
-          </div>,
+            )}
+          </AnimatePresence>,
           document.body,
         )}
     </>

@@ -608,8 +608,7 @@ export function CreateMemoryDialog({
                       <button
                         type="button"
                         onClick={() => removeFile(index)}
-                        className="absolute top-2 right-2 p-1.5 rounded-full bg-[var(--ink)] "
-                        style={{ color: 'var(--brand-text-primary)' }}
+                        className="absolute top-2 right-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full bg-[#11152a] text-[#f7f3ea]"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>

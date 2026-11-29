@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Brain, Layers, BookOpen, Loader2, ArrowRight, Lightbulb, Mic } from 'lucide-react'
+import { Search, Brain, Layers, BookOpen, Loader2, Lightbulb, Mic } from 'lucide-react'
 import { useToast } from '../components/ui/toast'
 import { haptic } from '../utils/haptics'
 import { SubtleBackground } from '../components/SubtleBackground'
@@ -109,6 +109,7 @@ export function SearchPage() {
   const [query, setQuery] = useState(searchParams.get('q') || '')
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState<SearchResponse | null>(null)
+  const [activeFilter, setActiveFilter] = useState<'all' | 'memory' | 'project' | 'suggestion' | 'article'>('all')
   const [searchFocused, setSearchFocused] = useState(false)
   const [showVoiceSearch, setShowVoiceSearch] = useState(false)
   const debounceRef = useRef<NodeJS.Timeout | null>(null)
@@ -293,30 +294,44 @@ export function SearchPage() {
   const getResultIcon = (type: string) => {
     switch (type) {
       case 'memory':
-        return <Brain className="h-5 w-5" style={{ color: "var(--brand-primary)" }} />
+        return <Brain className="h-4 w-4" style={{ color: 'var(--ink)' }} />
       case 'project':
-        return <Layers className="h-5 w-5" style={{ color: "var(--brand-primary)" }} />
+        return <Layers className="h-4 w-4" style={{ color: 'var(--ink)' }} />
       case 'article':
-        return <BookOpen className="h-5 w-5" style={{ color: "var(--brand-primary)" }} />
+        return <BookOpen className="h-4 w-4" style={{ color: 'var(--ink)' }} />
       case 'suggestion':
-        return <Lightbulb className="h-5 w-5" style={{ color: "var(--brand-primary)" }} />
+        return <Lightbulb className="h-4 w-4" style={{ color: 'var(--ink)' }} />
     }
   }
 
   const getResultBadgeColor = (type: string) => {
     switch (type) {
       case 'memory':
-        return 'rgba(var(--brand-primary-rgb), 0.15)'
+        return 'var(--lilac)'
       case 'project':
-        return 'rgba(var(--brand-primary-rgb), 0.15)'
+        return 'var(--mint)'
       case 'article':
-        return 'rgba(var(--brand-primary-rgb), 0.15)'
+        return 'var(--sky)'
       case 'suggestion':
-        return 'rgba(var(--brand-primary-rgb), 0.15)'
+        return 'var(--peach)'
       default:
-        return 'var(--glass-surface)'
+        return 'var(--raised-2)'
     }
   }
+
+  const filterPills: { id: 'all' | 'memory' | 'project' | 'suggestion' | 'article'; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'memory', label: 'Notes' },
+    { id: 'project', label: 'Projects' },
+    { id: 'suggestion', label: 'Taste' },
+    { id: 'article', label: 'Reading' },
+  ]
+
+  const filteredResults = results
+    ? activeFilter === 'all'
+      ? results.results
+      : results.results.filter(r => r.type === activeFilter)
+    : []
 
   return (
     <motion.div
@@ -341,11 +356,11 @@ export function SearchPage() {
               </div>
             </header>
 
-            <form onSubmit={handleTextSearch} className="flex gap-2 mb-6">
+            <form onSubmit={handleTextSearch} className="flex gap-2.5 mb-4">
               <div className="flex-1 relative">
                 <Search
-                  className="absolute left-5 top-1/2 transform -translate-y-1/2 h-5 w-5 opacity-60"
-                  style={{ color: 'rgb(var(--brand-primary-rgb))' }}
+                  className="absolute left-5 top-1/2 transform -translate-y-1/2 h-5 w-5"
+                  style={{ color: searchFocused ? 'var(--txt)' : 'var(--mut)' }}
                 />
                 <input
                   type="text"
@@ -358,24 +373,46 @@ export function SearchPage() {
                   onFocus={(e) => { setSearchFocused(true); handleInputFocus(e) }}
                   onBlur={() => setSearchFocused(false)}
                   placeholder="Search…"
-                  className="soft-input soft-input-lg pl-14 pr-5 h-14"
+                  className="soft-input soft-input-lg pl-14 pr-5 h-14 w-full"
+                  style={{
+                    border: `1.5px solid ${searchFocused ? 'var(--ink)' : 'var(--edge-bold)'}`,
+                    boxShadow: 'var(--shadow-offset)',
+                    background: 'var(--brand-bg)',
+                    color: 'var(--txt)',
+                  }}
                 />
               </div>
               {/* Voice search button — quiet round affordance */}
               <button
                 type="button"
                 onClick={() => setShowVoiceSearch(v => !v)}
-                className="h-14 w-14 flex-shrink-0 rounded-2xl flex items-center justify-center transition-all active:scale-95"
+                className="h-14 w-14 flex-shrink-0 rounded-2xl flex items-center justify-center transition-all active:translate-x-[1px] active:translate-y-[1px]"
                 style={{
-                  background: showVoiceSearch ? 'rgba(var(--brand-primary-rgb),0.14)' : 'rgba(255,255,255,0.03)',
-                  border: `1px solid ${showVoiceSearch ? 'rgba(var(--brand-primary-rgb),0.4)' : 'rgba(255,255,255,0.06)'}`,
-                  color: showVoiceSearch ? 'rgb(var(--brand-primary-rgb))' : 'var(--brand-text-muted)',
+                  background: showVoiceSearch ? 'var(--peach)' : 'var(--raised)',
+                  border: `1.5px solid ${showVoiceSearch ? 'var(--ink)' : 'var(--edge-bold)'}`,
+                  boxShadow: 'var(--shadow-offset)',
+                  color: showVoiceSearch ? 'var(--ink)' : 'var(--txt)',
                 }}
                 aria-label="Voice search"
               >
                 <Mic className="h-5 w-5" />
               </button>
             </form>
+
+            {/* Quick-filter pills */}
+            <div className="flex flex-wrap gap-2 mb-6" role="group" aria-label="Filter results">
+              {filterPills.map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  data-on={activeFilter === pill.id}
+                  onClick={() => { haptic.light(); setActiveFilter(pill.id) }}
+                  className="quiet-pill min-h-[36px] px-3.5"
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
 
             {/* Voice search panel */}
             <AnimatePresence>
@@ -398,14 +435,17 @@ export function SearchPage() {
 
           {/* Results */}
           {loading && (
-            <div className="p-6 rounded-lg" style={{
-              background: 'var(--brand-glass-bg)',
-              border: '1px solid var(--glass-surface-hover)',
-              boxShadow: '4px 4px 0 rgba(0,0,0,0.5)'
-            }}>
-              <div className="text-center py-20">
-                <Loader2 className="h-12 w-12 animate-spin mx-auto mb-4" style={{ color: "var(--brand-primary)" }} />
-                <p style={{ color: "var(--brand-text-secondary)" }}>Searching…</p>
+            <div
+              className="p-6 rounded-[14px]"
+              style={{
+                background: 'var(--raised)',
+                border: '1.5px solid var(--edge-bold)',
+                boxShadow: 'var(--shadow-offset)',
+              }}
+            >
+              <div className="text-center py-16">
+                <Loader2 className="h-10 w-10 animate-spin mx-auto mb-4" style={{ color: 'var(--txt)' }} />
+                <p style={{ color: 'var(--mut)', fontFamily: 'var(--brand-font-reading)' }}>Searching…</p>
               </div>
             </div>
           )}
@@ -413,23 +453,26 @@ export function SearchPage() {
           {!loading && results && (
             <>
               {/* Results Summary */}
-              <div className="p-6 rounded-lg mb-6" style={{
-                background: 'var(--brand-glass-bg)',
-                border: '1px solid var(--glass-surface-hover)',
-                boxShadow: '4px 4px 0 rgba(0,0,0,0.5)'
-              }}>
-                <h2 className="section-title mb-2">
-                  {results.total} {results.total === 1 ? 'result' : 'results'} for &ldquo;{results.query}&rdquo;
+              <div
+                className="p-5 rounded-[14px] mb-5"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                  boxShadow: 'var(--shadow-offset)',
+                }}
+              >
+                <h2 className="section-title mb-1.5" style={{ color: 'var(--txt)' }}>
+                  {filteredResults.length} {filteredResults.length === 1 ? 'result' : 'results'} for &ldquo;{results.query}&rdquo;
                 </h2>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm" style={{ color: "var(--brand-text-muted)" }}>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm" style={{ color: 'var(--mut)' }}>
                   <span>{results.breakdown.memories} {results.breakdown.memories === 1 ? 'thought' : 'thoughts'}</span>
-                  <span></span>
+                  <span>·</span>
                   <span>{results.breakdown.projects} {results.breakdown.projects === 1 ? 'project' : 'projects'}</span>
-                  <span></span>
+                  <span>·</span>
                   <span>{results.breakdown.articles} {results.breakdown.articles === 1 ? 'article' : 'articles'}</span>
                   {results.breakdown.suggestions > 0 && (
                     <>
-                      <span></span>
+                      <span>·</span>
                       <span>{results.breakdown.suggestions} suggestions</span>
                     </>
                   )}
@@ -437,59 +480,78 @@ export function SearchPage() {
               </div>
 
               {/* Results List */}
-              {results.results.length === 0 ? (
+              {filteredResults.length === 0 ? (
                 <EmptyState
                   icon={Search}
                   title="No matches"
-                  description="Try a different word, or tap the mic."
+                  description={activeFilter === 'all' ? 'Try a different word, or tap the mic.' : 'Nothing in this filter. Try All, or a different word.'}
                   action={
-                    <button
-                      type="button"
-                      className="quiet-pill min-h-[40px] px-4"
-                      onClick={() => { setQuery(''); setResults(null); setSearchParams({}) }}
-                    >
-                      Clear search
-                    </button>
+                    activeFilter !== 'all' ? (
+                      <button
+                        type="button"
+                        className="quiet-pill min-h-[40px] px-4"
+                        onClick={() => setActiveFilter('all')}
+                      >
+                        Show all results
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="quiet-pill min-h-[40px] px-4"
+                        onClick={() => { setQuery(''); setResults(null); setSearchParams({}) }}
+                      >
+                        Clear search
+                      </button>
+                    )
                   }
                 />
               ) : (
-                <div className="space-y-3">
-                  {results.results.map((result, index) => (
+                <div className="space-y-3.5">
+                  {filteredResults.map((result, index) => (
                     <motion.div
                       key={`${result.type}-${result.id}`}
-                      initial={{ opacity: 0, y: 20 }}
+                      initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                      whileTap={{ scale: 0.98, backgroundColor: 'var(--glass-surface)' }}
+                      transition={{ delay: Math.min(index * 0.04, 0.24) }}
                       onClick={() => navigateToResult(result)}
-                      className="p-4 sm:p-5 rounded-lg cursor-pointer"
+                      className="p-4 sm:p-5 rounded-[14px] cursor-pointer transition-transform active:translate-x-[1px] active:translate-y-[1px]"
                       style={{
-                        background: 'var(--brand-glass-bg)',
-                        border: '1px solid var(--glass-surface-hover)',
-                        boxShadow: '4px 4px 0 rgba(0,0,0,0.5)'
+                        background: 'var(--raised)',
+                        border: '1.5px solid var(--edge-bold)',
+                        boxShadow: 'var(--shadow-offset)',
                       }}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex-1 min-w-0">
                           {/* Type Badge */}
                           <div className="flex items-center gap-2 mb-2">
-                            {getResultIcon(result.type)}
                             <span
-                              className="text-xs font-semibold px-2 py-1 rounded-lg capitalize text-[var(--brand-text-primary)]"
-                              style={{ backgroundColor: getResultBadgeColor(result.type) }}
+                              className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] px-2.5 py-0.5 rounded-full"
+                              style={{
+                                backgroundColor: getResultBadgeColor(result.type),
+                                color: 'var(--ink)',
+                                border: '1px solid var(--ink)',
+                              }}
                             >
-                              {result.type === 'memory' ? 'thought' : result.type}
+                              {getResultIcon(result.type)}
+                              {result.type === 'memory' ? 'note' : result.type === 'suggestion' ? 'taste' : result.type}
                             </span>
                           </div>
 
                           {/* Title */}
-                          <h3 className="text-base sm:text-lg font-semibold mb-1.5 line-clamp-2 text-[var(--brand-text-primary)]">
+                          <h3 className="text-base sm:text-lg font-bold mb-1.5 line-clamp-2" style={{ color: 'var(--txt)' }}>
                             {result.title}
                           </h3>
 
-                          {/* Description */}
+                          {/* Literata snippet */}
                           {(result.body || result.description) && (
-                            <p className="text-sm line-clamp-2 mb-2 text-[var(--brand-text-secondary)]">
+                            <p
+                              className="text-[15px] leading-relaxed line-clamp-2 mb-2.5"
+                              style={{
+                                fontFamily: 'var(--brand-font-reading)',
+                                color: 'var(--brand-text-secondary)',
+                              }}
+                            >
                               {result.body || result.description}
                             </p>
                           )}
@@ -500,11 +562,11 @@ export function SearchPage() {
                               {result.tags.slice(0, 3).map((tag, i) => (
                                 <span
                                   key={i}
-                                  className="text-xs font-medium px-2 py-0.5 rounded-lg"
+                                  className="text-xs font-medium px-2 py-0.5 rounded-full"
                                   style={{
-                                    backgroundColor: 'rgba(var(--brand-primary-rgb), 0.15)',
-                                    color: 'var(--brand-primary)',
-                                    border: '1px solid rgba(var(--brand-primary-rgb),0.25)'
+                                    backgroundColor: 'var(--raised-2)',
+                                    color: 'var(--mut)',
+                                    border: '1px solid var(--edge)',
                                   }}
                                 >
                                   {tag}
@@ -514,10 +576,14 @@ export function SearchPage() {
                           )}
                         </div>
 
-                        {/* Arrow always visible on touch */}
-                        <div className="flex-shrink-0 opacity-50 mt-1">
-                          <ArrowRight className="h-5 w-5" style={{ color: "var(--brand-primary)" }} />
-                        </div>
+                        {/* Tactile → affordance */}
+                        <span
+                          className="flex-shrink-0 text-[18px] font-bold mt-1"
+                          style={{ color: 'var(--txt)' }}
+                          aria-hidden
+                        >
+                          →
+                        </span>
                       </div>
                     </motion.div>
                   ))}

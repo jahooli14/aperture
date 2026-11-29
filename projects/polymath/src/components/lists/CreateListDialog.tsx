@@ -74,7 +74,7 @@ export function CreateListDialog({ open, onOpenChange }: Props) {
                         value={title}
                         onChange={e => setTitle(e.target.value)}
                         placeholder="What is it a list of?"
-                        className="h-12 text-base bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--edge)] placeholder:text-[var(--mut)]"
+                        className="h-12 text-base bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--edge-bold)] placeholder:text-[var(--mut)]"
                         data-autofocus
                         autoComplete="off"
                     />

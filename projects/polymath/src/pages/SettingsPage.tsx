@@ -209,8 +209,12 @@ export function SettingsPage() {
         {/* What it has worked out about you. */}
         <section id="set-keeps" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
           <h2 className="section-heading">the picture <span className="accent">of you</span></h2>
-          <button className="text-[15px] min-h-[44px] font-medium" style={{ color: 'rgb(var(--brand-primary-rgb))' }} onClick={() => navigate('/you')}>
-            What it knows about you →
+          <button
+            className="soft-button w-full justify-between px-4 min-h-[44px]"
+            onClick={() => navigate('/you')}
+          >
+            <span>What it knows about you</span>
+            <span aria-hidden="true">→</span>
           </button>
         </section>
 
@@ -242,9 +246,11 @@ export function SettingsPage() {
                 placeholder={briefLoaded ? 'e.g. Something I can finish in a weekend, with my hands. Nothing that needs an app.' : 'Loading…'}
                 spellCheck={false}
                 rows={7}
-                className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y outline-none glass-card"
+                className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y outline-none"
                 style={{
-                  color: 'var(--brand-text-primary)',
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                  color: 'var(--txt)',
                   ...(briefDirty ? { boxShadow: '0 0 0 2px var(--peach)' } : {}),
                   minHeight: '200px',
                 }}
@@ -252,7 +258,7 @@ export function SettingsPage() {
             </div>
 
             <div className="flex items-center justify-between gap-3 mt-4 flex-wrap">
-              <div className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>
+              <div className="text-xs" style={{ color: 'var(--mut)' }}>
                 {briefIsDefault ? 'On the default brief.' : 'Using your custom brief.'}
                 {' '}
                 {draftBrief.length} characters
@@ -261,7 +267,7 @@ export function SettingsPage() {
                 <button
                   onClick={handleResetBrief}
                   disabled={!briefLoaded || briefSaving || briefIsDefault}
-                  className="soft-button !min-h-[40px] !text-[14px]"
+                  className="soft-button min-h-[44px] !text-[14px]"
                   title="Throw away your changes and go back to the default brief"
                 >
                   Reset to default
@@ -269,7 +275,7 @@ export function SettingsPage() {
                 <button
                   onClick={handleSaveBrief}
                   disabled={!briefLoaded || briefSaving || !briefDirty}
-                  className="solid-button !min-h-[40px] !text-[14px]"
+                  className="solid-button min-h-[44px] !text-[14px]"
                 >
                   {briefSaving ? 'Saving…' : 'Save'}
                 </button>
@@ -284,11 +290,17 @@ export function SettingsPage() {
           <div className="space-y-3">
 
               {/* Daily voice note */}
-              <div className="glass-card-subtle">
-                <div className="flex items-center justify-between px-4 py-3.5">
+              <div
+                className="rounded-2xl"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-3 px-4 py-3.5 min-h-[44px]">
                   <div>
-                    <p className="text-[15px]" style={{ color: "var(--brand-text-secondary)" }}>Daily voice note</p>
-                    <p className="text-[12px]" style={{ color: "var(--brand-text-muted)" }}>One nudge a day to say something. Recent notes weigh most in your daily take. Skipped once you've captured one.</p>
+                    <p className="text-[15px] font-medium" style={{ color: 'var(--txt)' }}>Daily voice note</p>
+                    <p className="text-[12px]" style={{ color: 'var(--mut)' }}>One nudge a day to say something. Recent notes weigh most in your daily take. Skipped once you've captured one.</p>
                   </div>
                   <button
                     onClick={() => toggleVoiceNote(!voiceNoteEnabled)}
@@ -303,12 +315,17 @@ export function SettingsPage() {
                 </div>
                 {voiceNoteEnabled && (
                   <div className="px-4 pb-3.5 flex items-center gap-3 pt-1">
-                    <span className="text-[12px]" style={{ color: "var(--brand-text-muted)" }}>Time</span>
+                    <span className="text-[12px]" style={{ color: 'var(--mut)' }}>Time</span>
                     <select
                       value={voiceNoteHour}
                       onChange={e => updateVoiceNoteTime(Number(e.target.value), voiceNoteMinute)}
-                      className="rounded-lg px-2 py-1 text-[13px] outline-none"
-                      style={{ background: 'var(--glass-surface)', color: "var(--brand-text-secondary)" }}
+                      aria-label="Daily voice note hour"
+                      className="min-h-[44px] rounded-xl px-3 text-[14px] font-medium outline-none"
+                      style={{
+                        background: 'var(--raised-2)',
+                        color: 'var(--txt)',
+                        border: '1.5px solid var(--edge-bold)',
+                      }}
                     >
                       {Array.from({ length: 24 }, (_, i) => (
                         <option key={i} value={i} style={{ background: 'var(--brand-bg)' }}>
@@ -316,12 +333,17 @@ export function SettingsPage() {
                         </option>
                       ))}
                     </select>
-                    <span style={{ color: "var(--brand-text-muted)" }}>:</span>
+                    <span style={{ color: 'var(--mut)' }}>:</span>
                     <select
                       value={voiceNoteMinute}
                       onChange={e => updateVoiceNoteTime(voiceNoteHour, Number(e.target.value))}
-                      className="rounded-lg px-2 py-1 text-[13px] outline-none"
-                      style={{ background: 'var(--glass-surface)', color: "var(--brand-text-secondary)" }}
+                      aria-label="Daily voice note minute"
+                      className="min-h-[44px] rounded-xl px-3 text-[14px] font-medium outline-none"
+                      style={{
+                        background: 'var(--raised-2)',
+                        color: 'var(--txt)',
+                        border: '1.5px solid var(--edge-bold)',
+                      }}
                     >
                       {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map(m => (
                         <option key={m} value={m} style={{ background: 'var(--brand-bg)' }}>
@@ -418,18 +440,26 @@ export function SettingsPage() {
               <button
                 onClick={handleRegenerateConnections}
                 disabled={regenerating}
-                className="glass-card w-full flex items-center gap-4 p-4 text-left"
+                className="w-full min-h-[44px] flex items-center gap-4 p-4 rounded-2xl text-left transition-colors"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                }}
               >
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'var(--raised-2)'
-                }}>
-                  <RefreshCw className={`w-5 h-5 ${regenerating ? 'animate-spin' : ''}`} style={{ color: "var(--brand-primary)" }} />
+                <div
+                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{
+                    background: 'var(--raised-2)',
+                    border: '1.5px solid var(--edge)',
+                  }}
+                >
+                  <RefreshCw className={`w-5 h-5 ${regenerating ? 'animate-spin' : ''}`} style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
                 </div>
                 <div className="flex-1">
-                  <h3 className="card-title">
+                  <h3 className="card-title" style={{ color: 'var(--txt)' }}>
                     Find new connections
                   </h3>
-                  <p className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>
+                  <p className="text-xs" style={{ color: 'var(--mut)' }}>
                     Re-scan everything for new links between your ideas.
                   </p>
                 </div>
@@ -439,18 +469,26 @@ export function SettingsPage() {
               <button
                 onClick={handleTidyThoughts}
                 disabled={tidying}
-                className="glass-card w-full flex items-center gap-4 p-4 text-left"
+                className="w-full min-h-[44px] flex items-center gap-4 p-4 rounded-2xl text-left transition-colors"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                }}
               >
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'var(--raised-2)'
-                }}>
-                  <RefreshCw className={`w-5 h-5 ${tidying ? 'animate-spin' : ''}`} style={{ color: "var(--brand-primary)" }} />
+                <div
+                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{
+                    background: 'var(--raised-2)',
+                    border: '1.5px solid var(--edge)',
+                  }}
+                >
+                  <RefreshCw className={`w-5 h-5 ${tidying ? 'animate-spin' : ''}`} style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
                 </div>
                 <div className="flex-1">
-                  <h3 className="card-title">
+                  <h3 className="card-title" style={{ color: 'var(--txt)' }}>
                     Tidy old thoughts
                   </h3>
-                  <p className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>
+                  <p className="text-xs" style={{ color: 'var(--mut)' }}>
                     Strip ums and uhs from voice notes you captured before this update.
                   </p>
                 </div>
@@ -462,18 +500,26 @@ export function SettingsPage() {
               <button
                 onClick={handleRescanTags}
                 disabled={rescanningTags}
-                className="glass-card w-full flex items-center gap-4 p-4 text-left"
+                className="w-full min-h-[44px] flex items-center gap-4 p-4 rounded-2xl text-left transition-colors"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                }}
               >
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{
-                  background: 'var(--raised-2)'
-                }}>
-                  <RefreshCw className={`w-5 h-5 ${rescanningTags ? 'animate-spin' : ''}`} style={{ color: "var(--brand-primary)" }} />
+                <div
+                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{
+                    background: 'var(--raised-2)',
+                    border: '1.5px solid var(--edge)',
+                  }}
+                >
+                  <RefreshCw className={`w-5 h-5 ${rescanningTags ? 'animate-spin' : ''}`} style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
                 </div>
                 <div className="flex-1">
-                  <h3 className="card-title">
+                  <h3 className="card-title" style={{ color: 'var(--txt)' }}>
                     Rescan tags
                   </h3>
-                  <p className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>
+                  <p className="text-xs" style={{ color: 'var(--mut)' }}>
                     Re-tag every thought using your current vocabulary, so old notes pick up tags you've added since.
                   </p>
                 </div>

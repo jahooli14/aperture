@@ -27,7 +27,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       >
         {label}
       </span>
-      <div className="flex items-center gap-1 p-1 rounded-full" style={{ background: 'var(--ink)' }}>
+      <div className="flex items-center gap-1 p-1 rounded-full border border-[var(--edge)]" style={{ background: 'var(--raised)' }}>
         {children}
       </div>
     </div>
@@ -111,7 +111,7 @@ export function ReaderSettingsSheet({ open, prefs, onChange, onClose }: ReaderSe
                 </button>
               </div>
 
-              <div className="px-6 pb-6 divide-y divide-white/[0.06]">
+              <div className="px-6 pb-6 divide-y divide-[var(--edge)]">
                 <Row label="Typeface">
                   {TYPEFACES.map(face => (
                     <Segment

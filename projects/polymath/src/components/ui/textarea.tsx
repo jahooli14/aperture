@@ -14,8 +14,8 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           // Reset native browser styling that causes white backgrounds on mobile
           "appearance-none",
           // Flat ink well
-          "bg-[var(--ink)] border border-[var(--edge)]",
-          "text-[var(--brand-text-primary)] placeholder:text-[var(--brand-text-muted)]",
+          "bg-[var(--raised)] border border-[var(--edge-bold)]",
+          "text-[var(--txt)] placeholder:text-[var(--brand-text-muted)]",
           // Focus  background brightens subtly
           "focus:outline-none focus:border-[var(--peach)]",
           // Smooth transitions
@@ -27,7 +27,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           className
         )}
         style={{
-          color: 'var(--brand-text-primary)',
+          color: 'var(--txt)',
           ...style,
         }}
         ref={ref}

@@ -46,11 +46,11 @@ export function ArticleVerdict({
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="mt-16 pt-10 border-t border-white/[0.08] flex flex-col items-center text-center"
+        className="mt-16 pt-10 border-t border-[var(--edge)] flex flex-col items-center text-center"
       >
         <p
           className="text-[15px]"
-          style={{ fontFamily: 'var(--brand-font-body)', color: 'rgba(255,255,255,0.68)' }}
+          style={{ fontFamily: 'var(--brand-font-body)', color: 'var(--mut)' }}
         >
           {resonance === 'good'
             ? 'Filed. This one counts towards what you make next.'
@@ -59,7 +59,7 @@ export function ArticleVerdict({
 
         <button
           onClick={onDone}
-          className="mt-6 inline-flex items-center gap-2 px-7 py-3 rounded-full font-semibold text-white transition-all press-spring"
+          className="mt-6 inline-flex items-center gap-2 px-7 py-3 rounded-full font-semibold text-[var(--brand-bg)] transition-all press-spring"
           style={{
             backgroundColor: 'var(--brand-primary)',
             boxShadow: '0 8px 28px -10px rgba(var(--brand-primary-rgb), 0.7)',
@@ -94,11 +94,11 @@ export function ArticleVerdict({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-80px' }}
       transition={{ duration: 0.5 }}
-      className="mt-16 pt-10 border-t border-white/[0.08] flex flex-col items-center text-center"
+      className="mt-16 pt-10 border-t border-[var(--edge)] flex flex-col items-center text-center"
     >
       <span
         className="text-[11px] uppercase tracking-[0.14em] font-semibold mb-3"
-        style={{ color: 'rgba(255,255,255,0.4)' }}
+        style={{ color: 'var(--mut)' }}
       >
         You reached the end
       </span>
@@ -117,7 +117,7 @@ export function ArticleVerdict({
       </button>
       <p
         className="text-[15px] mt-10 mb-5 max-w-sm"
-        style={{ fontFamily: 'var(--brand-font-body)', color: 'rgba(255,255,255,0.6)' }}
+        style={{ fontFamily: 'var(--brand-font-body)', color: 'var(--mut)' }}
       >
         Worth keeping? Only the good ones feed into what the app suggests you make.
       </p>
@@ -126,7 +126,7 @@ export function ArticleVerdict({
         <button
           onClick={() => choose('good')}
           disabled={saving}
-          className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-semibold text-white transition-all press-spring disabled:opacity-50"
+          className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-semibold text-[var(--brand-bg)] transition-all press-spring disabled:opacity-50"
           style={{
             backgroundColor: 'var(--brand-primary)',
             boxShadow: '0 8px 28px -10px rgba(var(--brand-primary-rgb), 0.7)',
@@ -151,9 +151,9 @@ export function ArticleVerdict({
           disabled={saving}
           className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-semibold transition-all press-spring disabled:opacity-50"
           style={{
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.12)',
-            color: 'rgba(255,255,255,0.75)',
+            background: 'var(--raised)',
+            border: '1px solid var(--edge-bold)',
+            color: 'var(--txt)',
           }}
         >
           {saving && pending === 'not_for_me' ? (
@@ -176,8 +176,8 @@ export function ResonanceBadge({ resonance }: { resonance: ArticleResonance | nu
     <span
       className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.1em] font-semibold px-2 py-0.5 rounded-full"
       style={{
-        background: good ? 'rgba(var(--brand-primary-rgb), 0.14)' : 'rgba(255,255,255,0.05)',
-        color: good ? 'rgb(var(--brand-primary-rgb))' : 'rgba(255,255,255,0.4)',
+        background: good ? 'rgba(var(--brand-primary-rgb), 0.14)' : 'var(--raised-2)',
+        color: good ? 'rgb(var(--brand-primary-rgb))' : 'var(--mut)',
       }}
     >
       {good ? <Check className="h-2.5 w-2.5" /> : <X className="h-2.5 w-2.5" />}

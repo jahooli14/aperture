@@ -139,7 +139,7 @@ export function VoiceInput({
           progress bar filling toward the cap and an explicit "time left" so
           you always know how much you've used and how much remains. */}
       {isRecording && !isProcessing && (
-        <div className="rounded-2xl px-5 py-4" style={{ background: 'var(--ink)' }}>
+        <div className="rounded-2xl px-5 py-4" style={{ background: 'var(--raised)' }}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               {/* Pulsing live dot */}
@@ -250,7 +250,7 @@ export function VoiceInput({
 
       {/* In a field the words are already in the box, so quoting them again just covers it. */}
       {transcript && !isProcessing && variant !== 'icon' && (
-        <div className="p-4 bg-[var(--ink)] rounded-xl">
+        <div className="p-4 bg-[var(--raised)] rounded-xl">
           <p className="text-sm text-[var(--brand-text-secondary)] italic leading-relaxed">
             "{transcript}"
           </p>

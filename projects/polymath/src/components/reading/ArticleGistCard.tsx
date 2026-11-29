@@ -25,8 +25,7 @@ export function ArticleGistCard({ gist, loading }: ArticleGistCardProps) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={ease.editorial}
-      className="mb-12 pl-4"
-      style={{ borderLeft: '2px solid rgba(var(--brand-primary-rgb), 0.35)' }}
+      className="mb-12"
       aria-label="The gist"
     >
       <div
@@ -42,7 +41,7 @@ export function ArticleGistCard({ gist, loading }: ArticleGistCardProps) {
             <motion.div
               key={i}
               className="h-3 rounded-full"
-              style={{ width: `${width}%`, background: 'rgba(255,255,255,0.07)' }}
+              style={{ width: `${width}%`, background: 'var(--raised-2)' }}
               animate={{ opacity: [0.35, 0.75, 0.35] }}
               transition={{ duration: 1.6, repeat: Infinity, delay: i * 0.18 }}
             />
@@ -59,7 +58,7 @@ export function ArticleGistCard({ gist, loading }: ArticleGistCardProps) {
               className="text-[15px] leading-[1.55] flex gap-2.5"
               style={{
                 fontFamily: 'var(--brand-font-body)',
-                color: 'rgba(255,255,255,0.74)',
+                color: 'var(--txt)',
               }}
             >
               <span

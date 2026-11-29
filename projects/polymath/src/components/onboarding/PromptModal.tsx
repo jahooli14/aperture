@@ -84,7 +84,7 @@ export function PromptModal({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col" style={{
-      backgroundColor: 'var(--ink)',
+      backgroundColor: 'var(--brand-bg)',
     }}>
       {/* Header */}
       <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid var(--edge)' }}>

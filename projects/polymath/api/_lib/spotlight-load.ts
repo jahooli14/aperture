@@ -49,7 +49,12 @@ function formatTasteItem(item: TasteRow): string {
   return listTitle ? `${content} (from "${listTitle}")` : content
 }
 
-export async function loadSpotlight(supabase: SupabaseClient, userId: string, now = new Date()): Promise<Spotlight | null> {
+export async function loadSpotlight(
+  supabase: SupabaseClient,
+  userId: string,
+  now = new Date(),
+  { withCollision = true }: { withCollision?: boolean } = {},
+): Promise<Spotlight | null> {
   try {
     const [projectsRes, notesRes, listItemsRes] = await Promise.all([
       supabase.from('projects').select('id, title, description, status, state, is_priority, created_at, metadata')
@@ -98,6 +103,8 @@ export async function loadSpotlight(supabase: SupabaseClient, userId: string, no
         withProject: typeof cached.withProject === 'string' && cached.withProject.trim() ? cached.withProject.trim() : null,
       }
     }
+
+    if (!withCollision) return base
 
     const liveProject =
       projects.find(p => p.id !== pick.id && p.state === 'live') ??

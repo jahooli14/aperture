@@ -50,33 +50,140 @@ export function WhatItKnowsPage() {
 
         <YearLedger />
 
-        <p className="eyebrow mb-2">What you keep coming back to</p>
-        <p className="text-[15px] mb-6" style={{ color: 'var(--brand-text-secondary)' }}>
-          The things you keep coming back to. It reads everything you add, every night, so this fills up as you go.
-        </p>
+        <div className="mb-6">
+          <p className="eyebrow mb-2">What you keep coming back to</p>
+          <p
+            className="text-[16px] leading-relaxed"
+            style={{
+              fontFamily: 'var(--brand-font-reading)',
+              color: 'var(--brand-text-secondary)',
+            }}
+          >
+            An editorial dossier of the threads you return to. It reads everything you add, every night, so this fills in gently over time.
+          </p>
+        </div>
 
-        {failed && <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>Couldn't load it. Try again in a moment.</p>}
-        {!failed && lines === null && <p className="text-[15px]" style={{ color: 'var(--brand-text-muted)' }}>Reading your notes…</p>}
-        {lines?.length === 0 && <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>Nothing yet. Say a few more notes and check back tomorrow.</p>}
+        {failed && (
+          <div
+            className="p-5 rounded-[14px]"
+            style={{
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
+            }}
+          >
+            <p
+              className="text-[15px]"
+              style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--brand-text-secondary)' }}
+            >
+              Couldn&apos;t load your dossier right now. Try again in a moment.
+            </p>
+          </div>
+        )}
 
-        <div className="space-y-3">
-          {lines?.map((l, i) => (
-            <button key={l.name} className="glass-card w-full text-left p-4" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
-              <p className="type-lead">{l.name}</p>
-              <p className="text-[13px] mt-1" style={{ color: 'var(--brand-text-muted)' }}>
-                {l.rows.length} things{l.first ? ` · since ${month(l.first)}` : ''}
-              </p>
-              {open === i && (
-                <ul className="mt-3 space-y-1.5">
-                  {l.rows.map(r => (
-                    <li key={r.id} className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
-                      <span className="eyebrow mr-2">{KIND[r.kind] ?? r.kind}</span>{r.title}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </button>
-          ))}
+        {!failed && lines === null && (
+          <div
+            className="p-5 rounded-[14px]"
+            style={{
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
+            }}
+          >
+            <p
+              className="text-[15px]"
+              style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--mut)' }}
+            >
+              Reading your notes…
+            </p>
+          </div>
+        )}
+
+        {lines?.length === 0 && (
+          <div
+            className="p-5 rounded-[14px]"
+            style={{
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
+            }}
+          >
+            <p
+              className="text-[15px]"
+              style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--brand-text-secondary)' }}
+            >
+              Nothing yet. Leave a few more notes and check back tomorrow.
+            </p>
+          </div>
+        )}
+
+        <div className="space-y-3.5">
+          {lines?.map((l, i) => {
+            const isOpen = open === i
+            return (
+              <div
+                key={l.name}
+                className="rounded-[14px] overflow-hidden transition-colors"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                  boxShadow: 'var(--shadow-offset)',
+                }}
+              >
+                <button
+                  type="button"
+                  className="w-full text-left p-5 flex items-start justify-between gap-4 transition-colors"
+                  onClick={() => setOpen(isOpen ? null : i)}
+                  aria-expanded={isOpen}
+                >
+                  <div className="min-w-0">
+                    <p className="type-lead" style={{ color: 'var(--txt)' }}>{l.name}</p>
+                    <p className="text-[13px] mt-1" style={{ color: 'var(--mut)' }}>
+                      {l.rows.length} {l.rows.length === 1 ? 'thread' : 'threads'}
+                      {l.first ? ` · since ${month(l.first)}` : ''}
+                    </p>
+                  </div>
+                  <span
+                    className="text-[16px] font-bold flex-shrink-0 mt-0.5"
+                    style={{ color: 'var(--txt)' }}
+                    aria-hidden
+                  >
+                    {isOpen ? '↑' : '→'}
+                  </span>
+                </button>
+
+                {isOpen && (
+                  <ul
+                    className="px-5 pb-5 pt-3 space-y-2.5"
+                    style={{ borderTop: '1px solid var(--edge)' }}
+                  >
+                    {l.rows.map(r => (
+                      <li
+                        key={r.id}
+                        className="text-[15px] leading-relaxed flex items-baseline gap-2.5"
+                        style={{
+                          fontFamily: 'var(--brand-font-reading)',
+                          color: 'var(--brand-text-secondary)',
+                        }}
+                      >
+                        <span
+                          className="eyebrow px-2 py-0.5 rounded-full flex-shrink-0"
+                          style={{
+                            background: 'var(--raised-2)',
+                            border: '1px solid var(--edge)',
+                            color: 'var(--txt)',
+                          }}
+                        >
+                          {KIND[r.kind] ?? r.kind}
+                        </span>
+                        <span className="min-w-0">{r.title}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )
+          })}
         </div>
       </div>
     </div>

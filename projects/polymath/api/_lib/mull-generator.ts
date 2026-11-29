@@ -471,7 +471,7 @@ export async function loadEchoContext(
     loadTakeBrief(supabase, userId),
     loadSaidNo(supabase, userId),
     loadPortrait(supabase, userId).catch(() => null),
-    loadSpotlight(supabase, userId),
+    loadSpotlight(supabase, userId, new Date(), { withCollision: false }),
   ])
   const lines = portrait ? linesFrom(portrait) : undefined
   return { recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, brief, saidNo, lines, live: season?.main ?? null, season, spotlight }

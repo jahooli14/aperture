@@ -112,7 +112,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                             value={formData.title}
                             onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                             onFocus={handleInputFocus}
-                            className="text-lg h-12 font-semibold bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] focus:ring-0 transition-all"
+                            className="text-lg h-12 font-semibold bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)] focus:ring-0 transition-all"
                             autoComplete="off"
                         />
                     </div>
@@ -148,7 +148,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                             value={formData.description}
                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                             onFocus={handleInputFocus}
-                            className="h-12 bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)]"
+                            className="h-12 bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)]"
                             autoComplete="off"
                         />
                     </div>
@@ -164,7 +164,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                             value={formData.end_goal}
                             onChange={(e) => setFormData({ ...formData, end_goal: e.target.value })}
                             onFocus={handleInputFocus}
-                            className="h-12 bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
+                            className="h-12 bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
                             autoComplete="off"
                         />
                     </div>
@@ -184,7 +184,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                                 value={formData.target_date}
                                 onChange={(e) => setFormData({ ...formData, target_date: e.target.value })}
                                 onFocus={handleInputFocus}
-                                className="h-12 bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)]"
+                                className="h-12 bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)]"
                             />
                         </div>
                     )}

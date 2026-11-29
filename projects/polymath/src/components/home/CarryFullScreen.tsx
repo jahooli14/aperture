@@ -43,7 +43,7 @@ export function CarryFullScreen({ text, form, label, from, onClose, onCarry }: P
       aria-label="Your thing to carry, full screen"
       data-hides-fab
       className="fixed inset-0 z-[200] flex flex-col px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
-      style={{ background: 'var(--ink)' }}
+      style={{ background: 'var(--brand-bg)', color: 'var(--txt)' }}
     >
       <div className="flex items-center justify-between">
         <p className="eyebrow">{label}</p>

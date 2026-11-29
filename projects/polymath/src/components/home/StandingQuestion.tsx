@@ -307,7 +307,7 @@ export function StandingQuestion() {
         ) : null}
         <div className="mt-3">
           <button
-            className="min-h-[40px] px-4 py-1.5 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] disabled:opacity-40"
+            className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] disabled:opacity-40"
             disabled={furthering}
             onClick={() => { void further(lastAnswer || undefined) }}
           >
@@ -322,18 +322,36 @@ export function StandingQuestion() {
   const projectTitle = spark.projects?.title ?? null
   const origin = (spark.sources ?? []).filter(x => x.kind !== 'link')
   const link = (spark.sources ?? []).find(x => x.kind === 'link' && x.url)
+  const hasVennCollision = origin.length >= 2 || (!!projectTitle && origin.some(s => s.title !== projectTitle))
   const freshNote = freshNoteLabel(spark.sources)
   const rawFormLabel = spark.form ? FORM_LABELS[spark.form] : undefined
   const formLabel = rawFormLabel && rawFormLabel.length <= 16 ? rawFormLabel : undefined
+
+  const vennMotif = hasVennCollision ? (
+    <svg
+      width="22"
+      height="14"
+      viewBox="0 0 22 14"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <circle cx="8" cy="7" r="5" fill="var(--peach)" fillOpacity="0.65" stroke="#11152a" strokeWidth="1.25" />
+      <circle cx="14" cy="7" r="5" fill="var(--mint)" fillOpacity="0.55" stroke="#11152a" strokeWidth="1.25" />
+    </svg>
+  ) : null
 
   return reveal(
     <div className="riso-ticket on-pastel rounded-[16px] p-4 sm:p-5 border-[1.5px] border-[#11152a]" style={ticketSurfaceStyle}>
       {/* 1-line monospace header + truncated project label */}
       <div className="mb-2.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
-            ONE THING TO CARRY{formLabel ? ` · ${formLabel}` : ''}
-          </p>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
+              ONE THING TO CARRY{formLabel ? ` · ${formLabel}` : ''}
+            </p>
+            {!projectTitle && vennMotif}
+          </div>
           {typeof spark.score === 'number' && (
             <span
               className="font-mono text-[11px] font-medium shrink-0 tabular-nums text-[#343a63]"
@@ -344,9 +362,12 @@ export function StandingQuestion() {
           )}
         </div>
         {projectTitle && (
-          <p className="text-[12px] font-semibold truncate mt-0.5 text-[#1d2243]">
-            {projectTitle}
-          </p>
+          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+            {vennMotif}
+            <p className="text-[12px] font-semibold truncate text-[#1d2243]">
+              {projectTitle}
+            </p>
+          </div>
         )}
       </div>
 
@@ -406,7 +427,7 @@ export function StandingQuestion() {
               {STANCES.map(st => (
                 <button
                   key={st.id}
-                  className="min-h-[38px] px-4 rounded-full text-[13px] font-bold bg-white/60 text-[#11152a] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_#11152a] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                  className="min-h-[42px] px-4 py-2 rounded-full text-[13px] font-bold bg-white/60 text-[#11152a] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_#11152a] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                   onClick={() => { haptic.light(); setStance(st.id); setAnswering(true) }}
                 >
                   {st.label}
@@ -418,21 +439,21 @@ export function StandingQuestion() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
-                className="min-h-[40px] px-4 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-40"
+                className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-40"
                 disabled={furthering || rerolling}
                 onClick={() => { haptic.light(); void further() }}
               >
                 {furthering ? 'following it…' : 'go further'}
               </button>
               <button
-                className="min-h-[40px] px-3.5 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors"
+                className="min-h-[42px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors"
                 onClick={() => { setStance(null); setAnswering(true) }}
               >
                 say something
               </button>
             </div>
             <button
-              className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-30 shrink-0"
+              className="min-h-[42px] px-3 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-30 shrink-0"
               disabled={rerolling || furthering}
               onClick={() => reroll()}
             >
@@ -474,14 +495,14 @@ export function StandingQuestion() {
           />
           <div className="flex items-center gap-3 mt-2">
             <button
-              className="px-4 py-1.5 min-h-[38px] rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] disabled:opacity-50"
+              className="px-4 py-2 min-h-[42px] rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] disabled:opacity-50"
               disabled={submitting}
               onClick={() => save(followUpText.trim() ? [text, followUpText] : [text])}
             >
               {submitting ? 'Saving…' : 'Done'}
             </button>
             <button
-              className="text-[13px] font-medium text-[#343a63] hover:text-[#11152a] disabled:opacity-30"
+              className="min-h-[42px] px-3 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] disabled:opacity-30"
               disabled={submitting}
               onClick={() => save([text])}
             >
@@ -511,7 +532,7 @@ export function StandingQuestion() {
           <div className="flex items-center gap-3 mt-2">
             {(text || stance) && (
               <button
-                className="px-4 py-1.5 min-h-[38px] rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] disabled:opacity-50"
+                className="px-4 py-2 min-h-[42px] rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] disabled:opacity-50"
                 disabled={submitting || asking}
                 onClick={respond}
               >
@@ -519,7 +540,7 @@ export function StandingQuestion() {
               </button>
             )}
             <button
-              className="text-[13px] font-medium text-[#343a63] hover:text-[#11152a]"
+              className="min-h-[42px] px-3 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a]"
               onClick={() => { setAnswering(false); setText(''); setStance(null) }}
             >
               leave it

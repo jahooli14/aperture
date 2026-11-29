@@ -32,6 +32,12 @@ import { UnauthHome } from '../components/onboarding/UnauthHome'
 import { ease, stagger } from '../lib/motion'
 import { AlertCircle } from 'lucide-react'
 
+function studioGreeting(hour: number): string {
+  if (hour < 12) return 'Morning · one thing to carry, one thing to make'
+  if (hour < 17) return 'Afternoon · your threads are right where you left them'
+  return 'Evening · quiet time to mull or make'
+}
+
 export function HomePage() {
   const { isAuthenticated } = useAuthContext()
   const fetchProjects = useProjectStore(s => s.fetchProjects)
@@ -110,7 +116,7 @@ export function HomePage() {
             </div>
             <h2 className="section-title text-2xl">Something went wrong</h2>
           </div>
-          <p className="text-brand-text-secondary mb-8 font-mono text-sm p-4 bg-black/30 rounded-lg border border-red-500/10">{error}</p>
+          <p className="text-brand-text-secondary mb-8 font-mono text-sm p-4 bg-[var(--raised)] rounded-lg border border-red-500/10">{error}</p>
           <button onClick={() => window.location.reload()} className="neon-button px-6 py-2.5 rounded-xl font-semibold">
             Try again
           </button>
@@ -146,6 +152,9 @@ export function HomePage() {
           {/* Section 1 — Today's answer. One statement, one action, one
               redirect. */}
           <motion.div {...stackTransition(0)}>
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--mut)] mb-2.5">
+              {studioGreeting(new Date().getHours())}
+            </p>
             <TodaysAnswerCard />
           </motion.div>
 

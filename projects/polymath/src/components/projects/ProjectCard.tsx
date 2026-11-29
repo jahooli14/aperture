@@ -341,7 +341,7 @@ export function ProjectCard({ project, prominent = false }: { project: Project, 
                   </div>
                   <button
                     onClick={() => setShowContextMenu(false)}
-                    className="h-8 w-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 transition-colors flex-shrink-0"
+                    className="h-8 w-8 flex items-center justify-center rounded-full bg-[var(--raised)] hover:bg-[var(--raised-2)] transition-colors flex-shrink-0"
                     style={{ color: 'var(--brand-text-muted)' }}
                   >
                     <X className="h-4 w-4" />
@@ -355,7 +355,7 @@ export function ProjectCard({ project, prominent = false }: { project: Project, 
                     className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left min-h-[48px]"
                     style={{
                       background: project.is_priority ? 'rgba(var(--brand-primary-rgb),0.12)' : 'var(--glass-surface)',
-                      border: project.is_priority ? '1.5px solid rgba(var(--brand-primary-rgb),0.3)' : '1.5px solid rgba(255,255,255,0.06)',
+                      border: project.is_priority ? '1.5px solid rgba(var(--brand-primary-rgb),0.3)' : '1.5px solid var(--edge)',
                       color: project.is_priority ? 'rgb(var(--brand-primary-rgb))' : 'var(--brand-text-primary)'
                     }}
                   >
@@ -372,7 +372,7 @@ export function ProjectCard({ project, prominent = false }: { project: Project, 
                     className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left min-h-[48px]"
                     style={{
                       background: project.up_next_position != null ? `rgba(${theme.rgb}, 0.12)` : 'var(--glass-surface)',
-                      border: project.up_next_position != null ? `1.5px solid rgba(${theme.rgb}, 0.3)` : '1.5px solid rgba(255,255,255,0.06)',
+                      border: project.up_next_position != null ? `1.5px solid rgba(${theme.rgb}, 0.3)` : '1.5px solid var(--edge)',
                       color: project.up_next_position != null ? theme.text : 'var(--brand-text-primary)',
                     }}
                   >
@@ -391,7 +391,7 @@ export function ProjectCard({ project, prominent = false }: { project: Project, 
                     className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left min-h-[48px]"
                     style={{
                       background: 'var(--glass-surface)',
-                      border: '1.5px solid rgba(255,255,255,0.06)',
+                      border: '1.5px solid var(--edge)',
                       color: 'var(--brand-text-primary)'
                     }}
                   >
@@ -406,7 +406,7 @@ export function ProjectCard({ project, prominent = false }: { project: Project, 
                     className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left min-h-[48px]"
                     style={{
                       background: 'var(--glass-surface)',
-                      border: '1.5px solid rgba(255,255,255,0.06)',
+                      border: '1.5px solid var(--edge)',
                       color: 'var(--brand-text-primary)'
                     }}
                   >
@@ -421,7 +421,7 @@ export function ProjectCard({ project, prominent = false }: { project: Project, 
                       className="w-full px-4 py-3.5 rounded-xl"
                       style={{
                         background: 'var(--glass-surface)',
-                        border: '1.5px solid rgba(255,255,255,0.06)',
+                        border: '1.5px solid var(--edge)',
                       }}
                     >
                       <div className="flex items-center gap-2">
@@ -454,7 +454,7 @@ export function ProjectCard({ project, prominent = false }: { project: Project, 
                       className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left min-h-[48px]"
                       style={{
                         background: 'var(--glass-surface)',
-                        border: '1.5px solid rgba(255,255,255,0.06)',
+                        border: '1.5px solid var(--edge)',
                         color: 'var(--brand-text-primary)'
                       }}
                     >

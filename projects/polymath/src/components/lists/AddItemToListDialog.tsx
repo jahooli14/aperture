@@ -94,8 +94,7 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                     placeholder="Search your lists…"
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pl-10 bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
-                                    style={{ color: "var(--brand-text-secondary)" }}
+                                    className="pl-10 bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
                                     data-autofocus
                                 />
                             </div>
@@ -177,8 +176,7 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                         placeholder="Enter item name..."
                                         value={content}
                                         onChange={(e) => setContent(e.target.value)}
-                                        className="bg-[var(--ink)] border-[var(--edge)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)] py-6 text-lg"
-                                        style={{ color: "var(--brand-text-secondary)" }}
+                                        className="bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)] py-6 text-lg"
                                     />
                                 </div>
 

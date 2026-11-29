@@ -127,8 +127,8 @@ export function OnboardingPage() {
   const canStart = ready || giveUp || !started
 
   const pill = (on: boolean): React.CSSProperties => on
-    ? { background: 'var(--peach)', color: 'var(--ink)' }
-    : { background: 'var(--raised-2)', color: 'var(--mut)', border: '1px solid var(--edge)', cursor: 'not-allowed' }
+    ? { background: 'var(--peach)', color: '#11152a', border: '1.5px solid #11152a' }
+    : {}
 
   return (
     <div className="min-h-screen flex flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] max-w-xl mx-auto w-full" style={{ background: 'var(--brand-bg)' }}>
@@ -136,7 +136,7 @@ export function OnboardingPage() {
 
       {step === 1 ? (
         <>
-          <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em' }}>
+          <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--txt)' }}>
             What are you making, or want to make?
           </h1>
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
@@ -155,8 +155,12 @@ export function OnboardingPage() {
               onClick={() => void voice.toggleRecording()}
               disabled={voice.isProcessing}
               aria-label={voice.isRecording ? 'Stop recording' : 'Tap and talk'}
-              className="on-pastel mt-6 w-full rounded-3xl px-6 py-8 flex flex-col items-center text-center"
-              style={{ background: 'var(--peach)' }}
+              className="on-pastel mt-6 w-full rounded-3xl px-6 py-8 flex flex-col items-center text-center transition-transform active:translate-x-[2px] active:translate-y-[2px]"
+              style={{
+                background: 'var(--peach)',
+                border: '1.5px solid #11152a',
+                boxShadow: 'var(--shadow-offset)',
+              }}
             >
               <span className="h-[88px] w-[88px] rounded-full flex items-center justify-center" style={{ background: 'var(--ink)' }}>
                 {voice.isProcessing
@@ -177,10 +181,14 @@ export function OnboardingPage() {
             <button
               type="button"
               onClick={() => setTyping(true)}
-              className="mt-3 w-full min-h-[52px] rounded-2xl px-5 flex items-center gap-3 text-left border text-[16px]"
-              style={{ borderColor: 'var(--edge)', color: 'var(--brand-text-secondary)' }}
+              className="mt-3 w-full min-h-[52px] rounded-2xl px-5 flex items-center gap-3 text-left text-[16px]"
+              style={{
+                background: 'var(--raised)',
+                border: '1.5px solid var(--edge-bold)',
+                color: 'var(--txt)',
+              }}
             >
-              <Pencil className="h-4 w-4" /> Or type it here
+              <Pencil className="h-4 w-4" style={{ color: 'var(--mut)' }} /> Or type it here
             </button>
           ) : (
             <textarea
@@ -191,6 +199,7 @@ export function OnboardingPage() {
               placeholder="What you are making, in a sentence"
               aria-label="What you are making, or want to make"
               className="field mt-3 w-full px-4 py-3 rounded-2xl text-[16px] resize-none"
+              style={{ border: '1.5px solid var(--edge-bold)', color: 'var(--txt)' }}
             />
           )}
 
@@ -210,7 +219,7 @@ export function OnboardingPage() {
                 type="button"
                 onClick={() => void saveWordsAndContinue()}
                 disabled={saving || !online}
-                className="w-full min-h-[56px] rounded-2xl text-[17px] font-bold mb-4"
+                className="solid-button w-full min-h-[56px] rounded-2xl text-[17px] mb-4"
                 style={pill(!saving && online)}
               >
                 {saving ? 'Saving…' : 'Next'}
@@ -218,7 +227,7 @@ export function OnboardingPage() {
             )}
             <div className="flex items-center justify-between">
               <Dots at={1} />
-              <button type="button" onClick={skipFirst} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--brand-text-muted)' }}>
+              <button type="button" onClick={skipFirst} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--mut)' }}>
                 Skip for now
               </button>
             </div>
@@ -226,7 +235,7 @@ export function OnboardingPage() {
         </>
       ) : (
         <>
-          <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em' }}>
+          <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--txt)' }}>
             A few things you love
           </h1>
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
@@ -239,7 +248,7 @@ export function OnboardingPage() {
               type="button"
               onClick={finish}
               disabled={!canStart}
-              className="w-full min-h-[56px] rounded-2xl text-[17px] font-bold"
+              className="solid-button w-full min-h-[56px] rounded-2xl text-[17px]"
               style={pill(canStart)}
             >
               {canStart ? 'Start' : 'Getting your first thing ready…'}
@@ -261,7 +270,7 @@ function Dots({ at }: { at: 1 | 2 }) {
   return (
     <div className="flex gap-2" aria-hidden>
       {[1, 2].map(n => (
-        <span key={n} className="h-3 rounded-full" style={{ width: n === at ? 56 : 52, background: n === at ? 'var(--peach)' : 'transparent', border: n === at ? 'none' : '2px solid var(--edge)' }} />
+        <span key={n} className="h-3 rounded-full" style={{ width: n === at ? 56 : 52, background: n === at ? 'var(--peach)' : 'transparent', border: n === at ? '1.5px solid #11152a' : '1.5px solid var(--edge-bold)' }} />
       ))}
     </div>
   )

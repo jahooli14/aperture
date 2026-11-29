@@ -329,8 +329,7 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
                     <button
                       type="button"
                       onClick={() => removeExistingImage(url)}
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-[var(--ink)] "
-                      style={{ color: 'var(--brand-text-primary)' }}
+                      className="absolute top-2 right-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full bg-[#11152a] text-[#f7f3ea]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -342,12 +341,11 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
                     className="relative rounded-xl overflow-hidden aspect-square border border-dashed border-[var(--edge)]"
                   >
                     <img src={previewUrls[index]} alt="New upload" className="w-full h-full object-cover opacity-80" />
-                    <span className="absolute bottom-2 left-2 bg-black/50 text-[var(--brand-text-primary)] text-[11px] px-1.5 py-0.5 rounded-full">New</span>
+                    <span className="absolute bottom-2 left-2 bg-black/50 text-[#f7f3ea] text-[11px] px-1.5 py-0.5 rounded-full">New</span>
                     <button
                       type="button"
                       onClick={() => removeNewFile(index)}
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-[var(--ink)] "
-                      style={{ color: 'var(--brand-text-primary)' }}
+                      className="absolute top-2 right-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full bg-[#11152a] text-[#f7f3ea]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>

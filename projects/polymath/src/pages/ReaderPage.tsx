@@ -410,12 +410,15 @@ export function ReaderPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a0a0b]">
+      <div
+        className="min-h-screen flex items-center justify-center"
+        style={{ background: 'var(--brand-bg)', color: 'var(--txt)' }}
+      >
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
         >
-          <Loader2 className="h-8 w-8 text-[var(--brand-primary)]" />
+          <Loader2 className="h-8 w-8" style={{ color: 'var(--txt)' }} />
         </motion.div>
       </div>
     )
@@ -442,14 +445,14 @@ export function ReaderPage() {
       <div className="relative z-10">
         <style>{`
         .reader-content {
-          color: rgba(245, 245, 247, 0.9);
+          color: var(--txt);
           font-weight: 400;
           text-wrap: pretty;
           overflow-wrap: break-word;
         }
         .reader-content > *:first-child { margin-top: 0; }
         .reader-content h1, .reader-content h2, .reader-content h3, .reader-content h4 {
-          color: #f5f5f7;
+          color: var(--txt);
           font-family: var(--brand-font-header);
           font-weight: 600;
           margin-top: 2.4rem;
@@ -463,10 +466,13 @@ export function ReaderPage() {
         .reader-content h4 { font-size: 1.02em; }
         .reader-content p { margin-bottom: 1.35em; }
         .reader-content blockquote {
-          border-left: 2px solid rgba(var(--brand-primary-rgb), 0.6);
-          padding: 0.2rem 0 0.2rem 1.2rem;
+          background: var(--raised);
+          border: 1px solid var(--edge);
+          border-radius: 12px;
+          padding: 0.95rem 1.25rem;
           margin: 1.9em 0;
-          color: rgba(255, 255, 255, 0.72);
+          color: var(--brand-text-secondary);
+          font-style: italic;
         }
         .reader-content blockquote p:last-child { margin-bottom: 0; }
         .reader-scroll-x {
@@ -480,18 +486,19 @@ export function ReaderPage() {
           min-width: 100%;
         }
         .reader-content th, .reader-content td {
-          border: 1px solid rgba(255,255,255,0.08);
+          border: 1px solid var(--edge);
           padding: 0.5rem 0.75rem;
           text-align: left;
         }
         .reader-content pre {
-          background: rgba(255, 255, 255, 0.04);
+          background: var(--raised);
+          color: var(--txt);
           padding: 1.1rem;
           border-radius: 0.75rem;
           overflow-x: auto;
           -webkit-overflow-scrolling: touch;
           margin: 1.6em 0;
-          border: 1px solid rgba(255, 255, 255, 0.06);
+          border: 1px solid var(--edge);
           font-family: 'JetBrains Mono', ui-monospace, monospace;
           font-size: 0.82em;
           line-height: 1.6;
@@ -499,7 +506,8 @@ export function ReaderPage() {
         .reader-content code {
           font-family: 'JetBrains Mono', ui-monospace, monospace;
           font-size: 0.86em;
-          background: rgba(255, 255, 255, 0.05);
+          background: var(--raised-2);
+          color: var(--txt);
           padding: 0.12rem 0.35rem;
           border-radius: 0.25rem;
         }
@@ -507,7 +515,8 @@ export function ReaderPage() {
         .reader-content img {
           border-radius: 0.5rem;
           margin: 2em auto;
-          box-shadow: 0 12px 28px -10px rgba(0,0,0,0.6);
+          border: 1px solid var(--edge);
+          box-shadow: var(--shadow-offset);
           max-width: 100%;
           height: auto;
         }
@@ -515,25 +524,25 @@ export function ReaderPage() {
           font-family: var(--brand-font-body);
           font-size: 0.78em;
           text-align: center;
-          color: rgba(255,255,255,0.42);
+          color: var(--mut);
           margin-top: -1.2em;
           margin-bottom: 2em;
         }
         .reader-content a {
-          color: rgb(var(--brand-primary-rgb));
+          color: var(--txt);
           text-decoration: underline;
-          text-decoration-thickness: 1px;
+          text-decoration-thickness: 1.5px;
           text-underline-offset: 3px;
-          text-decoration-color: rgba(var(--brand-primary-rgb), 0.4);
+          text-decoration-color: var(--edge-bold);
           transition: text-decoration-color 0.2s;
         }
-        .reader-content a:hover { text-decoration-color: rgb(var(--brand-primary-rgb)); }
+        .reader-content a:hover { text-decoration-color: var(--txt); }
         .reader-content ul, .reader-content ol { margin: 1.3em 0; padding-left: 1.3em; }
         .reader-content li { margin-bottom: 0.5em; }
         .reader-content hr {
           border: none;
           height: 1px;
-          background: rgba(255, 255, 255, 0.08);
+          background: var(--edge-bold);
           margin: 2.4em auto;
           width: 30%;
         }
@@ -569,25 +578,26 @@ export function ReaderPage() {
             className="mx-auto flex items-center justify-between px-2 py-1.5 rounded-full"
             style={{
               maxWidth: '42rem',
-              background: 'rgba(11, 16, 24, 0.82)',
-              backdropFilter: 'blur(20px)',
-              WebkitBackdropFilter: 'blur(20px)',
-              border: '1px solid rgba(255, 255, 255, 0.07)',
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
+              color: 'var(--txt)',
             }}
           >
             <button
               onClick={leave}
-              className="h-10 w-10 rounded-full flex items-center justify-center hover:bg-white/[0.06] transition-colors"
+              className="h-10 w-10 rounded-full flex items-center justify-center hover:bg-[var(--raised-2)] transition-colors"
+              style={{ color: 'var(--txt)' }}
               aria-label="Back"
             >
-              <ArrowLeft className="h-[18px] w-[18px] opacity-80" />
+              <ArrowLeft className="h-[18px] w-[18px]" />
             </button>
 
             {/* Source, centred — tells you where you are once the masthead
                 has scrolled away. */}
             <span
-              className="text-[11px] uppercase tracking-[0.14em] font-semibold truncate px-2 opacity-45"
-              style={{ maxWidth: '45%' }}
+              className="text-[11px] uppercase tracking-[0.14em] font-semibold truncate px-2"
+              style={{ maxWidth: '45%', color: 'var(--mut)' }}
             >
               {article.source || article.author || ''}
             </span>
@@ -597,8 +607,9 @@ export function ReaderPage() {
                 onClick={() => setIsHighlighterMode(!isHighlighterMode)}
                 className="h-10 w-10 rounded-full flex items-center justify-center transition-all"
                 style={{
-                  background: isHighlighterMode ? 'rgba(var(--brand-primary-rgb), 0.18)' : 'transparent',
-                  color: isHighlighterMode ? 'rgb(var(--brand-primary-rgb))' : 'rgba(255,255,255,0.7)',
+                  background: isHighlighterMode ? 'var(--peach)' : 'transparent',
+                  color: isHighlighterMode ? 'var(--ink)' : 'var(--txt)',
+                  border: isHighlighterMode ? '1.5px solid var(--ink)' : '1.5px solid transparent',
                 }}
                 aria-pressed={isHighlighterMode}
                 aria-label="Highlighter"
@@ -608,20 +619,22 @@ export function ReaderPage() {
 
               <button
                 onClick={() => setShowSettings(true)}
-                className="h-10 w-10 rounded-full flex items-center justify-center hover:bg-white/[0.06] transition-colors"
+                className="h-10 w-10 rounded-full flex items-center justify-center hover:bg-[var(--raised-2)] transition-colors"
+                style={{ color: 'var(--txt)' }}
                 aria-label="Reading settings"
               >
-                <Type className="h-[18px] w-[18px] opacity-75" />
+                <Type className="h-[18px] w-[18px]" />
               </button>
 
               <a
                 href={article.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-10 w-10 rounded-full flex items-center justify-center hover:bg-white/[0.06] transition-colors"
+                className="h-10 w-10 rounded-full flex items-center justify-center hover:bg-[var(--raised-2)] transition-colors"
+                style={{ color: 'var(--txt)' }}
                 aria-label="Open the original"
               >
-                <ExternalLink className="h-[18px] w-[18px] opacity-70" />
+                <ExternalLink className="h-[18px] w-[18px]" />
               </a>
             </div>
           </div>
@@ -629,12 +642,12 @@ export function ReaderPage() {
           {/* Reading progress — single hairline */}
           <div
             className="mx-auto mt-2 h-px overflow-hidden"
-            style={{ maxWidth: '42rem', background: 'rgba(255,255,255,0.05)' }}
+            style={{ maxWidth: '42rem', background: 'var(--edge)' }}
           >
             <motion.div
               className="h-full"
               style={{
-                background: 'linear-gradient(90deg, rgba(var(--brand-primary-rgb),0.4), rgb(var(--brand-primary-rgb)))',
+                background: 'var(--txt)',
               }}
               initial={{ width: 0 }}
               animate={{ width: `${progress}%` }}
@@ -678,7 +691,7 @@ export function ReaderPage() {
                 fontWeight: 600,
                 lineHeight: 1.12,
                 letterSpacing: '-0.02em',
-                color: '#f5f5f7',
+                color: 'var(--txt)',
                 textWrap: 'balance',
               }}
             >
@@ -689,7 +702,7 @@ export function ReaderPage() {
               {article.author && article.source && (
                 <span
                   className="text-[13px] italic"
-                  style={{ fontFamily: 'var(--brand-font-reading)', color: 'rgba(255,255,255,0.65)' }}
+                  style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--mut)' }}
                 >
                   by {article.author}
                 </span>
@@ -700,7 +713,7 @@ export function ReaderPage() {
               {article.read_time_minutes ? (
                 <span
                   className="text-[11px] uppercase tracking-[0.14em] font-semibold flex items-center gap-1.5"
-                  style={{ color: 'rgba(255,255,255,0.4)' }}
+                  style={{ color: 'var(--mut)' }}
                 >
                   <Clock className="h-3 w-3" /> {article.read_time_minutes} min
                 </span>
@@ -783,20 +796,26 @@ export function ReaderPage() {
             onClick={() => { setAskingVerdict(false); navigate(-1) }}
           >
             <div
-              className="glass-card w-full max-w-md m-3 p-4"
-              style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
+              className="w-full max-w-md m-3 p-5 rounded-[16px]"
+              style={{
+                paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+                background: 'var(--raised)',
+                border: '1.5px solid var(--edge-bold)',
+                boxShadow: 'var(--shadow-offset)',
+              }}
               onClick={e => e.stopPropagation()}
             >
-              <p className="text-[14px] mb-3" style={{ color: 'var(--brand-text-primary)' }}>
+              <p className="text-[15px] font-semibold mb-3" style={{ color: 'var(--txt)' }}>
                 Was that one good?
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <button
-                  className="px-3 py-2 rounded-lg text-[13px] font-medium flex-1 disabled:opacity-50"
+                  className="px-3 py-2.5 rounded-xl text-[13px] font-bold flex-1 disabled:opacity-50"
                   style={{
-                    background: 'rgba(var(--brand-primary-rgb), 0.12)',
-                    border: '1px solid rgba(var(--brand-primary-rgb), 0.32)',
-                    color: 'rgb(var(--brand-primary-rgb))',
+                    background: 'var(--peach)',
+                    border: '1.5px solid var(--ink)',
+                    color: 'var(--ink)',
+                    boxShadow: 'var(--shadow-offset-pressed)',
                   }}
                   disabled={savingVerdict}
                   onClick={async () => { await handleVerdict('good'); navigate(-1) }}
@@ -804,10 +823,11 @@ export function ReaderPage() {
                   This was good
                 </button>
                 <button
-                  className="px-3 py-2 rounded-lg text-[13px] flex-1 disabled:opacity-50"
+                  className="px-3 py-2.5 rounded-xl text-[13px] font-semibold flex-1 disabled:opacity-50"
                   style={{
-                    border: '1px solid rgba(255,255,255,0.14)',
-                    color: 'var(--brand-text-secondary)',
+                    background: 'var(--brand-bg)',
+                    border: '1.5px solid var(--edge-bold)',
+                    color: 'var(--txt)',
                   }}
                   disabled={savingVerdict}
                   onClick={async () => { await handleVerdict('not_for_me'); navigate(-1) }}
@@ -817,7 +837,7 @@ export function ReaderPage() {
               </div>
               <button
                 className="text-[12px] mt-3 transition-opacity hover:opacity-90"
-                style={{ color: 'var(--brand-text-secondary)', opacity: 0.75 }}
+                style={{ color: 'var(--mut)' }}
                 onClick={() => { setAskingVerdict(false); navigate(-1) }}
               >
                 skip
@@ -879,26 +899,32 @@ export function ReaderPage() {
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: '100%', opacity: 0 }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                className="sheet-surface relative w-full md:w-[500px] md:!rounded-2xl md:!border md:!border-white/15 z-10 overflow-hidden mb-0 md:mb-12"
+                className="sheet-surface relative w-full md:w-[500px] md:!rounded-2xl z-10 overflow-hidden mb-0 md:mb-12"
+                style={{ border: '1.5px solid var(--edge-bold)', boxShadow: 'var(--shadow-offset)' }}
               >
                 <div style={{ paddingBottom: 'env(safe-area-inset-bottom, 20px)' }}>
                   <div className="flex justify-center pt-4 pb-2 md:hidden">
-                    <div className="w-12 h-1.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
+                    <div className="w-12 h-1.5 rounded-full" style={{ background: 'var(--edge-bold)' }} />
                   </div>
                   <div className="flex items-center justify-between px-8 py-8">
                     <div>
-                      <h3 className="page-hero-sm flex items-center gap-2" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.75rem)' }}>
-                        <Mic className="h-5 w-5 text-brand-primary" />
+                      <h3 className="page-hero-sm flex items-center gap-2" style={{ fontSize: 'clamp(1.5rem, 4vw, 1.75rem)', color: 'var(--txt)' }}>
+                        <Mic className="h-5 w-5" style={{ color: 'var(--txt)' }} />
                         What stuck?
                       </h3>
-                      <p className="meta-serif mt-1 line-clamp-1">{article.title}</p>
+                      <p className="meta-serif mt-1 line-clamp-1" style={{ color: 'var(--mut)' }}>{article.title}</p>
                     </div>
                     <button
                       onClick={() => setShowVoiceNote(false)}
-                      className="h-12 w-12 rounded-full bg-[var(--glass-surface)] hover:bg-[rgba(255,255,255,0.1)] flex items-center justify-center transition-all border border-[var(--glass-surface)]"
+                      className="h-12 w-12 rounded-full flex items-center justify-center transition-all"
+                      style={{
+                        background: 'var(--raised-2)',
+                        border: '1.5px solid var(--edge-bold)',
+                        color: 'var(--txt)',
+                      }}
                       aria-label="Close"
                     >
-                      <X className="h-6 w-6 text-brand-text-muted" />
+                      <X className="h-6 w-6" />
                     </button>
                   </div>
                   <div className="px-8 pb-10 space-y-4">
@@ -911,14 +937,20 @@ export function ReaderPage() {
                       rows={4}
                       placeholder="What did this spark? Type, or tap the mic to talk."
                       className="field w-full resize-none p-4 text-[15px] leading-relaxed"
+                      style={{ color: 'var(--txt)', border: '1.5px solid var(--edge-bold)' }}
                     />
 
                     <button
                       type="button"
                       onClick={() => handleSaveNote(noteText)}
                       disabled={savingNote || !noteText.trim()}
-                      className="w-full py-3.5 rounded-xl flex items-center justify-center gap-2 font-semibold text-white transition-all disabled:opacity-40"
-                      style={{ backgroundColor: 'var(--brand-primary)' }}
+                      className="w-full py-3.5 rounded-xl flex items-center justify-center gap-2 font-bold transition-all disabled:opacity-40"
+                      style={{
+                        backgroundColor: 'var(--peach)',
+                        color: 'var(--ink)',
+                        border: '1.5px solid var(--ink)',
+                        boxShadow: 'var(--shadow-offset)',
+                      }}
                     >
                       {savingNote ? (
                         <><Loader2 className="h-5 w-5 animate-spin" /> Saving…</>
