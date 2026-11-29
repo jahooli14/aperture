@@ -16,26 +16,40 @@ export const INK = '#11152A'
 
 /** Hard pastels, all light enough for INK text. Order is stable: the hash indexes into it. */
 export const PASTELS = [
-  '#F7C9A3', // peach
-  '#BDE8CF', // mint
-  '#D4C6F0', // lilac
-  '#F6E3A0', // butter
-  '#C2E08F', // lime
-  '#B8D8F2', // sky
-  '#F2BCCB', // rose
-  '#F3A06A', // tangerine
+  '#F9BC8B', // peach
+  '#9FE3BD', // mint
+  '#C7B4F0', // lilac
+  '#F7DC79', // butter
+  '#B5DC74', // lime
+  '#9ECDF2', // sky
+  '#F2A7BC', // rose
 ] as const
 
-/** A few labels have a fixed pastel so common crafts always match. */
+/** Fixed craft palette so projects of the same medium always share one colour. */
 const LABEL_PASTEL: Record<string, string> = {
-  writing: '#BDE8CF',
-  music: '#D4C6F0',
-  art: '#F3A06A',
-  woodwork: '#F6E3A0',
-  tech: '#B8D8F2',
-  learning: '#C2E08F',
-  life: '#F2BCCB',
-  creative: '#F7C9A3',
+  writing: '#9FE3BD',   // mint
+  book: '#9FE3BD',
+  music: '#C7B4F0',     // lilac
+  audio: '#C7B4F0',
+  art: '#F9BC8B',       // peach
+  painting: '#F9BC8B',
+  woodwork: '#F7DC79',  // butter
+  craft: '#F7DC79',
+  tech: '#9ECDF2',      // sky
+  code: '#9ECDF2',
+  learning: '#B5DC74',  // lime
+  life: '#F2A7BC',      // rose
+  creative: '#F9BC8B',
+}
+
+function inferCraftFromTitle(title: string): string | undefined {
+  const s = title.toLowerCase()
+  if (/\b(paint|painting|glass|stencil|canvas|draw|sketch|colour|color|art)\b/.test(s)) return LABEL_PASTEL.art
+  if (/\b(wood|duck|toy|table|shelf|carve|carpentry|willow|oak|make)\b/.test(s)) return LABEL_PASTEL.woodwork
+  if (/\b(book|chapter|write|writing|analogue|analog|essay|audiopen|note)\b/.test(s)) return LABEL_PASTEL.writing
+  if (/\b(dj|mix|music|audio|synth|sound|track|record)\b/.test(s)) return LABEL_PASTEL.music
+  if (/\b(app|code|web|ai|script|software|tech)\b/.test(s)) return LABEL_PASTEL.tech
+  return undefined
 }
 
 export interface Pastel {
@@ -63,11 +77,14 @@ function hashString(seed: string): number {
   return Math.abs(hash)
 }
 
-/** Label first, then legacy type, then the title. Never throws, never empty. */
+/** Label first, then legacy type, then craft keywords from title, then stable fallback. Never throws, never empty. */
 export function labelPastel(tags: string[] | undefined, type: string | undefined, title: string): Pastel {
   const labels = (tags ?? []).map(t => t?.toLowerCase().trim()).filter(Boolean)
   const t = (type ?? '').toLowerCase().trim()
-  const fixed = labels.map(l => LABEL_PASTEL[l]).find(Boolean) ?? (labels.length === 0 ? LABEL_PASTEL[t] : undefined)
+  const fixed =
+    labels.map(l => LABEL_PASTEL[l]).find(Boolean) ??
+    (labels.length === 0 ? LABEL_PASTEL[t] : undefined) ??
+    inferCraftFromTitle(title ?? '')
   if (fixed) return toPastel(fixed)
   const seed = labels[0] ?? title ?? ''
   return toPastel(PASTELS[hashString(seed) % PASTELS.length])

@@ -3,8 +3,7 @@
  * label-hashed one until then (and forever if there is no photo).
  */
 
-import { useEffect, useState } from 'react'
-import { cachedPastel, labelPastel, samplePastel, type Pastel } from '../lib/pastel'
+import { labelPastel, type Pastel } from '../lib/pastel'
 
 interface PastelProject {
   title: string
@@ -19,17 +18,7 @@ export function projectPhoto(project: PastelProject | null, fallback?: string | 
   return fallback ?? null
 }
 
-export function useProjectPastel(project: PastelProject, photoUrl?: string | null): Pastel {
-  const url = projectPhoto(project, photoUrl)
-  const label = labelPastel(project.metadata?.tags, project.type ?? undefined, project.title)
-  const [sampled, setSampled] = useState<Pastel | null>(() => (url ? cachedPastel(url) ?? null : null))
-
-  useEffect(() => {
-    if (!url) { setSampled(null); return }
-    let alive = true
-    void samplePastel(url).then(p => { if (alive) setSampled(p) })
-    return () => { alive = false }
-  }, [url])
-
-  return sampled ?? label
+/** Craft-consistent pastel so projects of the same medium always share one clear colour. */
+export function useProjectPastel(project: PastelProject, _photoUrl?: string | null): Pastel {
+  return labelPastel(project.metadata?.tags, project.type ?? undefined, project.title)
 }
