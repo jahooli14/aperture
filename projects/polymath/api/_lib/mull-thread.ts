@@ -29,8 +29,8 @@ import { MODELS } from './models.js'
 const MODEL = MODELS.FLASH
 /** How many steps back the prompt sees. Enough to not repeat itself. */
 export const THREAD_MEMORY = 6
-/** One press, whole. Under the function ceiling with room to spare. */
-const BUDGET_MS = 40_000
+/** One press, whole. Fast enough to feel responsive on mobile. */
+const BUDGET_MS = 22_000
 
 export interface ThreadStep { text: string }
 
@@ -130,8 +130,8 @@ export async function goFurther(
     let raw: unknown
     try {
       raw = parseModelJson(await generateText(threadPrompt(chain, answer?.trim() || undefined, retryNote), {
-        responseFormat: 'json', model: MODEL, maxTokens: 2048, thinkingLevel: 'low',
-        timeoutMs: Math.min(15_000, deadline - Date.now() - 4_000),
+        responseFormat: 'json', model: MODEL, maxTokens: 1024, thinkingLevel: 'minimal',
+        timeoutMs: Math.min(10_000, deadline - Date.now() - 4_000),
       }))
     } catch (e) {
       trace.push(`draft failed: ${e instanceof Error ? e.message : String(e)}`)
@@ -143,15 +143,31 @@ export async function goFurther(
       retryNote = 'Keep each under 28 words and in plain words.'
       continue
     }
-    // Check every candidate at once: the wait is one check, not three, and a
-    // failed fact no longer costs a whole new draft.
-    const left = Math.max(1_000, deadline - Date.now() - 2_000)
-    const checked = await Promise.all(candidates.map(async c => ({
-      c, fact: c.outside ? await checkFactSafely(c.outside, left) : { verdict: 'unsure' as const, source: undefined },
-    })))
-    for (const { c, fact } of checked) trace.push(`fact ${fact.verdict}: ${(c.outside || c.take).slice(0, 80)}`)
-    // Best first: the model's own order, among those that checked out.
-    const win = checked.find(x => x.fact.verdict === 'true')
+    // Race all candidates in parallel and return the first verified fact immediately
+    // instead of waiting on the slowest web-fetch.
+    const left = Math.max(1_000, deadline - Date.now() - 1_500)
+    type CheckHit = { c: { take: string; outside: string }; fact: Awaited<ReturnType<typeof checkFactSafely>> }
+    const checks = candidates.map(c =>
+      (c.outside ? checkFactSafely(c.outside, left) : Promise.resolve({ verdict: 'unsure' as const, source: undefined }))
+        .then((fact): CheckHit => ({ c, fact })),
+    )
+    const win = await new Promise<CheckHit | null>(resolve => {
+      let pending = checks.length
+      let resolved = false
+      for (const p of checks) {
+        p.then(res => {
+          trace.push(`fact ${res.fact.verdict}: ${(res.c.outside || res.c.take).slice(0, 80)}`)
+          if (!resolved && res.fact.verdict === 'true') {
+            resolved = true
+            resolve(res)
+          } else if (--pending === 0 && !resolved) {
+            resolve(null)
+          }
+        }).catch(() => {
+          if (--pending === 0 && !resolved) resolve(null)
+        })
+      }
+    })
     if (win) {
       step = win.c
       link = win.fact.source

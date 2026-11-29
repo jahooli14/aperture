@@ -76,42 +76,34 @@ async function loadSpark(supabase: SupabaseClient, userId: string, sparkId: stri
 async function walkInput(supabase: SupabaseClient, userId: string, spark: SparkRow): Promise<WalkInput> {
   const sources = (spark.sources ?? []).filter(s => typeof s?.title === 'string')
   const titles = sources.filter(s => s.kind !== 'link').map(s => s.title!).slice(0, 8)
-  let notes: { title: string; body: string }[] = []
-  if (titles.length) {
-    const { data } = await supabase.from('memories').select('title, body, tags').eq('user_id', userId).in('title', titles).limit(8)
-    notes = userSaid((data ?? []) as { title: string; body: string; tags: string[] | null }[])
-      .filter(n => n.body && !isSensitive(n.body))
-      .map(n => ({ title: n.title, body: n.body }))
-  }
+
+  const [notesRes, projRes, favsRes] = await Promise.all([
+    titles.length
+      ? supabase.from('memories').select('title, body, tags').eq('user_id', userId).in('title', titles).limit(8)
+      : Promise.resolve({ data: [] as unknown[] }),
+    spark.project_id
+      ? supabase.from('projects').select('description, last_closeout_text, metadata').eq('user_id', userId).eq('id', spark.project_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase.from('list_items').select('content, user_rating, lists(title, type)').eq('user_id', userId).gte('user_rating', 4).order('user_rating', { ascending: false }).limit(6),
+  ])
+
+  const notes = userSaid((notesRes.data ?? []) as { title: string; body: string; tags: string[] | null }[])
+    .filter(n => n.body && !isSensitive(n.body))
+    .map(n => ({ title: n.title, body: n.body }))
 
   let projectContext: string | null = null
-  if (spark.project_id) {
-    const { data: proj } = await supabase
-      .from('projects')
-      .select('description, last_closeout_text, metadata')
-      .eq('user_id', userId)
-      .eq('id', spark.project_id)
-      .maybeSingle()
-    if (proj) {
-      const p = proj as { description?: string | null; last_closeout_text?: string | null; metadata?: Record<string, unknown> | null }
-      const themes = Array.isArray(p.metadata?.themes) ? (p.metadata.themes as string[]).filter(t => typeof t === 'string').slice(0, 3) : []
-      const parts = [
-        p.description ? p.description.slice(0, 260) : null,
-        themes.length ? `Themes: ${themes.join('; ')}` : null,
-        p.last_closeout_text ? `Last stopped at: ${p.last_closeout_text.slice(0, 180)}` : null,
-      ].filter(Boolean)
-      if (parts.length) projectContext = parts.join(' | ')
-    }
+  if (projRes.data) {
+    const p = projRes.data as { description?: string | null; last_closeout_text?: string | null; metadata?: Record<string, unknown> | null }
+    const themes = Array.isArray(p.metadata?.themes) ? (p.metadata.themes as string[]).filter(t => typeof t === 'string').slice(0, 3) : []
+    const parts = [
+      p.description ? p.description.slice(0, 260) : null,
+      themes.length ? `Themes: ${themes.join('; ')}` : null,
+      p.last_closeout_text ? `Last stopped at: ${p.last_closeout_text.slice(0, 180)}` : null,
+    ].filter(Boolean)
+    if (parts.length) projectContext = parts.join(' | ')
   }
 
-  const { data: favs } = await supabase
-    .from('list_items')
-    .select('content, user_rating, lists(title, type)')
-    .eq('user_id', userId)
-    .gte('user_rating', 4)
-    .order('user_rating', { ascending: false })
-    .limit(6)
-  const taste = ((favs ?? []) as { content?: string; user_rating?: number; lists?: { title?: string; type?: string } | null }[])
+  const taste = ((favsRes.data ?? []) as { content?: string; user_rating?: number; lists?: { title?: string; type?: string } | null }[])
     .filter(f => typeof f.content === 'string' && f.content.trim())
     .map(f => `${f.content}${f.lists?.title ? ` (${f.lists.title}, ${f.user_rating}★)` : ''}`)
 
@@ -132,9 +124,9 @@ async function walkInput(supabase: SupabaseClient, userId: string, spark: SparkR
 async function writeScript(input: WalkInput, deadline: number, trace: string[]): Promise<WalkScript> {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const left = deadline - Date.now()
-    if (left < 55_000) break
+    if (left < 40_000) break
     const t0 = Date.now()
-    const text = await generateText(buildWalkScriptPrompt(input), { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'medium', maxTokens: 4096, timeoutMs: 25_000 })
+    const text = await generateText(buildWalkScriptPrompt(input), { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 3072, timeoutMs: Math.min(32_000, left - 25_000) })
     const parsed = parseWalkScript(text)
     if (!parsed) { trace.push(`script ${attempt}: unreadable (${((Date.now() - t0) / 1000).toFixed(1)}s)`); continue }
     const g = groundScript(parsed, input)
