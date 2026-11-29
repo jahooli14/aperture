@@ -85,6 +85,7 @@ export function ProjectNotes({ projectId, notesDoc, embedded }: ProjectNotesProp
           onBlurSave={onBlurSave}
           placeholder={embedded ? "Write about it in your own words…" : "Drop text, links, or images for this project…"}
           enableImages
+          variant={embedded ? 'bare' : 'bordered'}
           minHeight={embedded ? '6rem' : '8rem'}
         />
       </Suspense>
