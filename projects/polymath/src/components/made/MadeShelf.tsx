@@ -60,11 +60,29 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
       </div>
 
       {items.length === 0 ? (
-        <p className="glass-card-subtle rounded-xl p-4 text-[13px] leading-relaxed" style={{ color: 'var(--brand-text-muted)' }}>
-          {project.status === 'completed'
-            ? 'Finished. Add a photo of it so it is kept.'
-            : <>Photos, recordings or links of what came out of it. {unit ? `Each ${unit} gets a number.` : 'Old ones too: the date comes from the photo.'}</>}
-        </p>
+        <div
+          className="rounded-[14px] p-4 flex items-center justify-between gap-3"
+          style={{
+            background: 'var(--raised)',
+            border: '1.5px solid var(--edge-bold)',
+          }}
+        >
+          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
+            {project.status === 'completed'
+              ? 'Finished. Add a photo of it so it is kept.'
+              : <>Photos, recordings or links of what came out of it. {unit ? `Each ${unit} gets a number.` : 'Old ones too: the date comes from the photo.'}</>}
+          </p>
+          {isOnline && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="quiet-pill shrink-0 inline-flex items-center gap-1"
+              data-on="true"
+            >
+              <Plus size={13} /> Add
+            </button>
+          )}
+        </div>
       ) : (
         <div className="grid grid-cols-3 gap-2">
           {shown.map(item => <MadeTile key={item.id} item={item} showNumber={items.length > 1} onOpen={() => setOpen(item)} />)}

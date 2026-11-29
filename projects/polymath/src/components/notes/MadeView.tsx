@@ -6,10 +6,15 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Plus } from 'lucide-react'
 import { listOutputs, type ProjectOutput } from '../../lib/projectOutputs'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { MadeTile } from '../made/MadeTile'
 import { PieceSheet } from '../made/PieceSheet'
+import { AddMadeSheet } from '../made/AddMadeSheet'
+import { unitOf } from '../made/MadeShelf'
+import { projectStage } from '../../lib/projectStage'
+import type { Project } from '../../types'
 
 export function MadeView() {
   const navigate = useNavigate()
@@ -18,6 +23,15 @@ export function MadeView() {
   const [items, setItems] = useState<ProjectOutput[] | null>(null)
   const [available, setAvailable] = useState(true)
   const [open, setOpen] = useState<ProjectOutput | null>(null)
+  const [addingFor, setAddingFor] = useState<Project | null>(null)
+  const [pickingProject, setPickingProject] = useState(false)
+
+  const candidateProjects = useMemo(() => {
+    const order: Record<string, number> = { active: 0, build: 1, idea: 2, done: 3 }
+    return [...projects]
+      .filter(p => p.status !== 'graveyard')
+      .sort((a, b) => (order[projectStage(a)] ?? 9) - (order[projectStage(b)] ?? 9))
+  }, [projects])
 
   const load = () => listOutputs().then(r => { setItems(r.items); setAvailable(r.available) }).catch(() => setItems([]))
   useEffect(() => {
@@ -38,7 +52,78 @@ export function MadeView() {
       {items === null && <p className="text-[15px]" style={{ color: 'var(--brand-text-muted)' }}>Loading…</p>}
       {!available && <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>Not set up yet.</p>}
       {available && items?.length === 0 && (
-        <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>Nothing yet. Add a photo, recording or link from any project's page.</p>
+        <div
+          className="rounded-[14px] p-5 space-y-4"
+          style={{
+            background: 'var(--raised)',
+            border: '1.5px solid var(--edge-bold)',
+            boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.25)',
+          }}
+        >
+          <div>
+            <p className="eyebrow mb-1" style={{ color: 'var(--mut)' }}>Your archive of things made</p>
+            <h3 className="font-display text-[20px] font-bold" style={{ color: 'var(--txt)' }}>
+              Nothing on the shelf yet
+            </h3>
+            <p className="text-[14px] mt-1 leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
+              Keep photos, audio recordings, or links of what came out of your projects—all numbered in the order you made them.
+            </p>
+          </div>
+          {candidateProjects.length > 0 && (
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
+                Pick a project to add to:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {candidateProjects.slice(0, 6).map(p => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setAddingFor(p)}
+                    className="quiet-pill inline-flex items-center gap-1.5"
+                    data-on={projectStage(p) === 'active' ? 'true' : 'false'}
+                  >
+                    <Plus size={12} /> {p.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {available && (items?.length ?? 0) > 0 && (
+        <div className="mb-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="eyebrow" style={{ color: 'var(--mut)' }}>
+              {items!.length} {items!.length === 1 ? 'piece' : 'pieces'} kept
+            </p>
+            {candidateProjects.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPickingProject(v => !v)}
+                className="quiet-pill inline-flex items-center gap-1.5"
+                data-on="true"
+              >
+                <Plus size={13} /> Add something you made
+              </button>
+            )}
+          </div>
+          {pickingProject && (
+            <div className="flex flex-wrap gap-2 mt-3">
+              {candidateProjects.slice(0, 8).map(p => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => { setPickingProject(false); setAddingFor(p) }}
+                  className="quiet-pill"
+                >
+                  {p.title}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       <div className="space-y-8">
