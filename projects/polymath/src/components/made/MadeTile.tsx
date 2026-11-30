@@ -76,18 +76,18 @@ export function MadeTile({
             disabled={!canMoveEarlier}
             onClick={e => { e.stopPropagation(); onMoveEarlier?.() }}
             aria-label="Move earlier"
-            className="w-7 h-7 rounded-full flex items-center justify-center bg-black/65 text-white disabled:opacity-25 active:scale-95"
+            className="w-10 h-10 rounded-full flex items-center justify-center bg-black/70 text-white disabled:opacity-25 active:scale-95"
           >
-            <ChevronLeft size={15} />
+            <ChevronLeft size={16} />
           </button>
           <button
             type="button"
             disabled={!canMoveLater}
             onClick={e => { e.stopPropagation(); onMoveLater?.() }}
             aria-label="Move later"
-            className="w-7 h-7 rounded-full flex items-center justify-center bg-black/65 text-white disabled:opacity-25 active:scale-95"
+            className="w-10 h-10 rounded-full flex items-center justify-center bg-black/70 text-white disabled:opacity-25 active:scale-95"
           >
-            <ChevronRight size={15} />
+            <ChevronRight size={16} />
           </button>
         </div>
       </div>

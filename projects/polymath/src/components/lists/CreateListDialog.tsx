@@ -57,7 +57,17 @@ export function CreateListDialog({ open, onOpenChange }: Props) {
     }
 
     return (
-        <BottomSheet open={open} onOpenChange={onOpenChange}>
+        <BottomSheet
+            open={open}
+            onOpenChange={(next) => {
+                if (!next) {
+                    setError('')
+                    setTitle('')
+                    setType('generic')
+                }
+                onOpenChange(next)
+            }}
+        >
             <BottomSheetContent>
                 <BottomSheetHeader>
                     <BottomSheetTitle>New list</BottomSheetTitle>

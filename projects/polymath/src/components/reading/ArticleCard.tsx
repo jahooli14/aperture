@@ -128,22 +128,24 @@ export const ArticleCard = React.memo(function ArticleCard({ article, onClick }:
     }
   }, [article.title, article.excerpt, article.url, handleCopyLink])
 
-  const checkCacheStatus = async () => {
-    if (!article.id) return
-    try {
-      const cached = await readingDb.articles.get(article.id)
-      setIsMetadataCached(!!cached?.offline_available)
-      const fullyCached = await isArticleFullyCached(article.id)
-      setIsContentFullyCached(fullyCached)
-    } catch (error) {
-      console.warn('[ArticleCard] Failed to check offline status:', error)
-      setIsMetadataCached(false)
-      setIsContentFullyCached(false)
-    }
-  }
-
   useEffect(() => {
-    checkCacheStatus()
+    let cancelled = false
+    if (!article.id) return
+    ;(async () => {
+      try {
+        const cached = await readingDb.articles.get(article.id)
+        if (!cancelled) setIsMetadataCached(!!cached?.offline_available)
+        const fullyCached = await isArticleFullyCached(article.id)
+        if (!cancelled) setIsContentFullyCached(fullyCached)
+      } catch (error) {
+        console.warn('[ArticleCard] Failed to check offline status:', error)
+        if (!cancelled) {
+          setIsMetadataCached(false)
+          setIsContentFullyCached(false)
+        }
+      }
+    })()
+    return () => { cancelled = true }
   }, [article.id, isArticleFullyCached])
 
   const contextMenuItems: ContextMenuItem[] = useMemo(() => [
@@ -153,7 +155,7 @@ export const ArticleCard = React.memo(function ArticleCard({ article, onClick }:
     { label: 'Share', icon: <Share2 className="h-5 w-5" />, onClick: handleShare },
     { label: 'Archive', icon: <Archive className="h-5 w-5" />, onClick: handleMarkAsRead },
     { label: 'Delete', icon: <Trash2 className="h-5 w-5" />, onClick: handleDelete, variant: 'destructive' as const },
-  ], [article.url, handleCopyLink, handleShare])
+  ], [article.id, article.title, article.url, handleCopyLink, handleShare, handleMarkAsRead, handleDelete])
 
   return (
     <>
@@ -209,7 +211,7 @@ export const ArticleCard = React.memo(function ArticleCard({ article, onClick }:
               </span>
             )}
             <div className="text-xs truncate mt-1 text-brand-text-muted">
-              {article.source || new URL(article.url).hostname.replace('www.', '')}
+              {article.source || (() => { try { return new URL(article.url).hostname.replace('www.', '') } catch { return article.url } })()}
             </div>
           </div>
         </div>

@@ -39,7 +39,8 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
   const [adding, setAdding] = useState<AddMode | null>(null)
   const [files, setFiles] = useState<File[]>([])
   const [viewing, setViewing] = useState<Extract<Photo, { kind: 'note' }> | null>(null)
-  const [piece, setPiece] = useState<ProjectOutput | null>(null)
+  const [pieceId, setPieceId] = useState<string | null>(null)
+  const piece = pieceId ? data.made.find(m => m.id === pieceId) ?? null : null
   const [allPhotos, setAllPhotos] = useState(false)
   const [allEntries, setAllEntries] = useState(false)
   // An empty editor never sits above real content. Decided once the space has
@@ -107,7 +108,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
       {shownPhotos.length > 0 && (
         <div className="grid grid-cols-3 gap-2">
           {shownPhotos.map(p => p.kind === 'made' ? (
-            <MadeTile key={p.key} item={p.item} showNumber={data.made.length > 1} onOpen={() => setPiece(p.item)} />
+            <MadeTile key={p.key} item={p.item} showNumber={data.made.length > 1} onOpen={() => setPieceId(p.item.id)} />
           ) : (
             <button key={p.key} onClick={() => setViewing(p)} className="relative aspect-square rounded-xl overflow-hidden" style={{ background: 'var(--glass-surface)' }} aria-label={p.note.text || `Photo from ${shortDate(p.at)}`}>
               <img src={p.url} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
@@ -145,7 +146,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
       )}
       {viewing && <SpacePhotoView url={viewing.url} words={viewing.note.text} at={viewing.at} onClose={() => setViewing(null)} />}
       {piece && (
-        <PieceSheet item={piece} total={data.made.length} onChanged={reload} onRemoved={reload} onClose={() => setPiece(null)} />
+        <PieceSheet item={piece} total={data.made.length} onChanged={reload} onRemoved={reload} onClose={() => setPieceId(null)} />
       )}
     </section>
   )

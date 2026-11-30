@@ -49,8 +49,13 @@ export function ProjectNotes({ projectId, notesDoc, embedded }: ProjectNotesProp
     }
   }, [projectId, updateProject, addToast])
 
-  // Keep lastSaved in sync with external changes (e.g. AI append from the chat).
-  useEffect(() => { lastSaved.current = notesDoc ?? '' }, [notesDoc])
+  // Keep lastSaved in sync with external changes and reset timers/status on project switch.
+  useEffect(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    if (savedFlash.current) clearTimeout(savedFlash.current)
+    setSaveState('idle')
+    lastSaved.current = notesDoc ?? ''
+  }, [projectId, notesDoc])
 
   const onChange = useCallback((md: string) => {
     if (saveTimer.current) clearTimeout(saveTimer.current)

@@ -74,12 +74,12 @@ export function TodaysAnswerCard() {
   // keep winning forever even after starring a different project
   // elsewhere in the app, since the override always took precedence.
   const priorityProjectId = priorityProject?.id ?? null
-  const prevPriorityIdRef = useRef(priorityProjectId)
+  const prevPriorityIdRef = useRef<string | null>(priorityProjectId)
   useEffect(() => {
-    if (prevPriorityIdRef.current !== priorityProjectId) {
-      prevPriorityIdRef.current = priorityProjectId
+    if (prevPriorityIdRef.current !== null && prevPriorityIdRef.current !== priorityProjectId) {
       useHomeAnswerStore.getState().clearOverride()
     }
+    prevPriorityIdRef.current = priorityProjectId
   }, [priorityProjectId])
 
   const [updateOpen, setUpdateOpen] = useState(false)

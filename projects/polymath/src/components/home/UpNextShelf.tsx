@@ -6,7 +6,7 @@
  * user has staked a claim on what comes next.
  */
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Reorder, motion, AnimatePresence, useDragControls } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { GripVertical, X } from 'lucide-react'
@@ -63,7 +63,12 @@ function ShelfRow({ project, position, onOpen, onUnpin, onDragEnd }: ShelfRowPro
       holdTimer.current = null
     }
     pressOrigin.current = null
+    setArmed(false)
   }
+
+  useEffect(() => () => {
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current)
+  }, [])
 
   const beginHold = (e: React.PointerEvent) => {
     pressOrigin.current = { x: e.clientX, y: e.clientY }
@@ -164,16 +169,19 @@ export function UpNextShelf() {
   const reorderUpNext = useProjectStore(s => s.reorderUpNext)
 
   const [localOrder, setLocalOrder] = useState<Project[] | null>(null)
+  const reorderSeqRef = useRef(0)
   const displayed = localOrder ?? projects
 
   if (projects.length === 0) return null
 
   const handleReorder = (next: Project[]) => {
+    reorderSeqRef.current += 1
     setLocalOrder(next)
   }
 
   const handleReorderEnd = async () => {
     if (!localOrder) return
+    const seq = reorderSeqRef.current
     const orderedIds = localOrder.map(p => p.id)
     const currentIds = projects.map(p => p.id)
     const changed = orderedIds.length !== currentIds.length ||
@@ -186,7 +194,9 @@ export function UpNextShelf() {
     try {
       await reorderUpNext(orderedIds)
     } finally {
-      setLocalOrder(null)
+      if (reorderSeqRef.current === seq) {
+        setLocalOrder(null)
+      }
     }
   }
 

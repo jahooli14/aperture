@@ -421,10 +421,17 @@ export async function syncPendingOperations(): Promise<{
 
   isSyncing = true
   syncScheduled = false
+  try {
+    const { useOfflineStore } = await import('../stores/useOfflineStore')
+    useOfflineStore.getState().setSyncing(true)
+  } catch { /* non-browser test env */ }
 
   return withSyncLock(
     () => {
       isSyncing = false
+      void import('../stores/useOfflineStore').then(({ useOfflineStore }) => {
+        useOfflineStore.getState().setSyncing(false)
+      }).catch(() => {})
       return { success: 0, failed: 0, total: 0 }
     },
     async () => {
@@ -583,6 +590,7 @@ export async function syncPendingOperations(): Promise<{
         // Keep OfflineIndicator badge in sync even when only orphans were pruned
         try {
           const { useOfflineStore } = await import('../stores/useOfflineStore')
+          useOfflineStore.getState().setSyncing(false)
           await useOfflineStore.getState().updateQueueSize()
         } catch {
           // Ignore in non-browser test environments

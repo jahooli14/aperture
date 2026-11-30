@@ -277,7 +277,7 @@ function BuildUpNextCard({
                     e.stopPropagation()
                     onMove(index, -1)
                   }}
-                  className="w-7 h-7 rounded-full inline-flex items-center justify-center disabled:opacity-30"
+                  className="w-9 h-9 rounded-full inline-flex items-center justify-center disabled:opacity-30"
                   style={{
                     background: 'rgba(255, 255, 255, 0.55)',
                     color: '#11152a',
@@ -296,7 +296,7 @@ function BuildUpNextCard({
                     e.stopPropagation()
                     onMove(index, 1)
                   }}
-                  className="w-7 h-7 rounded-full inline-flex items-center justify-center disabled:opacity-30"
+                  className="w-9 h-9 rounded-full inline-flex items-center justify-center disabled:opacity-30"
                   style={{
                     background: 'rgba(255, 255, 255, 0.55)',
                     color: '#11152a',

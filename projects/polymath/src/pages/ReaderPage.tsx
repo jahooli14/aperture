@@ -58,7 +58,7 @@ export function ReaderPage() {
   // cap. Honoring it keeps the saved list a tidy 20 instead of silently
   // growing as the user taps headlines to read.
   const noPromote = searchParams.get('no_promote') === 'true'
-  const { data: articleData, isLoading: loading, refetch } = useArticle(id, { noPromote })
+  const { data: articleData, isLoading: loading, error: articleError, refetch } = useArticle(id, { noPromote })
   const article = articleData?.article || null
 
   const scrollDirection = useScrollDirection()
@@ -103,7 +103,13 @@ export function ReaderPage() {
 
   useEffect(() => {
     setLocalResonance(undefined)
-  }, [article?.id])
+    askedRef.current = false
+    setAskingVerdict(false)
+    setShowHighlightMenu(false)
+    setShowVoiceNote(false)
+    setNoteText('')
+    setIsHighlighterMode(false)
+  }, [id])
 
   const updatePrefs = useCallback((next: ReaderPrefs) => {
     setPrefs(next)
@@ -130,14 +136,6 @@ export function ReaderPage() {
       console.warn('[Reader] Auto-sync failed:', error)
     }
   }
-
-  useEffect(() => {
-    const handleSelectStart = (event: Event) => {
-      if (isHighlighterMode) event.preventDefault()
-    }
-    document.addEventListener('selectstart', handleSelectStart)
-    return () => document.removeEventListener('selectstart', handleSelectStart)
-  }, [isHighlighterMode])
 
   useEffect(() => {
     if (!id) return
@@ -221,9 +219,8 @@ export function ReaderPage() {
     }
   }, [article?.id, processedContent, restoreProgress])
 
-  const handleTextSelection = (event: React.MouseEvent | React.TouchEvent) => {
+  const handleTextSelection = () => {
     if (!isHighlighterMode) return
-    event.preventDefault()
 
     const selection = window.getSelection()
     const text = selection?.toString().trim()
@@ -232,7 +229,10 @@ export function ReaderPage() {
       setSelectedText(text)
       const rect = selection?.getRangeAt(0)?.getBoundingClientRect()
       if (rect) {
-        setMenuPosition({ x: rect.left + rect.width / 2, y: rect.top - 10 })
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 375
+        const x = Math.max(80, Math.min(vw - 80, rect.left + rect.width / 2))
+        const y = Math.max(60, rect.top - 10)
+        setMenuPosition({ x, y })
         setShowHighlightMenu(true)
       }
     } else {
@@ -271,8 +271,8 @@ export function ReaderPage() {
    * for me" locks it out permanently. Both file the article, so answering
    * the question is the whole of finishing it.
    */
-  const handleVerdict = async (verdict: ArticleResonance | null) => {
-    if (!article) return
+  const handleVerdict = async (verdict: ArticleResonance | null): Promise<boolean> => {
+    if (!article) return false
     const previous = resonance
     setLocalResonance(verdict)
     setSavingVerdict(true)
@@ -281,6 +281,7 @@ export function ReaderPage() {
       // signal the home widget listens for; it rolls itself back and
       // rethrows if the server refuses.
       await useReadingStore.getState().setResonance(article.id, verdict)
+      return true
     } catch (err) {
       setLocalResonance(previous)
       // The server says why when it knows why (a missing column, say).
@@ -292,6 +293,7 @@ export function ReaderPage() {
         description: detail ?? 'You\'re offline, or the server said no. Try again.',
         variant: 'destructive',
       })
+      return false
     } finally {
       setSavingVerdict(false)
     }
@@ -409,7 +411,7 @@ export function ReaderPage() {
       window.removeEventListener('touchstart', handleTouchStart)
       window.removeEventListener('touchend', handleTouchEnd)
     }
-  }, [navigate])
+  }, [leave])
 
   if (loading) {
     return (
@@ -427,7 +429,38 @@ export function ReaderPage() {
     )
   }
 
-  if (!article) return null
+  if (!article) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center px-6"
+        style={{ background: 'var(--brand-bg)', color: 'var(--txt)' }}
+      >
+        <div className="max-w-sm text-center space-y-4">
+          <h1 className="text-xl font-bold">Couldn't load article</h1>
+          <p className="text-sm" style={{ color: 'var(--brand-text-secondary)' }}>
+            {articleError || 'It may not be cached offline or may have been removed.'}
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="px-4 py-2 rounded-xl text-sm font-semibold"
+              style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={() => { void refetch() }}
+              className="neon-button px-4 py-2 rounded-xl text-sm font-semibold"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   const type = typeStyle(prefs)
 
@@ -823,7 +856,7 @@ export function ReaderPage() {
                     boxShadow: 'var(--shadow-offset-pressed)',
                   }}
                   disabled={savingVerdict}
-                  onClick={async () => { await handleVerdict('good'); navigate(-1) }}
+                  onClick={async () => { if (await handleVerdict('good')) navigate(-1) }}
                 >
                   This was good
                 </button>
@@ -835,7 +868,7 @@ export function ReaderPage() {
                     color: 'var(--txt)',
                   }}
                   disabled={savingVerdict}
-                  onClick={async () => { await handleVerdict('not_for_me'); navigate(-1) }}
+                  onClick={async () => { if (await handleVerdict('not_for_me')) navigate(-1) }}
                 >
                   Not for me
                 </button>

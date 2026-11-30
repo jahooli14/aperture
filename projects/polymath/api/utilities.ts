@@ -1443,14 +1443,21 @@ async function retireAndRebake(
 > {
   const nowIso = new Date().toISOString()
 
-  const { data: current } = await supabase
-    .from('sparks')
-    .select('id, expires_at')
-    .eq('user_id', userId)
-    .is('answered_at', null)
-    .gt('expires_at', nowIso)
-    .order('created_at', { ascending: false })
-    .limit(1)
+  const runStandingQuery = async (withDismissed: boolean) => {
+    let q = supabase
+      .from('sparks')
+      .select('id, expires_at')
+      .eq('user_id', userId)
+      .eq('type', 'mull')
+      .is('answered_at', null)
+      .gt('expires_at', nowIso)
+    if (withDismissed) q = q.is('dismissed_at', null)
+    return q.order('expires_at', { ascending: true }).limit(1)
+  }
+  let { data: current, error: currentErr } = await runStandingQuery(true)
+  if (currentErr?.code === '42703') {
+    ;({ data: current } = await runStandingQuery(false))
+  }
 
   const retiring = current?.[0] ?? null
   if (retiring) {
@@ -1465,21 +1472,32 @@ async function retireAndRebake(
   // Best first: the bank is filled across several runs, so the highest
   // backed take left goes next, not the oldest. (`score` arrives with
   // 20261016_spark_score.sql; without it, soonest-to-expire.)
-  const bankQuery = (cols: string) => supabase
-    .from('sparks')
-    .select(cols)
-    .eq('user_id', userId)
-    .is('answered_at', null)
-    .is('shown_at', null)
-    .gt('expires_at', nowIso)
+  const bankQuery = (cols: string, withDismissed = true) => {
+    let q = supabase
+      .from('sparks')
+      .select(cols)
+      .eq('user_id', userId)
+      .eq('type', 'mull')
+      .is('answered_at', null)
+      .is('shown_at', null)
+      .gt('expires_at', nowIso)
+    if (withDismissed) q = q.is('dismissed_at', null)
+    return q
+  }
   let bankedRows: any[] | null = null
   {
-    const withScore = await bankQuery('id, score, expires_at')
+    let withScore = await bankQuery('id, score, expires_at', true)
+    if (withScore.error?.code === '42703') {
+      withScore = await bankQuery('id, score, expires_at', false)
+    }
     if (!withScore.error) {
       bankedRows = ((withScore.data ?? []) as any[]).sort((a, b) =>
         (b.score ?? -1) - (a.score ?? -1) || new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
     } else {
-      const plain = await bankQuery('id, expires_at')
+      let plain = await bankQuery('id, expires_at', true)
+      if (plain.error?.code === '42703') {
+        plain = await bankQuery('id, expires_at', false)
+      }
       bankedRows = ((plain.data ?? []) as any[]).sort((a, b) =>
         new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
     }
@@ -1591,7 +1609,7 @@ async function retireAndRebake(
       form: spark.form ?? null,
       shown_at: i === 0 ? nowIso : null,
     })),
-    'id, type, text, project_id, shown_at, sources, score, form, projects(title)',
+    'id, type, text, project_id, shown_at, sources, stake, score, form, projects(title)',
   )
 
   if (insertErr) {
@@ -1615,13 +1633,22 @@ async function topUpBank(
   supabase: ReturnType<typeof getSupabaseClient>, userId: string,
 ): Promise<{ added: number; waiting: number; reason?: string }> {
   const nowIso = new Date().toISOString()
-  const { data: waitingRows } = await supabase
-    .from('sparks')
-    .select('id, expires_at')
-    .eq('user_id', userId)
-    .is('answered_at', null)
-    .is('shown_at', null)
-    .gt('expires_at', nowIso)
+  const runWaiting = async (withDismissed: boolean) => {
+    let q = supabase
+      .from('sparks')
+      .select('id, expires_at')
+      .eq('user_id', userId)
+      .eq('type', 'mull')
+      .is('answered_at', null)
+      .is('shown_at', null)
+      .gt('expires_at', nowIso)
+    if (withDismissed) q = q.is('dismissed_at', null)
+    return q
+  }
+  let { data: waitingRows, error: waitingErr } = await runWaiting(true)
+  if (waitingErr?.code === '42703') {
+    ;({ data: waitingRows } = await runWaiting(false))
+  }
   const waiting = waitingRows?.length ?? 0
   if (waiting >= BANK_TARGET) return { added: 0, waiting }
 
@@ -1705,14 +1732,21 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     // now lives for days precisely so it can sit unanswered, and baking over
     // it every morning would take it away on exactly the day the answer was
     // due to arrive.
-    const { data: standing } = await supabase
-      .from('sparks')
-      .select('id, type, text, created_at, expires_at')
-      .eq('user_id', userId)
-      .eq('type', 'mull')
-      .is('answered_at', null)
-      .gt('expires_at', new Date().toISOString())
-      .limit(1)
+    const runStandingCheck = async (withDismissed: boolean) => {
+      let q = supabase
+        .from('sparks')
+        .select('id, type, text, created_at, expires_at')
+        .eq('user_id', userId)
+        .eq('type', 'mull')
+        .is('answered_at', null)
+        .gt('expires_at', new Date().toISOString())
+      if (withDismissed) q = q.is('dismissed_at', null)
+      return q.limit(1)
+    }
+    let { data: standing, error: standingErr } = await runStandingCheck(true)
+    if (standingErr?.code === '42703') {
+      ;({ data: standing } = await runStandingCheck(false))
+    }
 
     const isStanding = !!standing && standing.length > 0
     if (isStanding && !explain) {
@@ -1804,29 +1838,36 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     // `sources` arrives with 20261003_spark_sources.sql; until it's run the
     // select fails whole on 42703, so retry without it rather than lose the
     // question itself.
-    const standing = (cols: string) => supabase
-      .from('sparks')
-      .select(cols)
-      .eq('user_id', userId)
-      .is('answered_at', null)
-      .gt('expires_at', new Date().toISOString())
-      // Legacy `forgotten` rows are no longer generated (see bakeMull) and
-      // are not served either: one squats in the slot for four days at a
-      // time and there is no reason to wait it out.
-      .eq('type', 'mull')
+    const standing = (cols: string, withDismissed = true) => {
+      let q = supabase
+        .from('sparks')
+        .select(cols)
+        .eq('user_id', userId)
+        .is('answered_at', null)
+        .gt('expires_at', new Date().toISOString())
+        // Legacy `forgotten` rows are no longer generated (see bakeMull) and
+        // are not served either: one squats in the slot for four days at a
+        // time and there is no reason to wait it out.
+        .eq('type', 'mull')
+      if (withDismissed) q = q.is('dismissed_at', null)
       // Soonest to expire first. A banked question is written with a
       // longer life precisely so it sorts behind the standing one, which
       // means the queue needs no created_at juggling to stay in order.
-      .order('expires_at', { ascending: true })
-      .limit(1)
+      return q.order('expires_at', { ascending: true }).limit(1)
+    }
     const BASE_COLS = 'id, type, text, project_id, shown_at, answered_at, expires_at, subject_id, subject_kind, projects(title)'
     // `stake` (20260916_spark_stake.sql) rides along so a "yes" can offer to
     // keep it in mind. Each optional column is dropped, in turn, if it
     // isn't there yet.
     let data: any[] | null = null
     let error: { code?: string; message: string } | null = null
+    let withDismissed = true
     for (const cols of [`${BASE_COLS}, sources, stake, score, form`, `${BASE_COLS}, sources, stake, score`, `${BASE_COLS}, sources, stake`, `${BASE_COLS}, sources`, BASE_COLS]) {
-      ;({ data, error } = (await standing(cols)) as { data: any[] | null; error: { code?: string; message: string } | null })
+      ;({ data, error } = (await standing(cols, withDismissed)) as { data: any[] | null; error: { code?: string; message: string } | null })
+      if (error?.code === '42703' && withDismissed) {
+        withDismissed = false
+        ;({ data, error } = (await standing(cols, false)) as { data: any[] | null; error: { code?: string; message: string } | null })
+      }
       if (error?.code !== '42703') break
     }
 

@@ -13,7 +13,7 @@
  * is waiting for its first move.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { Check, Loader2, X } from 'lucide-react'
@@ -65,11 +65,13 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
   }, [text, result, draftKey])
   const hasDraft = !result && !!text.trim()
   const dismiss = () => { if (!busy && !hasDraft) onClose() }
+  const dismissRef = useRef(dismiss)
+  dismissRef.current = dismiss
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dismiss() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dismissRef.current() }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  })
+  }, [])
 
   const save = async () => {
     if (!text.trim() || busy) return

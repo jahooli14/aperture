@@ -22,6 +22,9 @@ interface MemoryDetailModalProps {
   onClose: () => void
 }
 
+// Module-level cache to prevent refetching bridges
+const bridgesCache = new Map<string, { bridges: BridgeWithMemories[]; timestamp: number }>()
+
 export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, isOpen, onClose }) => {
   const navigate = useNavigate()
   const { addToast } = useToast()
@@ -36,8 +39,7 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
   const [menuOpen, setMenuOpen] = useState(false);
   // (insight fetch + banner removed — see render comment below)
 
-  // Module-level cache to prevent refetching bridges
-  const bridgesCache = useMemo(() => new Map<string, { bridges: BridgeWithMemories[]; timestamp: number }>(), []);
+  // Uses module-level bridgesCache above
 
   useEffect(() => {
     if (!memory || !isOpen) return

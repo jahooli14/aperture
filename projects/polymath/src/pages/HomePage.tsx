@@ -60,7 +60,7 @@ export function HomePage() {
   useEffect(() => {
     if (!isAuthenticated) return
     if (onboardingCompletedAt) startSession()
-  }, [isAuthenticated])
+  }, [isAuthenticated, onboardingCompletedAt, startSession])
 
   // Warm the chunks for the screens people open from home (a project, a
   // read, a list) while the browser is idle, so the first navigation doesn't

@@ -52,6 +52,7 @@ export function TagEditor({ memoryId, initialTags, onChange }: TagEditorProps) {
   }, [adding, vocab.length])
 
   const persist = async (next: string[]) => {
+    const prev = tags
     setTags(next)
     onChange?.(next)
     setSaving(true)
@@ -64,15 +65,16 @@ export function TagEditor({ memoryId, initialTags, onChange }: TagEditorProps) {
         onChange?.(res.tags)
       }
     } catch {
-      // Revert on failure
-      setTags(initialTags)
-      onChange?.(initialTags)
+      // Revert to previous snapshot on failure
+      setTags(prev)
+      onChange?.(prev)
     } finally {
       setSaving(false)
     }
   }
 
   const addTag = (raw: string) => {
+    if (saving) return
     const clean = raw.trim().toLowerCase()
     if (!clean) return
     if (tags.includes(clean)) return
@@ -82,6 +84,7 @@ export function TagEditor({ memoryId, initialTags, onChange }: TagEditorProps) {
   }
 
   const removeTag = (tag: string) => {
+    if (saving) return
     void persist(tags.filter(t => t !== tag))
   }
 
@@ -109,7 +112,7 @@ export function TagEditor({ memoryId, initialTags, onChange }: TagEditorProps) {
             type="button"
             onClick={() => removeTag(tag)}
             disabled={saving}
-            className="h-5 w-5 rounded-full inline-flex items-center justify-center opacity-50 hover:opacity-100 hover:bg-[var(--raised-2)] transition-opacity disabled:opacity-30"
+            className="h-7 w-7 -my-1 -mr-0.5 rounded-full inline-flex items-center justify-center opacity-60 hover:opacity-100 hover:bg-[var(--raised-2)] transition-opacity disabled:opacity-30"
             aria-label={`Remove ${tag}`}
           >
             <X className="h-3 w-3" />

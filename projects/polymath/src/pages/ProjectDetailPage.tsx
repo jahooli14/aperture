@@ -18,6 +18,7 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Loader2, MoreVertical, Sprout } from 'lucide-react'
 import { useProjectStore } from '../stores/useProjectStore'
+import { api } from '../lib/apiClient'
 import { ProjectBrief } from '../components/projects/ProjectBrief'
 import { WhatItIs } from '../components/projects/WhatItIs'
 import { ProjectParts } from '../components/projects/ProjectParts'
@@ -185,15 +186,13 @@ export function ProjectDetailPage() {
     if (!id) return
     if (!useProjectStore.getState().allProjects.find(p => p.id === id)) setLoading(true)
     try {
-      const response = await fetchWithTimeout(`/api/projects?id=${id}`)
-      if (!response.ok) throw new Error('Failed to fetch project details')
-      const data = await response.json()
-      if (data.project && activeIdRef.current === id) syncProject(data.project)
+      const data = await api.get(`projects?id=${id}`) as { project?: Project }
+      if (data?.project && activeIdRef.current === id) syncProject(data.project)
     } catch (error) {
       console.warn('[ProjectDetail] Fetch failed:', error)
       // Only say anything if there's cached content to fall back on, and tell
       // a real offline state from a server failure.
-      if (useProjectStore.getState().allProjects.find(p => p.id === id)) {
+      if (activeIdRef.current === id && useProjectStore.getState().allProjects.find(p => p.id === id)) {
         const offline = typeof navigator !== 'undefined' && !navigator.onLine
         addToast({
           title: offline ? 'Offline' : "Couldn't refresh",
@@ -202,7 +201,7 @@ export function ProjectDetailPage() {
         })
       }
     } finally {
-      setLoading(false)
+      if (activeIdRef.current === id) setLoading(false)
     }
   }, [id, syncProject, addToast])
 
@@ -217,6 +216,7 @@ export function ProjectDetailPage() {
   // The thought(s) this project grew from.
   useEffect(() => {
     if (!id) return
+    let cancelled = false
     const loadSparkedBy = async () => {
       const { data: connections } = await supabase
         .from('connections')
@@ -225,15 +225,17 @@ export function ProjectDetailPage() {
         .eq('target_id', id)
         .eq('connection_type', 'inspired_by')
         .eq('source_type', 'memory')
+      if (cancelled) return
       if (!connections?.length) { setSparkedByMemories([]); return }
       const memoryIds = connections.map((c: { source_id: string }) => c.source_id)
       const { data: memories } = await supabase
         .from('memories')
         .select('id, title, body, created_at')
         .in('id', memoryIds)
-      setSparkedByMemories((memories as Memory[]) || [])
+      if (!cancelled) setSparkedByMemories((memories as Memory[]) || [])
     }
     loadSparkedBy().catch(console.warn)
+    return () => { cancelled = true }
   }, [id])
 
   const handleDelete = async () => {
@@ -443,11 +445,11 @@ export function ProjectDetailPage() {
             }}
           >
             {/* Top-right tactile menu button */}
-            <div className="absolute right-3 top-3 z-20">
+            <div className="absolute right-3 top-3">
               <div className="relative">
                 <button
                   onClick={() => setShowMenu(!showMenu)}
-                  className="w-10 h-10 rounded-xl flex items-center justify-center transition-transform active:translate-x-[1.5px] active:translate-y-[1.5px]"
+                  className="relative z-20 w-10 h-10 rounded-xl flex items-center justify-center transition-transform active:translate-x-[1.5px] active:translate-y-[1.5px]"
                   style={{
                     background: '#f7f3ea',
                     color: '#11152a',
@@ -487,9 +489,7 @@ export function ProjectDetailPage() {
                             try {
                               const url = await resetProjectCoverToAI(project.id)
                               if (url) {
-                                await updateProject(project.id, {
-                                  metadata: { ...(project.metadata || {}), cover_source: 'ai', cover_output_id: null },
-                                })
+                                await loadProjectDetails()
                                 addToast({ title: 'Switched back to AI cartoon cover', variant: 'success' })
                               } else {
                                 addToast({ title: 'Could not switch cover', variant: 'destructive' })
@@ -519,9 +519,7 @@ export function ProjectDetailPage() {
                           try {
                             const url = await regenerateProjectCover(project.id)
                             if (url) {
-                              await updateProject(project.id, {
-                                metadata: { ...(project.metadata || {}), cover_source: 'ai', cover_output_id: null },
-                              })
+                              await loadProjectDetails()
                               addToast({ title: 'AI cover regenerated', variant: 'success' })
                             } else {
                               addToast({ title: 'Could not regenerate cover', variant: 'destructive' })
@@ -575,8 +573,14 @@ export function ProjectDetailPage() {
 
             {/* Cover photo or Risograph print motif */}
             {heroPhoto ? (
-              <div className="border-b-[1.5px] border-[#11152a] overflow-hidden rounded-t-[16.5px]">
+              <div className="relative border-b-[1.5px] border-[#11152a] overflow-hidden rounded-t-[16.5px]">
                 <img src={heroPhoto} alt="" fetchPriority="high" decoding="async" className="w-full aspect-[16/9] object-cover block" />
+                {regeneratingCover && (
+                  <div className="absolute inset-0 bg-[#11152a]/55 flex items-center justify-center gap-2 text-[#f7f3ea] text-[13px] font-semibold">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Generating cover…
+                  </div>
+                )}
               </div>
             ) : (
               <div

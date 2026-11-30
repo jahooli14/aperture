@@ -136,10 +136,12 @@ export function useArticle(id: string | undefined, options?: { noPromote?: boole
     }
   }, [id, fetchArticle])
 
+  const refetch = useCallback(() => (id ? fetchArticle(id, true) : undefined), [id, fetchArticle])
+
   return {
     data,
     isLoading,
     error,
-    refetch: () => id && fetchArticle(id, true)
+    refetch,
   }
 }

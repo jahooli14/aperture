@@ -48,7 +48,7 @@ export function EditArticleDialog({ article, open, onOpenChange }: EditArticleDi
         notes: article.notes || '',
       })
     }
-  }, [open, article])
+  }, [open, article?.id])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -157,7 +157,7 @@ export function EditArticleDialog({ article, open, onOpenChange }: EditArticleDi
           <BottomSheetFooter>
             <Button
               type="submit"
-              disabled={loading || !formData.title}
+              disabled={loading || !formData.title.trim()}
               variant="tinted"
               className="w-full touch-manipulation"
             >

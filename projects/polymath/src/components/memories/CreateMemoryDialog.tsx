@@ -395,6 +395,7 @@ export function CreateMemoryDialog({
     if (e.target.files && e.target.files.length > 0) {
       setSelectedFiles((prev) => [...prev, ...Array.from(e.target.files || [])])
     }
+    e.target.value = ''
   }
 
   const removeFile = (index: number) => {
@@ -432,6 +433,7 @@ export function CreateMemoryDialog({
         tags: tags.length > 0 ? tags : undefined,
         memory_type: 'quick-note',
         image_files: imageFiles,
+        ...(projectId && { source_reference: { type: 'project' as const, id: projectId } }),
       }
     } else {
       memoryData = {
@@ -508,7 +510,7 @@ export function CreateMemoryDialog({
     return true
   }, [
     hasContent, formData, body, isChecklistMode, checklistItems, memories.length,
-    selectedFiles, createMemory, fetchSuggestions, addToast, resetForm,
+    selectedFiles, projectId, createMemory, fetchSuggestions, addToast, resetForm,
   ])
 
   // Auto-save on close. Closing the sheet IS the save action — no button required.
@@ -625,7 +627,7 @@ export function CreateMemoryDialog({
 
             {/* ── Toolbar ── */}
             <div
-              className="flex items-center gap-0.5 pt-2"
+              className="flex flex-wrap items-center gap-x-0.5 gap-y-2 pt-2"
               style={{ borderTop: '1px solid var(--edge)' }}
             >
               {/* Checklist toggle */}

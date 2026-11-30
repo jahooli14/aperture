@@ -95,12 +95,13 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
       setExistingImages(memory.image_urls || [])
       setSelectedFiles([])
     }
-  }, [memory, open])
+  }, [memory?.id, open])
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       setSelectedFiles(prev => [...prev, ...Array.from(e.target.files || [])])
     }
+    e.target.value = ''
   }
 
   const removeNewFile = (index: number) => {

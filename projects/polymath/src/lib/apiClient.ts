@@ -198,11 +198,12 @@ export const api = {
         finalEndpoint = `${base}?resource=priority&id=${id}`
       }
     } else {
-      // Regular path conversion: "projects/abc-123"  "projects?id=abc-123"
+      // Regular path conversion: "projects/abc-123" -> "projects?id=abc-123"
       const pathMatch = endpoint.match(/^([^\/]+)\/([^\/\?]+)(.*)$/)
       if (pathMatch) {
         const [, base, id, rest] = pathMatch
-        finalEndpoint = `${base}?id=${id}${rest}`
+        const extra = rest.startsWith('?') ? `&${rest.slice(1)}` : rest
+        finalEndpoint = `${base}?id=${id}${extra}`
       }
     }
 
@@ -229,7 +230,8 @@ export const api = {
     const pathMatch = endpoint.match(/^([^\/]+)\/([^\/\?]+)(.*)$/)
     if (pathMatch) {
       const [, base, id, rest] = pathMatch
-      finalEndpoint = `${base}?id=${id}${rest}`
+      const extra = rest.startsWith('?') ? `&${rest.slice(1)}` : rest
+      finalEndpoint = `${base}?id=${id}${extra}`
     }
 
     const authHeaders = await getAuthHeaders()

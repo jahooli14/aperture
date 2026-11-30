@@ -1,4 +1,4 @@
-import React, { useState, memo, useCallback, useMemo, useRef } from 'react'
+import React, { useState, useEffect, memo, useCallback, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Edit, Trash2, Copy, Share2, Sprout, Film, Book, Music, MapPin, Gamepad2, Monitor, FileText, Box, CheckSquare, Square, HelpCircle } from 'lucide-react'
 import type { Memory } from '../types'
@@ -127,6 +127,13 @@ export const MemoryCard = memo(function MemoryCard({ memory, onEdit, onDelete }:
       longPressTimer.current = null
     }
     setPressing(false)
+  }, [])
+
+  useEffect(() => () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current)
+      longPressTimer.current = null
+    }
   }, [])
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
@@ -345,6 +352,7 @@ export const MemoryCard = memo(function MemoryCard({ memory, onEdit, onDelete }:
               <button
                 key={item.id}
                 type="button"
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleToggleChecklistItem(item.id)

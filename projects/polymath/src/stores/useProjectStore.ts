@@ -140,17 +140,25 @@ export const useProjectStore = create<ProjectState>()(
           const { getPendingOperations } = await import('../lib/offlineQueue')
           const pendingOps = await getPendingOperations()
 
-          return baseProjects.map(p => {
+          const merged = baseProjects.map(p => {
             const updates = pendingOps
               .filter(op => op.type === 'update_project' && op.data.id === p.id)
               .reduce((acc, op) => ({ ...acc, ...op.data }), {})
 
             return Object.keys(updates).length > 0 ? { ...p, ...updates } : p
           })
+
+          // Preserve offline-created projects not yet synced to the server
+          const existingIds = new Set(merged.map(p => p.id))
+          const pendingCreates = pendingOps
+            .filter(op => op.type === 'create_project' && op.data?.tempId && !existingIds.has(op.data.tempId))
+            .map(op => op.data as Project)
+
+          return [...pendingCreates, ...merged]
         }
 
         // Check online status
-        if (!navigator.onLine) {
+        if (!useOfflineStore.getState().isOnline) {
           logger.debug('[ProjectStore] Offline mode detected - fetching from local DB')
           try {
             const { readingDb } = await import('../lib/db')
@@ -389,7 +397,7 @@ export const useProjectStore = create<ProjectState>()(
 
         // If offline, queue operation
         if (!isOnline) {
-          await queueOperation('update_project', { id, ...data })
+          await queueOperation('update_project', { id, ...data, ...released })
           await useOfflineStore.getState().updateQueueSize()
           return
         }

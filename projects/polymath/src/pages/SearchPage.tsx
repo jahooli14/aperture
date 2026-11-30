@@ -49,7 +49,7 @@ async function searchOffline(searchQuery: string): Promise<SearchResponse> {
   // No offline suggestions for now
 
   const filteredMemories = memories
-    .filter(m => m.title.toLowerCase().includes(lowerCaseQuery) || m.body.toLowerCase().includes(lowerCaseQuery))
+    .filter(m => (m.title ?? '').toLowerCase().includes(lowerCaseQuery) || (m.body ?? '').toLowerCase().includes(lowerCaseQuery))
     .map(m => ({
       type: 'memory' as const,
       id: m.id,
@@ -60,7 +60,7 @@ async function searchOffline(searchQuery: string): Promise<SearchResponse> {
     }))
 
   const filteredProjects = projects
-    .filter(p => p.title.toLowerCase().includes(lowerCaseQuery) || (p.description && p.description.toLowerCase().includes(lowerCaseQuery)))
+    .filter(p => (p.title ?? '').toLowerCase().includes(lowerCaseQuery) || (p.description && p.description.toLowerCase().includes(lowerCaseQuery)))
     .map(p => ({
       type: 'project' as const,
       id: p.id,
@@ -135,7 +135,10 @@ export function SearchPage() {
       const myReq = ++searchReqRef.current
       setLoading(true)
       fetch(`/api/memories?similar=${encodeURIComponent(similarId)}`)
-        .then(r => r.ok ? r.json() : null)
+        .then(async r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`)
+          return r.json()
+        })
         .then(data => {
           if (data?.results && searchReqRef.current === myReq) {
             setResults({
@@ -164,15 +167,22 @@ export function SearchPage() {
     }
   }, [location.search])
 
+  useEffect(() => () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+  }, [])
+
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     // Skip if this is a similar search
     if (params.get('similar')) return
 
     const q = searchParams.get('q')
-    if (q && q !== query) {
+    if (q && q !== query.trim()) {
       setQuery(q)
       performSearch(q)
+    } else if (!q && query && !debounceRef.current) {
+      setQuery('')
+      setResults(null)
     }
   }, [searchParams])
 
@@ -239,6 +249,7 @@ export function SearchPage() {
 
   const handleTextSearch = (e: React.FormEvent) => {
     e.preventDefault()
+    if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null }
     if (query.trim()) {
       setSearchParams({ q: query.trim() })
       performSearch(query.trim())
@@ -249,9 +260,10 @@ export function SearchPage() {
   const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
     setQuery(val)
-    if (debounceRef.current) clearTimeout(debounceRef.current)
+    if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null }
     if (val.trim().length >= 2) {
       debounceRef.current = setTimeout(() => {
+        debounceRef.current = null
         setSearchParams({ q: val.trim() })
         performSearch(val.trim())
       }, 600)
@@ -261,6 +273,7 @@ export function SearchPage() {
   }
 
   const handleVoiceSearch = (voiceQuery: string) => {
+    if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null }
     setQuery(voiceQuery)
     setShowVoiceSearch(false)
     setSearchParams({ q: voiceQuery })
@@ -498,7 +511,12 @@ export function SearchPage() {
                       <button
                         type="button"
                         className="quiet-pill min-h-[40px] px-4"
-                        onClick={() => { setQuery(''); setResults(null); setSearchParams({}) }}
+                        onClick={() => {
+                          if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null }
+                          setQuery('')
+                          setResults(null)
+                          setSearchParams({})
+                        }}
                       >
                         Clear search
                       </button>

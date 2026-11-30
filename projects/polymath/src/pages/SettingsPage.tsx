@@ -44,25 +44,31 @@ export function SettingsPage() {
   const [draftBrief, setDraftBrief] = useState<string>('')
   const [savedBrief, setSavedBrief] = useState<string | null>(null)
   const [briefLoaded, setBriefLoaded] = useState(false)
+  const [briefError, setBriefError] = useState(false)
   const [briefSaving, setBriefSaving] = useState(false)
 
-  useEffect(() => {
-    ;(async () => {
-      try {
-        const res = (await api.get('utilities?resource=idea-prompt')) as {
-          prompt: string | null
-          default: string
-        } | null
-        if (!res || typeof res.default !== 'string') return
-        setDefaultBrief(res.default)
-        setSavedBrief(res.prompt ?? null)
-        setDraftBrief(res.prompt ?? res.default)
-      } catch {
-        // Silent — section just stays empty until the user retries.
-      } finally {
-        setBriefLoaded(true)
+  const loadBrief = async () => {
+    setBriefError(false)
+    try {
+      const res = (await api.get('utilities?resource=idea-prompt')) as {
+        prompt: string | null
+        default: string
+      } | null
+      if (!res || typeof res.default !== 'string') {
+        setBriefError(true)
+        return
       }
-    })()
+      setDefaultBrief(res.default)
+      setSavedBrief(res.prompt ?? null)
+      setDraftBrief(res.prompt ?? res.default)
+      setBriefLoaded(true)
+    } catch {
+      setBriefError(true)
+    }
+  }
+
+  useEffect(() => {
+    void loadBrief()
   }, [])
 
   const briefDirty = briefLoaded && draftBrief.trim() !== (savedBrief ?? defaultBrief).trim()
@@ -239,11 +245,17 @@ export function SettingsPage() {
             </p>
 
             <div>
+              {briefError && !briefLoaded && (
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px]" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--brand-text-secondary)' }}>
+                  <span>Couldn't load your brief.</span>
+                  <button type="button" onClick={() => void loadBrief()} className="underline font-semibold">Retry</button>
+                </div>
+              )}
               <textarea
                 value={draftBrief}
                 onChange={(e) => setDraftBrief(e.target.value)}
                 disabled={!briefLoaded || briefSaving}
-                placeholder={briefLoaded ? 'e.g. Something I can finish in a weekend, with my hands. Nothing that needs an app.' : 'Loading…'}
+                placeholder={briefLoaded ? 'e.g. Something I can finish in a weekend, with my hands. Nothing that needs an app.' : briefError ? 'Unavailable' : 'Loading…'}
                 spellCheck={false}
                 rows={7}
                 className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y outline-none"

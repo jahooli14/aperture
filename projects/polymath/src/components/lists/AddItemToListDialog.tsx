@@ -153,14 +153,20 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                         borderColor: 'var(--edge-bold)',
                                     }}
                                 >
-                                    <span className="text-xl">{selectedList?.icon || ''}</span>
+                                    {selectedList?.icon ? (
+                                        <span className="text-xl">{selectedList.icon}</span>
+                                    ) : selectedList ? (
+                                        <ListIcon type={selectedList.type} className="h-5 w-5" />
+                                    ) : null}
                                 </div>
                                 <div className="flex-1">
                                     <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--brand-text-muted)" }}>Which list</p>
                                     <p className="text-lg font-bold" style={{ color: "var(--brand-text-primary)" }}>{selectedList?.title}</p>
                                 </div>
                                 <button
+                                    type="button"
                                     onClick={() => setSelectedListId(null)}
+                                    aria-label="Choose a different list"
                                     className="p-2 transition-colors hover:bg-[var(--raised-2)] rounded-lg"
                                     style={{ color: "var(--brand-primary)" }}
                                 >

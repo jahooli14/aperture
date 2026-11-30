@@ -12,10 +12,17 @@ const COVER_CACHE_TTL_MS = 50 * 60 * 1000
 const coverCache = new Map<string, { url: string; timestamp: number }>()
 const inFlight = new Set<string>()
 const attempted = new Set<string>()
+const coverGen = new Map<string, number>()
 const listeners = new Map<string, Set<(url: string) => void>>()
 const projectQueue: string[] = []
 let projectActiveCount = 0
 const MAX_CONCURRENT_PROJECT_COVERS = 2
+
+function bumpCoverGen(projectId: string): number {
+  const next = (coverGen.get(projectId) ?? 0) + 1
+  coverGen.set(projectId, next)
+  return next
+}
 
 function getCachedCover(projectId: string): string | null {
   const entry = coverCache.get(projectId)
@@ -40,11 +47,13 @@ function drainProjectCoverQueue() {
   while (projectActiveCount < MAX_CONCURRENT_PROJECT_COVERS && projectQueue.length > 0) {
     const projectId = projectQueue.shift()!
     if (getCachedCover(projectId) || inFlight.has(projectId)) continue
+    const gen = bumpCoverGen(projectId)
     inFlight.add(projectId)
     projectActiveCount++
     void api
       .post('utilities?resource=project-cover', { project_id: projectId }, { timeout: 60_000 })
       .then(res => {
+        if ((coverGen.get(projectId) ?? 0) !== gen) return
         const url = (res as { url?: string | null } | null)?.url
         if (typeof url === 'string' && url) {
           coverCache.set(projectId, { url, timestamp: Date.now() })
@@ -52,10 +61,11 @@ function drainProjectCoverQueue() {
         }
       })
       .catch(() => {
-        // Fallback SVG motif remains visible if generation fails
+        // Allow retry on transient failure
+        if ((coverGen.get(projectId) ?? 0) === gen) attempted.delete(projectId)
       })
       .finally(() => {
-        inFlight.delete(projectId)
+        if ((coverGen.get(projectId) ?? 0) === gen) inFlight.delete(projectId)
         projectActiveCount--
         drainProjectCoverQueue()
       })
@@ -63,6 +73,7 @@ function drainProjectCoverQueue() {
 }
 
 export async function regenerateProjectCover(projectId: string): Promise<string | null> {
+  const gen = bumpCoverGen(projectId)
   inFlight.add(projectId)
   attempted.add(projectId)
   try {
@@ -71,6 +82,7 @@ export async function regenerateProjectCover(projectId: string): Promise<string 
       { project_id: projectId, force: true },
       { timeout: 60_000 },
     )) as { url?: string | null }
+    if ((coverGen.get(projectId) ?? 0) !== gen) return null
     if (typeof res?.url === 'string' && res.url) {
       coverCache.set(projectId, { url: res.url, timestamp: Date.now() })
       notifyListeners(projectId, res.url)
@@ -78,11 +90,12 @@ export async function regenerateProjectCover(projectId: string): Promise<string 
     }
     return null
   } finally {
-    inFlight.delete(projectId)
+    if ((coverGen.get(projectId) ?? 0) === gen) inFlight.delete(projectId)
   }
 }
 
 export async function setProjectCoverFromOutput(projectId: string, outputId: string): Promise<string | null> {
+  const gen = bumpCoverGen(projectId)
   inFlight.add(projectId)
   attempted.add(projectId)
   try {
@@ -91,6 +104,7 @@ export async function setProjectCoverFromOutput(projectId: string, outputId: str
       { project_id: projectId, action: 'use-output', output_id: outputId },
       { timeout: 30_000 },
     )) as { url?: string | null }
+    if ((coverGen.get(projectId) ?? 0) !== gen) return null
     if (typeof res?.url === 'string' && res.url) {
       coverCache.set(projectId, { url: res.url, timestamp: Date.now() })
       notifyListeners(projectId, res.url)
@@ -98,11 +112,12 @@ export async function setProjectCoverFromOutput(projectId: string, outputId: str
     }
     return null
   } finally {
-    inFlight.delete(projectId)
+    if ((coverGen.get(projectId) ?? 0) === gen) inFlight.delete(projectId)
   }
 }
 
 export async function resetProjectCoverToAI(projectId: string): Promise<string | null> {
+  const gen = bumpCoverGen(projectId)
   inFlight.add(projectId)
   attempted.add(projectId)
   try {
@@ -111,6 +126,7 @@ export async function resetProjectCoverToAI(projectId: string): Promise<string |
       { project_id: projectId, action: 'use-ai' },
       { timeout: 60_000 },
     )) as { url?: string | null }
+    if ((coverGen.get(projectId) ?? 0) !== gen) return null
     if (typeof res?.url === 'string' && res.url) {
       coverCache.set(projectId, { url: res.url, timestamp: Date.now() })
       notifyListeners(projectId, res.url)
@@ -118,7 +134,7 @@ export async function resetProjectCoverToAI(projectId: string): Promise<string |
     }
     return null
   } finally {
-    inFlight.delete(projectId)
+    if ((coverGen.get(projectId) ?? 0) === gen) inFlight.delete(projectId)
   }
 }
 

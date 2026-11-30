@@ -21,7 +21,9 @@ export function ThoughtOfTheDay() {
   const [card, setCard] = useState<Memory | null>(null)
 
   useEffect(() => {
-    const cacheKey = `thought-of-the-day:${new Date().toISOString().slice(0, 10)}`
+    let cancelled = false
+    const localDay = new Date().toLocaleDateString('en-CA')
+    const cacheKey = `thought-of-the-day:${localDay}`
     try {
       const cached = sessionStorage.getItem(cacheKey)
       if (cached) {
@@ -32,6 +34,7 @@ export function ThoughtOfTheDay() {
 
     api.get('memories?resurfacing=true&limit=20')
       .then(data => {
+        if (cancelled) return
         const list: Memory[] = data?.memories || []
         if (list.length === 0) return
         const idx = dayOfYear() % list.length
@@ -40,6 +43,8 @@ export function ThoughtOfTheDay() {
         try { sessionStorage.setItem(cacheKey, JSON.stringify(chosen)) } catch { /* quota/full — fine */ }
       })
       .catch(() => {})
+
+    return () => { cancelled = true }
   }, [])
 
   if (!card) return null

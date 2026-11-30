@@ -42,10 +42,11 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
   const { isOnline } = useOnlineStatus()
   const { addToast } = useToast()
   const updateProject = useProjectStore(s => s.updateProject)
+  const fetchProjects = useProjectStore(s => s.fetchProjects)
   const [rawItems, setRawItems] = useState<ProjectOutput[]>([])
   const [available, setAvailable] = useState(false)
   const [showAll, setShowAll] = useState(false)
-  const [open, setOpen] = useState<ProjectOutput | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
   const [reordering, setReordering] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
   const [localOrder, setLocalOrder] = useState<string[] | undefined>(() => {
@@ -76,6 +77,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
   }, [project.id])
 
   const items = useMemo(() => applyOrder(rawItems, localOrder), [rawItems, localOrder])
+  const open = useMemo(() => (openId ? items.find(i => i.id === openId) ?? null : null), [items, openId])
 
   if (!available) return null
 
@@ -83,9 +85,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
   const reload = () => listOutputs(project.id).then(r => setRawItems(r.items)).catch(() => {})
   const shown = showAll || reordering ? items : items.slice(0, SHOWN)
 
-  const persistOrder = async (nextItems: ProjectOutput[]) => {
-    const ids = nextItems.map(i => i.id)
-    setLocalOrder(ids)
+  const persistOrder = async (ids: string[]) => {
     try {
       await updateProject(project.id, {
         metadata: { ...meta, output_order: ids },
@@ -95,12 +95,14 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
     }
   }
 
-  const moveItem = (fromIndex: number, toIndex: number) => {
+  const moveItem = (fromIndex: number, toIndex: number, persist = true) => {
     if (fromIndex === toIndex || toIndex < 0 || toIndex >= items.length) return
     const next = [...items]
     const [moved] = next.splice(fromIndex, 1)
     next.splice(toIndex, 0, moved)
-    void persistOrder(next)
+    const ids = next.map(i => i.id)
+    setLocalOrder(ids)
+    if (persist) void persistOrder(ids)
   }
 
   const moveById = (fromId: string, toId: string) => {
@@ -108,24 +110,20 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
     const fromIndex = items.findIndex(i => i.id === fromId)
     const toIndex = items.findIndex(i => i.id === toId)
     if (fromIndex === -1 || toIndex === -1) return
-    moveItem(fromIndex, toIndex)
+    moveItem(fromIndex, toIndex, false)
   }
 
   const handleSetCover = async (outputId: string) => {
     const url = await setProjectCoverFromOutput(project.id, outputId)
     if (!url) throw new Error('No cover URL returned')
-    await updateProject(project.id, {
-      metadata: { ...meta, cover_source: 'output', cover_output_id: outputId },
-    })
+    await fetchProjects()
     addToast({ title: 'Project cover updated', variant: 'success' })
   }
 
   const handleResetCoverToAI = async () => {
     const url = await resetProjectCoverToAI(project.id)
     if (!url) throw new Error('No AI cover URL returned')
-    await updateProject(project.id, {
-      metadata: { ...meta, cover_source: 'ai', cover_output_id: null },
-    })
+    await fetchProjects()
     addToast({ title: 'Switched back to AI cartoon cover', variant: 'success' })
   }
 
@@ -204,8 +202,11 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
                 onMoveLater={() => moveItem(idx, idx + 1)}
                 onDragStart={() => setDragId(item.id)}
                 onDragOver={e => { e.preventDefault(); if (dragId) moveById(dragId, item.id) }}
-                onDragEnd={() => setDragId(null)}
-                onOpen={() => setOpen(item)}
+                onDragEnd={() => {
+                  setDragId(null)
+                  if (localOrder) void persistOrder(localOrder)
+                }}
+                onOpen={() => setOpenId(item.id)}
               />
             ))}
           </div>
@@ -253,7 +254,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
           onResetCoverToAI={isOnline ? () => handleResetCoverToAI() : undefined}
           onChanged={() => { void reload() }}
           onRemoved={id => { setRawItems(list => list.filter(i => i.id !== id)); void reload() }}
-          onClose={() => setOpen(null)}
+          onClose={() => setOpenId(null)}
         />
       )}
     </section>

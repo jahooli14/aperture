@@ -1,9 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import { db } from '../lib/db'
+import { db, readingDb } from '../lib/db'
 import { useMemoryStore } from '../stores/useMemoryStore'
 import { useProjectStore } from '../stores/useProjectStore'
+import { useListStore } from '../stores/useListStore'
+import { useReadingStore } from '../stores/useReadingStore'
+import { useJourneyStore } from '../stores/useJourneyStore'
 
 interface AuthContextValue {
   user: User | null
@@ -84,6 +87,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && currentUserId.current !== null && newUserId !== currentUserId.current)) {
         useMemoryStore.getState().clearCache()
         useProjectStore.getState().clearCache()
+        useListStore.setState({ lists: [], itemsByListId: {} })
+        useReadingStore.setState({ articles: [], pendingArticles: [] })
+        useJourneyStore.getState().reset?.()
+        void readingDb.articles.clear().catch(() => {})
+        void readingDb.memories.clear().catch(() => {})
+        void readingDb.projects.clear().catch(() => {})
+        void readingDb.lists.clear().catch(() => {})
+        void readingDb.listItems.clear().catch(() => {})
+        void db.pendingCaptures.clear().catch(() => {})
       }
       db.setAuthToken(session?.access_token ?? null, session?.expires_at ?? null).catch((err) => {
         console.warn('[Auth] Failed to mirror auth token to IndexedDB:', err)

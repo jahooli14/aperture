@@ -55,12 +55,13 @@ export function AddMadeSheet({ projectId, projectTitle, unit, onAdded, onClose }
   }
 
   const save = async () => {
+    const normalizedLink = link.trim().match(/^https?:\/\//i) ? link.trim() : (link.trim() ? `https://${link.trim()}` : '')
     setBusy(true)
     setError(null)
     const added: ProjectOutput[] = []
     try {
       if (mode === 'link') {
-        added.push(await addLink(projectId, link, { title, note, made_on: madeOn }))
+        added.push(await addLink(projectId, normalizedLink, { title, note, made_on: madeOn }))
       } else if (files.length === 1) {
         added.push(await addFile(projectId, files[0], { title, note, made_on: madeOn }))
       } else {
@@ -77,7 +78,14 @@ export function AddMadeSheet({ projectId, projectTitle, unit, onAdded, onClose }
       if (added.length) onAdded(added)
       const left = files.length > 1 ? ` ${added.length} of ${files.length} went on.` : ''
       setError((e instanceof Error && e.message ? e.message : "Couldn't save that. Try again.") + left)
-      if (added.length) setFiles(f => f.slice(added.length))
+      if (added.length) {
+        const remaining = files.slice(added.length)
+        setFiles(remaining)
+        if (remaining.length === 1) {
+          if (remaining[0].type.startsWith('image/')) setPreview(URL.createObjectURL(remaining[0]))
+          void dateOfFile(remaining[0]).then(d => { if (d) setMadeOn(d) })
+        }
+      }
     } finally {
       setBusy(false)
       setProgress(null)
@@ -85,12 +93,23 @@ export function AddMadeSheet({ projectId, projectTitle, unit, onAdded, onClose }
   }
 
   const thing = unit || 'something you made'
-  const ready = mode === 'link' ? /^https:\/\/\S+\.\S+/.test(link.trim()) : files.length > 0
+  const ready = mode === 'link' ? /^https?:\/\/\S+\.\S+/.test(link.trim().match(/^https?:\/\//i) ? link.trim() : (link.trim() ? `https://${link.trim()}` : '')) : files.length > 0
 
   return (
     <Sheet eyebrow={projectTitle} title={`Add ${unit ? `a ${unit}` : 'what you made'}`} onClose={onClose} busy={busy}>
       <input ref={photoRef} type="file" accept="image/*" multiple className="hidden" onChange={e => { void pick(e.target.files); e.target.value = '' }} />
       <input ref={audioRef} type="file" accept="audio/*" className="hidden" onChange={e => { void pick(e.target.files); e.target.value = '' }} />
+
+      {mode !== null && !busy && (
+        <button
+          type="button"
+          onClick={() => { setMode(null); setFiles([]); setPreview(null); setLink(''); setError(null) }}
+          className="text-[12px] self-start"
+          style={{ color: 'var(--brand-text-muted)' }}
+        >
+          ← Choose photo, recording, or link
+        </button>
+      )}
 
       {mode === null && (
         <div className="grid grid-cols-3 gap-2">

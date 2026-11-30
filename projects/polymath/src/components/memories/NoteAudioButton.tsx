@@ -20,6 +20,7 @@ interface Props {
 export function NoteAudioButton({ memoryId, hasAudio, label = true, round = false }: Props) {
   const audio = useRef<HTMLAudioElement | null>(null)
   const mounted = useRef(true)
+  const activeIdRef = useRef(memoryId)
   const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'gone'>('idle')
 
   const clearAudio = () => {
@@ -41,6 +42,7 @@ export function NoteAudioButton({ memoryId, hasAudio, label = true, round = fals
   }, [])
 
   useEffect(() => {
+    activeIdRef.current = memoryId
     clearAudio()
     setState('idle')
   }, [memoryId])
@@ -55,9 +57,10 @@ export function NoteAudioButton({ memoryId, hasAudio, label = true, round = fals
       try { await audio.current.play() } catch { clearAudio(); if (mounted.current) setState('idle') }
       return
     }
+    const targetId = memoryId
     setState('loading')
-    const url = await noteAudioUrl(memoryId)
-    if (!mounted.current) return
+    const url = await noteAudioUrl(targetId)
+    if (!mounted.current || activeIdRef.current !== targetId) return
     if (!url) { setState('gone'); return }
     const el = new Audio(url)
     el.onplay = () => { if (mounted.current) setState('playing') }
@@ -83,6 +86,7 @@ export function NoteAudioButton({ memoryId, hasAudio, label = true, round = fals
     return (
       <button
         type="button"
+        onPointerDown={e => e.stopPropagation()}
         onClick={toggle}
         className="flex items-center justify-center rounded-full flex-shrink-0 press-spring"
         style={{ width: 44, height: 44, background: 'var(--peach)', color: 'var(--ink)' }}

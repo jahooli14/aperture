@@ -127,7 +127,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
       }
 
       // 3. Network Fetch (Background Sync)
-      if (!navigator.onLine) {
+      if (!useOfflineStore.getState().isOnline) {
         set({ offlineMode: true, loading: false }) // Stop loading if we are offline
         return
       }
@@ -257,7 +257,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
     },
 
     fetchShelf: async (shelf: 'good' | 'not_for_me' | 'archived') => {
-      if (!navigator.onLine) return
+      if (!useOfflineStore.getState().isOnline) return
 
       const params = shelf === 'archived'
         ? 'status=archived&limit=200'
@@ -454,9 +454,12 @@ export const useReadingStore = create<ReadingState>((set, get) => {
             markOnlineIfNeeded()
             const { article: savedArticle } = await response.json()
 
-            // Cache synced article
+            // Cache synced article and remove the stale temp- row
             try {
               const { readingDb } = await import('../lib/db')
+              if (article.id !== savedArticle.id) {
+                await readingDb.articles.delete(article.id)
+              }
               const existing = await readingDb.articles.get(savedArticle.id)
               await readingDb.articles.put({
                 ...savedArticle,

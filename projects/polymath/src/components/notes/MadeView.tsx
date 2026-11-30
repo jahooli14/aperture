@@ -22,7 +22,8 @@ export function MadeView() {
   const fetchProjects = useProjectStore(s => s.fetchProjects)
   const [items, setItems] = useState<ProjectOutput[] | null>(null)
   const [available, setAvailable] = useState(true)
-  const [open, setOpen] = useState<ProjectOutput | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const open = useMemo(() => (openId && items ? items.find(i => i.id === openId) ?? null : null), [items, openId])
   const [addingFor, setAddingFor] = useState<Project | null>(null)
   const [pickingProject, setPickingProject] = useState(false)
 
@@ -131,7 +132,7 @@ export function MadeView() {
           <section key={projectId} className="space-y-3">
             <button className="type-lead text-left" onClick={() => navigate(`/projects/${projectId}`)}>{titleOf(projectId)}</button>
             <div className="grid grid-cols-3 gap-2">
-              {list.map(item => <MadeTile key={item.id} item={item} showNumber={list.length > 1} onOpen={() => setOpen(item)} />)}
+              {list.map(item => <MadeTile key={item.id} item={item} showNumber={list.length > 1} onOpen={() => setOpenId(item.id)} />)}
             </div>
           </section>
         ))}
@@ -143,7 +144,7 @@ export function MadeView() {
           projectTitle={titleOf(open.project_id)}
           onChanged={() => { void load() }}
           onRemoved={() => { void load() }}
-          onClose={() => setOpen(null)}
+          onClose={() => setOpenId(null)}
         />
       )}
       {addingFor && (

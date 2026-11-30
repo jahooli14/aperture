@@ -212,6 +212,7 @@ export function useMediaRecorderVoice({
         // until the next sync tick and the capture feels lost.
         try {
           const { useOfflineStore } = await import('../stores/useOfflineStore')
+          useOfflineStore.getState().setOnlineStatus(false)
           await useOfflineStore.getState().updateQueueSize()
         } catch { /* non-critical */ }
         window.dispatchEvent(new CustomEvent('voice-capture-queued-offline', {
@@ -442,7 +443,9 @@ export function useMediaRecorderVoice({
       console.log('[Web] Recording too short:', elapsed, 'ms  discarding')
       window.dispatchEvent(new CustomEvent('voice-capture-too-short'))
       streamRef.current?.getTracks().forEach(track => track.stop())
-      mediaRecorderRef.current?.stop()
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop()
+      }
       chunksRef.current = []
       return
     }

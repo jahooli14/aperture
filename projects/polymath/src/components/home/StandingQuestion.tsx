@@ -119,7 +119,7 @@ export function StandingQuestion() {
     }
     const load = async () => {
       try {
-        const data = await api.get('utilities?resource=today') as { spark: StandingQuestionSpark | null }
+        const data = await api.get(`utilities?resource=today&_t=${Date.now()}`) as { spark: StandingQuestionSpark | null }
         if (cancelled) return
         if (data.spark && isStandingQuestion(data.spark)) {
           setSpark(data.spark)
@@ -246,7 +246,7 @@ export function StandingQuestion() {
     setRerolling(true)
     setNote(null)
     try {
-      const data = await api.post('utilities?resource=reroll-spark', {}, { timeout: 120_000 }) as {
+      const data = await api.post('utilities?resource=reroll-spark', { creative: retry }, { timeout: 120_000 }) as {
         rerolled?: boolean
         slow?: boolean
         spark?: StandingQuestionSpark
@@ -255,8 +255,10 @@ export function StandingQuestion() {
         haptic.light()
         void api.post('utilities?resource=topup-bank', {}, { timeout: 120_000 }).catch(() => undefined)
         resetFor(data.spark)
+      } else if (!retry) {
+        await reroll(true)
       } else {
-        if (!retry) await reroll(true)
+        setNote("Couldn't find another angle just now. Try again in a moment.")
       }
     } catch (err) {
       const status = (err as { status?: number } | null)?.status
@@ -510,7 +512,8 @@ export function StandingQuestion() {
                 <span>{furthering ? 'following the thread…' : 'go further'}</span>
               </button>
               <button
-                className="min-h-[42px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors"
+                className="min-h-[42px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors disabled:opacity-45"
+                disabled={furthering || rerolling}
                 onClick={() => { setStance(null); setAnswering(true) }}
               >
                 say something
@@ -548,7 +551,8 @@ export function StandingQuestion() {
               {STANCES.map(st => (
                 <button
                   key={st.id}
-                  className="min-h-[36px] px-3 py-1 rounded-full text-[12px] font-medium bg-white/45 text-[#1d2243] border border-[#11152a]/25 hover:border-[#11152a]/60 transition-colors"
+                  disabled={furthering || rerolling}
+                  className="min-h-[36px] px-3 py-1 rounded-full text-[12px] font-medium bg-white/45 text-[#1d2243] border border-[#11152a]/25 hover:border-[#11152a]/60 transition-colors disabled:opacity-45"
                   onClick={() => { haptic.light(); setStance(st.id); setAnswering(true) }}
                 >
                   {st.label}

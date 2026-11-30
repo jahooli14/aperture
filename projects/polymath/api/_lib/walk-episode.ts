@@ -22,6 +22,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateText } from './gemini-chat.js'
+import { earlierLines } from './mull-thread.js'
 import { MODELS } from './models.js'
 import { buildWalkScriptPrompt, parseWalkScript, groundScript, scriptWords, type WalkInput, type WalkScript } from './walk-script.js'
 import { speakScript } from './walk-tts.js'
@@ -61,7 +62,7 @@ async function view(supabase: SupabaseClient, row: EpisodeRow | null) {
 }
 
 async function loadSpark(supabase: SupabaseClient, userId: string, sparkId: string | null): Promise<SparkRow | null> {
-  for (const cols of ['id, text, project_id, stake, sources, metadata, projects(title)', 'id, text, stake, sources, projects(title)', 'id, text, sources, projects(title)', 'id, text, projects(title)']) {
+  for (const cols of ['id, text, project_id, subject_id, subject_kind, stake, sources, projects(title)', 'id, text, project_id, stake, sources, projects(title)', 'id, text, sources, projects(title)', 'id, text, projects(title)']) {
     let q = supabase.from('sparks').select(cols).eq('user_id', userId)
     q = sparkId ? q.eq('id', sparkId) : q.is('answered_at', null).gt('expires_at', new Date().toISOString()).eq('type', 'mull').order('expires_at', { ascending: true })
     const { data, error } = await q.limit(1)
@@ -77,7 +78,7 @@ async function walkInput(supabase: SupabaseClient, userId: string, spark: SparkR
   const sources = (spark.sources ?? []).filter(s => typeof s?.title === 'string')
   const titles = sources.filter(s => s.kind !== 'link').map(s => s.title!).slice(0, 8)
 
-  const [notesRes, projRes, favsRes] = await Promise.all([
+  const [notesRes, projRes, favsRes, earlier] = await Promise.all([
     titles.length
       ? supabase.from('memories').select('title, body, tags').eq('user_id', userId).in('title', titles).limit(8)
       : Promise.resolve({ data: [] as unknown[] }),
@@ -85,6 +86,7 @@ async function walkInput(supabase: SupabaseClient, userId: string, spark: SparkR
       ? supabase.from('projects').select('description, last_closeout_text, metadata').eq('user_id', userId).eq('id', spark.project_id).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from('list_items').select('content, user_rating, lists(title, type)').eq('user_id', userId).gte('user_rating', 4).order('user_rating', { ascending: false }).limit(6),
+    earlierLines(supabase, userId, spark as any).catch(() => [] as string[]),
   ])
 
   const notes = userSaid((notesRes.data ?? []) as { title: string; body: string; tags: string[] | null }[])
@@ -107,8 +109,6 @@ async function walkInput(supabase: SupabaseClient, userId: string, spark: SparkR
     .filter(f => typeof f.content === 'string' && f.content.trim())
     .map(f => `${f.content}${f.lists?.title ? ` (${f.lists.title}, ${f.user_rating}★)` : ''}`)
 
-  const earlierRaw = Array.isArray(spark.metadata?.earlier) ? (spark.metadata.earlier as unknown[]).filter((x): x is string => typeof x === 'string') : []
-
   return {
     take: spark.text,
     stake: spark.stake ?? null,
@@ -117,7 +117,7 @@ async function walkInput(supabase: SupabaseClient, userId: string, spark: SparkR
     project: spark.projects?.title ?? null,
     projectContext,
     taste,
-    earlier: earlierRaw,
+    earlier,
   }
 }
 

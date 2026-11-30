@@ -32,6 +32,7 @@ export function QuickIdeaForm({ initialWords = '', onDone, onBuildInstead }: {
       onDone(created?.id ?? null)
     } catch (e) {
       addToast({ title: "Couldn't save that", description: e instanceof Error ? e.message : 'Try again in a moment.', variant: 'destructive' })
+    } finally {
       setSaving(false)
     }
   }

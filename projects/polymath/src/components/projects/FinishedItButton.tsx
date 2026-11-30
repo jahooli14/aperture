@@ -34,7 +34,7 @@ export function FinishedItButton({ project }: { project: Project }) {
   // ticked; something you keep at never (it lines up the next one instead).
   const shape = projectShape(project)
   const ongoingTargets = useMemo(
-    () => allProjects.filter(
+    () => (allProjects ?? []).filter(
       p => p.id !== project.id && p.status !== 'completed' && !isGraveyard(p.status) && isOngoing(p),
     ),
     [allProjects, project.id],

@@ -265,7 +265,7 @@ export default function FavouritesPage() {
                                 </div>
                                 <MasonryGroup
                                     items={groupItems}
-                                    onItemClick={(item) => navigate(`/lists/${item.list.id}`)}
+                                    onItemClick={(item) => navigate(`/lists/${item.list.id}?item=${item.id}`)}
                                 />
                             </section>
                         ))}

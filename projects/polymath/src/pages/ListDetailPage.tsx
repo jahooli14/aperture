@@ -500,7 +500,7 @@ const QuoteCard = memo(({
                                 <button
                                     type="button"
                                     onPointerDown={(e) => e.stopPropagation()}
-                                    onClick={(e) => { e.stopPropagation(); setIsEditingAuthor(true) }}
+                                    onClick={(e) => { e.stopPropagation(); setAuthorValue(item.metadata?.specs?.Author || 'Me'); setIsEditingAuthor(true) }}
                                     className="p-1.5 rounded-xl transition-all active:scale-95"
                                     style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }}
                                     aria-label="Edit author"
@@ -1441,7 +1441,7 @@ export default function ListDetailPage() {
         e?.preventDefault()
         if (!inputText.trim() || !id) return
 
-        const content = inputText
+        const content = inputText.trim()
         setInputText('')
         inputRef.current?.focus()
 
@@ -1576,14 +1576,13 @@ export default function ListDetailPage() {
         [displayItems, selectedItemId]
     )
 
-    // Rate from celebration
+    // Rate from celebration — keep modal open so step 2 ("Any thoughts?") can appear
     const handleCelebrationRate = useCallback(async (rating: number) => {
         if (!celebrationItem) return
         await handleRate(celebrationItem.id, rating)
-        setCelebrationItem(null)
         addToast({
             title: 'Rated!',
-            description: `Marked ${celebrationItem.content}  ${rating}`,
+            description: `Marked "${celebrationItem.content}" ${rating}★`,
             variant: 'success'
         })
     }, [celebrationItem, handleRate, addToast])
@@ -1595,6 +1594,25 @@ export default function ListDetailPage() {
     }), [sections])
 
     if (!list) {
+        if (!loading) {
+            return (
+                <div className="min-h-screen pt-24 px-4" style={{ background: 'var(--brand-bg)' }}>
+                    <div className="max-w-md mx-auto text-center space-y-4">
+                        <h1 className="text-xl font-bold" style={{ color: 'var(--brand-text-primary)' }}>Shelf not found</h1>
+                        <p className="text-sm" style={{ color: 'var(--brand-text-secondary)' }}>
+                            It may have been deleted or moved.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/lists')}
+                            className="neon-button px-5 py-2.5 rounded-xl font-semibold text-sm"
+                        >
+                            Back to Lists
+                        </button>
+                    </div>
+                </div>
+            )
+        }
         return (
             <div className="min-h-screen pt-24 px-4" style={{ background: 'var(--brand-bg)' }}>
                 <div className="max-w-4xl mx-auto">

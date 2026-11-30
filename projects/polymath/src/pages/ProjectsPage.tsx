@@ -81,6 +81,12 @@ function ProjectsPageInner() {
     { id: 'done', label: 'Done', show: counts.done.length > 0 || graveyard.length > 0 },
   ]
 
+  useEffect(() => {
+    if (stageFilter !== 'all' && !pills.some(p => p.id === stageFilter && p.show)) {
+      setStageFilter('all')
+    }
+  }, [stageFilter, counts.active.length, counts.build.length, counts.idea.length, counts.done.length, graveyard.length])
+
   return (
     <div className="min-h-screen">
       <div className="max-w-2xl mx-auto px-[18px]">

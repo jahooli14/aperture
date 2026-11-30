@@ -47,12 +47,20 @@ export function ReadingPage() {
   const tab: Tab = params.get('tab') === 'good' ? 'good' : params.get('tab') === 'archived' ? 'archived' : 'saved'
   const setTab = (t: Tab) => setParams(p => { if (t === 'saved') p.delete('tab'); else p.set('tab', t); return p }, { replace: true })
 
+  const [shelfLoading, setShelfLoading] = useState(false)
+
   useEffect(() => { void fetchArticles() }, [fetchArticles])
   // The good and archived shelves sit outside the default window, so ask for them by name.
   useEffect(() => {
-    if (tab === 'good') void fetchShelf('good')
-    if (tab === 'archived') void fetchShelf('archived')
+    let cancelled = false
+    if (tab === 'good' || tab === 'archived') {
+      setShelfLoading(true)
+      void fetchShelf(tab).finally(() => { if (!cancelled) setShelfLoading(false) })
+    } else {
+      setShelfLoading(false)
+    }
     setVisible(PAGE)
+    return () => { cancelled = true }
   }, [tab, fetchShelf])
 
   const list = useMemo(() => {
@@ -122,7 +130,7 @@ export function ReadingPage() {
           </div>
         ))}
 
-        {loading && articles.length === 0 ? (
+        {(loading && articles.length === 0) || (shelfLoading && list.length === 0) ? (
           <SkeletonCard variant="default" count={4} />
         ) : list.length === 0 ? (
           <EmptyState icon={BookOpen} title={EMPTY[tab].title} description={EMPTY[tab].description} />

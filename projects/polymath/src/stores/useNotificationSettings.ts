@@ -37,10 +37,11 @@ export const useNotificationSettings = create<NotificationSettings>()(
       toggleMorning: (enabled) => set({ morningEnabled: enabled }),
 
       updateVoiceNoteTime: (hour, minute) => {
-        set({ voiceNoteHour: hour, voiceNoteMinute: minute })
+        set({ voiceNoteHour: hour, voiceNoteMinute: minute, voiceNoteError: null })
         if (get().voiceNoteEnabled) {
           updateVoiceReminderSchedule({ enabled: true, hour, minute }).catch((err) => {
             console.error('[NotificationSettings] Failed to update voice reminder schedule:', err)
+            set({ voiceNoteError: err instanceof Error ? err.message : 'Failed to update reminder time' })
           })
         }
       },

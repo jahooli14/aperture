@@ -8,7 +8,7 @@
  * Replaces the old bedtime breakthrough button and morning follow-up.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { VoiceInput } from '../VoiceInput'
 import { api } from '../../lib/apiClient'
 import { haptic } from '../../utils/haptics'
@@ -31,6 +31,15 @@ export function CarryExtras({ sparkId, carrying }: { sparkId: string; carrying: 
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setLanded(false)
+    setOpen(carrying)
+    setText('')
+    setSaving(false)
+    setDone(null)
+    setFailed(false)
+  }, [sparkId, carrying])
 
   const markLanded = async () => {
     haptic.light()

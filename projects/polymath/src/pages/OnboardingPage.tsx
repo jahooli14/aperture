@@ -109,6 +109,7 @@ export function OnboardingPage() {
   }
 
   const skipFirst = () => {
+    if (voice.isRecording) voice.stopRecording()
     // Nothing to make live; the first take comes the normal way.
     setReady(true)
     setStep(2)

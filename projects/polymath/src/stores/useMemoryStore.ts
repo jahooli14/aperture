@@ -739,10 +739,13 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
     }
 
     const { isOnline } = useOfflineStore.getState()
+    if (id.startsWith('offline_')) {
+      await useOfflineStore.getState().updateQueueSize()
+    }
 
     // If offline or it's a completely local ID, we're done (optimistic UI already updated)
     if (!isOnline || id.startsWith('offline_') || id.startsWith('temp_')) {
-      if (!isOnline && !id.startsWith('temp_')) {
+      if (!isOnline && !id.startsWith('temp_') && !id.startsWith('offline_')) {
         await queueOperation('delete_memory', { id })
         await useOfflineStore.getState().updateQueueSize()
         logger.debug('[MemoryStore] Memory deletion queued for offline sync')

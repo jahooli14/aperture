@@ -239,30 +239,29 @@ export function CreateProjectDialog({
     setThinking(true)
 
     try {
-      const res = await fetch('/api/brainstorm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          step: 'shaping',
-          message,
-          ...(activeCollection ? { parentCollection: activeCollection } : {}),
-          history: history.map(m => ({ role: m.role, content: m.content, ...(m.offers?.length ? { offers: m.offers } : {}) })),
-        }),
-      })
-      const data = await res.json()
+      const data = await api.post('brainstorm', {
+        step: 'shaping',
+        message,
+        ...(activeCollection ? { parentCollection: activeCollection } : {}),
+        history: history.map(m => ({ role: m.role, content: m.content, ...(m.offers?.length ? { offers: m.offers } : {}) })),
+      }) as { reply?: string; offers?: string[]; readyToExtract?: boolean }
       // Ready means there's enough to plan a first step. Go straight
       // there -- making the user tap "make this a project" after the
       // assistant has just said it has what it needs is a step that only
       // ever means "yes".
       if (data.readyToExtract) {
-        setHistory([...newHistory, { role: 'model', content: data.reply }])
+        if (data.reply) setHistory([...newHistory, { role: 'model', content: data.reply }])
         // `history` here is from before this turn, so the message just sent
         // is passed in: on the first turn the brief would otherwise be empty
         // and nothing would happen.
         await shapeIt([message])
         return
       }
-      setHistory([...newHistory, { role: 'model', content: data.reply, offers: data.offers || [] }])
+      setHistory([...newHistory, {
+        role: 'model',
+        content: data.reply?.trim() || "Say a bit more about what you're picturing.",
+        offers: data.offers || [],
+      }])
     } catch {
       setHistory([...newHistory, { role: 'model', content: "Couldn't reach the server — try again." }])
     } finally {
@@ -403,8 +402,8 @@ export function CreateProjectDialog({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18 }}
-                className="flex flex-col pb-[4.5rem]"
-                style={{ minHeight: '260px', maxHeight: '70vh' }}
+                className="flex flex-col"
+                style={{ minHeight: '260px' }}
               >
                 {/* Studio header + one-tap idea escape hatch */}
                 {!hasPrefill && !seedConversation && !hasSaidSomething && (
@@ -659,8 +658,7 @@ export function CreateProjectDialog({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18 }}
-                className="flex flex-col pt-1 pb-[4.5rem]"
-                style={{ maxHeight: '78vh' }}
+                className="flex flex-col pt-1"
               >
                 {!hasPrefill && (
                   <button
