@@ -162,7 +162,7 @@ function useIdleRoutePrefetch() {
 
 // Navigation component removed - replaced with FloatingNav
 
-export default function AuthenticatedSync() {
+function AuthenticatedSync() {
   const { isAuthenticated } = useAuthContext()
   useEffect(() => {
     const { setOnlineStatus, setSyncResult, updateQueueSize } = useOfflineStore.getState()
@@ -236,7 +236,7 @@ export default function AuthenticatedSync() {
   return null
 }
 
-function App() {
+export default function App() {
   // Apply theme on mount and when preferences change
   useTheme()
 
