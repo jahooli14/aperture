@@ -470,7 +470,7 @@ const QuoteCard = memo(({
                     {/* Author attribution */}
                     <div className="mt-6 flex items-center gap-2 group/author">
                         {isEditingAuthor ? (
-                            <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
                                 <input
                                     type="text"
                                     value={authorValue}
@@ -498,6 +498,8 @@ const QuoteCard = memo(({
                                     {variant === 3 ? '~' : ''} {item.metadata?.specs?.Author || item.metadata?.specs?.Source || item.metadata?.subtitle || 'Me'}
                                 </p>
                                 <button
+                                    type="button"
+                                    onPointerDown={(e) => e.stopPropagation()}
                                     onClick={(e) => { e.stopPropagation(); setIsEditingAuthor(true) }}
                                     className="p-1.5 rounded-xl transition-all active:scale-95"
                                     style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }}
@@ -780,6 +782,8 @@ const StandardItemCard = memo(({
                         : (isCompleted || item.status === 'active' ? '#11152a' : 'var(--edge-bold)')
                     return (
                         <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onClick={handleStatusCycle}
                             className="self-start flex items-center gap-1.5 px-2.5 py-1.5 rounded-full active:scale-95 transition-all min-h-[32px]"
                             style={{

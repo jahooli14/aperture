@@ -171,7 +171,7 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
             >
               <button
                 onClick={onClose}
-                className="absolute top-3 right-3 h-11 w-11 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] bg-[var(--raised-2)] transition-colors"
+                className="absolute top-3 right-3 z-20 h-11 w-11 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] bg-[var(--raised-2)] transition-colors"
                 style={{ color: 'var(--brand-text-primary)' }}
                 aria-label="Close"
               >
@@ -212,7 +212,7 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                   line meant stepping over a toolbar to reach the writing.
                   Pin stays out because it is a state you can SEE, and the
                   kebab matches the one on the project page. */}
-              <div className="absolute top-3 right-[3.75rem] flex items-center">
+              <div className="absolute top-3 right-[3.75rem] z-20 flex items-center">
                 <div className="relative">
                   <button
                     onClick={() => setMenuOpen(v => !v)}

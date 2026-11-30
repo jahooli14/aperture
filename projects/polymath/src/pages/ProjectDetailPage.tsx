@@ -435,7 +435,7 @@ export function ProjectDetailPage() {
         {/* H1 Tactile Print Hero Pastel Card */}
         <div className="mb-3">
           <div
-            className="on-pastel rounded-[18px] overflow-hidden relative"
+            className="on-pastel rounded-[18px] relative"
             style={{
               background: pastel.bg,
               border: '1.5px solid #11152a',
@@ -575,12 +575,12 @@ export function ProjectDetailPage() {
 
             {/* Cover photo or Risograph print motif */}
             {heroPhoto ? (
-              <div className="border-b-[1.5px] border-[#11152a]">
+              <div className="border-b-[1.5px] border-[#11152a] overflow-hidden rounded-t-[16.5px]">
                 <img src={heroPhoto} alt="" fetchPriority="high" decoding="async" className="w-full aspect-[16/9] object-cover block" />
               </div>
             ) : (
               <div
-                className="px-4 py-3 pr-16 flex items-center justify-between border-b-[1.5px] border-[#11152a]/20"
+                className="px-4 py-3 pr-16 flex items-center justify-between border-b-[1.5px] border-[#11152a]/20 rounded-t-[16.5px]"
                 style={{ background: 'rgba(255, 255, 255, 0.28)' }}
               >
                 <RisographMotif kind={medium.kind} />
