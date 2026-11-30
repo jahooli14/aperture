@@ -222,10 +222,9 @@ export function initShareHandler() {
 export function consumeShareData(markAsProcessed = true): ShareData | null {
   if (typeof window === 'undefined') return null
 
-  const stored = localStorage.getItem(SHARE_DATA_KEY)
-  if (!stored) return null
-
   try {
+    const stored = localStorage.getItem(SHARE_DATA_KEY)
+    if (!stored) return null
     const shareData = JSON.parse(stored) as ShareData
 
     // Check data age (24-hour retention)
@@ -244,7 +243,7 @@ export function consumeShareData(markAsProcessed = true): ShareData | null {
     return shareData
   } catch (error) {
     console.error('[ShareHandler] Failed to parse share data:', error)
-    localStorage.removeItem(SHARE_DATA_KEY)
+    try { localStorage.removeItem(SHARE_DATA_KEY) } catch { /* ignore */ }
     return null
   }
 }
@@ -254,7 +253,7 @@ export function consumeShareData(markAsProcessed = true): ShareData | null {
  */
 export function clearShareData() {
   if (typeof window === 'undefined') return
-  localStorage.removeItem(SHARE_DATA_KEY)
+  try { localStorage.removeItem(SHARE_DATA_KEY) } catch { /* ignore */ }
 }
 
 /**
@@ -263,10 +262,9 @@ export function clearShareData() {
 export function hasPendingShareData(): boolean {
   if (typeof window === 'undefined') return false
 
-  const stored = localStorage.getItem(SHARE_DATA_KEY)
-  if (!stored) return false
-
   try {
+    const stored = localStorage.getItem(SHARE_DATA_KEY)
+    if (!stored) return false
     const shareData = JSON.parse(stored) as ShareData
     const age = Date.now() - shareData.timestamp
     return age <= MAX_SHARE_AGE && !shareData.processed

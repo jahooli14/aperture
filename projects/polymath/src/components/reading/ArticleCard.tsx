@@ -167,7 +167,15 @@ export const ArticleCard = React.memo(function ArticleCard({ article, onClick }:
       />
 
       <div
+        role="button"
+        tabIndex={0}
         onClick={onClick}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault()
+            onClick?.()
+          }
+        }}
         className="group block glass-card glass-card-hover transition-all duration-200 break-inside-avoid p-4 cursor-pointer relative"
         style={{
           filter: is_rotting ? 'grayscale(80%)' : 'none',

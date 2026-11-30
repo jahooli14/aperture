@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { db, readingDb } from '../lib/db'
+import { offlineQueue } from '../lib/offlineQueue'
+import { useOfflineStore } from '../stores/useOfflineStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useListStore } from '../stores/useListStore'
@@ -91,11 +93,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         useReadingStore.setState({ articles: [], pendingArticles: [] })
         useJourneyStore.getState().reset?.()
         void readingDb.articles.clear().catch(() => {})
+        void readingDb.images.clear().catch(() => {})
+        void readingDb.highlights.clear().catch(() => {})
+        void readingDb.progress.clear().catch(() => {})
         void readingDb.memories.clear().catch(() => {})
         void readingDb.projects.clear().catch(() => {})
         void readingDb.lists.clear().catch(() => {})
         void readingDb.listItems.clear().catch(() => {})
+        void readingDb.listCoverImages.clear().catch(() => {})
+        void readingDb.connections.clear().catch(() => {})
+        void readingDb.dashboard.clear().catch(() => {})
+        void readingDb.operations.clear().catch(() => {})
         void db.pendingCaptures.clear().catch(() => {})
+        void Promise.all([
+          offlineQueue.operations.clear(),
+          offlineQueue.deadLetter.clear(),
+        ])
+          .then(() => useOfflineStore.getState().updateQueueSize())
+          .catch(() => {})
       }
       db.setAuthToken(session?.access_token ?? null, session?.expires_at ?? null).catch((err) => {
         console.warn('[Auth] Failed to mirror auth token to IndexedDB:', err)

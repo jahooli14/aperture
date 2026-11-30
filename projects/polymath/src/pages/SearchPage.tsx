@@ -531,7 +531,15 @@ export function SearchPage() {
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(index * 0.04, 0.24) }}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => navigateToResult(result)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          navigateToResult(result)
+                        }
+                      }}
                       className="p-4 sm:p-5 rounded-[14px] cursor-pointer transition-transform active:translate-x-[1px] active:translate-y-[1px]"
                       style={{
                         background: 'var(--raised)',

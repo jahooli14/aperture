@@ -33,26 +33,43 @@ export function LovesStep({ onAdded }: { onAdded: (count: number) => void }) {
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null)
   const meta = KINDS.find(k => k.id === kind)!
 
-  useEffect(() => () => { if (debounce.current) clearTimeout(debounce.current) }, [])
+  const searchAbortRef = useRef<AbortController | null>(null)
+  useEffect(() => () => {
+    if (debounce.current) clearTimeout(debounce.current)
+    searchAbortRef.current?.abort()
+  }, [])
 
   const search = useCallback(async (q: string) => {
-    if (q.trim().length < 2) { setResults([]); return }
+    searchAbortRef.current?.abort()
+    if (q.trim().length < 2) { setResults([]); setSearching(false); return }
+    const ctrl = new AbortController()
+    searchAbortRef.current = ctrl
     setSearching(true)
     try {
-      const res = await fetch(`/api/utilities?resource=book-search&q=${encodeURIComponent(q)}`)
+      const res = await fetch(`/api/utilities?resource=book-search&q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
       const data = res.ok ? await res.json() : { results: [] }
-      setResults((data.results as BookSearchResult[] | undefined) ?? [])
-    } catch { setResults([]) } finally { setSearching(false) }
+      if (!ctrl.signal.aborted) setResults((data.results as BookSearchResult[] | undefined) ?? [])
+    } catch {
+      if (!ctrl.signal.aborted) setResults([])
+    } finally {
+      if (!ctrl.signal.aborted) setSearching(false)
+    }
   }, [])
 
   const onText = (v: string) => {
     setText(v)
     if (debounce.current) clearTimeout(debounce.current)
+    searchAbortRef.current?.abort()
     if (kind === 'book') debounce.current = setTimeout(() => void search(v), 300)
     else setResults([])
   }
 
-  const pickKind = (k: Kind) => { setKind(k); setResults([]); if (k === 'book' && text) void search(text) }
+  const pickKind = (k: Kind) => {
+    searchAbortRef.current?.abort()
+    setKind(k)
+    setResults([])
+    if (k === 'book' && text) void search(text)
+  }
 
   const save = async (name: string) => {
     const clean = name.trim()

@@ -56,17 +56,22 @@ export function LoginPage() {
   const handleGoogleLogin = async () => {
     setLoading(true)
     setError(null)
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        // Bounce back to wherever we were trying to go (whitelisted), not
-        // always /. Lets the onboarding gate hand the user back to the
-        // chat after sign-in.
-        redirectTo: `${window.location.origin}${next}`,
-      },
-    })
-    if (error) {
-      setError(friendlyAuthError(error.message, 'google'))
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          // Bounce back to wherever we were trying to go (whitelisted), not
+          // always /. Lets the onboarding gate hand the user back to the
+          // chat after sign-in.
+          redirectTo: `${window.location.origin}${next}`,
+        },
+      })
+      if (error) {
+        setError(friendlyAuthError(error.message, 'google'))
+        setLoading(false)
+      }
+    } catch (err) {
+      setError(friendlyAuthError(err instanceof Error ? err.message : undefined, 'google'))
       setLoading(false)
     }
   }
@@ -102,6 +107,11 @@ export function LoginPage() {
     if (await sendCode()) setResent(true)
   }
 
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (navTimerRef.current) clearTimeout(navTimerRef.current)
+  }, [])
+
   const verifyCode = useCallback(async (code: string) => {
     if (verifying.current) return
     verifying.current = true
@@ -115,7 +125,8 @@ export function LoginPage() {
         setLoading(false)
       } else {
         setStep('success')
-        setTimeout(() => navigate(next), 1200)
+        if (navTimerRef.current) clearTimeout(navTimerRef.current)
+        navTimerRef.current = setTimeout(() => navigate(next), 1200)
       }
     } catch (err) {
       setError(friendlyAuthError(err instanceof Error ? err.message : undefined, 'verify'))

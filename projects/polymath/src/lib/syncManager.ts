@@ -7,6 +7,7 @@ import { supabase } from './supabase'
 import { isOnline, onNetworkChange } from './network'
 import {
   getPendingOperations,
+  getDeadLetterOperations,
   removeOperation,
   updateOperationRetry,
   moveToDeadLetter,
@@ -526,12 +527,13 @@ export async function syncPendingOperations(): Promise<{
     // prune orphaned audio/empty rows whose capture_media op no longer exists.
     try {
       const { db } = await import('./db')
-      const [pendingCaptures, remainingOps] = await Promise.all([
+      const [pendingCaptures, remainingOps, deadLetterOps] = await Promise.all([
         db.getPendingCaptures(),
         getPendingOperations(),
+        getDeadLetterOperations(),
       ])
       const activeCaptureIds = new Set(
-        remainingOps
+        [...remainingOps, ...deadLetterOps]
           .filter((op) => op.type === 'capture_media' && op.data?.captureId != null)
           .map((op) => op.data.captureId)
       )

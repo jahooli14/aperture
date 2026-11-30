@@ -4,7 +4,7 @@
  * your real data. Fetched once, on first open.
  */
 
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { api } from '../../lib/apiClient'
 
 export type PromptKey = 'ideas' | 'take_draft' | 'take_judge'
@@ -30,8 +30,18 @@ export function FullPrompt({ which, label }: { which: PromptKey; label: string }
     }
   }
 
+  const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  React.useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+  }, [])
+
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text ?? ''); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* no clipboard */ }
+    try {
+      await navigator.clipboard.writeText(text ?? '')
+      setCopied(true)
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1500)
+    } catch { /* no clipboard */ }
   }
 
   return (

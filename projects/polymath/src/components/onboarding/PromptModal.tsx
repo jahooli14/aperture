@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { X, Plus, Trash2 } from 'lucide-react'
 import { MemoryPromptWithStatus } from '../../types'
 import { Button } from '../ui/button'
@@ -30,6 +30,24 @@ export function PromptModal({
 }: PromptModalProps) {
   const [bullets, setBullets] = useState<string[]>(['', '', ''])
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setBullets(['', '', ''])
+    setError(null)
+  }, [prompt?.id, open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        setBullets(['', '', ''])
+        setError(null)
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, submitting, onClose])
 
   if (!open || !prompt) return null
 
@@ -83,9 +101,13 @@ export function PromptModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col" style={{
-      backgroundColor: 'var(--brand-bg)',
-    }}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={prompt.prompt_text}
+      className="fixed inset-0 z-[100] flex flex-col"
+      style={{ backgroundColor: 'var(--brand-bg)' }}
+    >
       {/* Header */}
       <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid var(--edge)' }}>
         <button
@@ -169,8 +191,8 @@ export function PromptModal({
       </div>
 
       {/* Sticky Footer */}
-      <div className="fixed left-0 right-0 p-4" style={{
-        bottom: '80px',
+      <div className="fixed left-0 right-0 bottom-0 p-4" style={{
+        paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
         backgroundColor: 'var(--brand-glass-bg)',
         borderTop: '1px solid var(--edge)',
         zIndex: 60

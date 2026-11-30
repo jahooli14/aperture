@@ -94,7 +94,7 @@ const DialogOverlay = React.forwardRef<
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
       className={cn(
-        "fixed inset-0 z-50 modal-backdrop",
+        "fixed inset-0 z-[27000] modal-backdrop",
         className
       )}
       onClick={() => onOpenChange(false)}
@@ -122,7 +122,7 @@ const DialogContent = React.forwardRef<
   return (
     <DialogPortal>
       <DialogOverlay />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div className="fixed inset-0 z-[27000] flex items-center justify-center p-4 pointer-events-none">
         <motion.div
           ref={ref}
           role="dialog"

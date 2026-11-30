@@ -24,6 +24,7 @@ import { backfillFragments } from '../_lib/fragments.js'
 import { extractCapabilities } from '../_lib/capabilities-extraction.js'
 import { identifyRottingProjects } from '../_lib/project-maintenance.js'
 import { backfillProjectTags } from '../_lib/project-tags.js'
+import { linkItemForUser } from '../_lib/link-item.js'
 import webpush from 'web-push'
 
 // Configure web-push (globally or within the handler if needed per-request)
@@ -350,24 +351,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       for (const item of allItems) {
         try {
-          const baseUrl = process.env.VITE_APP_URL || 'http://localhost:3000'
-          const linkRes = await fetch(`${baseUrl}/api/connections?action=link`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              itemId: item.id,
-              itemType: item.type,
-              content: item.content,
-              embedding: item.embedding
-            })
+          const data = await linkItemForUser(supabase, userId, {
+            itemId: item.id,
+            itemType: item.type,
+            content: item.content,
+            embedding: item.embedding,
           })
-
-          if (linkRes.ok) {
-            const data = await linkRes.json() as { autoLinked?: number; suggestions?: number }
-            results.processed++
-            results.autoLinked += data.autoLinked || 0
-            results.suggestions += data.suggestions || 0
-          }
+          results.processed++
+          results.autoLinked += data.autoLinked || 0
+          results.suggestions += data.suggestions || 0
         } catch (error) {
           console.error(`[cron/jobs/link-all] Failed to link ${item.type}:${item.id}:`, error)
         }
@@ -482,16 +474,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (schedulesError) throw schedulesError
 
       for (const schedule of schedules || []) {
-        const localHour = getUserLocalHour(now, schedule.timezone || 'UTC')
+        let tz = schedule.timezone || 'UTC'
+        let localHour: number
+        let localDate: string
+        try {
+          localHour = getUserLocalHour(now, tz)
+          localDate = getUserLocalDate(now, tz)
+        } catch {
+          tz = 'UTC'
+          localHour = getUserLocalHour(now, tz)
+          localDate = getUserLocalDate(now, tz)
+        }
         if (localHour < schedule.hour) {
           results.skipped_hour_mismatch++
           continue
         }
 
-        const localDate = getUserLocalDate(now, schedule.timezone || 'UTC')
         if (schedule.last_sent_date === localDate) continue // already sent today
 
-        const dayStart = new Date(`${localDate}T00:00:00`)
+        // Approximate start of user's local day by subtracting localHour hours from current hour
+        const dayStart = new Date(now.getTime() - localHour * 3600_000)
+        dayStart.setUTCMinutes(0, 0, 0)
         const { data: todaysMemories, error: memError } = await supabase
           .from('memories')
           .select('id')

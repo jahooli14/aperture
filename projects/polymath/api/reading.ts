@@ -1546,7 +1546,7 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
         const { data: highlights, error: highlightsError } = await supabase
           .from('article_highlights')
           .select('*')
-          .eq('article_id', id)
+          .eq('article_id', article.id)
           .order('created_at', { ascending: true })
 
         if (highlightsError) throw highlightsError
@@ -1949,7 +1949,7 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
       const prompt = `Analyze this article and extract key information.
 
 Title: ${article.title}
-Content: ${article.content.substring(0, 10000)} // First 10k chars
+Content: ${(article.content || article.excerpt || '').substring(0, 10000)} // First 10k chars
 
 Extract:
 {
@@ -2348,7 +2348,6 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({
       error: 'Internal Server Error',
       details: error.message,
-      stack: error.stack
     })
   }
 }

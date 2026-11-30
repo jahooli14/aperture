@@ -103,6 +103,20 @@ interface UserPromptStatus {
  * POST /api/memories?action=transcribe - Transcribe audio file (merged from transcribe.ts)
  * POST /api/memories?action=process - Background memory processing (merged from process.ts)
  */
+async function parseJsonBody(req: VercelRequest): Promise<boolean> {
+  if (req.body || !req.headers['content-type']?.includes('application/json')) return true
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(chunk as Buffer)
+  const raw = Buffer.concat(chunks).toString().trim()
+  if (!raw) { req.body = {}; return true }
+  try {
+    req.body = JSON.parse(raw)
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function route(req: VercelRequest, res: VercelResponse) {
   const supabase = getSupabaseClient()
 
@@ -118,11 +132,7 @@ async function route(req: VercelRequest, res: VercelResponse) {
     // POST: Background processing (merged from process.ts)
     // Allow without auth — triggered by server-side processing
     if (req.method === 'POST' && action === 'process') {
-      if (!req.body && req.headers['content-type']?.includes('application/json')) {
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        req.body = JSON.parse(Buffer.concat(chunks).toString())
-      }
+      if (!(await parseJsonBody(req))) return res.status(400).json({ error: 'Invalid JSON body' })
       return await handleProcess(req, res)
     }
 
@@ -149,11 +159,7 @@ async function route(req: VercelRequest, res: VercelResponse) {
 
     // POST: Update tags on a single memory.
     if (req.method === 'POST' && action === 'update-tags') {
-      if (!req.body && req.headers['content-type']?.includes('application/json')) {
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        req.body = JSON.parse(Buffer.concat(chunks).toString())
-      }
+      if (!(await parseJsonBody(req))) return res.status(400).json({ error: 'Invalid JSON body' })
       return await handleUpdateTags(req, res)
     }
 
@@ -161,11 +167,7 @@ async function route(req: VercelRequest, res: VercelResponse) {
     // automatically during processing; this is the manual override
     // surface used from the thought detail modal.
     if (req.method === 'POST' && action === 'update-themes') {
-      if (!req.body && req.headers['content-type']?.includes('application/json')) {
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        req.body = JSON.parse(Buffer.concat(chunks).toString())
-      }
+      if (!(await parseJsonBody(req))) return res.status(400).json({ error: 'Invalid JSON body' })
       return await handleUpdateThemes(req, res)
     }
 
@@ -188,53 +190,32 @@ async function route(req: VercelRequest, res: VercelResponse) {
 
     // POST: Submit foundational thought response
     if (req.method === 'POST' && submit_response === 'true') {
-      if (!req.body && req.headers['content-type']?.includes('application/json')) {
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        req.body = JSON.parse(Buffer.concat(chunks).toString())
-      }
+      if (!(await parseJsonBody(req))) return res.status(400).json({ error: 'Invalid JSON body' })
       return await handleSubmitResponse(req, res, supabase, userId)
     }
 
     // POST: Auto-credit foundational prompts from onboarding analysis
     if (req.method === 'POST' && auto_credit === 'true') {
-      if (!req.body && req.headers['content-type']?.includes('application/json')) {
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        req.body = JSON.parse(Buffer.concat(chunks).toString())
-      }
+      if (!(await parseJsonBody(req))) return res.status(400).json({ error: 'Invalid JSON body' })
       return await handleAutoCredit(req, res, supabase, userId)
     }
 
     // POST: Voice capture (supports both capture=true and action=capture)
     if (req.method === 'POST' && (capture === 'true' || action === 'capture')) {
-      if (!req.body && req.headers['content-type']?.includes('application/json')) {
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        req.body = JSON.parse(Buffer.concat(chunks).toString())
-      }
+      if (!(await parseJsonBody(req))) return res.status(400).json({ error: 'Invalid JSON body' })
       return await handleCapture(req, res, supabase, userId)
     }
 
     // POST: Mark memory as reviewed
     if (req.method === 'POST') {
-      if (!req.body && req.headers['content-type']?.includes('application/json')) {
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        req.body = JSON.parse(Buffer.concat(chunks).toString())
-      }
+      if (!(await parseJsonBody(req))) return res.status(400).json({ error: 'Invalid JSON body' })
       const memoryId = req.body?.id || id
       return await handleReview(memoryId as string, res, supabase, userId)
     }
 
     // PATCH: Update memory (content/metadata)
     if (req.method === 'PATCH') {
-      // Since bodyParser: false is set for formidable, we must parse JSON manually if it's a JSON request
-      if (!req.body && req.headers['content-type']?.includes('application/json')) {
-        const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
-        req.body = JSON.parse(Buffer.concat(chunks).toString())
-      }
+      if (!(await parseJsonBody(req))) return res.status(400).json({ error: 'Invalid JSON body' })
 
       const memoryId = req.body?.id || id
       return await handleUpdate(memoryId as string, req, res, supabase, userId)
@@ -367,6 +348,7 @@ async function route(req: VercelRequest, res: VercelResponse) {
 
     // DELETE: Delete memory
     if (req.method === 'DELETE') {
+      if (!(await parseJsonBody(req))) return res.status(400).json({ error: 'Invalid JSON body' })
       const memoryId = req.body?.id || id
       return await handleDelete(memoryId as string, res, supabase, userId)
     }
@@ -1866,8 +1848,9 @@ function calculateTextScore(query: string, ...fields: (string | null | undefined
       score += 10
     }
 
-    // Count occurrences
-    const occurrences = (fieldLower.match(new RegExp(queryLower, 'g')) || []).length
+    // Count occurrences (escape regex metacharacters in queryLower)
+    const escaped = queryLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const occurrences = (fieldLower.match(new RegExp(escaped, 'g')) || []).length
     score += occurrences * 5
   }
 
@@ -1921,7 +1904,7 @@ async function handleUpdate(memoryId: string, req: VercelRequest, res: VercelRes
     return res.status(400).json({ error: 'Memory ID required' })
   }
 
-  const { title, body, tags, memory_type, image_urls, is_pinned, checklist_items } = req.body
+  const { title, body, tags, memory_type, image_urls, is_pinned, checklist_items } = req.body || {}
 
   try {
     // Pin/unpin is a lightweight metadata update — no reprocessing needed
@@ -1932,12 +1915,13 @@ async function handleUpdate(memoryId: string, req: VercelRequest, res: VercelRes
         .eq('id', memoryId)
         .eq('user_id', userId)
         .select()
-        .single()
+        .maybeSingle()
 
       if (error) {
         console.error('[handleUpdate] Pin update error:', error)
         return res.status(500).json({ error: 'Failed to update pin state', details: error.message })
       }
+      if (!memory) return res.status(404).json({ error: 'Memory not found' })
 
       return res.status(200).json({ success: true, memory })
     }
@@ -1950,12 +1934,13 @@ async function handleUpdate(memoryId: string, req: VercelRequest, res: VercelRes
         .eq('id', memoryId)
         .eq('user_id', userId)
         .select()
-        .single()
+        .maybeSingle()
 
       if (error) {
         console.error('[handleUpdate] Checklist update error:', error)
         return res.status(500).json({ error: 'Failed to update checklist', details: error.message })
       }
+      if (!memory) return res.status(404).json({ error: 'Memory not found' })
 
       return res.status(200).json({ success: true, memory })
     }
@@ -1979,12 +1964,13 @@ async function handleUpdate(memoryId: string, req: VercelRequest, res: VercelRes
       .eq('id', memoryId)
       .eq('user_id', userId)
       .select()
-      .single()
+      .maybeSingle()
 
     if (error) {
       console.error('[handleUpdate] Database error:', error)
       return res.status(500).json({ error: 'Failed to update memory', details: error.message })
     }
+    if (!memory) return res.status(404).json({ error: 'Memory not found' })
 
     // Trigger background processing to regenerate embeddings/entities
     // We import dynamically to avoid circular dependencies if any, but static import is available at top

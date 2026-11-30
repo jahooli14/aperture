@@ -61,34 +61,37 @@ export function OfflineIndicator() {
   // Show offline warning
   if (!isOnline) {
     return (
-      <div className="sticky top-0 z-[60]">
-        <div
-          className="flex items-center justify-center gap-2 px-4 h-9"
-          style={{
-            background: 'var(--raised)',
-            color: 'var(--txt)',
-            borderBottom: '1.5px solid var(--edge-bold)',
-          }}
-          role="status"
-        >
-          <WifiOff className="h-4 w-4" />
-          <span className="text-[13px] font-medium">
-            You're offline - changes will sync when reconnected
-          </span>
-          {queueSize > 0 && (
-            <span
-              className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold"
-              style={{
-                background: 'var(--raised-2)',
-                color: 'var(--txt)',
-                border: '1px solid var(--edge-bold)',
-              }}
-            >
-              {queueSize} pending
+      <>
+        <div className="sticky top-0 z-[60]">
+          <div
+            className="flex items-center justify-center gap-2 px-4 h-9"
+            style={{
+              background: 'var(--raised)',
+              color: 'var(--txt)',
+              borderBottom: '1.5px solid var(--edge-bold)',
+            }}
+            role="status"
+          >
+            <WifiOff className="h-4 w-4" />
+            <span className="text-[13px] font-medium">
+              You're offline - changes will sync when reconnected
             </span>
-          )}
+            {queueSize > 0 && (
+              <span
+                className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold"
+                style={{
+                  background: 'var(--raised-2)',
+                  color: 'var(--txt)',
+                  border: '1px solid var(--edge-bold)',
+                }}
+              >
+                {queueSize} pending
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+        {confirmDialog}
+      </>
     )
   }
 

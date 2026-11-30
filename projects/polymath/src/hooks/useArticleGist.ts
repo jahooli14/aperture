@@ -22,17 +22,23 @@ export function useArticleGist(article: Article | null) {
   // article is still being extracted, and we must not fire a Gemini call
   // on every one of those ticks.
   const attemptedRef = useRef<string | null>(null)
+  const activeIdRef = useRef<string | null>(article?.id ?? null)
 
   useEffect(() => {
+    activeIdRef.current = article?.id ?? null
     setGist(article?.metadata?.gist ?? null)
   }, [article?.id, article?.metadata?.gist])
 
-  const build = useCallback(async (articleId: string) => {
+  const build = useCallback(async (articleId: string, signal: AbortSignal) => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/reading?resource=gist&id=${articleId}`, { method: 'POST' })
-      if (!res.ok) return
+      const res = await fetch(`/api/reading?resource=gist&id=${articleId}`, {
+        method: 'POST',
+        signal,
+      })
+      if (!res.ok || signal.aborted || activeIdRef.current !== articleId) return
       const data = await res.json()
+      if (signal.aborted || activeIdRef.current !== articleId) return
       const next: ArticleGist | null = data?.gist ?? null
       setGist(next)
       if (next) {
@@ -48,9 +54,11 @@ export function useArticleGist(article: Article | null) {
           .catch(() => {})
       }
     } catch {
-      // Offline, or the model had nothing. Show the article, say nothing.
+      // Offline, aborted, or the model had nothing. Show the article, say nothing.
     } finally {
-      setLoading(false)
+      if (!signal.aborted && activeIdRef.current === articleId) {
+        setLoading(false)
+      }
     }
   }, [])
 
@@ -64,8 +72,10 @@ export function useArticleGist(article: Article | null) {
     if (article.metadata?.gist_skipped_at) return
     if (!navigator.onLine) return
 
+    const controller = new AbortController()
     attemptedRef.current = article.id
-    build(article.id)
+    build(article.id, controller.signal)
+    return () => controller.abort()
   }, [article?.id, article?.content, article?.metadata?.gist, article?.metadata?.gist_skipped_at, build])
 
   return { gist, loading }

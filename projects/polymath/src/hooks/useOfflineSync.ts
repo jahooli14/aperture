@@ -5,6 +5,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { db } from '../lib/db'
+import { syncPendingOperations } from '../lib/syncManager'
 import { useOnlineStatus } from './useOnlineStatus'
 import { useOfflineStore } from '../stores/useOfflineStore'
 
@@ -66,52 +67,9 @@ export function useOfflineSync() {
     setLastSyncError(null)
 
     try {
-      const pending = await db.getPendingCaptures()
-      console.log(`Syncing ${pending.length} pending captures...`)
-
-      let successCount = 0
-      let failCount = 0
-
-      for (const capture of pending) {
-        // Blob captures (audio_blob, no transcript) are owned by the
-        // 'capture_media' queue op in syncManager, which transcribes them
-        // first. Posting them here would create an empty memory AND delete the
-        // audio before it's ever transcribed — permanent loss of the note.
-        if (capture.audio_blob || !capture.transcript) continue
-        try {
-          // Use same API as online voice captures
-          const response = await fetch('/api/memories?capture=true', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              transcript: capture.transcript,
-              source_reference: capture.source_reference ?? null,
-            })
-          })
-
-          if (response.ok) {
-            await db.deletePendingCapture(capture.id!)
-            successCount++
-            console.log(` Synced capture ${capture.id}`)
-          } else {
-            const contentType = response.headers.get('content-type')
-            if (contentType?.includes('text/html')) {
-              failCount++
-              console.error(` Failed to sync capture ${capture.id}: API not available`)
-            } else {
-              failCount++
-              console.error(` Failed to sync capture ${capture.id}:`, response.status)
-            }
-          }
-        } catch (error) {
-          failCount++
-          console.error(` Failed to sync capture ${capture.id}:`, error)
-        }
-      }
-
-      console.log(`Sync complete: ${successCount} success, ${failCount} failed`)
+      const result = await syncPendingOperations()
+      const successCount = result.success ?? 0
+      const failCount = result.failed ?? 0
 
       if (failCount > 0) {
         setLastSyncError(`${failCount} captures failed to sync`)
@@ -121,20 +79,6 @@ export function useOfflineSync() {
       }
 
       await updatePendingCount()
-
-      // Register background sync for remaining items
-      if (failCount > 0 && 'serviceWorker' in navigator) {
-        try {
-          const registration = await navigator.serviceWorker.ready
-          // @ts-ignore - Background Sync API not in TypeScript types yet
-          if ('sync' in registration) {
-            // @ts-ignore
-            await registration.sync.register('sync-captures')
-          }
-        } catch (error) {
-          console.warn('Background sync not supported:', error)
-        }
-      }
     } catch (error) {
       console.error('Sync failed:', error)
       setLastSyncError(error instanceof Error ? error.message : 'Sync failed')

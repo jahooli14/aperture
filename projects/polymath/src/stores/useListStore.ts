@@ -436,6 +436,9 @@ export const useListStore = create<ListStore>()(
                     // Server reachable but rejected the write (4xx/5xx). Revert
                     // so the user sees the failure and can retry — queueing a
                     // structurally bad item would just loop forever.
+                    import('../lib/db')
+                        .then(({ readingDb }) => readingDb.listItems.delete(tempId))
+                        .catch(() => {})
                     set(state => {
                         const remove = (items: ListItem[]) => items.filter(i => i.id !== tempId)
                         const listItems = state.itemsByListId[input.list_id]
@@ -457,6 +460,13 @@ export const useListStore = create<ListStore>()(
 
                 markOnlineIfNeeded()
                 const realItem = await response.json()
+
+                import('../lib/db')
+                    .then(async ({ readingDb }) => {
+                        await readingDb.listItems.delete(tempId)
+                        await readingDb.cacheListItems([realItem])
+                    })
+                    .catch(() => {})
 
                 // Replace optimistic item with real one
                 set(state => {
@@ -557,6 +567,9 @@ export const useListStore = create<ListStore>()(
                     return { ...item, metadata }
                 }
 
+                const previousItems = get().currentListItems
+                const previousMap = get().itemsByListId
+
                 // Optimistic update
                 set(state => {
                     const patch = (items: ListItem[]) =>
@@ -608,6 +621,10 @@ export const useListStore = create<ListStore>()(
                         return
                     }
                     console.error('[ListStore] Failed to update metadata:', error)
+                    set({
+                        currentListItems: previousItems,
+                        itemsByListId: previousMap,
+                    })
                 }
             },
 
@@ -729,6 +746,12 @@ export const useListStore = create<ListStore>()(
                         return
                     }
                     // Revert
+                    const previousItem = previousItems.find(i => i.id === itemId)
+                    if (previousItem) {
+                        import('../lib/db')
+                            .then(({ readingDb }) => readingDb.cacheListItems([previousItem]))
+                            .catch(() => {})
+                    }
                     set({
                         currentListItems: previousItems,
                         itemsByListId: previousMap,
@@ -740,6 +763,8 @@ export const useListStore = create<ListStore>()(
 
             updateList: async (listId, updates) => {
                 const { isOnline } = useOfflineStore.getState()
+
+                const previousLists = get().lists
 
                 // Optimistic update
                 set(state => ({
@@ -776,6 +801,7 @@ export const useListStore = create<ListStore>()(
                         await useOfflineStore.getState().updateQueueSize()
                         return
                     }
+                    set({ lists: previousLists })
                     console.error('[ListStore] Failed to update list:', error)
                     throw error
                 }
@@ -783,6 +809,8 @@ export const useListStore = create<ListStore>()(
 
             updateListSettings: async (listId, settings) => {
                 const { isOnline } = useOfflineStore.getState()
+
+                const previousLists = get().lists
 
                 // Optimistic update
                 set(state => ({
@@ -819,6 +847,7 @@ export const useListStore = create<ListStore>()(
                         await useOfflineStore.getState().updateQueueSize()
                         return
                     }
+                    set({ lists: previousLists })
                     console.error('[ListStore] Failed to update list settings:', error)
                     throw error
                 }
@@ -843,6 +872,9 @@ export const useListStore = create<ListStore>()(
 
                 // If offline, queue operation
                 if (!isOnline) {
+                    import('../lib/db')
+                        .then(({ readingDb }) => readingDb.deleteListFromCache(listId))
+                        .catch(() => {})
                     await queueOperation('delete_list', { id: listId })
                     await useOfflineStore.getState().updateQueueSize()
                     console.log('[ListStore] Queued delete_list for offline sync')
@@ -855,11 +887,17 @@ export const useListStore = create<ListStore>()(
                     })
                     if (!response.ok) throw new Error('Failed to delete list')
                     markOnlineIfNeeded()
+                    import('../lib/db')
+                        .then(({ readingDb }) => readingDb.deleteListFromCache(listId))
+                        .catch(() => {})
                 } catch (error: any) {
                     // Network error (including our own timeout) — queue for
                     // later instead of trusting a stale "online" flag.
                     if (error instanceof NetworkError) {
                         useOfflineStore.getState().setOnlineStatus(false)
+                        import('../lib/db')
+                            .then(({ readingDb }) => readingDb.deleteListFromCache(listId))
+                            .catch(() => {})
                         await queueOperation('delete_list', { id: listId })
                         await useOfflineStore.getState().updateQueueSize()
                         console.log('[ListStore] Queued delete_list after failed attempt')

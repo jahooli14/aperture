@@ -1281,13 +1281,23 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       .eq('is_priority', true)
       .neq('id', project_id)
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('projects')
       .update({ state: 'live', is_priority: true, up_next_position: null })
       .eq('id', project_id)
       .eq('user_id', userId)
       .select()
       .single()
+
+    if (error?.code === '42703') {
+      ;({ data, error } = await supabase
+        .from('projects')
+        .update({ state: 'live', is_priority: true })
+        .eq('id', project_id)
+        .eq('user_id', userId)
+        .select()
+        .single())
+    }
 
     if (error) {
       console.error('[utilities/sessions] declare-live failed:', error)

@@ -128,11 +128,15 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
     logger.info({ memory_id: memoryId, title: memory.title }, 'Processing memory')
 
     // 2. Extract entities and metadata using Gemini (also generates summary title and insightful body)
-    // Fetch active projects to help with triage
-    const { data: projects } = await supabase
+    // Fetch active projects for this user to help with triage
+    let projectsQuery = supabase
       .from('projects')
       .select('id, title, description')
       .eq('status', 'active')
+    if (memory.user_id) {
+      projectsQuery = projectsQuery.eq('user_id', memory.user_id)
+    }
+    const { data: projects } = await projectsQuery
 
     // Preserve format: voice has orig_transcript (→ prose), manual text does not (→ bullets)
     const bodyFormat: 'prose' | 'bullets' = memory.orig_transcript ? 'prose' : 'bullets'

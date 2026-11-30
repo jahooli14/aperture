@@ -71,28 +71,41 @@ export function usePWA(): PWAState {
 
     let cancelled = false
     let updateInterval: ReturnType<typeof setInterval> | undefined
+    let activeRegistration: ServiceWorkerRegistration | undefined
+    let activeInstallingWorker: ServiceWorker | null = null
+    let handleStateChange: (() => void) | undefined
+
+    const handleUpdateFound = () => {
+      const newWorker = activeRegistration?.installing
+      if (!newWorker) return
+      if (activeInstallingWorker && handleStateChange) {
+        activeInstallingWorker.removeEventListener('statechange', handleStateChange)
+      }
+      activeInstallingWorker = newWorker
+      handleStateChange = () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          try {
+            const dismissed = localStorage.getItem('pwa-update-dismissed')
+            if (!dismissed || Date.now() - parseInt(dismissed) > 60 * 60 * 1000) {
+              setIsUpdateAvailable(true)
+            }
+          } catch {
+            setIsUpdateAvailable(true)
+          }
+        }
+      }
+      newWorker.addEventListener('statechange', handleStateChange)
+    }
 
     const watchForUpdates = async () => {
       try {
         const registration = await navigator.serviceWorker.getRegistration()
         if (cancelled || !registration) return
+        activeRegistration = registration
 
         updateInterval = setInterval(() => {
           registration.update().catch(() => {})
         }, 60 * 60 * 1000)
-
-        const handleUpdateFound = () => {
-          const newWorker = registration.installing
-          if (!newWorker) return
-          newWorker.addEventListener('statechange', () => {
-            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              const dismissed = localStorage.getItem('pwa-update-dismissed')
-              if (!dismissed || Date.now() - parseInt(dismissed) > 60 * 60 * 1000) {
-                setIsUpdateAvailable(true)
-              }
-            }
-          })
-        }
 
         registration.addEventListener('updatefound', handleUpdateFound)
 
@@ -108,13 +121,23 @@ export function usePWA(): PWAState {
     watchForUpdates()
 
     const handleControllerChange = () => {
-      sessionStorage.removeItem('sw-reloaded')
+      try {
+        sessionStorage.removeItem('sw-reloaded')
+      } catch {
+        // Ignore storage restrictions
+      }
     }
     navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange)
 
     return () => {
       cancelled = true
       if (updateInterval) clearInterval(updateInterval)
+      if (activeRegistration) {
+        activeRegistration.removeEventListener('updatefound', handleUpdateFound)
+      }
+      if (activeInstallingWorker && handleStateChange) {
+        activeInstallingWorker.removeEventListener('statechange', handleStateChange)
+      }
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange)
     }
   }, [])

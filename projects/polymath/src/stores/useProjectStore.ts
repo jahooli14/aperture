@@ -244,7 +244,7 @@ export const useProjectStore = create<ProjectState>()(
           try {
             const { readingDb } = await import('../lib/db')
             const cachedProjects = await readingDb.getCachedProjects()
-            const projects = cachedProjects as unknown as Project[]
+            const projects = (await mergePending(cachedProjects as unknown as Project[])).map(cleanProjectCitations)
             const sorted = smartSortProjects(projects)
 
             set(state => ({
@@ -419,7 +419,7 @@ export const useProjectStore = create<ProjectState>()(
           // of rolling back the edit the user just made.
           if (isNetworkFailure(error)) {
             useOfflineStore.getState().setOnlineStatus(false)
-            await queueOperation('update_project', { id, ...data })
+            await queueOperation('update_project', { id, ...data, ...released })
             await useOfflineStore.getState().updateQueueSize()
             logger.debug('[ProjectStore] Queued update_project after network failure')
             return

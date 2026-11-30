@@ -402,7 +402,15 @@ const QuoteCard = memo(({
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
+            role="button"
+            tabIndex={0}
             onClick={() => onItemClick(item.id)}
+            onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault()
+                    onItemClick(item.id)
+                }
+            }}
             className="group relative cursor-pointer"
         >
             <div
@@ -708,7 +716,15 @@ const StandardItemCard = memo(({
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
+            role="button"
+            tabIndex={0}
             onClick={() => onItemClick(item.id)}
+            onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault()
+                    onItemClick(item.id)
+                }
+            }}
             className="group relative overflow-hidden rounded-xl cursor-pointer hover:scale-[1.02] transition-all duration-300 break-inside-avoid"
             style={{
                 background: hasImage ? '#11152a' : 'var(--raised)',

@@ -330,6 +330,8 @@ export function VoiceFAB({
     >
       <motion.nav
         aria-label="Primary navigation"
+        aria-hidden={fabConcealed || undefined}
+        {...(fabConcealed ? ({ inert: '' } as any) : {})}
         initial={{ y: 80, opacity: 0 }}
         animate={{
           y: fabConcealed ? 96 : 0,
@@ -370,6 +372,13 @@ export function VoiceFAB({
           onPointerUp={onEnd}
           onPointerLeave={onLeave}
           onPointerCancel={onSystemCancel}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              haptic.light()
+              setIsMenuOpen(true)
+            }
+          }}
           className={cn(
             'bottom-dock-mic floating-nav-capture touch-none',
             isDoubleTapRecording && 'ring-2 ring-[var(--txt)]',
@@ -431,7 +440,13 @@ export function VoiceFAB({
       {createPortal(
         <AnimatePresence>
           {isVoiceOpen && (
-            <div className="fixed inset-0 z-[21000] flex items-end md:items-center md:justify-center">
+            <div
+              className="fixed inset-0 z-[21000] flex items-end md:items-center md:justify-center"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Capture a thought"
+              onKeyDown={(e) => { if (e.key === 'Escape') setIsVoiceOpen(false) }}
+            >
               <motion.div
                 key="voice-backdrop"
                 initial={{ opacity: 0 }}
@@ -463,7 +478,9 @@ export function VoiceFAB({
                       </p>
                     </div>
                     <button
+                      type="button"
                       onClick={() => setIsVoiceOpen(false)}
+                      aria-label="Close"
                       className="h-11 w-11 sm:h-12 sm:w-12 flex-shrink-0 rounded-full bg-[var(--glass-surface)] hover:bg-[var(--raised-2)] flex items-center justify-center transition-all border border-[var(--edge)]"
                     >
                       <X className="h-5 w-5 sm:h-6 sm:w-6 text-[var(--brand-text-primary)]" />

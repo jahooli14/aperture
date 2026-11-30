@@ -107,10 +107,12 @@ export function useReadingProgress(articleId: string): UseReadingProgressResult 
     // page is exactly the kind of per-frame work that turns a swipe into
     // a stutter. Once per rendered frame is all this can ever act on.
     let ticking = false
+    let rafId: number | null = null
     const handleScroll = () => {
       if (ticking) return
       ticking = true
-      requestAnimationFrame(() => {
+      rafId = requestAnimationFrame(() => {
+        rafId = null
         ticking = false
         // Don't update progress while restoring
         if (isRestoringRef.current) return
@@ -127,6 +129,9 @@ export function useReadingProgress(articleId: string): UseReadingProgressResult 
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => {
       window.removeEventListener('scroll', handleScroll)
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+      }
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current)
       }

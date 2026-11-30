@@ -31,20 +31,21 @@ export function useArticleIntake() {
     articleProcessor.startProcessing(id, url, (status, updated) => {
       setProcessing(prev => {
         const next = new Map(prev)
-        if (status === 'complete') {
+        if (status === 'complete' || status === 'failed') {
           next.delete(id)
-          addToast({ title: 'Ready to read', description: updated?.title || 'Content extracted.', variant: 'success' })
-          if (updated) downloadForOffline(updated).catch(() => {})
-          void fetchArticles(undefined, true)
-        } else if (status === 'failed') {
-          next.delete(id)
-          addToast({ title: "Couldn't get the text", description: 'The original link still works.', variant: 'destructive' })
-          void fetchArticles(undefined, true)
         } else {
           next.set(id, { status, url })
         }
         return next
       })
+      if (status === 'complete') {
+        addToast({ title: 'Ready to read', description: updated?.title || 'Content extracted.', variant: 'success' })
+        if (updated) downloadForOffline(updated).catch(() => {})
+        void fetchArticles(undefined, true)
+      } else if (status === 'failed') {
+        addToast({ title: "Couldn't get the text", description: 'The original link still works.', variant: 'destructive' })
+        void fetchArticles(undefined, true)
+      }
     })
   }, [addToast, downloadForOffline, fetchArticles])
 

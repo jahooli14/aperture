@@ -199,18 +199,22 @@ export default function App() {
     dataSynchronizer.startPeriodicSync()
 
     // Track online/offline status
+    let reconnectSyncTimer: ReturnType<typeof setTimeout> | null = null
     const unsubscribeNetwork = onNetworkChange((online) => {
       if (online) {
         console.log('[App] Connection restored')
         setOnlineStatus(true)
         // Delay reconnection sync to prevent rapid repeated syncs if connection is flaky
-        setTimeout(() => {
+        if (reconnectSyncTimer) clearTimeout(reconnectSyncTimer)
+        reconnectSyncTimer = setTimeout(() => {
+          reconnectSyncTimer = null
           dataSynchronizer.sync().catch(err => {
             console.warn('[App] Sync after reconnection failed:', err)
           })
         }, 3000)
       } else {
         console.log('[App] Connection lost')
+        if (reconnectSyncTimer) { clearTimeout(reconnectSyncTimer); reconnectSyncTimer = null }
         setOnlineStatus(false)
       }
     })
@@ -233,6 +237,7 @@ export default function App() {
 
     return () => {
       if (initialSyncTimer) clearTimeout(initialSyncTimer)
+      if (reconnectSyncTimer) clearTimeout(reconnectSyncTimer)
       unsubscribeNetwork()
       window.removeEventListener('memories-synced', handleMemoriesSynced)
       dataSynchronizer.stopPeriodicSync()

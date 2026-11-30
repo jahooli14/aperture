@@ -52,15 +52,17 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
     setQuery('')
     setLoading(true)
 
+    const ctrl = new AbortController()
     const load = async () => {
       try {
         // Fetch AI suggestions (top 5 by similarity) and all items in parallel
         const [suggestionsRes, projectsRes, memoriesRes, articlesRes] = await Promise.all([
-          fetch(`/api/connections?action=suggestions&id=${sourceId}&type=${sourceType}`).then(r => r.ok ? r.json() : { suggestions: [] }),
-          fetch('/api/projects').then(r => r.ok ? r.json() : { projects: [] }),
-          fetch('/api/memories').then(r => r.ok ? r.json() : { memories: [] }),
-          fetch('/api/reading').then(r => r.ok ? r.json() : { articles: [] }),
+          fetch(`/api/connections?action=suggestions&id=${sourceId}&type=${sourceType}`, { signal: ctrl.signal }).then(r => r.ok ? r.json() : { suggestions: [] }),
+          fetch('/api/projects', { signal: ctrl.signal }).then(r => r.ok ? r.json() : { projects: [] }),
+          fetch('/api/memories', { signal: ctrl.signal }).then(r => r.ok ? r.json() : { memories: [] }),
+          fetch('/api/reading', { signal: ctrl.signal }).then(r => r.ok ? r.json() : { articles: [] }),
         ])
+        if (ctrl.signal.aborted) return
 
         // Top 5 suggestions
         const topSuggestions: PickerItem[] = (suggestionsRes.suggestions || [])
@@ -92,21 +94,27 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
         }
         setAllItems(items)
       } catch (err) {
-        console.error('Failed to load items for picker:', err)
+        if (!ctrl.signal.aborted) console.error('Failed to load items for picker:', err)
       } finally {
-        setLoading(false)
+        if (!ctrl.signal.aborted) setLoading(false)
       }
     }
 
     load()
+    return () => { ctrl.abort() }
   }, [open, sourceId, sourceType])
 
-  // Focus input on open
+  // Focus input & handle Escape on open
   useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 100)
+    if (!open) return
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 100)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      clearTimeout(focusTimer)
+      document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, onClose])
 
   // Filter items by query — search across suggestions + all items, deduped
   const filteredItems = query.trim()
@@ -128,11 +136,15 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
   const defaultItems = suggestions.length > 0 ? suggestions : allItems.slice(0, 5)
   const displayItems = query.trim() ? filteredItems : defaultItems
 
-  if (!open) return null
-
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh] px-4">
+      {open && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Connect item"
+        className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh] px-4"
+      >
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -235,6 +247,7 @@ export function ConnectionPathPicker({ sourceId, sourceType, open, onClose, onSe
           </div>
         </motion.div>
       </div>
+      )}
     </AnimatePresence>
   )
 }

@@ -106,7 +106,15 @@ function ShelfRow({ project, position, onOpen, onUnpin, onDragEnd }: ShelfRowPro
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -8 }}
         transition={{ duration: 0.2 }}
+        role="button"
+        tabIndex={0}
         onClick={() => { if (!armed) onOpen(project.id) }}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault()
+            onOpen(project.id)
+          }
+        }}
         onPointerDown={beginHold}
         onPointerMove={maybeCancelHold}
         onPointerUp={cancelHold}

@@ -58,20 +58,8 @@ export function ProjectMiniCard({
   const open = () => { haptic.light(); navigate(`/projects/${project.id}`) }
 
   return (
-    // A div, not a button. The ▶ below is a real button, and a button
-    // inside a button is invalid HTML -- browsers recover from it however
-    // they like, and Safari in particular hoists the inner one out of the
-    // outer, which is how a play tap silently opened the project page
-    // instead of starting a session. role/tabIndex/onKeyDown keep the card
-    // reachable from the keyboard exactly as it was.
     <div
-      role="button"
-      tabIndex={0}
-      onClick={open}
-      onKeyDown={e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() }
-      }}
-      className={`group relative w-full h-full text-left active:scale-[0.99] overflow-hidden cursor-pointer ${isGhost ? '' : 'on-pastel'}`}
+      className={`group relative w-full h-full text-left active:scale-[0.99] overflow-hidden ${isGhost ? '' : 'on-pastel'}`}
       style={{
         ...surface,
         borderRadius: '14px',
@@ -79,7 +67,13 @@ export function ProjectMiniCard({
         minHeight: '120px',
       }}
     >
-      <div className="relative z-10 flex flex-col gap-1.5 h-full min-h-[92px]">
+      <button
+        type="button"
+        onClick={open}
+        aria-label={`Open ${project.title}`}
+        className="absolute inset-0 z-0 rounded-[14px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#11152a]"
+      />
+      <div className="relative z-10 pointer-events-none flex flex-col gap-1.5 h-full min-h-[92px]">
         {/* Title — canonical .card-title (serif, full primary). Ghost
             variant used to fade to 0.82 opacity which dropped contrast
             below readable on the outline surface; both variants now share
@@ -115,10 +109,10 @@ export function ProjectMiniCard({
           {!blocked && <button
             type="button"
             // Puts this project on the home card, where Update lives.
-            onClick={(e) => { e.stopPropagation(); haptic.medium(); showOnHome(project.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+            onClick={() => { haptic.medium(); showOnHome(project.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
             aria-label={`Put ${project.title} on the home card`}
             // 44px to hit, 28px to look at.
-            className="h-11 w-11 -m-2 flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
+            className="relative z-20 pointer-events-auto h-11 w-11 -m-2 flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
             style={{ color: isGhost ? 'var(--peach)' : '#11152a' }}
           >
             <span

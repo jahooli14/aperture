@@ -170,7 +170,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
       const queuedMemories: Memory[] = pendingOps
         .filter(op => op.type === 'create_memory')
         .map(op => ({
-          id: `offline_op_${op.timestamp}`,
+          id: op.data.tempId || `offline_op_${op.timestamp}`,
           title: op.data.title || 'Saving thought...',
           body: op.data.body || '',
           tags: op.data.tags || [],
@@ -467,6 +467,11 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
       const { memory: data } = await response.json()
 
       // Replace optimistic memory with the server one (preserve the position)
+      if (pendingFiles.length > 0 && Array.isArray(previewImageUrls)) {
+        previewImageUrls.forEach((url) => {
+          if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+        })
+      }
       set((state) => ({
         memories: Array.isArray(state.memories)
           ? state.memories.map((m) => (m.id === tempId ? data : m))
@@ -492,6 +497,11 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
         return queueOffline(finalImageUrls.length > 0 ? finalImageUrls : null, [])
       }
       logger.error('[MemoryStore] Create memory failed:', error)
+      if (pendingFiles.length > 0 && Array.isArray(previewImageUrls)) {
+        previewImageUrls.forEach((url) => {
+          if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+        })
+      }
       // Roll back the optimistic memory so the user knows it failed
       set((state) => ({
         memories: Array.isArray(state.memories)
@@ -540,6 +550,14 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
         image_urls: input.image_urls,
         processed: false,
       }
+
+      const { db } = await import('../lib/db')
+      await db.memories.update(id, {
+        title: input.title ?? memoryToUpdate?.title ?? '',
+        body: input.body ?? memoryToUpdate?.body ?? '',
+        tags: input.tags || [],
+        image_urls: input.image_urls || memoryToUpdate?.image_urls || undefined,
+      }).catch(() => {})
 
       await queueOperation('update_memory', updateData)
       await useOfflineStore.getState().updateQueueSize()
@@ -650,7 +668,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
       const queuedMemories: Memory[] = pendingOps
         .filter(op => op.type === 'create_memory')
         .map(op => ({
-          id: `offline_op_${op.timestamp}`,
+          id: op.data.tempId || `offline_op_${op.timestamp}`,
           title: op.data.title || 'Saving thought...',
           body: op.data.body || '',
           tags: op.data.tags || [],
@@ -705,6 +723,12 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
   deleteMemory: async (id: string) => {
     // Optimistic delete - remove from UI immediately
     const previousMemories = useMemoryStore.getState().memories
+    const targetMemory = previousMemories.find((m) => m.id === id)
+    if (Array.isArray(targetMemory?.image_urls)) {
+      targetMemory.image_urls.forEach((url) => {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+      })
+    }
 
     set((state) => ({
       memories: Array.isArray(state.memories)
@@ -724,13 +748,15 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
           await db.deletePendingCapture(match.id)
           logger.debug('[MemoryStore] Removed voice capture from local DB')
         }
-      } else if (id.startsWith('offline_op_')) {
+      } else if (id.startsWith('offline_op_') || id.startsWith('temp_')) {
         const { removeOperation, getPendingOperations } = await import('../lib/offlineQueue')
-        const timestamp = parseInt(id.replace('offline_op_', ''))
         const pending = await getPendingOperations()
-        const match = pending.find(p => p.timestamp === timestamp)
+        const match = id.startsWith('offline_op_')
+          ? pending.find(p => p.timestamp === parseInt(id.replace('offline_op_', '')))
+          : pending.find(p => p.data?.tempId === id)
         if (match?.id) {
           await removeOperation(match.id)
+          await useOfflineStore.getState().updateQueueSize()
           logger.debug('[MemoryStore] Removed operation from local queue')
         }
       }
@@ -746,6 +772,8 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
     // If offline or it's a completely local ID, we're done (optimistic UI already updated)
     if (!isOnline || id.startsWith('offline_') || id.startsWith('temp_')) {
       if (!isOnline && !id.startsWith('temp_') && !id.startsWith('offline_')) {
+        const { db } = await import('../lib/db')
+        await db.memories.delete(id).catch(() => {})
         await queueOperation('delete_memory', { id })
         await useOfflineStore.getState().updateQueueSize()
         logger.debug('[MemoryStore] Memory deletion queued for offline sync')
@@ -840,11 +868,12 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
     }))
 
     try {
-      await fetch(`/api/memories?id=${id}`, {
+      const res = await fetch(`/api/memories?id=${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, is_pinned: true }),
       })
+      if (!res.ok) throw new Error(`Pin failed (${res.status})`)
     } catch (error) {
       // Revert on failure
       set((state) => ({
@@ -865,11 +894,12 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
     }))
 
     try {
-      await fetch(`/api/memories?id=${id}`, {
+      const res = await fetch(`/api/memories?id=${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, is_pinned: false }),
       })
+      if (!res.ok) throw new Error(`Unpin failed (${res.status})`)
     } catch (error) {
       // Revert on failure
       set((state) => ({

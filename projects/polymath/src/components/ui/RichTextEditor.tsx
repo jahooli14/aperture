@@ -74,6 +74,19 @@ export function RichTextEditor({
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const surfaceRef = useRef<HTMLDivElement>(null)
+  const onChangeRef = useRef(onChange)
+  const onBlurSaveRef = useRef(onBlurSave)
+  const onBlurRef = useRef(onBlur)
+  const onFocusRef = useRef(onFocus)
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  onChangeRef.current = onChange
+  onBlurSaveRef.current = onBlurSave
+  onBlurRef.current = onBlur
+  onFocusRef.current = onFocus
+
+  useEffect(() => () => {
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current)
+  }, [])
 
   const editor = useEditor({
     extensions: [
@@ -89,13 +102,14 @@ export function RichTextEditor({
     editable,
     autofocus: false,
     editorProps: { attributes: { class: 'focus:outline-none' } },
-    onUpdate: ({ editor }) => onChange?.(getMarkdown(editor)),
-    onBlur: ({ editor }) => { onBlurSave?.(getMarkdown(editor)); onBlur?.() },
+    onUpdate: ({ editor }) => onChangeRef.current?.(getMarkdown(editor)),
+    onBlur: ({ editor }) => { onBlurSaveRef.current?.(getMarkdown(editor)); onBlurRef.current?.() },
     onFocus: () => {
       if (scrollOnFocus) {
-        setTimeout(() => surfaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }), 300)
+        if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current)
+        scrollTimerRef.current = setTimeout(() => surfaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }), 300)
       }
-      onFocus?.()
+      onFocusRef.current?.()
     },
   })
 

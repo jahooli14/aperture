@@ -262,17 +262,16 @@ export function TodaysAnswerCard() {
             boxShadow: '3px 3px 0 #11152a',
           }}
         >
-          <div
-            className="cursor-pointer"
-            role="link"
-            tabIndex={0}
-            aria-label={`Open ${focusProject.title}`}
-            onClick={() => navigate(`/projects/${focusProject!.id}`)}
-            onKeyDown={e => { if (e.target === e.currentTarget && e.key === 'Enter') navigate(`/projects/${focusProject!.id}`) }}
-          >
+          <div className="relative">
+            <button
+              type="button"
+              aria-label={`Open ${focusProject.title}`}
+              onClick={() => navigate(`/projects/${focusProject!.id}`)}
+              className="absolute inset-0 z-0 rounded-[14px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#11152a]"
+            />
             {/* Framed photo header or risograph Venn/wave SVG print */}
             {photoUrl ? (
-              <div className="w-full h-32 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#11152a]">
+              <div className="relative z-10 pointer-events-none w-full h-32 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#11152a]">
                 <img
                   src={photoUrl}
                   alt={focusProject.title}
@@ -281,7 +280,7 @@ export function TodaysAnswerCard() {
                 />
               </div>
             ) : (
-              <div className="w-full h-24 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#171e36]">
+              <div className="relative z-10 pointer-events-none w-full h-24 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#171e36]">
                 <svg
                   viewBox="0 0 360 96"
                   preserveAspectRatio="none"
@@ -314,7 +313,7 @@ export function TodaysAnswerCard() {
               </div>
             )}
 
-            <div className="p-4 sm:p-5">
+            <div className="relative z-10 pointer-events-none p-4 sm:p-5">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="font-display text-[26px] leading-[1.15] line-clamp-2 flex-1 text-[#11152a]" style={{ fontWeight: 600 }}>
                   {focusProject.title}
@@ -336,7 +335,7 @@ export function TodaysAnswerCard() {
               {stopped && (
                 <p className="text-[13px] line-clamp-2 mb-3 text-[#343a63]">You stopped with “{stopped}”</p>
               )}
-              <div className="flex items-center justify-between gap-3" onClick={e => e.stopPropagation()}>
+              <div className="pointer-events-auto flex items-center justify-between gap-3">
                 <button
                   onClick={() => { haptic.medium(); setUpdateOpen(true) }}
                   className="flex-shrink-0 px-5 min-h-[46px] rounded-[12px] font-bold text-[15px] flex items-center gap-2 bg-[#11152a] text-[#f1f2fa] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.35)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
@@ -354,7 +353,7 @@ export function TodaysAnswerCard() {
                 )}
               </div>
               {nextMove && !steering && tweaking && (
-                <div className="mt-2" onClick={e => e.stopPropagation()}>
+                <div className="pointer-events-auto mt-2">
                   <MoveTweak projectId={focusProject.id} onClose={() => setTweaking(false)} />
                 </div>
               )}

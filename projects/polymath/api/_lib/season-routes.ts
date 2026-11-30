@@ -142,9 +142,14 @@ export async function handleSeason(
     // spark channel and the session all already follow the live project).
     await supabase.from('projects').update({ is_priority: false, state: 'on-deck' })
       .eq('user_id', userId).eq('is_priority', true).neq('id', main.id)
-    const { error: liveErr } = await supabase.from('projects')
+    let { error: liveErr } = await supabase.from('projects')
       .update({ state: 'live', is_priority: true, up_next_position: null })
       .eq('id', main.id).eq('user_id', userId)
+    if (liveErr?.code === '42703') {
+      ;({ error: liveErr } = await supabase.from('projects')
+        .update({ state: 'live', is_priority: true })
+        .eq('id', main.id).eq('user_id', userId))
+    }
     if (liveErr) {
       console.error('[season] could not make the main project live:', liveErr.message)
       return res.status(500).json({ error: "Couldn't set that" })

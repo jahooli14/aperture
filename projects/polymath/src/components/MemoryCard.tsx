@@ -288,6 +288,14 @@ export const MemoryCard = memo(function MemoryCard({ memory, onEdit, onDelete }:
         // This element only ever needs a plain scale/opacity press effect.
         animate={{ scale: pressing ? 0.97 : 1, opacity: pressing ? 0.85 : isOfflinePending ? 0.55 : 1 }}
         transition={{ duration: 0.12 }}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault()
+            onEdit(memory)
+          }
+        }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

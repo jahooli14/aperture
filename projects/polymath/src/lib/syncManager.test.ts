@@ -9,6 +9,7 @@ const retried: number[] = []
 
 vi.mock('./offlineQueue', () => ({
   getPendingOperations: vi.fn(async () => [...queue].sort((a, b) => a.timestamp - b.timestamp)),
+  getDeadLetterOperations: vi.fn(async () => [...deadLettered]),
   removeOperation: vi.fn(async (id: number) => {
     removed.push(id)
     queue = queue.filter((o) => o.id !== id)

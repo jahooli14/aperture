@@ -25,22 +25,11 @@ const ToastContext = React.createContext<ToastContextValue | undefined>(undefine
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<Toast[]>([])
   const [removingIds, setRemovingIds] = React.useState<Set<string>>(new Set())
+  const timersRef = React.useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
 
-  const addToast = React.useCallback((toast: Omit<Toast, "id">) => {
-    const id = Math.random().toString(36).substring(2, 9)
-    const newToast: Toast = { ...toast, id }
-
-    setToasts((prev) => [...prev, newToast])
-
-    // Auto remove after duration (default 3s for quicker feedback)
-    // Success messages with actionable info get slightly longer (4s)
-    const defaultDuration = toast.action ? 6000 : (toast.variant === 'success' && toast.description ? 4000 : 3000)
-    const duration = toast.duration ?? defaultDuration
-    if (duration > 0) {
-      setTimeout(() => {
-        removeToast(id)
-      }, duration)
-    }
+  React.useEffect(() => () => {
+    timersRef.current.forEach(t => clearTimeout(t))
+    timersRef.current.clear()
   }, [])
 
   const removeToast = React.useCallback((id: string) => {
@@ -48,7 +37,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setRemovingIds((prev) => new Set(prev).add(id))
 
     // Actually remove after animation completes (500ms)
-    setTimeout(() => {
+    const t = setTimeout(() => {
+      timersRef.current.delete(t)
       setToasts((prev) => prev.filter((toast) => toast.id !== id))
       setRemovingIds((prev) => {
         const next = new Set(prev)
@@ -56,7 +46,25 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         return next
       })
     }, 500)
+    timersRef.current.add(t)
   }, [])
+
+  const addToast = React.useCallback((toast: Omit<Toast, 'id'>) => {
+    const id = Math.random().toString(36).substring(2, 9)
+    setToasts((prev) => [...prev, { ...toast, id }])
+
+    // Auto remove after duration (default 3s for quicker feedback)
+    // Success messages with actionable info get slightly longer (4s)
+    const defaultDuration = toast.action ? 6000 : (toast.variant === 'success' && toast.description ? 4000 : 3000)
+    const duration = toast.duration ?? defaultDuration
+    if (duration > 0) {
+      const t = setTimeout(() => {
+        timersRef.current.delete(t)
+        removeToast(id)
+      }, duration)
+      timersRef.current.add(t)
+    }
+  }, [removeToast])
 
   // Dev only: lets scripts/screenshots/shoot.cjs show a toast without a real action.
   React.useEffect(() => {
@@ -85,7 +93,7 @@ function ToastContainer({ toasts, removingIds, removeToast }: { toasts: Toast[];
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-28 right-4 left-4 sm:left-auto z-[100] flex flex-col-reverse items-center sm:items-end gap-2 pointer-events-none"
+      className="fixed bottom-28 right-4 left-4 sm:left-auto z-[30000] flex flex-col-reverse items-center sm:items-end gap-2 pointer-events-none"
     >
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} isRemoving={removingIds.has(toast.id)} onClose={() => removeToast(toast.id)} />

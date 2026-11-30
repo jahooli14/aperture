@@ -98,7 +98,13 @@ self.addEventListener('fetch', (event) => {
             new URL(shared)
           } catch (e) {
             console.error('[ServiceWorker] Invalid URL:', shared)
-            return new Response(`<html><body><h1>Error</h1><p>Invalid URL: ${shared}</p></body></html>`, {
+            const escapedShared = shared
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;')
+              .replace(/'/g, '&#39;')
+            return new Response(`<html><body><h1>Error</h1><p>Invalid URL: ${escapedShared}</p></body></html>`, {
               headers: { 'Content-Type': 'text/html' }
             })
           }
@@ -277,6 +283,7 @@ interface SyncEvent extends Event {
 
 async function syncCaptures() {
   console.log('[ServiceWorker] Starting background sync for captures...')
+  let db: IDBDatabase | null = null
 
   try {
     // If a window client is open, delegate to the foreground where Supabase
@@ -289,13 +296,14 @@ async function syncCaptures() {
       return
     }
 
-    const db = await openRosetteDB()
+    const database = await openRosetteDB()
+    db = database
 
     // Read mirrored { access_token, expires_at } from RosetteDB auth store
     let accessToken: string | null = null
-    if (db.objectStoreNames.contains('auth')) {
+    if (database.objectStoreNames.contains('auth')) {
       const authRecord = await new Promise<{ access_token?: string; expires_at?: number | null } | undefined>((resolve, reject) => {
-        const transaction = db.transaction('auth', 'readonly')
+        const transaction = database.transaction('auth', 'readonly')
         const store = transaction.objectStore('auth')
         const request = store.get('current')
         request.onsuccess = () => resolve(request.result)
@@ -318,7 +326,7 @@ async function syncCaptures() {
     }
 
     const pendingCaptures = await new Promise<any[]>((resolve, reject) => {
-      const transaction = db.transaction('pendingCaptures', 'readonly')
+      const transaction = database.transaction('pendingCaptures', 'readonly')
       const store = transaction.objectStore('pendingCaptures')
       const request = store.getAll()
       request.onsuccess = () => resolve(request.result)
@@ -355,7 +363,7 @@ async function syncCaptures() {
 
         // Remove from pending queue on success
         await new Promise<void>((resolve, reject) => {
-          const transaction = db.transaction('pendingCaptures', 'readwrite')
+          const transaction = database.transaction('pendingCaptures', 'readwrite')
           const store = transaction.objectStore('pendingCaptures')
           const request = store.delete(capture.id)
           request.onsuccess = () => resolve()
@@ -369,6 +377,8 @@ async function syncCaptures() {
     }
   } catch (err) {
     console.error('[ServiceWorker] Error accessing IndexedDB:', err)
+  } finally {
+    db?.close()
   }
 
   console.log('[ServiceWorker] Background sync for captures finished.')
@@ -379,6 +389,10 @@ function openRosetteDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('RosetteDB')
     request.onerror = () => reject(request.error)
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      const database = request.result
+      database.onversionchange = () => database.close()
+      resolve(database)
+    }
   })
 }

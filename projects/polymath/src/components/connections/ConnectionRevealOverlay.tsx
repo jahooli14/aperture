@@ -76,6 +76,7 @@ export function ConnectionRevealOverlay({
       return
     }
 
+    const ctrl = new AbortController()
     const findPath = async () => {
       setPhase('tracing')
 
@@ -83,6 +84,7 @@ export function ConnectionRevealOverlay({
         const response = await fetch('/api/connections?action=find-path', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
           body: JSON.stringify({
             sourceId,
             sourceType,
@@ -94,17 +96,27 @@ export function ConnectionRevealOverlay({
         if (!response.ok) throw new Error('Failed to trace connection')
 
         const data = await response.json()
+        if (ctrl.signal.aborted) return
         setPath(data.path || [])
         setNarrative(data.narrative || '')
         setPhase('revealing')
       } catch (err) {
+        if (ctrl.signal.aborted) return
         setError(err instanceof Error ? err.message : 'Couldn\'t trace this path.')
         setPhase('complete')
       }
     }
 
     findPath()
+    return () => { ctrl.abort() }
   }, [open, sourceId, sourceType, targetId, targetType])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
 
   // Typewriter effect with stepping stone detection
   useEffect(() => {
@@ -170,11 +182,15 @@ export function ConnectionRevealOverlay({
     }
   }, [phase, narrative, path.length])
 
-  if (!open) return null
-
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center">
+      {open && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Connection path"
+        className="fixed inset-0 z-[100] flex items-center justify-center"
+      >
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -349,6 +365,7 @@ export function ConnectionRevealOverlay({
           )}
         </motion.div>
       </div>
+      )}
     </AnimatePresence>
   )
 }

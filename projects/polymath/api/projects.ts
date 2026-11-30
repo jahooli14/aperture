@@ -75,7 +75,7 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
   if (!resource) {
     // GET /api/projects - List all or Get One
     if (req.method === 'GET') {
-      const { id } = req.query
+      const { id, include_notes, filter } = req.query
 
       if (id) {
         const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id))
@@ -96,17 +96,56 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
         const { data: project, error } = await query.single()
 
         if (error || !project) return res.status(404).json({ error: 'Project not found' })
+
+        if (include_notes === 'true') {
+          // Legacy notes (project_notes bullets table). The notes space now lives
+          // in projects.notes_doc; this stays only so old callers don't break, and
+          // a missing/empty table must never 500 the whole project fetch.
+          let notes: any[] = []
+          const { data: notesData, error: notesError } = await supabase
+            .from('project_notes')
+            .select('*')
+            .eq('project_id', project.id)
+            .order('created_at', { ascending: false })
+
+          if (notesError) {
+            console.warn('[projects] legacy project_notes fetch failed (ignored):', notesError.message)
+          } else {
+            notes = notesData || []
+          }
+
+          return res.status(200).json({
+            success: true,
+            project,
+            notes
+          })
+        }
+
         return res.status(200).json({ project })
       }
 
-      const { data: projects, error } = await supabase
+      let query = supabase
         .from('projects')
         .select('*')
         .eq('user_id', userId)
         .order('last_active', { ascending: false })
 
+      if (filter && filter !== 'all') {
+        if (filter === 'upcoming') {
+          query = query.eq('status', 'upcoming')
+        } else if (filter === 'active') {
+          query = query.eq('status', 'active')
+        } else if (filter === 'dormant') {
+          query = query.in('status', ['dormant', 'on-hold', 'maintaining'])
+        } else if (filter === 'completed') {
+          query = query.eq('status', 'completed')
+        }
+      }
+
+      const { data: projects, error } = await query
+
       if (error) return res.status(500).json({ error: 'Failed to fetch projects' })
-      return res.status(200).json({ projects })
+      return res.status(200).json({ projects: projects || [] })
     }
   }
 
@@ -944,86 +983,14 @@ Return JSON only:
   // Without this guard, POSTs like /api/projects?resource=evolve fall through
   // to the create-project handler (empty body → NOT NULL violation → 500
   // "Failed to create project") before reaching their resource branch below.
-  if (!resource && req.method === 'GET') {
-    try {
-      const { id, include_notes, filter } = req.query
-
-      // Single project with notes
-      if (id && typeof id === 'string') {
-        const { data: project, error: projectError } = await supabase
-          .from('projects')
-          .select('*')
-          .eq('id', id)
-          .eq('user_id', userId)
-          .single()
-
-        if (projectError) throw projectError
-
-        if (!project) {
-          return res.status(404).json({ error: 'Project not found' })
-        }
-
-        // Legacy notes (project_notes bullets table). The notes space now lives
-        // in projects.notes_doc; this stays only so old callers don't break, and
-        // a missing/empty table must never 500 the whole project fetch.
-        let notes = []
-        if (include_notes === 'true') {
-          const { data: notesData, error: notesError } = await supabase
-            .from('project_notes')
-            .select('*')
-            .eq('project_id', id)
-            .order('created_at', { ascending: false })
-
-          if (notesError) {
-            console.warn('[projects] legacy project_notes fetch failed (ignored):', notesError.message)
-          } else {
-            notes = notesData || []
-          }
-        }
-
-        return res.status(200).json({
-          success: true,
-          project,
-          notes
-        })
-      }
-
-      // List all projects with optional status filtering
-      let query = supabase
-        .from('projects')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-
-      // Apply status filter if provided
-      if (filter && filter !== 'all') {
-        if (filter === 'upcoming') {
-          query = query.eq('status', 'upcoming')
-        } else if (filter === 'active') {
-          query = query.eq('status', 'active')
-        } else if (filter === 'dormant') {
-          query = query.in('status', ['dormant', 'on-hold', 'maintaining'])
-        } else if (filter === 'completed') {
-          query = query.eq('status', 'completed')
-        }
-      }
-
-      const { data, error } = await query
-
-      if (error) throw error
-
-      return res.status(200).json({ projects: data || [] })
-    } catch (error) {
-      console.error('Failed to fetch projects:', error)
-      return res.status(500).json({ error: 'Failed to fetch projects' })
-    }
-  }
+  // Removed duplicate unreachable !resource && GET block (merged into top GET handler)
 
   if (!resource && req.method === 'POST') {
     try {
+      const body = req.body || {}
       const projectData = {
-        ...req.body,
-        type: req.body.type || 'hobby', // Default to hobby if not provided
+        ...body,
+        type: body.type || 'hobby', // Default to hobby if not provided
         user_id: userId,
         created_at: new Date().toISOString(),
         last_active: new Date().toISOString(),
@@ -1097,12 +1064,12 @@ Return JSON only:
     try {
       const projectId = req.query.id as string
 
-      if (!projectId) {
-        return res.status(400).json({ error: 'Project ID required in query parameter' })
+      if (!projectId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(projectId))) {
+        return res.status(400).json({ error: 'Valid Project ID required in query parameter' })
       }
 
       // Remove id from updates if present in body
-      const { id: _bodyId, ...updates } = req.body
+      const { id: _bodyId, ...updates } = req.body || {}
 
       console.log('[PATCH] Updating project:', projectId, 'with data:', updates)
 
@@ -1112,7 +1079,7 @@ Return JSON only:
         .select('*')
         .eq('id', projectId)
         .eq('user_id', userId)
-        .single()
+        .maybeSingle()
 
       if (fetchError) {
         console.error('[PATCH] Failed to fetch project:', fetchError)
@@ -1502,7 +1469,6 @@ async function handleRateSuggestion(req: VercelRequest, res: VercelResponse, id:
     console.error('[rate] Unexpected error:', error)
     return res.status(500).json({
       error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined
     })
   }
 }
@@ -1515,7 +1481,7 @@ async function handleBuildFromSuggestion(req: VercelRequest, res: VercelResponse
     return res.status(400).json({ error: 'Suggestion ID required' })
   }
 
-  const { project_title, project_description, metadata = {} } = req.body
+  const { project_title, project_description, metadata = {} } = req.body || {}
 
   try {
     // Get suggestion
@@ -1872,7 +1838,6 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({
       error: 'Internal Server Error',
       details: error.message,
-      stack: error.stack
     })
   }
 }

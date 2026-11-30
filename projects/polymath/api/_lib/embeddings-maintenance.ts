@@ -199,13 +199,15 @@ async function findAndCreateConnections(supabase: any, sourceType: string, sourc
 
   // Helper to search a table
   const searchTable = async (table: string, type: string) => {
-    const { data } = await supabase
+    let query = supabase
       .from(table)
       .select('id, embedding')
       .eq('user_id', userId)
-      .neq('id', sourceType === type ? sourceId : '') // Don't match self
       .not('embedding', 'is', null)
-      .limit(20) // Limit comparisons for performance
+    if (sourceType === type) {
+      query = query.neq('id', sourceId) // Don't match self
+    }
+    const { data } = await query.limit(20) // Limit comparisons for performance
 
     if (!data) return
 

@@ -34,7 +34,7 @@ export function lazyRetry<T>(
         const mod = await importFn()
         // A clean load means we're on fresh chunks — release the one-reload
         // guard so a future deploy-mismatch can recover the same way.
-        sessionStorage.removeItem('chunk_reload')
+        try { sessionStorage.removeItem('chunk_reload') } catch { /* restricted storage */ }
         return mod
       } catch (error) {
         // Offline: don't burn retries or reload — surface to the ErrorBoundary.
@@ -50,11 +50,13 @@ export function lazyRetry<T>(
         // deploy. Reload once to get fresh hashes; otherwise give up to the
         // ErrorBoundary.
         const key = 'chunk_reload'
-        if (!sessionStorage.getItem(key)) {
-          sessionStorage.setItem(key, '1')
-          window.location.reload()
-          return new Promise<T>(() => {})
-        }
+        try {
+          if (!sessionStorage.getItem(key)) {
+            sessionStorage.setItem(key, '1')
+            window.location.reload()
+            return new Promise<T>(() => {})
+          }
+        } catch { /* restricted storage */ }
 
         throw error
       }

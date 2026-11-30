@@ -43,6 +43,7 @@ export function useMediaRecorderVoice({
   const lastBlobRef = useRef<Blob | null>(null)
   const mountedRef = useRef(true)
   const isNativeRecordingRef = useRef(false)
+  const isStartingRef = useRef(false)
 
   const MIN_RECORDING_MS = 2000 // Discard recordings shorter than 2 seconds
 
@@ -534,14 +535,19 @@ export function useMediaRecorderVoice({
    * Memoized to ensure stable reference for useEffect dependencies
    */
   const startRecording = useCallback(async () => {
-    if (isRecording || isProcessing) {
-      console.log('[MediaRecorder] Already recording or processing, skipping start')
+    if (isStartingRef.current || isRecording || isProcessing) {
+      console.log('[MediaRecorder] Already recording, starting, or processing, skipping start')
       return
     }
-    if (isNative()) {
-      await startNativeRecording()
-    } else {
-      await startWebRecording()
+    isStartingRef.current = true
+    try {
+      if (isNative()) {
+        await startNativeRecording()
+      } else {
+        await startWebRecording()
+      }
+    } finally {
+      isStartingRef.current = false
     }
   }, [isRecording, isProcessing])
 

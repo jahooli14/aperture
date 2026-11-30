@@ -211,12 +211,21 @@ export const useReadingStore = create<ReadingState>((set, get) => {
         const currentPendingAfterCleanup = get().pendingArticles
 
         // Use Set-based comparison to catch reorderings and any differences
-        const currentIds = new Set<string>(currentArticles.map(a => a.id))
+        const currentById = new Map<string, Article>(currentArticles.map(a => [a.id, a]))
         const serverIds = new Set<string>(articles.map((a: Article) => a.id))
         const hasChanges =
           articles.length !== currentArticles.length ||
-          ![...serverIds].every(id => currentIds.has(id)) ||
-          ![...currentIds].every(id => serverIds.has(id) || id.startsWith('temp-'))
+          articles.some((a: Article) => {
+            const prev = currentById.get(a.id)
+            return (
+              !prev ||
+              prev.status !== a.status ||
+              prev.processed !== a.processed ||
+              prev.title !== a.title ||
+              prev.read_at !== a.read_at
+            )
+          }) ||
+          ![...currentById.keys()].every(id => serverIds.has(id) || id.startsWith('temp-'))
 
         // Merge server articles with any remaining pending articles that haven't synced yet
         // This prevents optimistic articles from disappearing
@@ -717,6 +726,12 @@ export const useReadingStore = create<ReadingState>((set, get) => {
           return
         }
         // Rollback on a real (non-network) error
+        const prevArticle = previousArticles.find((a) => a.id === id)
+        if (prevArticle) {
+          import('../lib/db')
+            .then(({ readingDb }) => readingDb.cacheArticle(prevArticle))
+            .catch(() => {})
+        }
         set({ articles: previousArticles })
         const errorMessage = error instanceof Error ? error.message : 'Unknown error'
         set({ error: errorMessage })
@@ -732,16 +747,18 @@ export const useReadingStore = create<ReadingState>((set, get) => {
         articles: state.articles.filter((a) => a.id !== id),
       }))
 
-      // Remove from cache optimistically
-      try {
-        const { readingDb } = await import('../lib/db')
-        await readingDb.clearArticleCache(id)
-      } catch (cacheError) {
-        logger.warn('[ReadingStore] Failed to delete cached article:', cacheError)
+      const removeFromCache = async () => {
+        try {
+          const { readingDb } = await import('../lib/db')
+          await readingDb.clearArticleCache(id)
+        } catch (cacheError) {
+          logger.warn('[ReadingStore] Failed to delete cached article:', cacheError)
+        }
       }
 
       // If it's a temporary item (optimistic), just remove from pending
       if (id.startsWith('temp-')) {
+        await removeFromCache()
         set((state) => {
           const newPending = state.pendingArticles.filter((a) => a.id !== id)
           debouncedSavePendingArticles(newPending)
@@ -753,6 +770,7 @@ export const useReadingStore = create<ReadingState>((set, get) => {
       // If offline, queue operation and return (optimistic update already done)
       const { isOnline } = useOfflineStore.getState()
       if (!isOnline) {
+        await removeFromCache()
         await queueOperation('delete_article', { id })
         await useOfflineStore.getState().updateQueueSize()
         logger.debug('[ReadingStore] Article deletion queued for offline sync')
@@ -768,11 +786,13 @@ export const useReadingStore = create<ReadingState>((set, get) => {
           throw new Error('Failed to delete article')
         }
         markOnlineIfNeeded()
+        await removeFromCache()
       } catch (error) {
         // Network blip (including our own timeout): the delete was real
         // intent — queue it instead of resurrecting the article the user
         // just removed just because the request couldn't reach the server.
         if (error instanceof NetworkError) {
+          await removeFromCache()
           useOfflineStore.getState().setOnlineStatus(false)
           await queueOperation('delete_article', { id })
           await useOfflineStore.getState().updateQueueSize()
@@ -780,6 +800,12 @@ export const useReadingStore = create<ReadingState>((set, get) => {
           return
         }
         // Rollback on a real (non-network) error
+        const prevArticle = previousArticles.find((a) => a.id === id)
+        if (prevArticle) {
+          import('../lib/db')
+            .then(({ readingDb }) => readingDb.cacheArticle(prevArticle))
+            .catch(() => {})
+        }
         set({ articles: previousArticles })
         const errorMessage = error instanceof Error ? error.message : 'Unknown error'
         set({ error: errorMessage })

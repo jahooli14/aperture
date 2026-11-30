@@ -123,7 +123,9 @@ export function useArticle(id: string | undefined, options?: { noPromote?: boole
       setError(err instanceof Error ? err.message : 'Failed to load article')
       setData(null)
     } finally {
-      setIsLoading(false)
+      if (activeIdRef.current === articleId) {
+        setIsLoading(false)
+      }
     }
   }, [queryString])
 

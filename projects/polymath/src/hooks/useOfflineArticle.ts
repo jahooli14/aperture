@@ -19,9 +19,12 @@ interface UseOfflineArticleResult {
 export function useOfflineArticle(): UseOfflineArticleResult {
   const [caching, setCaching] = useState(false)
   const blobUrlsRef = useRef<string[]>([])
+  const mountedRef = useRef(true)
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       blobUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
       blobUrlsRef.current = []
     }
@@ -55,6 +58,10 @@ export function useOfflineArticle(): UseOfflineArticleResult {
     blobUrlsRef.current = []
 
     const imageMap = await offlineContentManager.getCachedImageUrls(articleId)
+    if (!mountedRef.current) {
+      imageMap.forEach((url) => URL.revokeObjectURL(url))
+      return new Map()
+    }
     blobUrlsRef.current = Array.from(imageMap.values())
     return imageMap
   }, [])
