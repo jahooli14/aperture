@@ -1,13 +1,30 @@
 /** One piece, big: the photo, the player or the link, and its title, words and day, all editable. */
 
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Loader2 } from 'lucide-react'
+import { Check, ExternalLink, Image as ImageIcon, Loader2, Sparkles } from 'lucide-react'
 import { editOutput, listOutputs, removeOutput, type ProjectOutput } from '../../lib/projectOutputs'
 import { pieceLabel, pieceName } from '../../lib/projectOutputsOps'
 import { Sheet, PieceFieldsForm } from './Sheet'
 
-export function PieceSheet({ item, total, projectTitle, onChanged, onRemoved, onClose }: {
-  item: ProjectOutput; total: number; projectTitle?: string
+export function PieceSheet({
+  item,
+  total,
+  projectTitle,
+  isCover = false,
+  usingPhotoCover = false,
+  onSetCover,
+  onResetCoverToAI,
+  onChanged,
+  onRemoved,
+  onClose,
+}: {
+  item: ProjectOutput
+  total: number
+  projectTitle?: string
+  isCover?: boolean
+  usingPhotoCover?: boolean
+  onSetCover?: () => Promise<void>
+  onResetCoverToAI?: () => Promise<void>
   onChanged: (item: ProjectOutput) => void
   onRemoved: (id: string) => void
   onClose: () => void
@@ -16,11 +33,13 @@ export function PieceSheet({ item, total, projectTitle, onChanged, onRemoved, on
   const [note, setNote] = useState(item.note ?? '')
   const [madeOn, setMadeOn] = useState(item.made_on)
   const [busy, setBusy] = useState(false)
+  const [coverBusy, setCoverBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(item.url)
   const refreshedAudioRef = useRef(false)
   const mountedRef = useRef(true)
+  const hasArtwork = (item.kind === 'image' && !!item.url) || (item.kind === 'link' && !!item.link_meta?.image)
 
   useEffect(() => {
     mountedRef.current = true
@@ -99,6 +118,87 @@ export function PieceSheet({ item, total, projectTitle, onChanged, onRemoved, on
           </span>
           <ExternalLink size={15} style={{ color: 'var(--peach)' }} />
         </a>
+      )}
+
+      {hasArtwork && (onSetCover || onResetCoverToAI) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {isCover ? (
+            <>
+              <span
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold"
+                style={{ background: 'var(--butter)', color: 'var(--ink)' }}
+              >
+                <Check size={13} strokeWidth={2.5} /> Project cover
+              </span>
+              {onResetCoverToAI && (
+                <button
+                  type="button"
+                  disabled={busy || coverBusy}
+                  onClick={async () => {
+                    setCoverBusy(true)
+                    setError(null)
+                    try {
+                      await onResetCoverToAI()
+                    } catch {
+                      setError("Couldn't switch back to the AI cover. Try again.")
+                    } finally {
+                      setCoverBusy(false)
+                    }
+                  }}
+                  className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {coverBusy ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                  Use AI cartoon cover
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {onSetCover && (
+                <button
+                  type="button"
+                  disabled={busy || coverBusy}
+                  onClick={async () => {
+                    setCoverBusy(true)
+                    setError(null)
+                    try {
+                      await onSetCover()
+                    } catch {
+                      setError("Couldn't set project cover. Try again.")
+                    } finally {
+                      setCoverBusy(false)
+                    }
+                  }}
+                  className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
+                  data-on="true"
+                >
+                  {coverBusy ? <Loader2 size={12} className="animate-spin" /> : <ImageIcon size={12} />}
+                  Use as project cover
+                </button>
+              )}
+              {usingPhotoCover && onResetCoverToAI && (
+                <button
+                  type="button"
+                  disabled={busy || coverBusy}
+                  onClick={async () => {
+                    setCoverBusy(true)
+                    setError(null)
+                    try {
+                      await onResetCoverToAI()
+                    } catch {
+                      setError("Couldn't switch back to the AI cover. Try again.")
+                    } finally {
+                      setCoverBusy(false)
+                    }
+                  }}
+                  className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Sparkles size={12} /> Use AI cover
+                </button>
+              )}
+            </>
+          )}
+        </div>
       )}
 
       <PieceFieldsForm

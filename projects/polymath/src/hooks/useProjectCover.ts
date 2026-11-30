@@ -82,11 +82,53 @@ export async function regenerateProjectCover(projectId: string): Promise<string 
   }
 }
 
+export async function setProjectCoverFromOutput(projectId: string, outputId: string): Promise<string | null> {
+  inFlight.add(projectId)
+  attempted.add(projectId)
+  try {
+    const res = (await api.post(
+      'utilities?resource=project-cover',
+      { project_id: projectId, action: 'use-output', output_id: outputId },
+      { timeout: 30_000 },
+    )) as { url?: string | null }
+    if (typeof res?.url === 'string' && res.url) {
+      coverCache.set(projectId, { url: res.url, timestamp: Date.now() })
+      notifyListeners(projectId, res.url)
+      return res.url
+    }
+    return null
+  } finally {
+    inFlight.delete(projectId)
+  }
+}
+
+export async function resetProjectCoverToAI(projectId: string): Promise<string | null> {
+  inFlight.add(projectId)
+  attempted.add(projectId)
+  try {
+    const res = (await api.post(
+      'utilities?resource=project-cover',
+      { project_id: projectId, action: 'use-ai' },
+      { timeout: 60_000 },
+    )) as { url?: string | null }
+    if (typeof res?.url === 'string' && res.url) {
+      coverCache.set(projectId, { url: res.url, timestamp: Date.now() })
+      notifyListeners(projectId, res.url)
+      return res.url
+    }
+    return null
+  } finally {
+    inFlight.delete(projectId)
+  }
+}
+
 export function useProjectCover(
-  project: { id: string } | null | undefined,
+  project: { id: string; metadata?: Record<string, unknown> | null } | null | undefined,
   noteThumb?: string | null,
 ): string | null {
   const projectId = project?.id
+  const coverSource = (project?.metadata as { cover_source?: string } | null | undefined)?.cover_source
+  const preferServerCover = coverSource === 'output' || coverSource === 'ai'
   const [signedCoverUrl, setSignedCoverUrl] = useState<string | null>(() =>
     projectId ? getCachedCover(projectId) : null,
   )
@@ -107,7 +149,7 @@ export function useProjectCover(
     const handleUpdate = (url: string) => setSignedCoverUrl(url)
     subs.add(handleUpdate)
 
-    if (!noteThumb && !getCachedCover(projectId) && !attempted.has(projectId) && !inFlight.has(projectId)) {
+    if ((!noteThumb || preferServerCover) && !getCachedCover(projectId) && !attempted.has(projectId) && !inFlight.has(projectId)) {
       attempted.add(projectId)
       projectQueue.push(projectId)
       drainProjectCoverQueue()
@@ -119,8 +161,11 @@ export function useProjectCover(
         listeners.delete(projectId)
       }
     }
-  }, [projectId, noteThumb])
+  }, [projectId, noteThumb, preferServerCover])
 
+  if (preferServerCover) {
+    return signedCoverUrl || noteThumb || null
+  }
   return noteThumb || signedCoverUrl || null
 }
 

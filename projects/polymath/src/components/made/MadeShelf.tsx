@@ -4,11 +4,14 @@
  * keeps the things. Hidden until 20261117_what_you_made.sql is run.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { ArrowUpDown, Check, Plus, Sparkles } from 'lucide-react'
 import { listOutputs, type ProjectOutput } from '../../lib/projectOutputs'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { setProjectCoverFromOutput, resetProjectCoverToAI } from '../../hooks/useProjectCover'
+import { useProjectStore } from '../../stores/useProjectStore'
+import { useToast } from '../ui/toast'
 import { AddMadeSheet } from './AddMadeSheet'
 import { PieceSheet } from './PieceSheet'
 import { MadeTile } from './MadeTile'
@@ -22,40 +25,136 @@ export function unitOf(project: Project): string | undefined {
   return typeof unit === 'string' && unit.trim() ? unit.trim().toLowerCase() : undefined
 }
 
+function applyOrder(items: ProjectOutput[], order: string[] | undefined): ProjectOutput[] {
+  if (!order || order.length === 0) return items
+  const rank = new Map(order.map((id, idx) => [id, idx]))
+  // Newly added items not yet in `order` stay at the front (newest first),
+  // followed by explicitly ordered items in their saved order.
+  const fresh = items.filter(i => !rank.has(i.id))
+  const ordered = items
+    .filter(i => rank.has(i.id))
+    .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
+  return [...fresh, ...ordered]
+}
+
 export function MadeShelf({ project, adding, onAddingChange }: { project: Project; adding?: boolean; onAddingChange?: (open: boolean) => void }) {
   const navigate = useNavigate()
   const { isOnline } = useOnlineStatus()
-  const [items, setItems] = useState<ProjectOutput[]>([])
+  const { addToast } = useToast()
+  const updateProject = useProjectStore(s => s.updateProject)
+  const [rawItems, setRawItems] = useState<ProjectOutput[]>([])
   const [available, setAvailable] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const [open, setOpen] = useState<ProjectOutput | null>(null)
+  const [reordering, setReordering] = useState(false)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [localOrder, setLocalOrder] = useState<string[] | undefined>(() => {
+    const o = (project.metadata as { output_order?: unknown } | undefined)?.output_order
+    return Array.isArray(o) ? o.filter((x): x is string => typeof x === 'string') : undefined
+  })
   const [localAdding, setLocalAdding] = useState(false)
   const isAdding = adding ?? localAdding
   const setAdding = onAddingChange ?? setLocalAdding
   const unit = unitOf(project)
 
+  const meta = (project.metadata as Record<string, unknown> | undefined) ?? {}
+  const coverSource = typeof meta.cover_source === 'string' ? meta.cover_source : null
+  const coverOutputId = typeof meta.cover_output_id === 'string' ? meta.cover_output_id : null
+  const usingPhotoCover = coverSource === 'output' && !!coverOutputId
+
+  useEffect(() => {
+    const o = (project.metadata as { output_order?: unknown } | undefined)?.output_order
+    setLocalOrder(Array.isArray(o) ? o.filter((x): x is string => typeof x === 'string') : undefined)
+  }, [project.id, project.metadata])
+
   useEffect(() => {
     let cancelled = false
     listOutputs(project.id)
-      .then(r => { if (!cancelled) { setItems(r.items); setAvailable(r.available) } })
+      .then(r => { if (!cancelled) { setRawItems(r.items); setAvailable(r.available) } })
       .catch(() => { /* a failed read shows nothing, not an error card */ })
     return () => { cancelled = true }
   }, [project.id])
 
+  const items = useMemo(() => applyOrder(rawItems, localOrder), [rawItems, localOrder])
+
   if (!available) return null
 
   // New ones change everyone's number, so re-read after any change.
-  const reload = () => listOutputs(project.id).then(r => setItems(r.items)).catch(() => {})
-  const shown = showAll ? items : items.slice(0, SHOWN)
+  const reload = () => listOutputs(project.id).then(r => setRawItems(r.items)).catch(() => {})
+  const shown = showAll || reordering ? items : items.slice(0, SHOWN)
+
+  const persistOrder = async (nextItems: ProjectOutput[]) => {
+    const ids = nextItems.map(i => i.id)
+    setLocalOrder(ids)
+    try {
+      await updateProject(project.id, {
+        metadata: { ...meta, output_order: ids },
+      })
+    } catch {
+      addToast({ title: "Couldn't save order", variant: 'destructive' })
+    }
+  }
+
+  const moveItem = (fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex || toIndex < 0 || toIndex >= items.length) return
+    const next = [...items]
+    const [moved] = next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, moved)
+    void persistOrder(next)
+  }
+
+  const moveById = (fromId: string, toId: string) => {
+    if (fromId === toId) return
+    const fromIndex = items.findIndex(i => i.id === fromId)
+    const toIndex = items.findIndex(i => i.id === toId)
+    if (fromIndex === -1 || toIndex === -1) return
+    moveItem(fromIndex, toIndex)
+  }
+
+  const handleSetCover = async (outputId: string) => {
+    const url = await setProjectCoverFromOutput(project.id, outputId)
+    if (!url) throw new Error('No cover URL returned')
+    await updateProject(project.id, {
+      metadata: { ...meta, cover_source: 'output', cover_output_id: outputId },
+    })
+    addToast({ title: 'Project cover updated', variant: 'success' })
+  }
+
+  const handleResetCoverToAI = async () => {
+    const url = await resetProjectCoverToAI(project.id)
+    if (!url) throw new Error('No AI cover URL returned')
+    await updateProject(project.id, {
+      metadata: { ...meta, cover_source: 'ai', cover_output_id: null },
+    })
+    addToast({ title: 'Switched back to AI cartoon cover', variant: 'success' })
+  }
 
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <p className="eyebrow">what you made</p>
         {isOnline && (
-          <button onClick={() => setAdding(true)} className="flex items-center gap-1 text-[13px] min-h-[40px]" style={{ color: 'rgb(var(--brand-primary-rgb))' }}>
-            <Plus size={14} /> {unit ? `add a ${unit}` : 'add'}
-          </button>
+          <div className="flex items-center gap-3">
+            {items.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !reordering
+                  setReordering(next)
+                  if (next) setShowAll(true)
+                }}
+                className="flex items-center gap-1 text-[13px] min-h-[40px]"
+                style={{ color: reordering ? 'var(--peach)' : 'var(--brand-text-secondary)' }}
+              >
+                {reordering ? <><Check size={14} /> Done</> : <><ArrowUpDown size={13} /> Reorder</>}
+              </button>
+            )}
+            {!reordering && (
+              <button onClick={() => setAdding(true)} className="flex items-center gap-1 text-[13px] min-h-[40px]" style={{ color: 'rgb(var(--brand-primary-rgb))' }}>
+                <Plus size={14} /> {unit ? `add a ${unit}` : 'add'}
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -85,21 +184,53 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
         </div>
       ) : (
         <>
+          {reordering && (
+            <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
+              Drag tiles or tap the arrows to change the order. Tap Done when finished.
+            </p>
+          )}
           <div className="grid grid-cols-3 gap-2">
-            {shown.map(item => <MadeTile key={item.id} item={item} showNumber={items.length > 1} onOpen={() => setOpen(item)} />)}
+            {shown.map((item, idx) => (
+              <MadeTile
+                key={item.id}
+                item={item}
+                showNumber={items.length > 1}
+                isCover={usingPhotoCover && coverOutputId === item.id}
+                reordering={reordering}
+                isDragging={dragId === item.id}
+                canMoveEarlier={idx > 0}
+                canMoveLater={idx < items.length - 1}
+                onMoveEarlier={() => moveItem(idx, idx - 1)}
+                onMoveLater={() => moveItem(idx, idx + 1)}
+                onDragStart={() => setDragId(item.id)}
+                onDragOver={e => { e.preventDefault(); if (dragId) moveById(dragId, item.id) }}
+                onDragEnd={() => setDragId(null)}
+                onOpen={() => setOpen(item)}
+              />
+            ))}
           </div>
-          {items.slice(0, 6).some(i => !i.note?.trim()) && (
+          {!reordering && items.slice(0, 6).some(i => !i.note?.trim()) && (
             <p className="text-[12px] pt-1" style={{ color: 'var(--brand-text-muted)' }}>
-              Tap any piece to voice-note what worked or what you'd push next — it feeds tomorrow's sparks.
+              Tap any piece to set it as the cover or voice-note what worked — it feeds tomorrow's sparks.
             </p>
           )}
         </>
       )}
 
-      <div className="flex items-center gap-4">
-        {items.length > shown.length && (
+      <div className="flex flex-wrap items-center gap-4">
+        {items.length > shown.length && !reordering && (
           <button className="text-[13px] min-h-[40px]" style={{ color: 'var(--brand-text-secondary)' }} onClick={() => setShowAll(true)}>
             Show all {items.length}
+          </button>
+        )}
+        {usingPhotoCover && isOnline && !reordering && (
+          <button
+            type="button"
+            className="text-[13px] min-h-[40px] inline-flex items-center gap-1"
+            style={{ color: 'var(--brand-text-secondary)' }}
+            onClick={() => { void handleResetCoverToAI() }}
+          >
+            <Sparkles size={13} /> Use AI cartoon cover
           </button>
         )}
         {items.length > 0 && (
@@ -114,9 +245,14 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
       )}
       {open && (
         <PieceSheet
-          item={open} total={items.length}
+          item={open}
+          total={items.length}
+          isCover={usingPhotoCover && coverOutputId === open.id}
+          usingPhotoCover={usingPhotoCover}
+          onSetCover={isOnline ? () => handleSetCover(open.id) : undefined}
+          onResetCoverToAI={isOnline ? () => handleResetCoverToAI() : undefined}
           onChanged={() => { void reload() }}
-          onRemoved={id => { setItems(list => list.filter(i => i.id !== id)); void reload() }}
+          onRemoved={id => { setRawItems(list => list.filter(i => i.id !== id)); void reload() }}
           onClose={() => setOpen(null)}
         />
       )}

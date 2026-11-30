@@ -39,7 +39,7 @@ import { CompletionRitual } from '../components/projects/CompletionRitual'
 import { StagePicker } from '../components/projects/StagePicker'
 import { projectStage, isUpNext, waitingLine, STAGES } from '../lib/projectStage'
 import { useProjectPastel, projectPhoto } from '../hooks/useProjectPastel'
-import { useProjectCover, regenerateProjectCover } from '../hooks/useProjectCover'
+import { useProjectCover, regenerateProjectCover, resetProjectCoverToAI } from '../hooks/useProjectCover'
 import { loadSpace } from '../lib/projectSpace'
 import { photosOf } from '../lib/projectSpaceOps'
 import type { Project, Memory } from '../types'
@@ -478,6 +478,39 @@ export function ProjectDetailPage() {
                       >
                         Edit details
                       </button>
+                      {(project.metadata as { cover_source?: string } | undefined)?.cover_source === 'output' && (
+                        <button
+                          onClick={async () => {
+                            if (!project || regeneratingCover) return
+                            setShowMenu(false)
+                            setRegeneratingCover(true)
+                            try {
+                              const url = await resetProjectCoverToAI(project.id)
+                              if (url) {
+                                await updateProject(project.id, {
+                                  metadata: { ...(project.metadata || {}), cover_source: 'ai', cover_output_id: null },
+                                })
+                                addToast({ title: 'Switched back to AI cartoon cover', variant: 'success' })
+                              } else {
+                                addToast({ title: 'Could not switch cover', variant: 'destructive' })
+                              }
+                            } catch (error) {
+                              addToast({
+                                title: 'Failed to switch cover',
+                                description: error instanceof Error ? error.message : 'Try again in a moment.',
+                                variant: 'destructive',
+                              })
+                            } finally {
+                              setRegeneratingCover(false)
+                            }
+                          }}
+                          disabled={regeneratingCover}
+                          className="w-full px-3.5 py-3 text-left text-[14px] font-semibold transition-colors hover:bg-black/10 rounded-xl min-h-[44px] disabled:opacity-50"
+                          style={{ color: 'var(--txt)' }}
+                        >
+                          Use AI cartoon cover
+                        </button>
+                      )}
                       <button
                         onClick={async () => {
                           if (!project || regeneratingCover) return
@@ -486,7 +519,10 @@ export function ProjectDetailPage() {
                           try {
                             const url = await regenerateProjectCover(project.id)
                             if (url) {
-                              addToast({ title: 'Cover regenerated', variant: 'success' })
+                              await updateProject(project.id, {
+                                metadata: { ...(project.metadata || {}), cover_source: 'ai', cover_output_id: null },
+                              })
+                              addToast({ title: 'AI cover regenerated', variant: 'success' })
                             } else {
                               addToast({ title: 'Could not regenerate cover', variant: 'destructive' })
                             }
@@ -504,7 +540,7 @@ export function ProjectDetailPage() {
                         className="w-full px-3.5 py-3 text-left text-[14px] font-semibold transition-colors hover:bg-black/10 rounded-xl min-h-[44px] disabled:opacity-50"
                         style={{ color: 'var(--txt)' }}
                       >
-                        {regeneratingCover ? 'Regenerating cover…' : 'Regenerate cover'}
+                        {regeneratingCover ? 'Regenerating cover…' : 'Regenerate AI cover'}
                       </button>
                       {!isRetired(project.status) && (
                         <button

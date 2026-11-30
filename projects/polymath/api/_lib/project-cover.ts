@@ -102,6 +102,44 @@ async function generateRisographCover(
   }
 }
 
+const MADE_BUCKET = 'made'
+const LEGACY_OUTPUT_BUCKET = 'thought-images'
+
+async function resolveOutputCoverUrl(
+  supabase: SupabaseClient,
+  userId: string,
+  projectId: string,
+  outputId: string,
+): Promise<string | null> {
+  const { data: row } = await supabase
+    .from('project_outputs')
+    .select('id, path, bucket, kind, link_meta')
+    .eq('id', outputId)
+    .eq('project_id', projectId)
+    .eq('user_id', userId)
+    .maybeSingle<{
+      id: string
+      path: string | null
+      bucket: string | null
+      kind: string
+      link_meta: { image?: string } | null
+    }>()
+  if (!row) return null
+  if (row.kind === 'image' && row.path) {
+    const bucket = row.bucket ?? LEGACY_OUTPUT_BUCKET
+    if (bucket === MADE_BUCKET) {
+      const { data, error } = await supabase.storage.from(MADE_BUCKET).createSignedUrl(row.path, 3600)
+      if (error || !data?.signedUrl) return null
+      return data.signedUrl
+    }
+    return supabase.storage.from(bucket).getPublicUrl(row.path).data.publicUrl
+  }
+  if (row.kind === 'link' && row.link_meta?.image) {
+    return row.link_meta.image
+  }
+  return null
+}
+
 export async function handleProjectCover(
   req: VercelRequest,
   res: VercelResponse,
@@ -128,9 +166,56 @@ export async function handleProjectCover(
     return res.status(404).json({ error: 'Project not found' })
   }
 
-  const existingPath = typeof project.metadata?.cover_path === 'string' && project.metadata.cover_path
-    ? project.metadata.cover_path
-    : null
+  const meta = (project.metadata && typeof project.metadata === 'object' ? project.metadata : {}) as Record<string, unknown>
+  const existingPath = typeof meta.cover_path === 'string' && meta.cover_path ? meta.cover_path : null
+  const coverSource = typeof meta.cover_source === 'string' ? meta.cover_source : null
+  const coverOutputId = typeof meta.cover_output_id === 'string' && meta.cover_output_id ? meta.cover_output_id : null
+
+  // Explicit user action: pick an uploaded output as the project cover.
+  if (req.method === 'POST' && req.body?.action === 'use-output') {
+    const outputId = typeof req.body?.output_id === 'string' ? req.body.output_id : ''
+    if (!outputId) return res.status(400).json({ error: 'output_id required' })
+    const url = await resolveOutputCoverUrl(supabase, userId, projectId, outputId)
+    if (!url) return res.status(404).json({ error: 'Output image not found' })
+    const nextMetadata = { ...meta, cover_source: 'output', cover_output_id: outputId }
+    const { error: updateError } = await supabase
+      .from('projects')
+      .update({ metadata: nextMetadata })
+      .eq('id', projectId)
+      .eq('user_id', userId)
+    if (updateError) return res.status(500).json({ error: updateError.message })
+    return res.status(200).json({ url, cover_source: 'output', cover_output_id: outputId })
+  }
+
+  // Explicit user action: switch back to the AI cartoon Risograph cover.
+  if (req.method === 'POST' && req.body?.action === 'use-ai') {
+    const nextMetadata = { ...meta, cover_source: 'ai', cover_output_id: null }
+    await supabase
+      .from('projects')
+      .update({ metadata: nextMetadata })
+      .eq('id', projectId)
+      .eq('user_id', userId)
+    if (existingPath) {
+      try {
+        const url = await createCoverSignedUrl(supabase, existingPath)
+        return res.status(200).json({ url, cover_source: 'ai' })
+      } catch (err) {
+        console.warn('[project-cover] Failed to sign existing AI cover, regenerating:', err)
+      }
+    }
+    // Fall through to generate a fresh AI Risograph cover if none exists yet.
+  }
+
+  const force = Boolean(req.body?.force)
+
+  // If the user explicitly chose an uploaded photo as cover (and isn't forcing AI regeneration),
+  // serve that photo first.
+  if (!force && req.body?.action !== 'use-ai' && coverSource === 'output' && coverOutputId) {
+    const outputUrl = await resolveOutputCoverUrl(supabase, userId, projectId, coverOutputId)
+    if (outputUrl) {
+      return res.status(200).json({ url: outputUrl, cover_source: 'output', cover_output_id: coverOutputId })
+    }
+  }
 
   if (req.method === 'GET') {
     if (!existingPath) {
@@ -144,9 +229,7 @@ export async function handleProjectCover(
     }
   }
 
-  const force = Boolean(req.body?.force)
-
-  if (existingPath && !force) {
+  if (existingPath && !force && req.body?.action !== 'use-ai') {
     try {
       const url = await createCoverSignedUrl(supabase, existingPath)
       return res.status(200).json({ url })
@@ -171,8 +254,10 @@ export async function handleProjectCover(
     }
 
     const nextMetadata = {
-      ...(project.metadata && typeof project.metadata === 'object' ? project.metadata : {}),
+      ...meta,
       cover_path: storagePath,
+      cover_source: 'ai',
+      cover_output_id: null,
     }
 
     const { error: updateError } = await supabase
@@ -186,7 +271,7 @@ export async function handleProjectCover(
     }
 
     const url = await createCoverSignedUrl(supabase, storagePath)
-    return res.status(200).json({ url })
+    return res.status(200).json({ url, cover_source: 'ai' })
   } catch (err) {
     console.error('[project-cover] Generation failed:', err)
     return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
