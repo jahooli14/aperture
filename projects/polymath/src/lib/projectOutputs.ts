@@ -7,19 +7,33 @@
 
 import { api } from './apiClient'
 import { fetchWithTimeout } from './network'
-import { exifDate, fileDate, kindOfFile, rejectReason, scaledSize, type ProjectOutput } from './projectOutputsOps'
+import { exifDate, exifOrientation, fileDate, kindOfFile, rejectReason, scaledSize, type ProjectOutput } from './projectOutputsOps'
 
 export type { OutputKind, ProjectOutput, LinkMeta } from './projectOutputsOps'
 
 export interface PieceFields { title?: string; note?: string; made_on?: string }
 
-/** Re-encode a phone photo as a 2000px JPEG. GIFs and anything that won't decode go up as they are. */
+async function decodeUpright(source: Blob): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(source, { imageOrientation: 'from-image' })
+  } catch {
+    return await createImageBitmap(source)
+  }
+}
+
+/** Re-encode a phone photo as an upright <=2000px JPEG. GIFs and anything that won't decode go up as they are. */
 async function shrinkImage(file: File): Promise<File> {
   if (file.type === 'image/gif' || typeof createImageBitmap !== 'function') return file
   try {
-    const bitmap = await createImageBitmap(file)
+    let orientation = 1
+    if (file.type === 'image/jpeg') {
+      try {
+        orientation = exifOrientation(await file.slice(0, 256 * 1024).arrayBuffer())
+      } catch { /* default 1 */ }
+    }
+    const bitmap = await decodeUpright(file)
     const { width, height } = scaledSize(bitmap.width, bitmap.height)
-    if (width === bitmap.width && file.size < 1.5 * 1024 * 1024 && file.type === 'image/jpeg') {
+    if (orientation === 1 && width === bitmap.width && file.size < 1.5 * 1024 * 1024 && file.type === 'image/jpeg') {
       bitmap.close()
       return file
     }
@@ -75,6 +89,45 @@ export async function addLink(projectId: string, link: string, fields: PieceFiel
 
 export async function editOutput(id: string, fields: PieceFields): Promise<ProjectOutput> {
   const data = await api.patch(`utilities?resource=outputs&id=${id}`, fields)
+  return data.item as ProjectOutput
+}
+
+export async function rotateOutputImage(
+  id: string,
+  imageUrl: string,
+  degrees: 90 | 180 | 270,
+): Promise<ProjectOutput> {
+  const resp = await fetchWithTimeout(imageUrl, {}, 30_000)
+  if (!resp.ok) throw new Error("Couldn't load image to rotate.")
+  const sourceBlob = await resp.blob()
+  const bitmap = await decodeUpright(sourceBlob)
+  const swap = degrees === 90 || degrees === 270
+  const canvas = document.createElement('canvas')
+  canvas.width = swap ? bitmap.height : bitmap.width
+  canvas.height = swap ? bitmap.width : bitmap.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) {
+    bitmap.close()
+    throw new Error("Couldn't rotate image.")
+  }
+  ctx.translate(canvas.width / 2, canvas.height / 2)
+  ctx.rotate((degrees * Math.PI) / 180)
+  ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2)
+  bitmap.close()
+  const rotatedBlob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.9))
+  if (!rotatedBlob) throw new Error("Couldn't encode rotated image.")
+
+  const { path, signedUrl } = await api.post('utilities?resource=outputs', {
+    action: 'upload-url',
+    fileType: 'image/jpeg',
+  }) as { path: string; signedUrl: string }
+  const put = await fetchWithTimeout(signedUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'false' },
+    body: rotatedBlob,
+  }, 60_000)
+  if (!put.ok) throw new Error("Couldn't upload rotated image.")
+  const data = await api.patch(`utilities?resource=outputs&id=${id}`, { path })
   return data.item as ProjectOutput
 }
 

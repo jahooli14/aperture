@@ -5,7 +5,7 @@
  */
 
 import { fetchWithTimeout } from './network'
-import { MAX_IMAGE_EDGE, scaledSize } from './projectOutputsOps'
+import { exifOrientation, MAX_IMAGE_EDGE, scaledSize } from './projectOutputsOps'
 
 // Base timeout for small uploads; larger files scale up to MAX_UPLOAD_TIMEOUT_MS
 // so a slow mobile connection doesn't time out mid-PUT while a dead one still fails fast.
@@ -27,13 +27,24 @@ function validateImageFile(file: File): void {
   }
 }
 
-/** Resize and re-encode photos to <=2000px JPEG before upload. GIFs and undecodable files pass through. */
+/** Resize and re-encode photos to upright <=2000px JPEG before upload. GIFs and undecodable files pass through. */
 async function prepareImageForUpload(file: File): Promise<File> {
   if (file.type === 'image/gif' || typeof createImageBitmap !== 'function') return file
   try {
-    const bitmap = await createImageBitmap(file)
+    let orientation = 1
+    if (file.type === 'image/jpeg') {
+      try {
+        orientation = exifOrientation(await file.slice(0, 256 * 1024).arrayBuffer())
+      } catch { /* default 1 */ }
+    }
+    let bitmap: ImageBitmap
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    } catch {
+      bitmap = await createImageBitmap(file)
+    }
     const { width, height } = scaledSize(bitmap.width, bitmap.height, MAX_IMAGE_EDGE)
-    if (width === bitmap.width && file.size < 1.5 * 1024 * 1024 && file.type === 'image/jpeg') {
+    if (orientation === 1 && width === bitmap.width && file.size < 1.5 * 1024 * 1024 && file.type === 'image/jpeg') {
       bitmap.close()
       return file
     }

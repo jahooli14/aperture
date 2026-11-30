@@ -214,9 +214,23 @@ export async function handleProjectOutputs(req: VercelRequest, res: VercelRespon
     if ('title' in b) patch.title = str(b.title, TITLE_MAX)
     if ('note' in b) patch.note = str(b.note, NOTE_MAX)
     if ('made_on' in b) patch.made_on = madeOn(b.made_on)
+    let previousFile: { path: string | null; bucket: string | null } | null = null
+    if ('path' in b) {
+      if (typeof b.path !== 'string' || !OBJECT.test(b.path) || !b.path.startsWith(`${userId}/`)) {
+        return res.status(400).json({ error: 'That file was not uploaded here.' })
+      }
+      const { data: prev } = await supabase.from('project_outputs').select('path, bucket').eq('id', id).eq('user_id', userId).maybeSingle()
+      previousFile = prev as { path: string | null; bucket: string | null } | null
+      patch.path = b.path
+      patch.bucket = MADE_BUCKET
+    }
     const { data, error } = await supabase.from('project_outputs').update(patch).eq('id', id).eq('user_id', userId).select(COLS).maybeSingle()
     if (error) return res.status(500).json({ error: error.message })
     if (!data) return res.status(404).json({ error: 'not found' })
+    if (previousFile?.path && previousFile.path !== patch.path) {
+      const { error: rmErr } = await supabase.storage.from(previousFile.bucket ?? LEGACY_BUCKET).remove([previousFile.path])
+      if (rmErr) console.warn('[outputs] could not remove replaced file:', rmErr.message)
+    }
     return res.status(200).json({ item: (await withUrls(supabase, [data as Row]))[0] })
   }
 

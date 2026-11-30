@@ -1,8 +1,8 @@
 /** One piece, big: the photo, the player or the link, and its title, words and day, all editable. */
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ExternalLink, Image as ImageIcon, Loader2, Sparkles } from 'lucide-react'
-import { editOutput, listOutputs, removeOutput, type ProjectOutput } from '../../lib/projectOutputs'
+import { Check, ExternalLink, Image as ImageIcon, Loader2, RotateCcw, RotateCw, Sparkles } from 'lucide-react'
+import { editOutput, listOutputs, removeOutput, rotateOutputImage, type ProjectOutput } from '../../lib/projectOutputs'
 import { pieceLabel, pieceName } from '../../lib/projectOutputsOps'
 import { Sheet, PieceFieldsForm } from './Sheet'
 
@@ -32,6 +32,7 @@ export function PieceSheet({
   const [title, setTitle] = useState(item.title ?? '')
   const [note, setNote] = useState(item.note ?? '')
   const [madeOn, setMadeOn] = useState(item.made_on)
+  const [rotation, setRotation] = useState<0 | 90 | 180 | 270>(0)
   const [busy, setBusy] = useState(false)
   const [coverBusy, setCoverBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -51,6 +52,10 @@ export function PieceSheet({
     refreshedAudioRef.current = false
   }, [item.id, item.url])
 
+  useEffect(() => {
+    setRotation(0)
+  }, [item.id])
+
   const recoverAudioUrl = async () => {
     if (refreshedAudioRef.current) return
     refreshedAudioRef.current = true
@@ -65,13 +70,25 @@ export function PieceSheet({
     } catch { /* offline or transient */ }
   }
 
-  const changed = title !== (item.title ?? '') || note !== (item.note ?? '') || madeOn !== item.made_on
+  const fieldsChanged = title !== (item.title ?? '') || note !== (item.note ?? '') || madeOn !== item.made_on
+  const changed = fieldsChanged || rotation !== 0
+
+  const rotateBy = (delta: 90 | 270) => {
+    setRotation(r => ((r + delta) % 360) as 0 | 90 | 180 | 270)
+  }
 
   const save = async () => {
     setBusy(true)
     setError(null)
     try {
-      onChanged(await editOutput(item.id, { title, note, made_on: madeOn }))
+      let updated = item
+      if (rotation !== 0 && item.kind === 'image' && item.url) {
+        updated = await rotateOutputImage(item.id, item.url, rotation)
+      }
+      if (fieldsChanged) {
+        updated = await editOutput(item.id, { title, note, made_on: madeOn })
+      }
+      onChanged(updated)
       onClose()
     } catch {
       setError("That didn't save. Try again.")
@@ -95,9 +112,38 @@ export function PieceSheet({
   return (
     <Sheet eyebrow={[projectTitle, pieceLabel(item, total)].filter(Boolean).join(' · ')} title={pieceName(item)} onClose={onClose} busy={busy}>
       {item.kind === 'image' && item.url && (
-        <a href={item.url} target="_blank" rel="noreferrer">
-          <img src={item.url} alt={pieceName(item)} className="w-full max-h-[50vh] object-contain rounded-xl" />
-        </a>
+        <div className="space-y-2">
+          <div className="w-full max-h-[50vh] flex items-center justify-center overflow-hidden rounded-xl">
+            <a href={item.url} target="_blank" rel="noreferrer" className="block max-w-full max-h-[50vh]">
+              <img
+                src={item.url}
+                alt={pieceName(item)}
+                className="w-full max-h-[44vh] object-contain rounded-xl transition-transform duration-200"
+                style={rotation !== 0 ? { transform: `rotate(${rotation}deg) scale(${rotation === 90 || rotation === 270 ? 0.72 : 1})` } : undefined}
+              />
+            </a>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => rotateBy(270)}
+              className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40"
+              aria-label="Rotate left 90 degrees"
+            >
+              <RotateCcw size={13} /> Rotate left
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => rotateBy(90)}
+              className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40"
+              aria-label="Rotate right 90 degrees"
+            >
+              <RotateCw size={13} /> Rotate right
+            </button>
+          </div>
+        </div>
       )}
       {item.kind === 'audio' && audioUrl && (
         <audio

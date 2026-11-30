@@ -69,6 +69,40 @@ export function exifDate(buf: ArrayBuffer): string | null {
   return null
 }
 
+/** EXIF Orientation tag (0x0112) for a JPEG: 1 = upright, 2..8 = rotated/flipped. */
+export function exifOrientation(buf: ArrayBuffer): number {
+  const v = new DataView(buf)
+  if (v.byteLength < 4 || v.getUint16(0) !== 0xffd8) return 1
+  let off = 2
+  while (off + 4 <= v.byteLength) {
+    const marker = v.getUint16(off)
+    const size = v.getUint16(off + 2)
+    if (marker === 0xffe1 && off + 10 <= v.byteLength && v.getUint32(off + 4) === 0x45786966) {
+      const base = off + 10
+      try {
+        const little = v.getUint16(base) === 0x4949
+        const u16 = (o: number) => v.getUint16(base + o, little)
+        const u32 = (o: number) => v.getUint32(base + o, little)
+        const ifd0 = u32(4)
+        const count = u16(ifd0)
+        for (let i = 0; i < count; i++) {
+          const e = ifd0 + 2 + i * 12
+          if (u16(e) === 0x0112) {
+            const val = u16(e + 8)
+            return val >= 1 && val <= 8 ? val : 1
+          }
+        }
+      } catch {
+        return 1
+      }
+      return 1
+    }
+    if ((marker & 0xff00) !== 0xff00 || marker === 0xffda) return 1
+    off += 2 + size
+  }
+  return 1
+}
+
 function readTiff(v: DataView, base: number): string | null {
   try {
     const little = v.getUint16(base) === 0x4949
