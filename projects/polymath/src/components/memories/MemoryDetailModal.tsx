@@ -1,8 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Calendar, Edit, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { MarkdownRenderer } from '../ui/MarkdownRenderer'
+
+const MarkdownRenderer = lazy(() =>
+  import('../ui/MarkdownRenderer').then(m => ({ default: m.MarkdownRenderer }))
+)
 import { format } from 'date-fns'
 import type { Memory, BridgeWithMemories } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
@@ -300,11 +303,13 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                     ))}
                   </div>
                 ) : (
-                  <MarkdownRenderer
-                    content={memory.body}
-                    className="text-base"
-                    style={{ color: 'var(--txt)' }}
-                  />
+                  <Suspense fallback={null}>
+                    <MarkdownRenderer
+                      content={memory.body}
+                      className="text-base"
+                      style={{ color: 'var(--txt)' }}
+                    />
+                  </Suspense>
                 )}
                 {memory.audio_path && (
                   <div className="mt-3"><NoteAudioButton memoryId={memory.id} hasAudio /></div>

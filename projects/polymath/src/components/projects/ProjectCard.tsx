@@ -1,8 +1,11 @@
-import React, { useRef, useState } from 'react'
+import React, { useRef, useState, Suspense, lazy } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MarkdownRenderer } from '../ui/MarkdownRenderer'
+
+const MarkdownRenderer = lazy(() =>
+  import('../ui/MarkdownRenderer').then(m => ({ default: m.MarkdownRenderer }))
+)
 import { ArrowRight, Clock, Star, X, CheckCircle, Archive, Plus, ListOrdered } from 'lucide-react'
 import type { Project } from '../../types'
 import { useProjectStore } from '../../stores/useProjectStore'
@@ -257,19 +260,23 @@ export function ProjectCard({ project, prominent = false }: { project: Project, 
               <p className="text-[11px] font-bold uppercase tracking-wider mb-1 opacity-70 aperture-header" style={{ color: theme.text }}>
                 Next Step
               </p>
-              <MarkdownRenderer
-                content={nextTask.text}
-                className="text-sm font-medium leading-snug text-[var(--brand-text-primary)] line-clamp-3 aperture-body"
-              />
+              <Suspense fallback={null}>
+                <MarkdownRenderer
+                  content={nextTask.text}
+                  className="text-sm font-medium leading-snug text-[var(--brand-text-primary)] line-clamp-3 aperture-body"
+                />
+              </Suspense>
             </div>
           </div>
         ) : (
           project.description && (
-            <MarkdownRenderer
-              content={`"${project.description}"`}
-              className={`mb-4 italic opacity-90 aperture-body ${prominent ? 'text-sm line-clamp-3' : 'text-xs line-clamp-4'}`}
-              style={{ color: `rgba(${theme.rgb}, 0.9)` }}
-            />
+            <Suspense fallback={null}>
+              <MarkdownRenderer
+                content={`"${project.description}"`}
+                className={`mb-4 italic opacity-90 aperture-body ${prominent ? 'text-sm line-clamp-3' : 'text-xs line-clamp-4'}`}
+                style={{ color: `rgba(${theme.rgb}, 0.9)` }}
+              />
+            </Suspense>
           )
         )}
 

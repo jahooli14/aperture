@@ -279,7 +279,17 @@ function TastePage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="eyebrow">Saved to read</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="eyebrow">Saved to read</h2>
+          <Link
+            to="/reading"
+            className="text-[12px] font-medium inline-flex items-center gap-1 hover:underline"
+            style={{ color: 'var(--brand-text-secondary)' }}
+          >
+            <span>All reading</span>
+            <ArrowRight className="w-3 h-3" aria-hidden="true" />
+          </Link>
+        </div>
         <ReadRows articles={saved.slice(0, SHOWN_SAVED)} empty="Nothing saved yet. Paste a link below, or find one." />
         {saved.length > SHOWN_SAVED && (
           <CardStack

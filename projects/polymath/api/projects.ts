@@ -97,6 +97,7 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
 
         if (error || !project) return res.status(404).json({ error: 'Project not found' })
 
+        const { embedding: _embedding, ...safeProject } = project
         if (include_notes === 'true') {
           // Legacy notes (project_notes bullets table). The notes space now lives
           // in projects.notes_doc; this stays only so old callers don't break, and
@@ -116,12 +117,12 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
 
           return res.status(200).json({
             success: true,
-            project,
+            project: safeProject,
             notes
           })
         }
 
-        return res.status(200).json({ project })
+        return res.status(200).json({ project: safeProject })
       }
 
       let query = supabase
@@ -145,7 +146,8 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
       const { data: projects, error } = await query
 
       if (error) return res.status(500).json({ error: 'Failed to fetch projects' })
-      return res.status(200).json({ projects: projects || [] })
+      const safeProjects = (projects || []).map(({ embedding: _embedding, ...rest }) => rest)
+      return res.status(200).json({ projects: safeProjects })
     }
   }
 

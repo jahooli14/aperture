@@ -1627,7 +1627,7 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
       // Calculate rotting status
       const THRESHOLD_DAYS = 20
       const now = new Date()
-      const articlesWithRottingStatus = (data || []).map(article => {
+      const articlesWithRottingStatus = (data || []).map(({ embedding: _embedding, ...article }) => {
         const lastActiveDate = article.last_active_at ? new Date(article.last_active_at) : new Date(article.created_at)
         const inboxEntryDate = article.inbox_entry_at ? new Date(article.inbox_entry_at) : new Date(article.created_at)
 

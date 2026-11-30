@@ -23,7 +23,9 @@ import { CSS } from '@dnd-kit/utilities'
 import { useListStore } from '../stores/useListStore'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-import { MarkdownRenderer } from '../components/ui/MarkdownRenderer'
+const MarkdownRenderer = lazy(() =>
+    import('../components/ui/MarkdownRenderer').then(m => ({ default: m.MarkdownRenderer })),
+)
 
 const RichTextEditor = lazy(() =>
     import('../components/ui/RichTextEditor').then(m => ({ default: m.RichTextEditor })),
@@ -1662,7 +1664,11 @@ export default function ListDetailPage() {
                                 {list.type} · {displayItems.length} {displayItems.length === 1 ? 'item' : 'items'}
                             </span>
                         </div>
-                        {list.description && <MarkdownRenderer content={list.description} className="text-[var(--brand-text-secondary)] text-sm max-w-xl mb-2 leading-relaxed" />}
+                        {list.description && (
+                            <Suspense fallback={null}>
+                                <MarkdownRenderer content={list.description} className="text-[var(--brand-text-secondary)] text-sm max-w-xl mb-2 leading-relaxed" />
+                            </Suspense>
+                        )}
                     </div>
                     <div className="page-masthead-actions">
                         {/* List settings */}

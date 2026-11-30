@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { waitUntil } from '@vercel/functions'
 import { userSaid } from './_lib/corpus-provenance.js'
 import { getSupabaseClient } from './_lib/supabase.js'
 import { getUserId } from './_lib/auth.js'
@@ -333,7 +334,7 @@ async function route(req: VercelRequest, res: VercelResponse) {
 
         if (!batch || batch.length === 0) break // safety: stop if DB returns nothing
 
-        allMemories.push(...batch)
+        allMemories.push(...batch.map(({ embedding: _embedding, ...rest }) => rest))
         console.log(`[memories] GET fetched ${allMemories.length}/${totalCount}`)
 
         if (allMemories.length >= 5000) {
@@ -762,18 +763,20 @@ Remember: BE CREATIVE. SUMMARIZE. DO NOT COPY THE BEGINNING OF THE TEXT.`
     // Return the memory immediately so the client can display it without waiting
     // AI processing (tags, summary, linking, embeddings) runs in the background
     // and is picked up by the cron job if it doesn't complete here
+    const { embedding: _embedding, ...safeMemory } = memory
     res.status(201).json({
       success: true,
-      memory,
+      memory: safeMemory,
       message: 'Voice note saved!'
     })
 
-    // Non-blocking: kick off processing after response is sent
-    // In Vercel Node.js runtime the function continues running after res.json()
-    // The cron will retry any memories that aren't processed
-    processMemory(memory.id)
-      .then(() => console.log(`[handleCapture] ✅ Background processing complete for ${memory.id}`))
-      .catch(err => console.error(`[handleCapture] Background processing failed for ${memory.id}:`, err))
+    // Keep the Vercel function alive after sending the response until
+    // background processing finishes (with cron as a fallback).
+    waitUntil(
+      processMemory(memory.id)
+        .then(() => console.log(`[handleCapture] ✅ Background processing complete for ${memory.id}`))
+        .catch(err => console.error(`[handleCapture] Background processing failed for ${memory.id}:`, err))
+    )
     return
 
   } catch (error) {
@@ -1975,17 +1978,19 @@ async function handleUpdate(memoryId: string, req: VercelRequest, res: VercelRes
     // Trigger background processing to regenerate embeddings/entities
     // We import dynamically to avoid circular dependencies if any, but static import is available at top
     try {
-      // Fire and forget processing
-      processMemory(memoryId).catch(err =>
-        console.error('[handleUpdate] Background processing failed:', err)
+      waitUntil(
+        processMemory(memoryId).catch(err =>
+          console.error('[handleUpdate] Background processing failed:', err)
+        )
       )
     } catch (e) {
       console.error('[handleUpdate] Failed to trigger processing:', e)
     }
 
+    const { embedding: _embedding, ...safeMemory } = memory
     return res.status(200).json({
       success: true,
-      memory
+      memory: safeMemory
     })
   } catch (error) {
     console.error('[handleUpdate] Error:', error)

@@ -8,7 +8,7 @@ import { FloatingNav } from './components/FloatingNav'
 import { AppHeader } from './components/nav/AppHeader'
 import { isCaptureLaunch, requestCapture } from './lib/launchCapture'
 import { PWAInstallBanner } from './components/PWAInstallBanner'
-import { AuthProvider } from './contexts/AuthContext'
+import { AuthProvider, useAuthContext } from './contexts/AuthContext'
 import { AutoSuggestionProvider } from './contexts/AutoSuggestionContext'
 import { ScrollToTop } from './components/ScrollToTop'
 import { RouteTitle } from './components/RouteTitle'
@@ -162,29 +162,17 @@ function useIdleRoutePrefetch() {
 
 // Navigation component removed - replaced with FloatingNav
 
-export default function App() {
-  // Apply theme on mount and when preferences change
-  useTheme()
-
-  // Drop backdrop-filter blur on glass cards while the page is actively
-  // scrolling — see the hook for why. This is what makes scroll smooth on
-  // card-heavy pages (notes, projects); see theme.css for the CSS side.
-  useScrollPerformance()
-
-  // Warm nav-destination chunks during idle for instant tab switches
-  useIdleRoutePrefetch()
-
-  // Setup online/offline tracking and auto-sync
+export default function AuthenticatedSync() {
+  const { isAuthenticated } = useAuthContext()
   useEffect(() => {
     const { setOnlineStatus, setSyncResult, updateQueueSize } = useOfflineStore.getState()
 
-    // Initial online status
     let initialSyncTimer: ReturnType<typeof setTimeout> | undefined
+    let reconnectSyncTimer: ReturnType<typeof setTimeout> | null = null
+
     checkIsOnline().then((online) => {
       setOnlineStatus(online)
-      // Delay initial sync so pages can load from Dexie cache first
-      // Pages show cached data instantly; this background sync refreshes it
-      if (online) {
+      if (online && isAuthenticated) {
         initialSyncTimer = setTimeout(() => {
           console.log('[App] Triggering initial background sync...')
           dataSynchronizer.sync().catch(err => {
@@ -195,16 +183,17 @@ export default function App() {
     })
     updateQueueSize()
 
-    // Start periodic data sync (pull updates)
-    dataSynchronizer.startPeriodicSync()
+    if (isAuthenticated) {
+      dataSynchronizer.startPeriodicSync()
+    } else {
+      dataSynchronizer.stopPeriodicSync()
+    }
 
-    // Track online/offline status
-    let reconnectSyncTimer: ReturnType<typeof setTimeout> | null = null
     const unsubscribeNetwork = onNetworkChange((online) => {
       if (online) {
         console.log('[App] Connection restored')
         setOnlineStatus(true)
-        // Delay reconnection sync to prevent rapid repeated syncs if connection is flaky
+        if (!isAuthenticated) return
         if (reconnectSyncTimer) clearTimeout(reconnectSyncTimer)
         reconnectSyncTimer = setTimeout(() => {
           reconnectSyncTimer = null
@@ -219,14 +208,14 @@ export default function App() {
       }
     })
 
-    // Setup auto-sync (push pending changes) when connection is restored
-    setupAutoSync((result) => {
-      console.log('[App] Sync complete:', result)
-      setSyncResult(result)
-      updateQueueSize()
-    })
+    if (isAuthenticated) {
+      setupAutoSync((result) => {
+        console.log('[App] Sync complete:', result)
+        setSyncResult(result)
+        updateQueueSize()
+      })
+    }
 
-    // Listen for custom sync events (e.g. from SyncManager or useOfflineSync)
     const handleMemoriesSynced = () => {
       console.log('[App] Memories synced event received, refreshing store...')
       import('./stores/useMemoryStore').then(({ useMemoryStore }) => {
@@ -242,7 +231,22 @@ export default function App() {
       window.removeEventListener('memories-synced', handleMemoriesSynced)
       dataSynchronizer.stopPeriodicSync()
     }
-  }, [])
+  }, [isAuthenticated])
+
+  return null
+}
+
+function App() {
+  // Apply theme on mount and when preferences change
+  useTheme()
+
+  // Drop backdrop-filter blur on glass cards while the page is actively
+  // scrolling — see the hook for why. This is what makes scroll smooth on
+  // card-heavy pages (notes, projects); see theme.css for the CSS side.
+  useScrollPerformance()
+
+  // Warm nav-destination chunks during idle for instant tab switches
+  useIdleRoutePrefetch()
 
   // Configure status bar for native platforms
   useEffect(() => {
@@ -313,6 +317,7 @@ export default function App() {
     // Motion library animations follow the phone's reduced-motion setting too.
     <MotionConfig reducedMotion="user">
     <AuthProvider>
+      <AuthenticatedSync />
       <AutoSuggestionProvider>
         <ToastProvider>
           <Router future={{

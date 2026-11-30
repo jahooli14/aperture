@@ -1,15 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import { db, readingDb } from '../lib/db'
-import { offlineQueue } from '../lib/offlineQueue'
-import { useOfflineStore } from '../stores/useOfflineStore'
-import { resetStartThingsMoving } from '../lib/startThingsMoving'
-import { useMemoryStore } from '../stores/useMemoryStore'
-import { useProjectStore } from '../stores/useProjectStore'
-import { useListStore } from '../stores/useListStore'
-import { useReadingStore } from '../stores/useReadingStore'
-import { useJourneyStore } from '../stores/useJourneyStore'
 
 interface AuthContextValue {
   user: User | null
@@ -70,7 +61,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       settled = true
       clearTimeout(bail)
       currentUserId.current = session?.user?.id ?? null
-      db.setAuthToken(session?.access_token ?? null, session?.expires_at ?? null).catch((err) => {
+      import('../lib/db').then(({ db }) =>
+        db.setAuthToken(session?.access_token ?? null, session?.expires_at ?? null)
+      ).catch((err: unknown) => {
         console.warn('[Auth] Failed to mirror auth token to IndexedDB:', err)
       })
       setState({ user: session?.user ?? null, session, loading: false })
@@ -88,33 +81,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Clear cached store data only when switching between two known accounts or signing out.
       // If currentUserId is null it means this is the initial session restore on page load — don't clear.
       if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && currentUserId.current !== null && newUserId !== currentUserId.current)) {
-        useMemoryStore.getState().clearCache()
-        useProjectStore.getState().clearCache()
-        useListStore.setState({ lists: [], itemsByListId: {} })
-        useReadingStore.setState({ articles: [], pendingArticles: [] })
-        useJourneyStore.getState().reset?.()
-        resetStartThingsMoving()
-        void readingDb.articles.clear().catch(() => {})
-        void readingDb.images.clear().catch(() => {})
-        void readingDb.highlights.clear().catch(() => {})
-        void readingDb.progress.clear().catch(() => {})
-        void readingDb.memories.clear().catch(() => {})
-        void readingDb.projects.clear().catch(() => {})
-        void readingDb.lists.clear().catch(() => {})
-        void readingDb.listItems.clear().catch(() => {})
-        void readingDb.listCoverImages.clear().catch(() => {})
-        void readingDb.connections.clear().catch(() => {})
-        void readingDb.dashboard.clear().catch(() => {})
-        void readingDb.operations.clear().catch(() => {})
-        void db.pendingCaptures.clear().catch(() => {})
         void Promise.all([
-          offlineQueue.operations.clear(),
-          offlineQueue.deadLetter.clear(),
-        ])
-          .then(() => useOfflineStore.getState().updateQueueSize())
-          .catch(() => {})
+          import('../stores/useMemoryStore'),
+          import('../stores/useProjectStore'),
+          import('../stores/useListStore'),
+          import('../stores/useReadingStore'),
+          import('../stores/useJourneyStore'),
+          import('../stores/useOfflineStore'),
+          import('../lib/startThingsMoving'),
+          import('../lib/db'),
+          import('../lib/offlineQueue'),
+        ]).then(([
+          { useMemoryStore },
+          { useProjectStore },
+          { useListStore },
+          { useReadingStore },
+          { useJourneyStore },
+          { useOfflineStore },
+          { resetStartThingsMoving },
+          { db, readingDb },
+          { offlineQueue },
+        ]) => {
+          useMemoryStore.getState().clearCache()
+          useProjectStore.getState().clearCache()
+          useListStore.setState({ lists: [], itemsByListId: {} })
+          useReadingStore.setState({ articles: [], pendingArticles: [] })
+          useJourneyStore.getState().reset?.()
+          resetStartThingsMoving()
+          void readingDb.articles.clear().catch(() => {})
+          void readingDb.images.clear().catch(() => {})
+          void readingDb.highlights.clear().catch(() => {})
+          void readingDb.progress.clear().catch(() => {})
+          void readingDb.memories.clear().catch(() => {})
+          void readingDb.projects.clear().catch(() => {})
+          void readingDb.lists.clear().catch(() => {})
+          void readingDb.listItems.clear().catch(() => {})
+          void readingDb.listCoverImages.clear().catch(() => {})
+          void readingDb.connections.clear().catch(() => {})
+          void readingDb.dashboard.clear().catch(() => {})
+          void readingDb.operations.clear().catch(() => {})
+          void db.pendingCaptures.clear().catch(() => {})
+          void Promise.all([
+            offlineQueue.operations.clear(),
+            offlineQueue.deadLetter.clear(),
+          ])
+            .then(() => useOfflineStore.getState().updateQueueSize())
+            .catch(() => {})
+        }).catch(() => {})
       }
-      db.setAuthToken(session?.access_token ?? null, session?.expires_at ?? null).catch((err) => {
+      import('../lib/db').then(({ db }) =>
+        db.setAuthToken(session?.access_token ?? null, session?.expires_at ?? null)
+      ).catch((err) => {
         console.warn('[Auth] Failed to mirror auth token to IndexedDB:', err)
       })
       currentUserId.current = newUserId

@@ -5,8 +5,6 @@
  */
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import { api } from '../lib/apiClient'
 import { SubtleBackground } from '../components/SubtleBackground'
 import { YearLedger } from '../components/you/YearLedger'
@@ -23,7 +21,6 @@ function month(iso?: string): string {
 }
 
 export function WhatItKnowsPage() {
-  const navigate = useNavigate()
   const [lines, setLines] = useState<Line[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<number | null>(null)
@@ -40,10 +37,6 @@ export function WhatItKnowsPage() {
       <div className="max-w-2xl mx-auto px-4 sm:px-6">
         <header className="page-masthead">
           <div className="page-masthead-text">
-            <button onClick={() => navigate(-1)} className="back-link">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back
-            </button>
             <h1 className="page-hero">What it knows.</h1>
           </div>
         </header>

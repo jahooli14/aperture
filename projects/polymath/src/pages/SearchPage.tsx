@@ -46,7 +46,8 @@ async function searchOffline(searchQuery: string): Promise<SearchResponse> {
   let memories = await readingDb.memories.toArray()
   let projects = await readingDb.projects.toArray()
   let articles = await readingDb.articles.toArray()
-  // No offline suggestions for now
+  let lists = await readingDb.lists.toArray()
+  let listItems = await readingDb.listItems.toArray()
 
   const filteredMemories = memories
     .filter(m => (m.title ?? '').toLowerCase().includes(lowerCaseQuery) || (m.body ?? '').toLowerCase().includes(lowerCaseQuery))
@@ -82,7 +83,29 @@ async function searchOffline(searchQuery: string): Promise<SearchResponse> {
       created_at: a.created_at || now,
     }))
 
-  const allResults = [...filteredMemories, ...filteredProjects, ...filteredArticles];
+  const filteredLists = lists
+    .filter(l => (l.title ?? '').toLowerCase().includes(lowerCaseQuery) || (l.description ?? '').toLowerCase().includes(lowerCaseQuery))
+    .map(l => ({
+      type: 'suggestion' as const,
+      id: l.id,
+      title: l.title,
+      description: l.description || 'Taste shelf',
+      score: 1,
+      created_at: l.created_at || now,
+    }))
+
+  const filteredListItems = listItems
+    .filter(li => (li.content ?? '').toLowerCase().includes(lowerCaseQuery))
+    .map(li => ({
+      type: 'suggestion' as const,
+      id: li.list_id || li.id,
+      title: li.content,
+      description: 'Saved on a shelf',
+      score: 1,
+      created_at: li.created_at || now,
+    }))
+
+  const allResults = [...filteredMemories, ...filteredProjects, ...filteredArticles, ...filteredLists, ...filteredListItems];
 
   // Sort by created_at descending (most recent first)
   allResults.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -95,7 +118,7 @@ async function searchOffline(searchQuery: string): Promise<SearchResponse> {
       memories: filteredMemories.length,
       projects: filteredProjects.length,
       articles: filteredArticles.length,
-      suggestions: 0,
+      suggestions: filteredLists.length + filteredListItems.length,
     },
   }
 }
@@ -294,12 +317,7 @@ export function SearchPage() {
         navigate(`/reading/${result.id}`)
         break
       case 'suggestion':
-        // The /suggestions route was removed; show the match without navigating.
-        addToast({
-          title: 'Suggestion found',
-          description: result.title,
-          variant: 'default'
-        })
+        navigate(result.id ? `/lists/${result.id}` : '/lists')
         break
     }
   }
