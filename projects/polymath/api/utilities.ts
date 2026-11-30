@@ -1487,22 +1487,31 @@ async function retireAndRebake(
 
   const fromBank = bankedRows?.[0] ?? null
   if (fromBank) {
-    const { data: served } = await supabase
+    const bankUpdate = {
+      shown_at: nowIso,
+      expires_at: new Date(Date.now() + SHELF_LIFE_HOURS * 3600_000).toISOString(),
+    }
+    let servedRes = await supabase
       .from('sparks')
-      .update({
-        shown_at: nowIso,
-        expires_at: new Date(Date.now() + SHELF_LIFE_HOURS * 3600_000).toISOString(),
-      })
+      .update(bankUpdate)
       .eq('id', fromBank.id)
       .eq('user_id', userId)
-      .select('id, type, text, project_id, projects(title)')
+      .select('id, type, text, project_id, shown_at, answered_at, expires_at, sources, stake, form, score, projects(title)')
       .single()
-
-    if (served) return { rerolled: true, spark: served }
+    if (servedRes.error && (servedRes.error.code === '42703' || servedRes.error.code === 'PGRST204')) {
+      servedRes = await supabase
+        .from('sparks')
+        .update(bankUpdate)
+        .eq('id', fromBank.id)
+        .eq('user_id', userId)
+        .select('id, type, text, project_id, projects(title)')
+        .single()
+    }
+    if (servedRes.data) return { rerolled: true, spark: servedRes.data }
   }
 
   // Cron has nobody waiting, so it gets the long budget. The button gets
-  // enough to finish a live draft: pressing it must produce something.
+  // a fast single-draft budget so it responds in ~6-9s when the bank is empty.
   const trace: string[] = []
   const budget = force ? NIGHTLY_BUDGET_MS : LIVE_BUDGET_MS
   let baked = await bakeMull(supabase, userId, undefined, trace, creative, budget)
@@ -1511,13 +1520,13 @@ async function retireAndRebake(
   // the strict pass, the looser one, a last draft aimed away from the live
   // project at the furthest-apart pair, then looser again (a draft is a roll
   // of the dice). There is always a set of takes to mull; the judge only
-  // sets the percentage. Stops at ~55s so the function (90s) never dies
+  // sets the percentage. Stops at ~45s so the function (90s) never dies
   // mid-write.
   const startedAt = Date.now()
   const passes: { creative: boolean; reach: boolean; ms: number }[] = [
     { creative: true, reach: false, ms: budget },
-    { creative: true, reach: true, ms: 20_000 },
-    { creative: true, reach: false, ms: 20_000 },
+    { creative: true, reach: true, ms: 14_000 },
+    { creative: true, reach: false, ms: 14_000 },
   ]
   for (const pass of passes) {
     if (baked.length > 0 || force) break
@@ -1601,7 +1610,7 @@ async function retireAndRebake(
  * budget, so the next tap is free too. Does nothing while two or more unseen
  * takes are waiting.
  */
-const BANK_TARGET = 2
+const BANK_TARGET = 4
 async function topUpBank(
   supabase: ReturnType<typeof getSupabaseClient>, userId: string,
 ): Promise<{ added: number; waiting: number; reason?: string }> {

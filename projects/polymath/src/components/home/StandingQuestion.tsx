@@ -124,6 +124,15 @@ export function StandingQuestion() {
         if (data.spark && isStandingQuestion(data.spark)) {
           setSpark(data.spark)
           clearBakingFlag()
+          // Quietly pre-warm the spark bank once per session so "something else" is instant.
+          try {
+            if (!sessionStorage.getItem('theseus_bank_prewarmed')) {
+              sessionStorage.setItem('theseus_bank_prewarmed', '1')
+              void api.post('utilities?resource=topup-bank', {}, { timeout: 60_000 }).catch(() => undefined)
+            }
+          } catch {
+            // Ignore storage errors
+          }
         }
         setLoaded(true)
       } catch {
@@ -289,12 +298,24 @@ export function StandingQuestion() {
           one thing to carry
         </p>
         <button
-          className="min-h-[42px] px-4 py-2 rounded-xl text-[14px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
+          className="min-h-[42px] px-4 py-2 rounded-xl text-[14px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] inline-flex items-center gap-2 disabled:opacity-75"
           disabled={rerolling}
           onClick={() => reroll()}
         >
-          {rerolling ? 'thinking…' : 'give me something to think about'}
+          {rerolling && (
+            <span className="inline-flex items-center gap-1" aria-hidden="true">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '0ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '140ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '280ms' }} />
+            </span>
+          )}
+          <span>{rerolling ? 'finding one…' : 'give me something to think about'}</span>
         </button>
+        {rerolling && (
+          <p className="text-[12px] font-medium mt-2 text-[#1d2243] animate-pulse" role="status">
+            Pulling a fresh angle from your notes…
+          </p>
+        )}
         {note && (
           <p className="text-[13px] mt-2 text-[#1d2243]">
             {note}
@@ -496,17 +517,29 @@ export function StandingQuestion() {
               </button>
             </div>
             <button
-              className="min-h-[42px] px-3 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-30 shrink-0"
+              className="min-h-[42px] px-3 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 shrink-0 inline-flex items-center gap-1.5"
               disabled={rerolling || furthering}
-              onClick={() => reroll()}
+              onClick={() => { haptic.light(); void reroll() }}
             >
-              {rerolling ? 'thinking…' : 'something else'}
+              {rerolling && (
+                <span className="inline-flex items-center gap-1" aria-hidden="true">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '140ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '280ms' }} />
+                </span>
+              )}
+              <span>{rerolling ? 'finding another…' : 'something else'}</span>
             </button>
           </div>
 
-          {furthering && (
-            <div className="flex items-center gap-2 text-[12px] font-medium text-[#1d2243] animate-pulse" role="status">
-              <span>Pulling a real fact & checking sources…</span>
+          {(furthering || rerolling) && (
+            <div className="space-y-1.5" role="status">
+              <p className="text-[12px] font-medium text-[#1d2243] animate-pulse">
+                {furthering ? 'Pulling a real fact & checking sources…' : 'Pulling a fresh angle from your notes…'}
+              </p>
+              <div className="h-1 w-full rounded-full overflow-hidden bg-[#11152a]/12" aria-hidden="true">
+                <div className="h-full w-1/3 rounded-full bg-[#11152a]/45 animate-[pulse_1.2s_ease-in-out_infinite]" />
+              </div>
             </div>
           )}
 
