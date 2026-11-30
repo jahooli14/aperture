@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { db, readingDb } from '../lib/db'
 import { offlineQueue } from '../lib/offlineQueue'
 import { useOfflineStore } from '../stores/useOfflineStore'
+import { resetStartThingsMoving } from '../lib/startThingsMoving'
 import { useMemoryStore } from '../stores/useMemoryStore'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useListStore } from '../stores/useListStore'
@@ -92,6 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         useListStore.setState({ lists: [], itemsByListId: {} })
         useReadingStore.setState({ articles: [], pendingArticles: [] })
         useJourneyStore.getState().reset?.()
+        resetStartThingsMoving()
         void readingDb.articles.clear().catch(() => {})
         void readingDb.images.clear().catch(() => {})
         void readingDb.highlights.clear().catch(() => {})

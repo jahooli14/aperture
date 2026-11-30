@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
@@ -22,7 +23,10 @@ import { useJourneyStore } from '../stores/useJourneyStore'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SubtleBackground } from '../components/SubtleBackground'
 import { TodaysAnswerCard } from '../components/home/TodaysAnswerCard'
+import { WelcomeStrip } from '../components/home/WelcomeStrip'
 import { EverythingElseMini } from '../components/home/EverythingElseMini'
+import { isOnboardingSkipped } from '../lib/breadcrumbs'
+import { clearSampleStudio } from '../lib/sampleStudio'
 import { SpotlightCard } from '../components/home/SpotlightCard'
 import { ThoughtOfTheDay } from '../components/home/ThoughtOfTheDay'
 import { YearAgo } from '../components/home/YearAgo'
@@ -41,10 +45,16 @@ function studioGreeting(hour: number): string {
 export function HomePage() {
   const { isAuthenticated } = useAuthContext()
   const fetchProjects = useProjectStore(s => s.fetchProjects)
-  const projects = useProjectStore(s => s.projects)
+  const allProjects = useProjectStore(s => s.allProjects)
+  const projectsLoading = useProjectStore(s => s.loading)
+  const projectsInitialized = useProjectStore(s => s.initialized)
   const fetchMemories = useMemoryStore(s => s.fetchMemories)
+  const memories = useMemoryStore(s => s.memories)
+  const memoriesLoading = useMemoryStore(s => s.loading)
+  const memoriesLastFetched = useMemoryStore(s => s.lastFetched)
   const onboardingCompletedAt = useJourneyStore(s => s.onboardingCompletedAt)
   const startSession = useJourneyStore(s => s.startSession)
+  const [clearingSample, setClearingSample] = useState(false)
   // The row used to be hidden when it had no projects, because a bare
   // "everything else" header over nothing reads as a bug. It always ends
   // with the "suggest a project" card now, so it is never empty — and a
@@ -101,6 +111,27 @@ export function HomePage() {
     return <UnauthHome />
   }
 
+  // Brand-new signed-in account (even if they entered via /login without ?next=/onboarding):
+  // send them to the 2-beat welcome once data has loaded, unless they already skipped it.
+  if (
+    projectsInitialized &&
+    !projectsLoading &&
+    memoriesLastFetched !== null &&
+    memoriesLastFetched > 0 &&
+    !memoriesLoading &&
+    allProjects.length === 0 &&
+    memories.length === 0 &&
+    !isOnboardingSkipped() &&
+    !onboardingCompletedAt
+  ) {
+    return <Navigate to="/onboarding" replace />
+  }
+
+  const isBrandNewEmpty = allProjects.length === 0 && memories.length === 0
+  const hasSample = allProjects.some(
+    p => (p.metadata as Record<string, unknown> | undefined)?.source === 'sample'
+  )
+
   if (error) {
     return (
       <div className="min-h-screen py-12 px-4 flex items-center justify-center" style={{ backgroundColor: 'var(--brand-bg)' }}>
@@ -147,10 +178,30 @@ export function HomePage() {
           {/* Section 1 — Today's answer. One statement, one action, one
               redirect. */}
           <motion.div {...stackTransition(0)}>
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--mut)] mb-2.5">
-              {studioGreeting(new Date().getHours())}
-            </p>
-            <TodaysAnswerCard />
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--mut)]">
+                {isBrandNewEmpty
+                  ? 'Welcome · start with one thing'
+                  : studioGreeting(new Date().getHours())}
+              </p>
+              {hasSample && (
+                <button
+                  type="button"
+                  disabled={clearingSample}
+                  onClick={async () => {
+                    setClearingSample(true)
+                    try { await clearSampleStudio() } finally { setClearingSample(false) }
+                  }}
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] px-2.5 py-1 rounded-full border border-[#11152a]/25 bg-[var(--raised)] text-[#343a63] hover:text-[#11152a] disabled:opacity-50"
+                >
+                  {clearingSample ? 'Clearing…' : 'Clear sample'}
+                </button>
+              )}
+            </div>
+            <div className="space-y-4">
+              <WelcomeStrip />
+              <TodaysAnswerCard />
+            </div>
           </motion.div>
 
           {/* Everything below is other projects and other things to look at. */}

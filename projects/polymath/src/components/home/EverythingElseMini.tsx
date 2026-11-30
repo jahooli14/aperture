@@ -111,6 +111,11 @@ export function EverythingElseMini({
             <span className="text-[15px] leading-snug font-medium">
               {showIdeas ? 'Hide suggestions' : 'Suggest a project'}
             </span>
+            {recent.length + upNext.length === 0 && !showIdeas && (
+              <span className="text-[12px] leading-snug" style={{ color: 'var(--mut)' }}>
+                Capture a few notes first — I’ll pitch ideas from them.
+              </span>
+            )}
           </button>
         </div>
       </div>

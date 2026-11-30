@@ -106,7 +106,9 @@ export function FindToRead({ onSave }: Props) {
             )}
           </button>
           {none && !busy && (
-            <p className="text-[13px] mt-2" style={{ color: 'var(--brand-text-muted)' }}>Nothing good enough this time. Try again.</p>
+            <p className="text-[13px] mt-2" style={{ color: 'var(--brand-text-muted)' }}>
+              Nothing good enough this time. Add a few notes or shelf items, or try again.
+            </p>
           )}
         </>
       )}

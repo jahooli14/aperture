@@ -21,8 +21,8 @@ const KINDS: { id: Kind; chip: string; label: string; list: string; type: ListTy
 
 interface Added { name: string; kind: Kind }
 
-export function LovesStep({ onAdded }: { onAdded: (count: number) => void }) {
-  const { lists, createList, addListItem } = useListStore()
+export function LovesStep({ onAdded, dryRun = false }: { onAdded: (count: number) => void; dryRun?: boolean }) {
+  const { lists, fetchLists, createList, addListItem } = useListStore()
   const [kind, setKind] = useState<Kind>('book')
   const [text, setText] = useState('')
   const [added, setAdded] = useState<Added[]>([])
@@ -38,6 +38,12 @@ export function LovesStep({ onAdded }: { onAdded: (count: number) => void }) {
     if (debounce.current) clearTimeout(debounce.current)
     searchAbortRef.current?.abort()
   }, [])
+
+  useEffect(() => {
+    if (!dryRun && lists.length === 0) {
+      void fetchLists().catch(() => {})
+    }
+  }, [dryRun, lists.length, fetchLists])
 
   const search = useCallback(async (q: string) => {
     searchAbortRef.current?.abort()
@@ -74,6 +80,14 @@ export function LovesStep({ onAdded }: { onAdded: (count: number) => void }) {
   const save = async (name: string) => {
     const clean = name.trim()
     if (!clean || saving) return
+    if (dryRun) {
+      const next = [...added, { name: clean, kind }]
+      setAdded(next)
+      onAdded(next.length)
+      setText('')
+      setResults([])
+      return
+    }
     setSaving(true)
     setFailed(false)
     try {

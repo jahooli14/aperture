@@ -70,7 +70,7 @@ export function MadeView() {
               Keep photos, audio recordings, or links of what came out of your projects—all numbered in the order you made them.
             </p>
           </div>
-          {candidateProjects.length > 0 && (
+          {candidateProjects.length > 0 ? (
             <div className="space-y-2">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
                 Pick a project to add to:
@@ -89,6 +89,14 @@ export function MadeView() {
                 ))}
               </div>
             </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('openVoiceCapture'))}
+              className="quiet-pill inline-flex items-center gap-1.5"
+            >
+              <Plus size={12} /> Start a project first
+            </button>
           )}
         </div>
       )}

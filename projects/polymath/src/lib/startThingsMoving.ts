@@ -29,6 +29,10 @@ const MAX_FIRST_MOVES = 2
  *  first run just made live (setPriority toggles). */
 let started = false
 
+export function resetStartThingsMoving(): void {
+  started = false
+}
+
 export async function startThingsMoving(createdProjectIds: string[]): Promise<void> {
   if (started) return
   started = true

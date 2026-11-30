@@ -494,7 +494,20 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                   ? error
                   : "Nothing came back this time."}
             </p>
-            {insufficientSignals === null && (
+            {insufficientSignals !== null ? (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event('openVoiceCapture'))}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full transition-all"
+                style={{
+                  background: 'var(--peach)',
+                  color: '#11152a',
+                  border: '1.5px solid #11152a',
+                }}
+              >
+                <span className="text-[12.5px] font-semibold">Capture a thought</span>
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={() => { void generate() }}

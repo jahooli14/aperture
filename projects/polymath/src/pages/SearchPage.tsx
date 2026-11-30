@@ -645,6 +645,12 @@ export function SearchPage() {
             </div>
           )}
 
+          {!loading && !results && !query && recent.length === 0 && (
+            <p className="pt-6 text-[14px]" style={{ color: 'var(--brand-text-muted)' }}>
+              Search across your notes, projects, shelves, and saved reading.
+            </p>
+          )}
+
           {!loading && !results && query && (
             <EmptyState
               icon={Search}

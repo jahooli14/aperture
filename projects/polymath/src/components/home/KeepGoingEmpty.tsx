@@ -29,10 +29,16 @@ export function KeepGoingEmpty({
   message,
   actionLabel,
   onAction,
+  secondaryLabel,
+  onSecondaryAction,
+  secondaryDisabled,
 }: {
   message?: string
   actionLabel?: string
   onAction?: () => void
+  secondaryLabel?: string
+  onSecondaryAction?: () => void
+  secondaryDisabled?: boolean
 }) {
   const navigate = useNavigate()
   const handleAction = onAction ?? (() => navigate('/projects'))
@@ -42,17 +48,34 @@ export function KeepGoingEmpty({
       style={{
         background: 'var(--raised)',
         border: '1.5px solid var(--edge-bold)',
+        boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.16)',
         minHeight: '180px',
       }}
     >
-      <Zap className="h-8 w-8 text-[var(--brand-primary)] opacity-65 mb-3" />
-      <p className="text-sm font-medium text-[var(--brand-text-secondary)] opacity-80">{message ?? 'No active projects yet'}</p>
-      <button
-        onClick={handleAction}
-        className="mt-3 text-xs text-[var(--brand-primary)] opacity-85 hover:opacity-100 transition-opacity underline"
-      >
-        {actionLabel ?? 'Open projects'}
-      </button>
+      <Zap className="h-7 w-7 text-[var(--brand-primary)] opacity-70 mb-3" />
+      <p className="text-[15px] font-medium text-[var(--txt)] max-w-sm">
+        {message ?? 'No active projects yet'}
+      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={handleAction}
+          className="px-4 py-2 rounded-xl text-[13px] font-bold border-[1.5px] border-[#11152a] transition-transform active:scale-[0.98]"
+          style={{ background: 'var(--peach)', color: '#11152a' }}
+        >
+          {actionLabel ?? 'Open projects'}
+        </button>
+        {secondaryLabel && onSecondaryAction && (
+          <button
+            type="button"
+            disabled={secondaryDisabled}
+            onClick={onSecondaryAction}
+            className="px-3 py-2 text-[13px] font-medium text-[var(--brand-text-secondary)] hover:text-[var(--txt)] underline underline-offset-2 disabled:opacity-60"
+          >
+            {secondaryLabel}
+          </button>
+        )}
+      </div>
     </div>
   )
 }

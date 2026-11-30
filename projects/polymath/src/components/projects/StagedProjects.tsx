@@ -579,7 +579,7 @@ export function StagedProjects({
     return (
       <div className="py-16 text-center max-w-sm mx-auto">
         <h3 className="page-hero-sm mb-3">Nothing here yet.</h3>
-        <p className="meta-serif">Tap + to file an idea or start something.</p>
+        <p className="meta-serif">Tap + New above, or use the mic below to start something.</p>
       </div>
     )
   }

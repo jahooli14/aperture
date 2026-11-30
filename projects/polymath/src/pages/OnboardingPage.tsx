@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Mic, Pencil, WifiOff, Loader2 } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { useProjectStore } from '../stores/useProjectStore'
@@ -18,10 +18,16 @@ import { useMemoryStore } from '../stores/useMemoryStore'
 import { useJourneyStore } from '../stores/useJourneyStore'
 import { useMediaRecorderVoice } from '../hooks/useMediaRecorderVoice'
 import { startThingsMoving } from '../lib/startThingsMoving'
+import { setOnboardingSkipped } from '../lib/breadcrumbs'
+import { api } from '../lib/apiClient'
 import { titleFromWords } from '../lib/onboardingWords'
 import { LovesStep } from '../components/onboarding/LovesStep'
 
-const STARTER = "I'm writing a novel."
+const STARTERS = [
+  "I'm writing a novel.",
+  'Recording three rough tracks',
+  'Building a small wooden stool',
+]
 
 function useOnline(): boolean {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
@@ -37,6 +43,8 @@ function useOnline(): boolean {
 
 export function OnboardingPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const isPreview = searchParams.get('preview') === '1'
   const { isAuthenticated, loading: authLoading } = useAuthContext()
   const createProject = useProjectStore(s => s.createProject)
   const createMemory = useMemoryStore(s => s.createMemory)
@@ -61,7 +69,7 @@ export function OnboardingPage() {
 
   // Already onboarded: go home. A failed probe just lets them carry on.
   useEffect(() => {
-    if (!isAuthenticated) return
+    if (!isAuthenticated || isPreview) return
     let cancelled = false
     void (async () => {
       try {
@@ -73,7 +81,7 @@ export function OnboardingPage() {
       } catch { /* let them onboard */ }
     })()
     return () => { cancelled = true }
-  }, [isAuthenticated, navigate])
+  }, [isAuthenticated, isPreview, navigate])
 
   if (authLoading) return <div className="min-h-screen" style={{ background: 'var(--brand-bg)' }} />
   if (!isAuthenticated) return <Navigate to="/login?next=/onboarding" replace />
@@ -82,11 +90,18 @@ export function OnboardingPage() {
 
   const saveWordsAndContinue = async () => {
     if (!hasWords || saving) return
+    if (isPreview) {
+      setReady(true)
+      setStarted(true)
+      setStep(2)
+      return
+    }
     if (!online) { setError('You are offline. Connect to carry on.'); return }
     setSaving(true)
     setError(null)
     try {
       const said = words.trim()
+      setOnboardingSkipped(false)
       const project = await createProject({
         title: titleFromWords(said),
         description: said,
@@ -110,18 +125,33 @@ export function OnboardingPage() {
 
   const skipFirst = () => {
     if (voice.isRecording) voice.stopRecording()
-    // Nothing to make live; the first take comes the normal way.
+    if (!isPreview) {
+      setOnboardingSkipped(true)
+    }
     setReady(true)
     setStep(2)
   }
 
   const finish = () => {
+    if (isPreview) {
+      navigate('/settings', { replace: true })
+      return
+    }
     if (started && !ready) {
       try {
         sessionStorage.setItem('theseus_onboarding_baking', '1')
       } catch {
         // Ignore storage errors
       }
+    } else if (!started && loves > 0) {
+      try {
+        sessionStorage.setItem('theseus_onboarding_baking', '1')
+      } catch {
+        // Ignore storage errors
+      }
+      void api.post('utilities?resource=reroll-spark', { creative: true }, { timeout: 60_000 })
+        .catch(() => {})
+        .finally(() => window.dispatchEvent(new Event('sparkBaked')))
     }
     useJourneyStore.getState().startJourney()
     navigate('/', { replace: true })
@@ -133,6 +163,21 @@ export function OnboardingPage() {
 
   return (
     <div className="min-h-screen flex flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] max-w-xl mx-auto w-full" style={{ background: 'var(--brand-bg)' }}>
+      {isPreview && (
+        <div
+          className="mt-2 mb-1 px-3 py-2 rounded-xl flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em]"
+          style={{ background: 'var(--butter)', color: '#11152a', border: '1.5px solid #11152a' }}
+        >
+          <span>Preview mode · nothing saved</span>
+          <button
+            type="button"
+            onClick={() => navigate('/settings', { replace: true })}
+            className="underline font-semibold"
+          >
+            Exit
+          </button>
+        </div>
+      )}
       <p className="eyebrow mt-4">Welcome · {step} of 2</p>
 
       {step === 1 ? (
@@ -205,12 +250,26 @@ export function OnboardingPage() {
           )}
 
           {!hasWords && (
-            <p className="mt-4 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
-              Not sure yet? Start with:{' '}
-              <button type="button" className="font-semibold underline underline-offset-2" style={{ color: 'var(--brand-text-primary)' }} onClick={() => { setWords(STARTER); setTyping(true) }}>
-                "{STARTER}"
-              </button>
-            </p>
+            <div className="mt-5">
+              <p className="eyebrow mb-2">Not sure yet? Try one</p>
+              <div className="flex flex-wrap gap-2">
+                {STARTERS.map(s => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="text-[13px] px-3 py-1.5 rounded-full transition-transform active:scale-[0.98]"
+                    style={{
+                      background: 'var(--raised)',
+                      color: 'var(--brand-text-primary)',
+                      border: '1.5px solid var(--edge-bold)',
+                    }}
+                    onClick={() => { setWords(s); setTyping(true) }}
+                  >
+                    “{s}”
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           {error && <p role="alert" className="mt-3 text-[14px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>}
 
@@ -242,7 +301,7 @@ export function OnboardingPage() {
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
             A film, a book, a record. They shape what you get to think about.
           </p>
-          <div className="mt-6"><LovesStep onAdded={setLoves} /></div>
+          <div className="mt-6"><LovesStep onAdded={setLoves} dryRun={isPreview} /></div>
 
           <div className="mt-auto pt-8">
             <button
@@ -251,7 +310,7 @@ export function OnboardingPage() {
               className="solid-button w-full min-h-[56px] rounded-2xl text-[17px]"
               style={pill(true)}
             >
-              Start
+              {isPreview ? 'Finish preview' : 'Start'}
             </button>
             <p role="status" className="text-center text-[15px] mt-3" style={{ color: 'var(--brand-text-secondary)' }}>
               {!started

@@ -10,6 +10,7 @@ import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import type { Memory } from '../../types'
 import { api } from '../../lib/apiClient'
+import { useMemoryStore } from '../../stores/useMemoryStore'
 
 function dayOfYear(d: Date = new Date()): number {
   const start = new Date(d.getFullYear(), 0, 0)
@@ -19,6 +20,7 @@ function dayOfYear(d: Date = new Date()): number {
 
 export function ThoughtOfTheDay() {
   const [card, setCard] = useState<Memory | null>(null)
+  const memoryCount = useMemoryStore(s => s.memories.length)
 
   useEffect(() => {
     let cancelled = false
@@ -47,7 +49,26 @@ export function ThoughtOfTheDay() {
     return () => { cancelled = true }
   }, [])
 
-  if (!card) return null
+  if (!card) {
+    if (memoryCount > 2) return null
+    return (
+      <section className="pb-6">
+        <h2 className="section-header">thought of the <span>day</span></h2>
+        <div className="riso-slip p-5 pr-7">
+          <p
+            className="leading-[1.55] text-[16px]"
+            style={{
+              fontFamily: 'var(--brand-font-reading)',
+              fontStyle: 'italic',
+              color: 'var(--brand-text-secondary)',
+            }}
+          >
+            Thoughts you capture on a walk resurface here later — one quiet line at a time.
+          </p>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section className="pb-6">

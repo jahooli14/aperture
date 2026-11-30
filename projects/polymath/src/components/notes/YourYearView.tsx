@@ -212,9 +212,18 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
       <YearAgo />
 
       {lastYear.length === 0 ? (
-        <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
-          Nothing from the last year yet. Say something and it lands here.
-        </p>
+        <div className="space-y-3 py-4">
+          <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
+            Nothing from the last year yet. Say something and it lands here.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('openVoiceCapture'))}
+            className="quiet-pill inline-flex items-center gap-1.5"
+          >
+            Say something
+          </button>
+        </div>
       ) : (
         <>
           {/* 52-week Risograph Activity Heatmap */}

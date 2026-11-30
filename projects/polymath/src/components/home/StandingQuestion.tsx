@@ -13,6 +13,8 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import { useBreadcrumbHint } from '../../lib/breadcrumbs'
 import { VoiceInput } from '../VoiceInput'
 import { freshNoteLabel } from '../../lib/freshNote'
 import { haptic } from '../../utils/haptics'
@@ -93,6 +95,7 @@ export function StandingQuestion() {
     }
   })
   const [kept, setKept] = useState<'idle' | 'saving' | 'kept' | 'failed'>('idle')
+  const [showQuestionHint, dismissQuestionHint] = useBreadcrumbHint('home_question')
   const keptProject = useProjectStore(st => st.allProjects.find(p => p.id === spark?.project_id))
 
   const [shown, setShown] = useState(false)
@@ -553,13 +556,26 @@ export function StandingQuestion() {
                   key={st.id}
                   disabled={furthering || rerolling}
                   className="min-h-[36px] px-3 py-1 rounded-full text-[12px] font-medium bg-white/45 text-[#1d2243] border border-[#11152a]/25 hover:border-[#11152a]/60 transition-colors disabled:opacity-45"
-                  onClick={() => { haptic.light(); setStance(st.id); setAnswering(true) }}
+                  onClick={() => { haptic.light(); dismissQuestionHint(); setStance(st.id); setAnswering(true) }}
                 >
                   {st.label}
                 </button>
               ))}
             </div>
           ) : null}
+          {showQuestionHint && (
+            <div className="flex items-center justify-between gap-2 pt-1 text-[12px] text-[#343a63]">
+              <span>Carry this on a walk. Tap a word or talk back.</span>
+              <button
+                type="button"
+                onClick={dismissQuestionHint}
+                aria-label="Dismiss hint"
+                className="p-1 rounded-full hover:bg-black/5 shrink-0"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       )}
 

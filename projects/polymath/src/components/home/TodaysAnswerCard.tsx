@@ -15,8 +15,10 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { Mic } from 'lucide-react'
+import { Mic, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useBreadcrumbHint } from '../../lib/breadcrumbs'
+import { loadSampleStudio } from '../../lib/sampleStudio'
 import {
   useProjectStore,
   usePriorityProject,
@@ -85,6 +87,8 @@ export function TodaysAnswerCard() {
   const [updateOpen, setUpdateOpen] = useState(false)
   // "Not this — change it" opens too big / wrong thing right here.
   const [tweaking, setTweaking] = useState(false)
+  const [loadingSample, setLoadingSample] = useState(false)
+  const [showUpdateHint, dismissUpdateHint] = useBreadcrumbHint('home_update')
 
   // A project with neither lines nor a move yet gets its first move written
   // as the card shows it, so there is never a button that has to go and make
@@ -116,21 +120,33 @@ export function TodaysAnswerCard() {
     }
     if (projects.length === 0) {
       return (
-        <KeepGoingEmpty
-          message="Nothing here yet. Start by capturing a thought."
-          actionLabel="Capture a thought"
-          onAction={() => window.dispatchEvent(new Event('openVoiceCapture'))}
-        />
+        <div className="space-y-5">
+          <StandingQuestion />
+          <KeepGoingEmpty
+            message="Nothing on your desk yet. Say what you’re making, or try a sample project."
+            actionLabel="Say what you’re making"
+            onAction={() => window.dispatchEvent(new Event('openVoiceCapture'))}
+            secondaryLabel={loadingSample ? 'Loading sample…' : 'Load a sample project'}
+            secondaryDisabled={loadingSample}
+            onSecondaryAction={async () => {
+              setLoadingSample(true)
+              try { await loadSampleStudio() } finally { setLoadingSample(false) }
+            }}
+          />
+        </div>
       )
     }
     // Projects exist, but none is in motion (all finished or put away).
     // Nothing to press Go on, so say so plainly and point at the way in.
     return (
-      <KeepGoingEmpty
-        message="Nothing in motion right now. Capture a thought, or tap Suggest a project below."
-        actionLabel="Capture a thought"
-        onAction={() => window.dispatchEvent(new Event('openVoiceCapture'))}
-      />
+      <div className="space-y-5">
+        <StandingQuestion />
+        <KeepGoingEmpty
+          message="Nothing in motion right now. Capture a thought, or tap Suggest a project below."
+          actionLabel="Capture a thought"
+          onAction={() => window.dispatchEvent(new Event('openVoiceCapture'))}
+        />
+      </div>
     )
   }
 
@@ -337,7 +353,7 @@ export function TodaysAnswerCard() {
               )}
               <div className="pointer-events-auto flex items-center justify-between gap-3">
                 <button
-                  onClick={() => { haptic.medium(); setUpdateOpen(true) }}
+                  onClick={() => { haptic.medium(); dismissUpdateHint(); setUpdateOpen(true) }}
                   className="flex-shrink-0 px-5 min-h-[46px] rounded-[12px] font-bold text-[15px] flex items-center gap-2 bg-[#11152a] text-[#f1f2fa] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.35)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                 >
                   <Mic className="h-4 w-4" />
@@ -352,6 +368,19 @@ export function TodaysAnswerCard() {
                   </button>
                 )}
               </div>
+              {showUpdateHint && (
+                <div className="pointer-events-auto mt-2.5 flex items-center justify-between gap-2 text-[12px] text-[#343a63]">
+                  <span>Say where you got to when you finish — your next move updates from it.</span>
+                  <button
+                    type="button"
+                    onClick={dismissUpdateHint}
+                    aria-label="Dismiss hint"
+                    className="p-1 rounded-full hover:bg-black/5 shrink-0"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
               {nextMove && !steering && tweaking && (
                 <div className="pointer-events-auto mt-2">
                   <MoveTweak projectId={focusProject.id} onClose={() => setTweaking(false)} />
