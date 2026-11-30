@@ -359,6 +359,7 @@ const QuoteCard = memo(({
     const [authorValue, setAuthorValue] = useState(item.metadata?.specs?.Author || 'Me')
     const [isEditingQuote, setIsEditingQuote] = useState(false)
     const [quoteValue, setQuoteValue] = useState(item.content)
+    const [copied, setCopied] = useState(false)
     const updateListItemMetadata = useListStore(state => state.updateListItemMetadata)
     const updateListItemContent = useListStore(state => state.updateListItemContent)
 
@@ -420,9 +421,9 @@ const QuoteCard = memo(({
                 )}
 
                 {/* The Quote */}
-                <div className="relative z-10 pt-4 sm:pt-6">
+                <div className="relative z-10 pt-10 sm:pt-8">
                     {isEditingQuote ? (
-                        <div onClick={(e) => e.stopPropagation()} className="mb-2">
+                        <div onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="mb-2">
                             <textarea
                                 value={quoteValue}
                                 onChange={(e) => setQuoteValue(e.target.value)}
@@ -549,12 +550,17 @@ const QuoteCard = memo(({
                     </div>
                 )}
 
-                {/* Actions row */}
-                <div className="absolute top-6 right-6 flex items-center gap-2">
+                {/* Actions row — z-20 above the quote container and pointer-isolated from dnd-kit */}
+                <div
+                    className="absolute top-5 right-5 z-20 flex items-center gap-2"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                >
                     {/* Edit quote */}
                     {!isEditingQuote && (
                         <button
-                            onClick={(e) => { e.stopPropagation(); setIsEditingQuote(true) }}
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); setQuoteValue(item.content); setIsEditingQuote(true) }}
                             className="p-2.5 rounded-xl text-[var(--brand-text-muted)] hover:text-[var(--txt)] transition-all active:scale-95"
                             style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}
                             aria-label="Edit quote"
@@ -565,16 +571,23 @@ const QuoteCard = memo(({
 
                     {/* Copy button */}
                     <button
-                        onClick={(e) => { e.stopPropagation(); onCopy(item.content) }}
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation()
+                            onCopy(item.content)
+                            setCopied(true)
+                            window.setTimeout(() => setCopied(false), 1500)
+                        }}
                         className="p-2.5 rounded-xl text-[var(--brand-text-muted)] hover:text-[var(--txt)] transition-all active:scale-95"
                         style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}
                         aria-label="Copy quote"
                     >
-                        <Copy className="h-4 w-4" />
+                        {copied ? <Check className="h-4 w-4 text-[var(--txt)]" /> : <Copy className="h-4 w-4" />}
                     </button>
 
                     {/* Delete */}
                     <button
+                        type="button"
                         onClick={(e) => { e.stopPropagation(); onDelete(item.id, item.list_id) }}
                         className="p-2.5 rounded-xl text-[var(--brand-text-muted)] hover:text-[var(--txt)] transition-all active:scale-95"
                         style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}
