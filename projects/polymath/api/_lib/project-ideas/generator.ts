@@ -406,8 +406,12 @@ function formatFastListBlock(listItems: GatherResult['list_items'], limitPerType
     `  ${type}: ${items.slice(0, limitPerType).map(li => {
       const reactionTag = li.reaction === 'make' ? ' [WANT TO MAKE]' : li.reaction === 'sparked' ? ' [SPARKED]' : ''
       const ratingTag = li.user_rating != null ? ` [${li.user_rating}★]` : ''
+      const stopWhy = [li.stopped_reason, li.stopped_note].filter(Boolean).join(': ')
+      const stopTag = li.status === 'abandoned' || li.return_likelihood
+        ? ` [${li.status === 'abandoned' ? 'PUT DOWN' : 'PAUSED'}${li.return_likelihood ? `, return=${li.return_likelihood}` : ''}${stopWhy ? ` (${truncate(stopWhy, 60)})` : ''}]`
+        : ''
       const noteTag = li.note ? ` — note: "${truncate(li.note, 80)}"` : ''
-      return `${truncate(li.content, 80)}${ratingTag}${reactionTag}${noteTag}`
+      return `${truncate(li.content, 80)}${ratingTag}${reactionTag}${stopTag}${noteTag}`
     }).join('; ')}`
   ).join('\n')
 }

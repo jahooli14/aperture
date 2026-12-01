@@ -25,6 +25,7 @@ interface ListStore {
     deleteListItem: (itemId: string, listId: string) => Promise<void>
     updateListItemStatus: (itemId: string, status: ListItem['status']) => Promise<void>
     updateListItemMetadata: (itemId: string, metadata: any) => Promise<void>
+    putDownListItem: (itemId: string, params: { status: 'pending' | 'abandoned'; metadata: Record<string, any> }) => Promise<void>
     updateListItemContent: (itemId: string, content: string) => Promise<void>
     updateList: (listId: string, updates: { title?: string; description?: string | null }) => Promise<void>
     updateListSettings: (listId: string, settings: ListSettings) => Promise<void>
@@ -625,6 +626,56 @@ export const useListStore = create<ListStore>()(
                         currentListItems: previousItems,
                         itemsByListId: previousMap,
                     })
+                }
+            },
+
+            putDownListItem: async (itemId, { status, metadata }) => {
+                const { isOnline } = useOfflineStore.getState()
+                const previousItems = get().currentListItems
+                const previousMap = get().itemsByListId
+
+                const applyPatch = (items: ListItem[]) =>
+                    items.map(i => i.id === itemId ? { ...i, status, metadata } : i)
+
+                set(state => {
+                    const nextMap: Record<string, ListItem[]> = { ...state.itemsByListId }
+                    for (const listId of Object.keys(nextMap)) {
+                        if (nextMap[listId].some(i => i.id === itemId)) {
+                            nextMap[listId] = applyPatch(nextMap[listId])
+                        }
+                    }
+                    return {
+                        currentListItems: applyPatch(state.currentListItems),
+                        itemsByListId: nextMap,
+                    }
+                })
+
+                if (!isOnline) {
+                    await queueOperation('update_list_item', { id: itemId, status, metadata })
+                    await useOfflineStore.getState().updateQueueSize()
+                    return
+                }
+
+                try {
+                    const response = await fetchWithTimeout(`/api/lists?scope=items&id=${itemId}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status, metadata }),
+                    })
+                    if (!response.ok) throw new Error('Failed to update item')
+                    markOnlineIfNeeded()
+                } catch (error) {
+                    if (error instanceof NetworkError) {
+                        useOfflineStore.getState().setOnlineStatus(false)
+                        await queueOperation('update_list_item', { id: itemId, status, metadata })
+                        await useOfflineStore.getState().updateQueueSize()
+                        return
+                    }
+                    set({
+                        currentListItems: previousItems,
+                        itemsByListId: previousMap,
+                    })
+                    throw error
                 }
             },
 

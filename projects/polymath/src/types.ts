@@ -1011,6 +1011,7 @@ export interface ReadingQueueItem {
 
 export type ListType = 'film' | 'music' | 'tech' | 'book' | 'place' | 'game' | 'software' | 'event' | 'quote' | 'article' | 'generic' | 'fix'
 export type ListItemStatus = 'pending' | 'active' | 'completed' | 'abandoned'
+export type ReturnLikelihood = 'likely' | 'maybe' | 'no'
 
 export interface ListSettings {
   status_enabled?: boolean // undefined = use type default

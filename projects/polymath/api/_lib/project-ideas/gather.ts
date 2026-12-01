@@ -264,6 +264,9 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
       reaction: (li.metadata?.reaction as 'sparked' | 'off' | 'make' | undefined) ?? null,
       user_rating: typeof li.user_rating === 'number' ? li.user_rating : null,
       note: typeof li.metadata?.note === 'string' && li.metadata.note.trim() ? li.metadata.note.trim() : null,
+      stopped_reason: typeof li.metadata?.stopped_reason === 'string' && li.metadata.stopped_reason.trim() ? li.metadata.stopped_reason.trim() : null,
+      stopped_note: typeof li.metadata?.stopped_note === 'string' && li.metadata.stopped_note.trim() ? li.metadata.stopped_note.trim() : null,
+      return_likelihood: (li.metadata?.return_likelihood as 'likely' | 'maybe' | 'no' | undefined) ?? null,
     }))
 
   const pickString = (v: unknown) => (typeof v === 'string' && v.trim().length > 0) ? v.trim() : null

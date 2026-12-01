@@ -135,7 +135,7 @@ export async function loadCorpus(
     withRetry(() => supabase.from('projects').select('id, title, description, state, status, created_at, last_active, metadata')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/projects'),
     withRetry(() => supabase.from('list_items').select('id, content, user_rating, status, created_at, metadata, lists(title, type)')
-      .eq('user_id', userId).in('status', ['pending', 'active', 'completed'])
+      .eq('user_id', userId).in('status', ['pending', 'active', 'completed', 'abandoned'])
       .order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/list_items'),
     withRetry(() => supabase.from('reading_queue').select('id, title, excerpt, content, resonance, created_at')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/reading'),
@@ -248,18 +248,28 @@ export async function loadCorpus(
     })),
     ...listItems.map((l: any, i: number): CorpusRow => {
       const note = typeof l.metadata?.note === 'string' ? l.metadata.note.trim() : ''
+      const stoppedReason = typeof l.metadata?.stopped_reason === 'string' ? l.metadata.stopped_reason.trim() : ''
+      const stoppedNote = typeof l.metadata?.stopped_note === 'string' ? l.metadata.stopped_note.trim() : ''
+      const returnLikelihood = typeof l.metadata?.return_likelihood === 'string' ? l.metadata.return_likelihood : ''
       const reaction = typeof l.metadata?.reaction === 'string' ? l.metadata.reaction : ''
       const userRating = typeof l.user_rating === 'number' ? l.user_rating : null
       const ratingTag = userRating !== null
         ? (userRating >= 5 ? ', 5★ FAVOURITE (high-weight taste signal)' : `, rated ${userRating}★`)
         : ''
+      const stopParts = [stoppedReason, stoppedNote].filter(Boolean).join(' — ')
+      const stopMeta = l.status === 'abandoned' || returnLikelihood
+        ? `, ${l.status === 'abandoned' ? 'put down' : 'paused'}${returnLikelihood ? ` (return: ${returnLikelihood})` : ''}`
+        : `, ${l.status}`
+      const textParts = [l.content]
+      if (note) textParts.push(`their note: "${note}"`)
+      if (stopParts) textParts.push(`stopped because: "${stopParts}"`)
       return {
         kind: 'list_item', id: l.id, captureId: l.id, ref: `L${i + 1}`, projectId: null,
         userRating,
         reaction: reaction || null,
         title: l.lists?.title ?? 'a list',
-        text: note ? `${l.content} — their note: "${note}"` : l.content,
-        meta: `on their "${l.lists?.title ?? 'list'}" list, ${l.status}${ratingTag}${reaction ? `, reaction: ${reaction}` : ''}, added ${readableDate(l.created_at)}`,
+        text: textParts.join(' — '),
+        meta: `on their "${l.lists?.title ?? 'list'}" list${stopMeta}${ratingTag}${reaction ? `, reaction: ${reaction}` : ''}, added ${readableDate(l.created_at)}`,
       }
     }),
     ...articles.map((a: any, i: number): CorpusRow => ({

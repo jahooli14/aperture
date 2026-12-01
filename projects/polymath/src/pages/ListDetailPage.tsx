@@ -35,6 +35,7 @@ import { ItemInsightStrip } from '../components/ItemInsightStrip'
 import { VoiceInput } from '../components/VoiceInput'
 import { OptimizedImage } from '../components/ui/optimized-image'
 import { listHasStatus, type ListItem, type ListType, type ListSettings } from '../types'
+import { PutDownModal } from '../components/taste/PutDownModal'
 import { useToast } from '../components/ui/toast'
 import { BottomSheet, BottomSheetContent, BottomSheetHeader, BottomSheetTitle } from '../components/ui/bottom-sheet'
 import { ListIcon, ListColor } from '../lib/listTheme'
@@ -263,7 +264,7 @@ const CompletionCelebration = ({
 // Section labels per list type (pending -> active -> completed)
 // ============================================================================
 
-type SectionStatus = 'pending' | 'active' | 'completed'
+type SectionStatus = 'pending' | 'active' | 'completed' | 'abandoned'
 
 const getStatusLabels = (listType: string): Record<SectionStatus, string> => {
     switch (listType) {
@@ -271,29 +272,30 @@ const getStatusLabels = (listType: string): Record<SectionStatus, string> => {
         case 'movie':
         case 'show':
         case 'tv':
-            return { pending: 'To Watch', active: 'Watching', completed: 'Watched' }
+            return { pending: 'To Watch', active: 'Watching', completed: 'Watched', abandoned: 'Put down' }
         case 'book':
-            return { pending: 'To Read', active: 'Reading', completed: 'Read' }
+            return { pending: 'To Read', active: 'Reading', completed: 'Read', abandoned: 'Put down' }
         case 'article':
-            return { pending: 'To Read', active: 'Reading', completed: 'Read' }
+            return { pending: 'To Read', active: 'Reading', completed: 'Read', abandoned: 'Put down' }
         case 'music':
-            return { pending: 'To Listen', active: 'Listening', completed: 'Listened' }
+            return { pending: 'To Listen', active: 'Listening', completed: 'Listened', abandoned: 'Put down' }
         case 'game':
-            return { pending: 'To Play', active: 'Playing', completed: 'Played' }
+            return { pending: 'To Play', active: 'Playing', completed: 'Played', abandoned: 'Put down' }
         case 'place':
-            return { pending: 'To Visit', active: 'Visiting', completed: 'Visited' }
+            return { pending: 'To Visit', active: 'Visiting', completed: 'Visited', abandoned: 'Put down' }
         default:
-            return { pending: 'To Do', active: 'In Progress', completed: 'Done' }
+            return { pending: 'To Do', active: 'In Progress', completed: 'Done', abandoned: 'Put down' }
     }
 }
 
 // Active (currently reading/watching) first — surfaces what you're doing now.
-// Then pending (to do), then completed (archive).
-const SECTION_ORDER: SectionStatus[] = ['active', 'pending', 'completed']
+// Then pending (to do), completed (archive), and abandoned (put down).
+const SECTION_ORDER: SectionStatus[] = ['active', 'pending', 'completed', 'abandoned']
 
 const sectionForItem = (status: string): SectionStatus => {
     if (status === 'completed') return 'completed'
     if (status === 'active') return 'active'
+    if (status === 'abandoned') return 'abandoned'
     return 'pending'
 }
 
@@ -788,7 +790,8 @@ const StandardItemCard = memo(({
                 {/* Status pill — always visible, tap to cycle (only when status tracking is on) */}
                 {hasStatus && (() => {
                     const labels = getStatusLabels(listType)
-                    const label = item.status === 'abandoned' ? labels['pending'] : labels[item.status as 'pending' | 'active' | 'completed'] ?? labels['pending']
+                    const isPaused = item.status === 'pending' && item.metadata?.return_likelihood === 'likely'
+                    const label = isPaused ? 'Paused' : (labels[item.status as SectionStatus] ?? labels['pending'])
                     const pillColor = hasImage
                         ? (isCompleted ? '#bde8cf' : item.status === 'active' ? '#f6e3a0' : '#f7f3ea')
                         : (isCompleted || item.status === 'active' ? '#11152a' : 'var(--brand-text-secondary)')
@@ -870,6 +873,7 @@ function ItemDetailSheet({
     onClose,
     onStatusChange,
     onMarkDone,
+    onPutDown,
     onRate,
     onReact,
     onSaveNote,
@@ -883,6 +887,7 @@ function ItemDetailSheet({
     onClose: () => void
     onStatusChange: (id: string, status: 'active' | 'completed' | 'pending') => void
     onMarkDone: (item: ListItem) => void
+    onPutDown: (item: ListItem) => void
     onRate: (id: string, rating: number) => void
     onReact: (id: string, reaction: ItemReaction | null) => void
     onSaveNote: (id: string, note: string) => void
@@ -1028,7 +1033,39 @@ function ItemDetailSheet({
                                         </button>
                                     )
                                 })}
+                                <button
+                                    type="button"
+                                    onClick={() => onPutDown(item)}
+                                    className="px-3.5 py-2 rounded-full text-[12px] font-bold uppercase tracking-wider transition-all"
+                                    style={{
+                                        background: currentStatus === 'abandoned' || meta.return_likelihood === 'likely' ? 'var(--peach)' : 'var(--raised-2)',
+                                        border: currentStatus === 'abandoned' || meta.return_likelihood === 'likely' ? '1.5px solid #11152a' : '1.5px solid var(--edge-bold)',
+                                        color: currentStatus === 'abandoned' || meta.return_likelihood === 'likely' ? '#11152a' : 'var(--brand-text-secondary)',
+                                    }}
+                                >
+                                    Put down
+                                </button>
                             </div>
+                            {(meta.stopped_reason || meta.stopped_note || meta.return_likelihood) && (
+                                <div
+                                    className="mt-2.5 rounded-xl px-3.5 py-2.5 text-[13px] space-y-1"
+                                    style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }}
+                                >
+                                    <p className="font-mono text-[10px] uppercase tracking-[0.1em]" style={{ color: 'var(--mut)' }}>
+                                        {meta.return_likelihood === 'likely'
+                                            ? 'Paused — likely to pick back up'
+                                            : meta.return_likelihood === 'maybe'
+                                                ? 'Put down — might revisit'
+                                                : 'Put down — done with it'}
+                                    </p>
+                                    {meta.stopped_reason && (
+                                        <p className="font-medium" style={{ color: 'var(--txt)' }}>{meta.stopped_reason}</p>
+                                    )}
+                                    {meta.stopped_note && (
+                                        <p style={{ color: 'var(--brand-text-secondary)' }}>{meta.stopped_note}</p>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -1296,7 +1333,8 @@ function MasonryListGrid({
 export default function ListDetailPage() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
-    const { lists, loading, fetchListItems, addListItem, fetchLists, deleteListItem, deleteList, reorderItems, updateListItemStatus, updateListItemMetadata, updateListSettings, updateList } = useListStore()
+    const { lists, loading, fetchListItems, addListItem, fetchLists, deleteListItem, deleteList, reorderItems, updateListItemStatus, updateListItemMetadata, putDownListItem, updateListSettings, updateList } = useListStore()
+    const [putDownItem, setPutDownItem] = useState<ListItem | null>(null)
     // Pull items for this specific list directly from the persistent cache
     // map. This makes switching lists instantaneous and survives page reloads
     // (Google-Keep-style): if we've ever seen this list before, its items
@@ -1350,6 +1388,7 @@ export default function ListDetailPage() {
             pending: custom.pending ?? defaults.pending,
             active: custom.active ?? defaults.active,
             completed: custom.completed ?? defaults.completed,
+            abandoned: defaults.abandoned,
         }
     }, [list?.type, list?.settings?.status_labels])
 
@@ -1446,7 +1485,7 @@ export default function ListDetailPage() {
 
     // Group items into sections by status. Only used when the list has status tracking.
     const sections = useMemo(() => {
-        const map: Record<SectionStatus, ListItem[]> = { pending: [], active: [], completed: [] }
+        const map: Record<SectionStatus, ListItem[]> = { pending: [], active: [], completed: [], abandoned: [] }
         filteredItems.forEach(item => {
             map[sectionForItem(item.status)].push(item)
         })
@@ -1536,7 +1575,7 @@ export default function ListDetailPage() {
         // Build the new flat order by inserting active at the overId position within the target section.
         // Work against the currently displayed order (sort-applied).
         const sorted = sortItems(displayItems, sortOption)
-        const sectionMap: Record<SectionStatus, ListItem[]> = { pending: [], active: [], completed: [] }
+        const sectionMap: Record<SectionStatus, ListItem[]> = { pending: [], active: [], completed: [], abandoned: [] }
         sorted.forEach(i => {
             const sec = i.id === activeId ? targetSection! : sectionForItem(i.status)
             if (i.id !== activeId) sectionMap[sec].push(i)
@@ -1609,6 +1648,7 @@ export default function ListDetailPage() {
         pending: sections.pending.length,
         active: sections.active.length,
         completed: sections.completed.length,
+        abandoned: sections.abandoned.length,
     }), [sections])
 
     if (!list) {
@@ -1828,7 +1868,7 @@ export default function ListDetailPage() {
                                                 boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.28)'
                                             }}
                                         >
-                                            {(['all', 'active', 'pending', 'completed'] as const).map(opt => (
+                                            {(['all', 'active', 'pending', 'completed', 'abandoned'] as const).map(opt => (
                                                 <button
                                                     key={opt}
                                                     type="button"
@@ -2075,11 +2115,39 @@ export default function ListDetailPage() {
                 onClose={() => setSelectedItemId(null)}
                 onStatusChange={handleStatusChange}
                 onMarkDone={handleMarkDone}
+                onPutDown={(item) => {
+                    setSelectedItemId(null)
+                    setPutDownItem(item)
+                }}
                 onRate={handleRate}
                 onReact={handleReact}
                 onSaveNote={handleSaveNote}
                 onDelete={handleDeleteItem}
             />
+
+            {putDownItem && (
+                <PutDownModal
+                    open={!!putDownItem}
+                    onOpenChange={(open) => { if (!open) setPutDownItem(null) }}
+                    itemTitle={putDownItem.content}
+                    listType={list.type}
+                    initialLikelihood={putDownItem.metadata?.return_likelihood}
+                    initialReason={putDownItem.metadata?.stopped_reason || ''}
+                    initialNote={putDownItem.metadata?.stopped_note || ''}
+                    onConfirm={async ({ return_likelihood, stopped_reason, stopped_note, nextStatus }) => {
+                        await putDownListItem(putDownItem.id, {
+                            status: nextStatus,
+                            metadata: {
+                                ...(putDownItem.metadata || {}),
+                                return_likelihood,
+                                ...(stopped_reason ? { stopped_reason } : {}),
+                                ...(stopped_note ? { stopped_note } : {}),
+                                stopped_at: new Date().toISOString(),
+                            },
+                        })
+                    }}
+                />
+            )}
 
             {confirmDialog}
 

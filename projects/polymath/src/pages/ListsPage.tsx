@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Plus, Star } from 'lucide-react'
+import { ArrowRight, Plus, Star, BookmarkMinus } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useListStore } from '../stores/useListStore'
@@ -18,6 +18,7 @@ import { CreateListDialog } from '../components/lists/CreateListDialog'
 import { PasteLink } from '../components/taste/PasteLink'
 import { FindToRead } from '../components/taste/FindToRead'
 import { ReadRows } from '../components/taste/ReadRows'
+import { PutDownModal } from '../components/taste/PutDownModal'
 import { labelPastel } from '../lib/pastel'
 import { ListIcon } from '../lib/listTheme'
 import { isGood, savedToRead } from '../lib/savedReads'
@@ -104,8 +105,10 @@ function TastePage() {
     })),
   )
   const { saveLink, saving } = useArticleIntake()
+  const putDownListItem = useListStore(s => s.putDownListItem)
   const [createOpen, setCreateOpen] = useState(false)
   const [active, setActive] = useState<ActiveItem[]>([])
+  const [putDownItem, setPutDownItem] = useState<ActiveItem | null>(null)
 
   useEffect(() => {
     void fetchLists()
@@ -135,10 +138,9 @@ function TastePage() {
               const coverImg: string | undefined = meta?.image || meta?.cover_url || meta?.poster_url
               const listType = (item.list?.type || 'generic') as ListType
               return (
-                <Link
+                <div
                   key={item.id}
-                  to={`/lists/${item.list_id}?item=${item.id}`}
-                  className="pastel-panel on-pastel flex items-center justify-between gap-3.5 transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
+                  className="relative pastel-panel on-pastel flex items-center justify-between gap-3 transition-transform duration-150"
                   style={{
                     background: 'var(--lilac)',
                     marginBottom: 0,
@@ -146,9 +148,14 @@ function TastePage() {
                     boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.32)',
                   }}
                 >
+                  <Link
+                    to={`/lists/${item.list_id}?item=${item.id}`}
+                    aria-label={`Open ${item.content}`}
+                    className="absolute inset-0 z-0 rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#11152a]"
+                  />
                   {coverImg ? (
                     <div
-                      className="w-12 h-16 rounded-lg overflow-hidden flex-shrink-0"
+                      className="relative z-10 pointer-events-none w-12 h-16 rounded-lg overflow-hidden flex-shrink-0"
                       style={{
                         border: '1.5px solid #11152a',
                         boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.25)',
@@ -164,7 +171,7 @@ function TastePage() {
                     </div>
                   ) : (
                     <div
-                      className="w-12 h-16 rounded-lg flex flex-col items-center justify-center gap-1 flex-shrink-0"
+                      className="relative z-10 pointer-events-none w-12 h-16 rounded-lg flex flex-col items-center justify-center gap-1 flex-shrink-0"
                       style={{
                         background: '#11152a',
                         color: '#f7f3ea',
@@ -181,7 +188,7 @@ function TastePage() {
                       </span>
                     </div>
                   )}
-                  <div className="min-w-0 flex-1">
+                  <div className="relative z-10 pointer-events-none min-w-0 flex-1">
                     <p
                       className="text-[11px] uppercase tracking-[0.12em] mb-1 font-semibold"
                       style={{
@@ -195,14 +202,28 @@ function TastePage() {
                       {item.content}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setPutDownItem(item)}
+                    aria-label={`Put down ${item.content}`}
+                    className="relative z-20 pointer-events-auto min-h-[38px] px-2.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.06em] inline-flex items-center gap-1 shrink-0 transition-colors hover:bg-black/10"
+                    style={{
+                      background: 'rgba(247, 243, 234, 0.72)',
+                      color: '#11152a',
+                      border: '1.5px solid #11152a',
+                    }}
+                  >
+                    <BookmarkMinus className="w-3.5 h-3.5" aria-hidden />
+                    <span className="hidden sm:inline">Put down</span>
+                  </button>
                   <span
-                    className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+                    className="relative z-10 pointer-events-none w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
                     style={{ background: '#11152a', color: '#f7f3ea' }}
                     aria-hidden="true"
                   >
                     <ArrowRight className="w-4 h-4" />
                   </span>
-                </Link>
+                </div>
               )
             })}
           </div>
@@ -347,6 +368,32 @@ function TastePage() {
       )}
 
       <CreateListDialog open={createOpen} onOpenChange={setCreateOpen} />
+      {putDownItem && (
+        <PutDownModal
+          open={!!putDownItem}
+          onOpenChange={(open) => { if (!open) setPutDownItem(null) }}
+          itemTitle={putDownItem.content}
+          listType={putDownItem.list?.type as ListType | undefined}
+          onConfirm={async ({ return_likelihood, stopped_reason, stopped_note, nextStatus }) => {
+            const target = putDownItem
+            await putDownListItem(target.id, {
+              status: nextStatus,
+              metadata: {
+                ...(target.metadata || {}),
+                return_likelihood,
+                ...(stopped_reason ? { stopped_reason } : {}),
+                ...(stopped_note ? { stopped_note } : {}),
+                stopped_at: new Date().toISOString(),
+              },
+            })
+            setActive(prev => prev.filter(a => a.id !== target.id))
+            fetch('/api/lists?scope=items&resource=active-items&limit=3')
+              .then(r => (r.ok ? r.json() : []))
+              .then((rows: ActiveItem[]) => setActive(Array.isArray(rows) ? rows : []))
+              .catch(() => {})
+          }}
+        />
+      )}
     </div>
   )
 }

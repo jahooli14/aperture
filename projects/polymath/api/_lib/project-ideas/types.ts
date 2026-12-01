@@ -114,7 +114,7 @@ export interface GatherResult {
   // parseEmbedding both accept that as well as a number[]. Null/absent when the
   // row hasn't been embedded yet — the picker falls back to token overlap.
   memories: Array<{ id: string; title: string | null; body: string; themes: string[]; memory_type: string | null; triage_category?: string | null; created_at: string; embedding?: number[] | string | null }>
-  list_items: Array<{ id: string; content: string; list_type: string; list_title: string | null; status: string; created_at: string; reaction: 'sparked' | 'off' | 'make' | null; user_rating: number | null; note?: string | null }>
+  list_items: Array<{ id: string; content: string; list_type: string; list_title: string | null; status: string; created_at: string; reaction: 'sparked' | 'off' | 'make' | null; user_rating: number | null; note?: string | null; stopped_reason?: string | null; stopped_note?: string | null; return_likelihood?: 'likely' | 'maybe' | 'no' | null }>
   active_projects: Array<{ id: string; title: string; description: string | null; status: string; tags: string[]; blocker?: string | null; last_bookmark?: string | null; updated_at: string; embedding?: number[] | string | null }>
   dormant_projects: Array<{ id: string; title: string; description: string | null; status: string; blocker?: string | null; last_bookmark?: string | null; updated_at: string; embedding?: number[] | string | null }>
   reading: Array<{ id: string; title: string | null; excerpt: string | null; source: string | null; created_at: string; resonance?: 'good' | 'not_for_me' | null; themes?: string[] | null; embedding?: number[] | string | null }>
