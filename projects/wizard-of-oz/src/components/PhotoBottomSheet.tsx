@@ -238,7 +238,7 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+              className="fixed inset-0 z-40 bg-ink-900/45 backdrop-blur-sm"
               // Backdrop click dismisses — but NOT while the adjust UI is
               // open, since a drag that ends on the backdrop (finger past the
               // image edge) would otherwise close mid-adjustment.
@@ -256,61 +256,63 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
             onDragEnd={handleDragEnd}
             transition={{ type: 'spring', damping: 30, stiffness: 300 }}
             style={{ touchAction: 'none' }}
-            className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl shadow-2xl max-h-[85vh] overflow-hidden"
+            className="fixed bottom-0 left-0 right-0 sm:bottom-6 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-50 bg-linen-50 rounded-t-3xl sm:rounded-3xl border border-linen-200 shadow-elevated max-h-[88vh] overflow-hidden"
           >
             {/* Drag Handle */}
             <div className="flex justify-center pt-3 pb-2">
-              <div className="w-12 h-1.5 bg-gray-300 rounded-full" />
+              <div className="w-10 h-1 bg-linen-300 rounded-full" />
             </div>
 
             {/* Content */}
-            <div className="px-6 pb-6 overflow-y-auto max-h-[calc(85vh-2rem)]">
+            <div className="px-5 sm:px-6 pb-6 overflow-y-auto max-h-[calc(88vh-2rem)]">
               {/* Header */}
-              <div className="flex items-start justify-between mb-6">
-                <h3 className="text-xl font-bold text-gray-900">Photo Details</h3>
+              <div className="flex items-start justify-between mb-5">
+                <h3 className="font-serif text-xl font-semibold text-ink-900">Photo Details</h3>
                 <button
                   onClick={onClose}
-                  className="flex items-center justify-center -mr-2 -mt-1 min-w-[44px] min-h-[44px] rounded-full hover:bg-gray-100 active:bg-gray-200 transition-colors"
+                  className="flex items-center justify-center -mr-2 -mt-1 min-w-[44px] min-h-[44px] rounded-full hover:bg-linen-100 active:bg-linen-200/70 transition-colors"
                   aria-label="Close"
                 >
-                  <X className="w-5 h-5 text-gray-500" />
+                  <X className="w-5 h-5 text-ink-500" />
                 </button>
               </div>
 
-              {/* Photo Preview */}
+              {/* Matted Portrait Preview */}
               <div className="mb-6">
-                <div className="aspect-square w-full max-w-xs mx-auto rounded-2xl overflow-hidden bg-gray-100 shadow-lg">
-                  <img
-                    src={getPhotoDisplayUrl(photo)}
-                    alt={`Photo from ${photo.upload_date}`}
-                    className="w-full h-full object-cover"
-                  />
+                <div className="bg-white p-2.5 rounded-2xl border border-linen-200/90 shadow-card max-w-[260px] mx-auto">
+                  <div className="aspect-[4/5] w-full rounded-xl overflow-hidden bg-linen-100">
+                    <img
+                      src={getPhotoDisplayUrl(photo)}
+                      alt={`Photo from ${photo.upload_date}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
                 </div>
               </div>
 
               {/* Metadata Grid */}
-              <div className="space-y-4 mb-6">
+              <div className="space-y-3 mb-6">
                 {/* Day Icon - separate from note */}
-                <div className="p-4 bg-blue-50 rounded-xl">
+                <div className="p-4 bg-white rounded-2xl border border-linen-200/80 shadow-soft">
                   <div className="flex items-start gap-3">
-                    <div className="flex-shrink-0 w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-2xl">
+                    <div className="flex-shrink-0 w-10 h-10 bg-linen-100 border border-linen-200/70 rounded-xl flex items-center justify-center text-2xl">
                       {existingEmoji}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="text-sm font-semibold text-gray-700">Day Icon</p>
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Day Icon</p>
                         <button
                           onClick={() => {
                             const input = document.createElement('input');
                             input.type = 'text';
                             input.value = existingEmoji;
-                            input.className = 'w-20 h-14 text-center text-3xl border-2 border-blue-400 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white';
+                            input.className = 'w-20 h-14 text-center text-3xl border border-linen-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-500 bg-white';
                             input.placeholder = '💬';
                             input.inputMode = 'text';
 
                             // Create a dialog-like overlay
                             const overlay = document.createElement('div');
-                            overlay.className = 'fixed inset-0 bg-black/50 flex items-center justify-center z-[9999]';
+                            overlay.className = 'fixed inset-0 bg-ink-900/45 backdrop-blur-sm flex items-center justify-center z-[9999]';
                             overlay.onclick = (e) => {
                               if (e.target === overlay) {
                                 document.body.removeChild(overlay);
@@ -318,10 +320,10 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
                             };
 
                             const container = document.createElement('div');
-                            container.className = 'bg-white p-6 rounded-xl shadow-xl m-4 max-w-sm w-full';
+                            container.className = 'bg-linen-50 border border-linen-200 p-6 rounded-3xl shadow-elevated m-4 max-w-sm w-full';
 
                             const title = document.createElement('p');
-                            title.className = 'text-sm font-medium text-gray-700 mb-3';
+                            title.className = 'text-sm font-semibold text-ink-900 mb-3';
                             title.textContent = 'Type or paste an emoji:';
 
                             const buttonContainer = document.createElement('div');
@@ -329,7 +331,7 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
 
                             const saveBtn = document.createElement('button');
                             saveBtn.textContent = 'Save';
-                            saveBtn.className = 'flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg font-medium';
+                            saveBtn.className = 'flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-xl font-semibold';
                             saveBtn.onclick = async () => {
                               const value = input.value;
                               // Extract first emoji using spread operator to handle multi-byte characters
@@ -346,7 +348,7 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
 
                             const cancelBtn = document.createElement('button');
                             cancelBtn.textContent = 'Cancel';
-                            cancelBtn.className = 'flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-medium';
+                            cancelBtn.className = 'flex-1 px-4 py-2.5 bg-linen-200/80 text-ink-700 rounded-xl font-medium';
                             cancelBtn.onclick = () => {
                               document.body.removeChild(overlay);
                             };
@@ -362,63 +364,63 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
 
                             setTimeout(() => input.focus(), 0);
                           }}
-                          className="flex items-center justify-center min-w-[44px] min-h-[44px] hover:bg-blue-200 active:bg-blue-300 rounded-lg transition-colors"
+                          className="flex items-center justify-center min-w-[40px] min-h-[40px] hover:bg-linen-100 active:bg-linen-200/70 rounded-xl transition-colors"
                           aria-label="Change icon"
                         >
-                          <Edit2 className="w-4 h-4 text-blue-600" />
+                          <Edit2 className="w-4 h-4 text-primary-600" />
                         </button>
                       </div>
-                      <p className="text-sm text-gray-600">Tap the edit button to change this day's icon</p>
+                      <p className="text-sm text-ink-500">Tap the edit button to change this day's icon</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Memory Note - editable */}
-                <div className="p-4 bg-amber-50 rounded-xl">
+                <div className="p-4 bg-white rounded-2xl border border-linen-200/80 shadow-soft">
                   <div className="flex items-start gap-3">
-                    <div className="flex-shrink-0 w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center">
-                      <MessageSquare className="w-5 h-5 text-amber-600" />
+                    <div className="flex-shrink-0 w-10 h-10 bg-gold-50 border border-gold-200/70 rounded-xl flex items-center justify-center">
+                      <MessageSquare className="w-5 h-5 text-gold-600" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="text-sm font-semibold text-gray-700">Memory Note</p>
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Memory Note</p>
                         {!isEditingNote && (
                           <button
                             onClick={() => setIsEditingNote(true)}
-                            className="flex items-center justify-center min-w-[44px] min-h-[44px] hover:bg-amber-200 active:bg-amber-300 rounded-lg transition-colors"
+                            className="flex items-center justify-center min-w-[40px] min-h-[40px] hover:bg-linen-100 active:bg-linen-200/70 rounded-xl transition-colors"
                             aria-label={existingNote ? 'Edit note' : 'Add note'}
                           >
-                            <Edit2 className="w-4 h-4 text-amber-600" />
+                            <Edit2 className="w-4 h-4 text-primary-600" />
                           </button>
                         )}
                       </div>
 
                       {isEditingNote ? (
-                        <div className="space-y-3">
+                        <div className="space-y-3 mt-2">
                           <textarea
                             value={noteText}
                             onChange={(e) => setNoteText(e.target.value)}
                             placeholder="What happened on this day? Any special moments or milestones..."
                             maxLength={500}
                             rows={4}
-                            className="w-full px-3 py-2 border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-none text-sm bg-white"
+                            className="w-full px-3.5 py-2.5 bg-linen-50/60 border border-linen-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/40 focus:border-primary-400 resize-none text-sm text-ink-900 placeholder:text-ink-400"
                           />
                           <div className="flex items-center justify-between">
-                            <p className="text-xs text-gray-500">
+                            <p className="text-xs text-ink-400 tabular-nums">
                               {noteText.length}/500 characters
                             </p>
                             <div className="flex gap-2">
                               <button
                                 onClick={handleCancelEdit}
                                 disabled={isSavingNote}
-                                className="px-3 py-1.5 text-sm text-gray-600 hover:bg-amber-100 rounded-lg transition-colors disabled:opacity-50"
+                                className="px-3.5 py-1.5 text-sm font-medium text-ink-500 hover:bg-linen-100 rounded-xl transition-colors disabled:opacity-50"
                               >
                                 Cancel
                               </button>
                               <button
                                 onClick={handleSaveNote}
                                 disabled={isSavingNote}
-                                className="px-3 py-1.5 text-sm bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                                className="px-3.5 py-1.5 text-sm font-semibold bg-primary-600 hover:bg-primary-700 text-white rounded-xl shadow-soft transition-colors disabled:opacity-50 flex items-center gap-1.5"
                               >
                                 <Check className="w-4 h-4" />
                                 {isSavingNote ? 'Saving...' : 'Save'}
@@ -426,13 +428,13 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
                             </div>
                           </div>
                           {noteError && (
-                            <p className="text-xs text-red-600">{noteError}</p>
+                            <p className="text-xs text-rose-600">{noteError}</p>
                           )}
                         </div>
                       ) : (
-                        <p className="text-base text-gray-900 whitespace-pre-wrap">
+                        <p className="text-sm text-ink-900 leading-relaxed whitespace-pre-wrap">
                           {existingNote || (
-                            <span className="text-gray-500 italic">No note yet. Click the edit button to add one.</span>
+                            <span className="text-ink-400 italic">No note yet. Click the edit button to add one.</span>
                           )}
                         </p>
                       )}
@@ -445,14 +447,14 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
                   const age = calculateAge(settings.baby_birthdate, photo.upload_date);
 
                   return (
-                    <div className="flex items-start gap-3 p-4 bg-purple-50 rounded-xl">
-                      <div className="flex-shrink-0 w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                        <Baby className="w-5 h-5 text-purple-600" />
+                    <div className="flex items-start gap-3 p-4 bg-white rounded-2xl border border-linen-200/80 shadow-soft">
+                      <div className="flex-shrink-0 w-10 h-10 bg-primary-50 border border-primary-100 rounded-xl flex items-center justify-center">
+                        <Baby className="w-5 h-5 text-primary-600" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-gray-700">Age in Photo</p>
-                        <p className="text-base text-gray-900">{formatAge(age)}</p>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Age in Photo</p>
+                        <p className="text-base font-medium text-ink-900 mt-0.5 tabular-nums">{formatAge(age)}</p>
+                        <p className="text-xs text-ink-400 mt-0.5 tabular-nums">
                           {age.totalDays} {age.totalDays === 1 ? 'day' : 'days'} old
                         </p>
                       </div>
@@ -461,41 +463,43 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
                 })()}
 
                 {/* Photo Date */}
-                <div className="flex items-start gap-3 p-4 bg-gray-50 rounded-xl">
-                  <div className="flex-shrink-0 w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                    <Calendar className="w-5 h-5 text-blue-600" />
+                <div className="flex items-start gap-3 p-4 bg-white rounded-2xl border border-linen-200/80 shadow-soft">
+                  <div className="flex-shrink-0 w-10 h-10 bg-linen-100 border border-linen-200/70 rounded-xl flex items-center justify-center">
+                    <Calendar className="w-5 h-5 text-ink-700" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-700">Photo Date</p>
-                    <p className="text-base text-gray-900">{photoDate}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Photo Date</p>
+                    <p className="text-sm font-medium text-ink-900 mt-0.5 tabular-nums">{photoDate}</p>
                   </div>
                 </div>
 
                 {/* Upload Date */}
-                <div className="flex items-start gap-3 p-4 bg-gray-50 rounded-xl">
-                  <div className="flex-shrink-0 w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                    <Image className="w-5 h-5 text-purple-600" />
+                <div className="flex items-start gap-3 p-4 bg-white rounded-2xl border border-linen-200/80 shadow-soft">
+                  <div className="flex-shrink-0 w-10 h-10 bg-linen-100 border border-linen-200/70 rounded-xl flex items-center justify-center">
+                    <Image className="w-5 h-5 text-ink-700" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-700">Uploaded</p>
-                    <p className="text-base text-gray-900">{uploadedDate}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Uploaded</p>
+                    <p className="text-sm font-medium text-ink-900 mt-0.5 tabular-nums">{uploadedDate}</p>
                   </div>
                 </div>
 
                 {/* Alignment Status */}
-                <div className="flex items-start gap-3 p-4 bg-gray-50 rounded-xl">
-                  <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
-                    hasEyeDetection ? 'bg-green-100' : 'bg-gray-200'
+                <div className="flex items-start gap-3 p-4 bg-white rounded-2xl border border-linen-200/80 shadow-soft">
+                  <div className={`flex-shrink-0 w-10 h-10 rounded-xl border flex items-center justify-center ${
+                    hasEyeDetection
+                      ? 'bg-sage-50 border-sage-200/70'
+                      : 'bg-linen-100 border-linen-200/70'
                   }`}>
                     {hasEyeDetection ? (
-                      <Eye className="w-5 h-5 text-green-600" />
+                      <Eye className="w-5 h-5 text-sage-600" />
                     ) : (
-                      <EyeOff className="w-5 h-5 text-gray-500" />
+                      <EyeOff className="w-5 h-5 text-ink-400" />
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-700">Face Detection</p>
-                    <p className="text-base text-gray-900">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Face Detection</p>
+                    <p className="text-sm font-medium text-ink-900 mt-0.5">
                       {hasEyeDetection ? (
                         photoIsAligned ? 'Eyes detected & aligned' : 'Eyes detected'
                       ) : (
@@ -513,7 +517,7 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
                       if (!zoomLevel) return null;
 
                       return (
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs text-ink-400 mt-1 tabular-nums">
                           Crop level: {(zoomLevel * 100).toFixed(0)}%
                           {zoomLevel >= 0.35 && ' (Tight: face focus)'}
                           {zoomLevel < 0.35 && zoomLevel >= 0.28 && ' (Medium: shows torso)'}
@@ -527,7 +531,7 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
                         href={photo.signed_original_url || photo.original_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-2 inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-700 font-medium"
+                        className="mt-2 inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-700 font-semibold"
                       >
                         <ExternalLink className="w-3 h-3" />
                         View original photo
@@ -539,7 +543,7 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
 
               {/* Manual adjust UI — inline, replaces other actions while open */}
               {adjustState.phase === 'editing' && (
-                <div className="mb-4 p-4 bg-gray-50 rounded-xl">
+                <div className="mb-4 p-4 bg-white border border-linen-200/80 rounded-2xl shadow-soft">
                   <EyeAdjust
                     previewUrl={adjustState.previewUrl}
                     imageWidth={adjustState.width}
@@ -569,23 +573,23 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
                     confirmLabel="Re-align photo"
                   />
                   {adjustError && (
-                    <p className="mt-2 text-xs text-red-600">{adjustError}</p>
+                    <p className="mt-2 text-xs text-rose-600">{adjustError}</p>
                   )}
                 </div>
               )}
 
               {adjustState.phase === 'saving' && (
-                <div className="mb-4 p-4 bg-gray-50 rounded-xl text-center text-sm text-gray-700">
+                <div className="mb-4 p-4 bg-white border border-linen-200/80 rounded-2xl text-center text-sm text-ink-700 shadow-soft">
                   Re-aligning photo…
                 </div>
               )}
 
               {/* Actions */}
               {adjustState.phase === 'idle' && (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <button
                     onClick={openAdjust}
-                    className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-green-50 hover:bg-green-100 active:bg-green-100 text-green-700 font-semibold rounded-xl transition-colors min-h-[56px]"
+                    className="w-full flex items-center justify-center gap-2.5 px-6 py-3.5 bg-sage-50 hover:bg-sage-100 active:bg-sage-100 border border-sage-200/80 text-sage-700 font-semibold rounded-2xl transition-colors min-h-[52px]"
                   >
                     <Target className="w-5 h-5" />
                     <span>{hasEyeDetection ? 'Adjust alignment' : 'Set eye positions'}</span>
@@ -593,9 +597,9 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
 
                   <button
                     onClick={() => setIsAddPlaceModalOpen(true)}
-                    className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-blue-50 hover:bg-blue-100 active:bg-blue-100 text-blue-600 font-semibold rounded-xl transition-colors min-h-[56px]"
+                    className="w-full flex items-center justify-center gap-2.5 px-6 py-3.5 bg-white hover:bg-linen-100 active:bg-linen-200/60 border border-linen-200 text-ink-900 font-semibold rounded-2xl shadow-soft transition-colors min-h-[52px]"
                   >
-                    <MapPin className="w-5 h-5" />
+                    <MapPin className="w-5 h-5 text-primary-600" />
                     <span>Tag Location</span>
                   </button>
 
@@ -604,26 +608,26 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
                       onDelete();
                       onClose();
                     }}
-                    className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-red-50 hover:bg-red-100 active:bg-red-100 text-red-600 font-semibold rounded-xl transition-colors min-h-[56px]"
+                    className="w-full flex items-center justify-center gap-2.5 px-6 py-3.5 bg-rose-50 hover:bg-rose-100/80 active:bg-rose-100 border border-rose-200/70 text-rose-700 font-semibold rounded-2xl transition-colors min-h-[52px]"
                   >
                     <Trash2 className="w-5 h-5" />
                     <span>Delete Photo</span>
                   </button>
 
                   {adjustError && (
-                    <p className="text-xs text-red-600">{adjustError}</p>
+                    <p className="text-xs text-rose-600">{adjustError}</p>
                   )}
                 </div>
               )}
 
               {adjustState.phase === 'loading' && (
-                <div className="text-center py-4 text-sm text-gray-600">
+                <div className="text-center py-4 text-sm text-ink-500">
                   Loading photo…
                 </div>
               )}
 
               {/* Bottom Safe Area */}
-              <div className="h-8" />
+              <div className="h-6 pb-safe" />
             </div>
           </motion.div>
           </div>

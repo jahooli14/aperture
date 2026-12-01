@@ -84,143 +84,173 @@ export function AuthForm() {
   // OTP Verification Screen
   if (showOtpInput) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md"
-      >
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">Pupils</h1>
-          <p className="text-gray-600">Watch your baby grow, day by day</p>
-        </div>
+      <div className="fixed inset-0 overflow-y-auto bg-gradient-to-b from-linen-50 via-[#FBF5EC] to-linen-100 min-h-screen flex items-center justify-center p-4 sm:p-6">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+          className="w-full max-w-md my-auto"
+        >
+          <div className="text-center mb-8">
+            <img
+              src="/pupils-logo.svg"
+              alt="Pupils"
+              className="w-12 h-12 mx-auto mb-3 drop-shadow-sm"
+            />
+            <h1 className="font-serif text-4xl font-semibold text-ink-900 mb-2 tracking-tight">
+              Pupils
+            </h1>
+            <p className="text-ink-500 text-sm sm:text-base">
+              One aligned portrait a day. Watch them grow.
+            </p>
+          </div>
 
-        <div className="bg-white rounded-lg shadow-lg p-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2 text-center">Check your email</h2>
-          <p className="text-gray-600 mb-6 text-center text-sm">
-            We sent a 6-digit code to<br />
-            <strong>{email}</strong>
-          </p>
+          <div className="bg-white rounded-3xl border border-linen-200/80 shadow-elevated p-7 sm:p-9">
+            <h2 className="font-serif text-2xl font-semibold text-ink-900 mb-2 text-center">
+              Check your email
+            </h2>
+            <p className="text-ink-500 mb-6 text-center text-sm leading-relaxed">
+              We sent a 6-digit code to
+              <br />
+              <strong className="text-ink-900 font-semibold">{email}</strong>
+            </p>
 
-          <form onSubmit={handleVerifyOtp}>
-            <div className="mb-6">
-              <label htmlFor="otp" className="block text-sm font-medium text-gray-700 mb-2">
-                Enter code
-              </label>
-              <input
-                id="otp"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                placeholder="000000"
-                required
-                autoFocus
-                style={{ touchAction: 'manipulation' }}
-              className="w-full px-4 py-3 text-center text-2xl font-mono tracking-widest border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              />
-              <p className="text-xs text-gray-500 mt-2 text-center">
-                💡 Your device may auto-fill the code from your email
-              </p>
-            </div>
-
-            {error && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-                {error}
+            <form onSubmit={handleVerifyOtp}>
+              <div className="mb-6">
+                <label htmlFor="otp" className="block text-sm font-medium text-ink-700 mb-2">
+                  Enter code
+                </label>
+                <input
+                  id="otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="000000"
+                  required
+                  autoFocus
+                  style={{ touchAction: 'manipulation' }}
+                  className="w-full px-4 py-3.5 text-center text-2xl font-mono tracking-[0.35em] tabular-nums text-ink-900 placeholder:text-ink-400/60 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-200 transition-all"
+                />
+                <p className="text-xs text-ink-400 mt-2.5 text-center">
+                  Your device may auto-fill the code from your email
+                </p>
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={loading || otp.length !== 6}
-              className="w-full bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white font-medium py-3 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed mb-4"
-            >
-              {loading ? 'Verifying...' : 'Verify Code'}
-            </button>
+              {error && (
+                <div className="mb-4 p-3.5 bg-red-50/90 border border-red-200 rounded-xl text-red-700 text-sm">
+                  {error}
+                </div>
+              )}
 
-            <div className="text-center">
               <button
-                type="button"
-                onClick={handleResend}
-                disabled={resendCooldown > 0 || loading}
-                className="min-h-[44px] px-4 text-sm text-primary-600 hover:text-primary-700 active:text-primary-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                type="submit"
+                disabled={loading || otp.length !== 6}
+                className="w-full bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white font-semibold py-3.5 px-4 rounded-xl shadow-warm transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none mb-4 min-h-[48px]"
               >
-                {resendCooldown > 0
-                  ? `Resend code in ${resendCooldown}s`
-                  : 'Resend code'}
+                {loading ? 'Verifying...' : 'Verify Code'}
               </button>
-            </div>
 
-            <div className="mt-4 text-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowOtpInput(false);
-                  setOtp('');
-                  setError('');
-                }}
-                className="min-h-[44px] px-4 text-sm text-gray-600 hover:text-gray-900 active:text-gray-700"
-              >
-                ← Use different email
-              </button>
-            </div>
-          </form>
-        </div>
-      </motion.div>
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={resendCooldown > 0 || loading}
+                  className="min-h-[44px] px-4 text-sm font-medium text-primary-600 hover:text-primary-700 active:text-primary-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors tabular-nums"
+                >
+                  {resendCooldown > 0
+                    ? `Resend code in ${resendCooldown}s`
+                    : 'Resend code'}
+                </button>
+              </div>
+
+              <div className="mt-2 pt-4 border-t border-linen-200/70 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowOtpInput(false);
+                    setOtp('');
+                    setError('');
+                  }}
+                  className="min-h-[44px] px-4 text-sm text-ink-500 hover:text-ink-900 active:text-ink-700 transition-colors"
+                >
+                  ← Use different email
+                </button>
+              </div>
+            </form>
+          </div>
+        </motion.div>
+      </div>
     );
   }
 
   // Email Input Screen
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="w-full max-w-md"
-    >
-      <div className="text-center mb-8">
-        <h1 className="text-4xl font-bold text-gray-900 mb-2">Pupils</h1>
-        <p className="text-gray-600">Watch your baby grow, day by day</p>
-      </div>
-
-      <form onSubmit={handleSendOtp} className="bg-white rounded-lg shadow-lg p-8">
-        <div className="mb-6">
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-            Email address
-          </label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            style={{ touchAction: 'manipulation' }}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            placeholder="you@example.com"
+    <div className="fixed inset-0 overflow-y-auto bg-gradient-to-b from-linen-50 via-[#FBF5EC] to-linen-100 min-h-screen flex items-center justify-center p-4 sm:p-6">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: 'easeOut' }}
+        className="w-full max-w-md my-auto"
+      >
+        <div className="text-center mb-8">
+          <img
+            src="/pupils-logo.svg"
+            alt="Pupils"
+            className="w-12 h-12 mx-auto mb-3 drop-shadow-sm"
           />
-        </div>
-
-        {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-            {error}
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white font-medium py-3 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loading ? 'Sending...' : 'Send login code'}
-        </button>
-
-        <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-xs text-blue-800">
-            📱 We'll send you a 6-digit code that you can enter right here in the app.
+          <h1 className="font-serif text-4xl font-semibold text-ink-900 mb-2 tracking-tight">
+            Pupils
+          </h1>
+          <p className="text-ink-500 text-sm sm:text-base">
+            One aligned portrait a day. Watch them grow.
           </p>
         </div>
-      </form>
-    </motion.div>
+
+        <form
+          onSubmit={handleSendOtp}
+          className="bg-white rounded-3xl border border-linen-200/80 shadow-elevated p-7 sm:p-9"
+        >
+          <div className="mb-6">
+            <label htmlFor="email" className="block text-sm font-medium text-ink-700 mb-2">
+              Email address
+            </label>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              style={{ touchAction: 'manipulation' }}
+              className="w-full px-4 py-3 text-ink-900 placeholder:text-ink-400 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-200 transition-all"
+              placeholder="you@example.com"
+            />
+          </div>
+
+          {error && (
+            <div className="mb-4 p-3.5 bg-red-50/90 border border-red-200 rounded-xl text-red-700 text-sm">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white font-semibold py-3.5 px-4 rounded-xl shadow-warm transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none min-h-[48px]"
+          >
+            {loading ? 'Sending...' : 'Send login code'}
+          </button>
+
+          <div className="mt-5 p-3.5 bg-linen-50 border border-linen-200/80 rounded-2xl">
+            <p className="text-xs text-ink-500 text-center leading-relaxed">
+              We'll send a 6-digit code to your inbox that you can enter right here — no password needed.
+            </p>
+          </div>
+        </form>
+      </motion.div>
+    </div>
   );
 }

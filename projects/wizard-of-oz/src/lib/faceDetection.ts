@@ -280,32 +280,54 @@ export function validateEyeDetection(detection: EyeCoordinates): boolean {
   return true;
 }
 
+const MEDIAPIPE_WASM_URL =
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm';
+const FACE_LANDMARKER_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
 let landmarkerPromise: Promise<FaceLandmarker> | null = null;
 
 /**
  * Lazily create a single shared FaceLandmarker. Reused by both the live
  * upload detector and the backlog re-align pass so we only pay the
  * model-download / GPU-init cost once per session.
+ * Falls back gracefully from GPU to CPU delegate when WebGL/GPU init fails.
  */
 export function getFaceLandmarker(): Promise<FaceLandmarker> {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
-      const vision = await FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm'
-      );
-      return FaceLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath:
-            'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-          delegate: 'GPU',
-        },
+      const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_URL);
+      const commonOptions = {
         numFaces: 3,
         minFaceDetectionConfidence: 0.3,
         minFacePresenceConfidence: 0.3,
         minTrackingConfidence: 0.3,
         outputFaceBlendshapes: true,
         outputFacialTransformationMatrixes: false,
-      });
+      };
+
+      try {
+        return await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: FACE_LANDMARKER_MODEL_URL,
+            delegate: 'GPU',
+          },
+          ...commonOptions,
+        });
+      } catch (gpuError) {
+        logger.warn(
+          'GPU FaceLandmarker initialization failed, falling back to CPU delegate',
+          { error: gpuError instanceof Error ? gpuError.message : String(gpuError) },
+          'faceDetection.init'
+        );
+        return await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: FACE_LANDMARKER_MODEL_URL,
+            delegate: 'CPU',
+          },
+          ...commonOptions,
+        });
+      }
     })().catch((error) => {
       // Reset so a transient init failure (e.g. offline) can retry next call.
       landmarkerPromise = null;

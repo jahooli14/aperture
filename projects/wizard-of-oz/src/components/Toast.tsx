@@ -29,15 +29,15 @@ export function Toast({ message, type, isVisible, onClose, duration = 5000, acti
   };
 
   const colors = {
-    success: 'bg-green-50 border-green-200 text-green-800',
+    success: 'bg-sage-50 border-sage-200 text-sage-700',
     error: 'bg-red-50 border-red-200 text-red-800',
-    info: 'bg-blue-50 border-blue-200 text-blue-800',
+    info: 'bg-white border-linen-200 text-ink-900',
   };
 
   const iconColors = {
-    success: 'text-green-600',
+    success: 'text-sage-600',
     error: 'text-red-600',
-    info: 'text-blue-600',
+    info: 'text-primary-600',
   };
 
   const Icon = icons[type];
@@ -46,16 +46,18 @@ export function Toast({ message, type, isVisible, onClose, duration = 5000, acti
     <AnimatePresence>
       {isVisible && (
         <motion.div
-          initial={{ opacity: 0, y: -50 }}
+          initial={{ opacity: 0, y: -32 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -50 }}
-          className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 max-w-md w-full mx-4"
+          exit={{ opacity: 0, y: -32 }}
+          transition={{ duration: 0.22, ease: 'easeOut' }}
+          className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 max-w-md w-[calc(100%-2rem)]"
         >
-          <div className={`${colors[type]} border rounded-lg p-4 shadow-lg flex items-start gap-3`}>
-            <Icon className={`w-5 h-5 flex-shrink-0 mt-0.5 ${iconColors[type]}`} />
-            <p className="flex-1 text-sm font-medium">{message}</p>
+          <div className={`${colors[type]} border rounded-2xl px-4 py-3 shadow-elevated flex items-center gap-3`}>
+            <Icon className={`w-5 h-5 flex-shrink-0 ${iconColors[type]}`} />
+            <p className="flex-1 text-sm font-medium leading-snug">{message}</p>
             {actionLabel && onAction && (
               <button
+                type="button"
                 onClick={() => {
                   onAction();
                   onClose();
@@ -66,8 +68,9 @@ export function Toast({ message, type, isVisible, onClose, duration = 5000, acti
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
-              className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+              className="flex-shrink-0 text-ink-400 hover:text-ink-700 transition-colors min-h-[40px] min-w-[40px] -mr-1.5 flex items-center justify-center rounded-full hover:bg-ink-900/5"
               aria-label="Close notification"
             >
               <X className="w-4 h-4" />

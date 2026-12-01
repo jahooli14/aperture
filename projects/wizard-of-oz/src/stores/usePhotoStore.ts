@@ -63,7 +63,9 @@ interface PhotoState {
   uploading: boolean;
   deleting: boolean;
   fetchError: string | null;
-  fetchPhotos: (retryCount?: number) => Promise<void>;
+  lastFetchedAt: number | null;
+  fetchPhotos: (retryCount?: number, options?: { silent?: boolean }) => Promise<void>;
+  refreshIfStale: (maxAgeMs?: number) => Promise<void>;
   uploadPhoto: (
     originalFile: File,
     alignedFile: File | null,
@@ -76,6 +78,7 @@ interface PhotoState {
   ) => Promise<string>;
   updatePhotoNote: (photoId: string, note: string, emoji?: string) => Promise<void>;
   deletePhoto: (photoId: string) => Promise<void>;
+  softHidePhoto: (photoId: string) => void;
   restorePhoto: (photo: Photo) => void;
   hasUploadedToday: () => boolean;
   hasUploadedForDate: (date: string) => boolean;
@@ -96,12 +99,16 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
   uploading: false,
   deleting: false,
   fetchError: null,
+  lastFetchedAt: null,
 
-  fetchPhotos: async (retryCount = 0) => {
+  fetchPhotos: async (retryCount = 0, options?: { silent?: boolean }) => {
     const MAX_RETRIES = 3;
     const RETRY_DELAYS = [1000, 2000, 4000]; // Exponential backoff
+    const silent = Boolean(options?.silent);
 
-    set({ loading: true, fetchError: null });
+    if (!silent) {
+      set({ loading: true, fetchError: null });
+    }
     console.log(`[PhotoStore] Fetching photos... (attempt ${retryCount + 1}/${MAX_RETRIES + 1})`);
 
     // Add timeout to prevent infinite loading
@@ -133,11 +140,13 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
         if (retryCount < MAX_RETRIES) {
           console.log(`[PhotoStore] Retrying in ${RETRY_DELAYS[retryCount]}ms...`);
           await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS[retryCount]));
-          return get().fetchPhotos(retryCount + 1);
+          return get().fetchPhotos(retryCount + 1, options);
         }
 
         const errorMsg = `Database error: ${error.message}`;
-        set({ loading: false, fetchError: errorMsg });
+        if (!silent) {
+          set({ loading: false, fetchError: errorMsg });
+        }
         return;
       }
 
@@ -227,7 +236,12 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
         }
       }
 
-      set({ photos: photosWithSignedUrls, loading: false, fetchError: null });
+      set({
+        photos: photosWithSignedUrls,
+        loading: false,
+        fetchError: null,
+        lastFetchedAt: Date.now(),
+      });
     } catch (err) {
       logger.error('Unexpected error fetching photos', { error: err instanceof Error ? err.message : String(err) }, 'PhotoStore');
 
@@ -235,12 +249,23 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
       if (retryCount < MAX_RETRIES) {
         console.log(`[PhotoStore] Retrying in ${RETRY_DELAYS[retryCount]}ms...`);
         await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS[retryCount]));
-        return get().fetchPhotos(retryCount + 1);
+        return get().fetchPhotos(retryCount + 1, options);
       }
 
       const errorMsg = err instanceof Error ? err.message : 'Unknown error';
-      set({ loading: false, photos: [], fetchError: errorMsg });
+      if (!silent) {
+        set({ loading: false, photos: [], fetchError: errorMsg });
+      }
     }
+  },
+
+  refreshIfStale: async (maxAgeMs = 60_000) => {
+    const { lastFetchedAt, loading } = get();
+    if (loading) return;
+    if (lastFetchedAt !== null && Date.now() - lastFetchedAt < maxAgeMs) {
+      return;
+    }
+    await get().fetchPhotos(0, { silent: true });
   },
 
   uploadPhoto: async (
@@ -374,7 +399,7 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
       // Refresh photos in the background (no await) so signed URLs and any
       // server-side fields (e.g. partner-shared rows) catch up without holding
       // the caller's success animation hostage.
-      void get().fetchPhotos();
+      void get().fetchPhotos(0, { silent: true });
 
       return insertedPhoto.id;
     } catch (error) {
@@ -430,12 +455,20 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
     set({ deleting: true });
 
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        throw new Error('Not authenticated');
+      }
+
       // Use the consolidated pupils API endpoint
       const apiUrl = window.location.origin + '/api/pupils?action=delete-photo';
 
       const response = await fetch(apiUrl, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
         body: JSON.stringify({ photoId }),
       });
 
@@ -456,9 +489,14 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
     }
   },
 
-  restorePhoto: (photo: Photo) => {
-    // Optimistically restore the photo to local state
+  softHidePhoto: (photoId: string) => {
     const currentPhotos = get().photos;
+    set({ photos: currentPhotos.filter(photo => photo.id !== photoId) });
+  },
+
+  restorePhoto: (photo: Photo) => {
+    // Optimistically restore the photo to local state (deduplicating by id)
+    const currentPhotos = get().photos.filter(p => p.id !== photo.id);
     const updatedPhotos = [...currentPhotos, photo].sort((a, b) =>
       b.upload_date.localeCompare(a.upload_date)
     );
@@ -662,6 +700,31 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
       );
     }
     console.log('[reAlignPhoto] db updated', { rowsUpdated: updatedRows.length, newAlignedUrl: publicUrl });
+
+    // Best-effort cleanup of the previous aligned storage object (never touch
+    // the original image or another user's storage prefix).
+    if (photo.aligned_url && photo.aligned_url !== photo.original_url) {
+      const oldPath = photo.aligned_url.split('/storage/v1/object/public/originals/')[1];
+      if (oldPath && oldPath.startsWith(`${user.id}/`)) {
+        void supabase.storage
+          .from('originals')
+          .remove([oldPath])
+          .then(({ error: removeError }) => {
+            if (removeError) {
+              logger.warn('Failed to remove previous aligned image', {
+                oldPath,
+                error: removeError.message,
+              }, 'PhotoStore');
+            }
+          })
+          .catch((err) => {
+            logger.warn('Error removing previous aligned image', {
+              oldPath,
+              error: err instanceof Error ? err.message : String(err),
+            }, 'PhotoStore');
+          });
+      }
+    }
 
     logger.info('Photo re-aligned', { photoId, zoomLevel }, 'PhotoStore');
     await get().fetchPhotos();

@@ -1,9 +1,19 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
 import { logger } from '../lib/logger';
+import { useAuthStore } from './useAuthStore';
 import type { Database } from '../types/database';
 
-type UserSettings = Database['public']['Tables']['user_settings']['Row'];
+export type UserSettings = Database['public']['Tables']['user_settings']['Row'] & {
+  baby_name?: string | null;
+};
+
+async function getCurrentUser() {
+  const cachedUser = useAuthStore.getState().user;
+  if (cachedUser) return cachedUser;
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.user ?? null;
+}
 
 interface SettingsState {
   settings: UserSettings | null;
@@ -11,6 +21,8 @@ interface SettingsState {
   fetchSettings: () => Promise<void>;
   updateSettings: (updates: Partial<Omit<UserSettings, 'user_id' | 'created_at' | 'updated_at'>>) => Promise<void>;
   updateBirthdate: (birthdate: string) => Promise<void>;
+  updateBabyBirthdate: (birthdate: string) => Promise<void>;
+  updateBabyProfile: (name: string | null, birthdate: string | null) => Promise<void>;
   updateReminderSettings: (settings: {
     reminder_email: string;
     reminders_enabled: boolean;
@@ -21,10 +33,11 @@ interface SettingsState {
   joinWithCode: (inviteCode: string) => Promise<void>;
   getSharedUsers: () => Promise<Array<{ user_id: string; email: string | null }>>;
   removeSharedUser: (sharedUserId: string) => Promise<void>;
-  getJoinedAccount: () => Promise<{ owner_user_id: string } | null>;
+  leaveSharedAlbum: (shareId: string) => Promise<void>;
+  getJoinedAccount: () => Promise<{ id: string; owner_user_id: string } | null>;
 }
 
-export const useSettingsStore = create<SettingsState>((set) => ({
+export const useSettingsStore = create<SettingsState>((set, get) => ({
   settings: null,
   loading: false,
 
@@ -33,7 +46,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     console.log('[SettingsStore] Fetching settings...');
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) {
         console.error('[SettingsStore] Not authenticated');
         throw new Error('Not authenticated');
@@ -85,7 +98,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   updateSettings: async (updates) => {
     console.log('[SettingsStore] Updating settings:', updates);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error('Not authenticated');
 
       // Use upsert to handle case where settings record doesn't exist yet
@@ -121,16 +134,18 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   updateBirthdate: async (birthdate: string) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error('Not authenticated');
 
       const { data, error } = await supabase
         .from('user_settings')
-        .update({
+        .upsert({
+          user_id: user.id,
           baby_birthdate: birthdate,
           updated_at: new Date().toISOString()
-        } as never)
-        .eq('user_id', user.id)
+        } as never, {
+          onConflict: 'user_id'
+        })
         .select()
         .single();
 
@@ -149,10 +164,50 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     }
   },
 
+  updateBabyBirthdate: async (birthdate: string) => {
+    return get().updateBirthdate(birthdate);
+  },
+
+  updateBabyProfile: async (name: string | null, birthdate: string | null) => {
+    try {
+      const user = await getCurrentUser();
+      if (!user) throw new Error('Not authenticated');
+
+      const trimmedName = name?.trim() ? name.trim() : null;
+      const normalizedBirthdate = birthdate?.trim() ? birthdate.trim() : null;
+
+      const { data, error } = await supabase
+        .from('user_settings')
+        .upsert({
+          user_id: user.id,
+          baby_name: trimmedName,
+          baby_birthdate: normalizedBirthdate,
+          updated_at: new Date().toISOString()
+        } as never, {
+          onConflict: 'user_id'
+        })
+        .select()
+        .single();
+
+      if (error) {
+        logger.error('Error updating baby profile', { error: error.message }, 'SettingsStore');
+        throw error;
+      }
+
+      set({ settings: data as UserSettings });
+      logger.info('Baby profile updated', { hasName: !!trimmedName, hasBirthdate: !!normalizedBirthdate }, 'SettingsStore');
+    } catch (error) {
+      logger.error('Unexpected error updating baby profile', {
+        error: error instanceof Error ? error.message : String(error)
+      }, 'SettingsStore');
+      throw error;
+    }
+  },
+
   updateReminderSettings: async (reminderSettings) => {
     console.log('[SettingsStore] Updating reminder settings:', reminderSettings);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error('Not authenticated');
 
       // Use upsert to handle case where settings record doesn't exist yet
@@ -191,7 +246,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   generateInviteCode: async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error('Not authenticated');
 
       // Generate a 6-digit code
@@ -225,16 +280,40 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   joinWithCode: async (inviteCode: string) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error('Not authenticated');
 
-      console.log('Looking for invite code:', inviteCode);
+      const cleanCode = inviteCode.trim();
+      console.log('Looking for invite code:', cleanCode);
 
-      // Find the user with this invite code
+      // Prefer the server-side RPC so invite codes don't require broad SELECT RLS
+      const { error: rpcError } = await supabase.rpc(
+        'join_album_by_code' as never,
+        { p_code: cleanCode } as never
+      );
+
+      if (!rpcError) {
+        logger.info('Successfully joined account via RPC', {}, 'SettingsStore');
+        return;
+      }
+
+      const rpcMsg = rpcError.message || '';
+      const isRpcMissing =
+        rpcError.code === '42883' ||
+        rpcError.code === 'PGRST202' ||
+        rpcMsg.toLowerCase().includes('could not find the function') ||
+        rpcMsg.toLowerCase().includes('does not exist');
+
+      if (!isRpcMissing) {
+        logger.error('Error joining with code via RPC', { error: rpcMsg, code: rpcError.code }, 'SettingsStore');
+        throw new Error(rpcMsg || 'Failed to join with invite code');
+      }
+
+      // Fallback to direct query if the RPC migration hasn't been deployed yet
       const { data: ownerSettings, error: findError } = await supabase
         .from('user_settings')
         .select('user_id')
-        .eq('invite_code', inviteCode)
+        .eq('invite_code', cleanCode)
         .single();
 
       console.log('Query result:', { ownerSettings, error: findError });
@@ -281,7 +360,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   getSharedUsers: async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error('Not authenticated');
 
       // Get users who have joined this user's account
@@ -311,18 +390,23 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   removeSharedUser: async (sharedUserId: string) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error('Not authenticated');
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('user_shares')
         .delete()
         .eq('owner_user_id', user.id)
-        .eq('shared_user_id', sharedUserId);
+        .eq('shared_user_id', sharedUserId)
+        .select();
 
       if (error) {
         logger.error('Error removing shared user', { error: error.message }, 'SettingsStore');
         throw error;
+      }
+
+      if (!data || data.length === 0) {
+        throw new Error('Could not remove shared user — no matching share record was deleted.');
       }
 
       logger.info('Shared user removed', { sharedUserId }, 'SettingsStore');
@@ -334,9 +418,39 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     }
   },
 
+  leaveSharedAlbum: async (shareId: string) => {
+    try {
+      const user = await getCurrentUser();
+      if (!user) throw new Error('Not authenticated');
+
+      const { data, error } = await supabase
+        .from('user_shares')
+        .delete()
+        .eq('id', shareId)
+        .eq('shared_user_id', user.id)
+        .select();
+
+      if (error) {
+        logger.error('Error leaving shared album', { error: error.message }, 'SettingsStore');
+        throw error;
+      }
+
+      if (!data || data.length === 0) {
+        throw new Error('Could not leave shared album — no matching share record was found.');
+      }
+
+      logger.info('Left shared album', { shareId }, 'SettingsStore');
+    } catch (error) {
+      logger.error('Unexpected error leaving shared album', {
+        error: error instanceof Error ? error.message : String(error)
+      }, 'SettingsStore');
+      throw error;
+    }
+  },
+
   getJoinedAccount: async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       if (!user) throw new Error('Not authenticated');
 
       console.log('[SettingsStore] Checking if user has joined an account, user ID:', user.id);
@@ -344,7 +458,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       // Check if this user has joined another account (they are the shared_user)
       const { data: share, error } = await supabase
         .from('user_shares')
-        .select('owner_user_id')
+        .select('id, owner_user_id')
         .eq('shared_user_id', user.id)
         .maybeSingle();
 
@@ -355,7 +469,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         return null;
       }
 
-      return share;
+      return share as { id: string; owner_user_id: string } | null;
     } catch (error) {
       logger.error('Unexpected error checking joined account', {
         error: error instanceof Error ? error.message : String(error)

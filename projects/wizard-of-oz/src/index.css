@@ -3,8 +3,18 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    background-color: #FAF7F2;
+    color: #1F1C18;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    @apply bg-linen-50 text-ink-900 font-sans antialiased selection:bg-primary-100 selection:text-primary-900;
+  }
+
+  h1, h2, h3 {
+    @apply tracking-tight;
   }
 }
 
@@ -20,5 +30,18 @@
 
   .animate-shimmer {
     animation: shimmer 2s ease-in-out infinite;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .pb-safe {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   }
 }

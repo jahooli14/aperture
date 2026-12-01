@@ -11,7 +11,7 @@
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type User } from '@supabase/supabase-js'
 import webpush from 'web-push'
 import type { Database } from '../src/types/database.js'
 
@@ -21,12 +21,15 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
 const supabase = createClient<Database>(supabaseUrl, supabaseServiceKey)
 
 // VAPID keys for web push
-const vapidPublicKey = process.env.VITE_VAPID_PUBLIC_KEY!
-const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY!
+const vapidPublicKey = process.env.VITE_VAPID_PUBLIC_KEY
+const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY
 const vapidEmail = process.env.VAPID_EMAIL || 'mailto:notifications@pupils.app'
 
-// Configure web push
-webpush.setVapidDetails(vapidEmail, vapidPublicKey, vapidPrivateKey)
+// Configure web push only when VAPID keys are present so non-push actions still load
+const isWebPushConfigured = Boolean(vapidPublicKey && vapidPrivateKey)
+if (isWebPushConfigured) {
+  webpush.setVapidDetails(vapidEmail, vapidPublicKey!, vapidPrivateKey!)
+}
 
 // Simple logger for API routes (production logging)
 const logger = {
@@ -41,6 +44,51 @@ const logger = {
   }
 }
 
+// Extract and verify Supabase bearer token from Authorization header
+async function authenticateRequest(
+  req: VercelRequest,
+  res: VercelResponse,
+  supabaseClient: typeof supabase
+): Promise<{ user: User } | null> {
+  const rawAuth = req.headers['authorization']
+  const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Unauthorized' })
+    return null
+  }
+
+  const token = authHeader.slice('Bearer '.length).trim()
+  if (!token) {
+    res.status(401).json({ error: 'Unauthorized' })
+    return null
+  }
+
+  const { data: { user }, error } = await supabaseClient.auth.getUser(token)
+  if (error || !user) {
+    logger.warn('Authentication failed', { error: error?.message })
+    res.status(401).json({ error: 'Unauthorized' })
+    return null
+  }
+
+  return { user }
+}
+
+// Extract Supabase storage bucket and object path from a public/signed URL, stripping query strings
+function extractStorageLocation(url: string): { bucket: string; path: string } | null {
+  const match = url.match(/\/storage\/v1\/object\/(?:public|sign)\/(originals|aligned)\/([^?#]+)/)
+  if (!match) return null
+
+  let path = match[2]
+  try {
+    path = decodeURIComponent(path)
+  } catch {
+    // Keep raw path if URI decoding fails
+  }
+
+  return { bucket: match[1], path }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { action } = req.query
 
@@ -51,12 +99,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(405).json({ error: 'Method not allowed' })
     }
 
+    const auth = await authenticateRequest(req, res, supabase)
+    if (!auth) return
+
+    if (!isWebPushConfigured) {
+      logger.error('Web push is not configured (missing VAPID keys)')
+      return res.status(503).json({ error: 'Push notifications are not configured' })
+    }
+
     try {
-      const { userId, title, body, url } = req.body
+      const { userId, title, body, url } = req.body || {}
 
       // Validate input
       if (!userId) {
         return res.status(400).json({ error: 'userId is required' })
+      }
+
+      if (userId !== auth.user.id) {
+        logger.warn('Forbidden send-push attempt for another user', {
+          requesterId: auth.user.id,
+          targetUserId: userId
+        })
+        return res.status(403).json({ error: 'Forbidden: you can only send push notifications to yourself' })
       }
 
       // Get user's push subscription from database
@@ -85,7 +149,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       // Send push notification
       try {
-        await webpush.sendNotification(settings.push_subscription, payload)
+        await webpush.sendNotification(settings.push_subscription as unknown as webpush.PushSubscription, payload)
 
         logger.info('Push notification sent successfully', { userId })
         return res.status(200).json({ success: true, message: 'Notification sent' })
@@ -125,16 +189,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(405).json({ error: 'Method not allowed' })
     }
 
+    const auth = await authenticateRequest(req, res, supabase)
+    if (!auth) return
+
     try {
-      const { photoId } = req.body
-      logger.info('Deleting photo', { photoId })
+      const { photoId } = req.body || {}
+      logger.info('Deleting photo', { photoId, requesterId: auth.user.id })
 
       if (!photoId) {
         logger.error('Missing photoId in request')
         return res.status(400).json({ error: 'Photo ID is required' })
       }
 
-      // First, get the photo to find the file paths
+      // First, get the photo to find the file paths and verify ownership
       logger.info('Fetching photo details', { photoId })
       type PhotoData = Pick<Database['public']['Tables']['photos']['Row'], 'original_url' | 'aligned_url' | 'user_id'>
       const { data: photo, error: fetchError } = await supabase
@@ -156,6 +223,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(404).json({ error: 'Photo not found' })
       }
 
+      if (photo.user_id !== auth.user.id) {
+        logger.warn('Forbidden delete-photo attempt by non-owner', {
+          photoId,
+          requesterId: auth.user.id,
+          ownerId: photo.user_id
+        })
+        return res.status(403).json({ error: 'Forbidden: only the photo owner can delete this photo' })
+      }
+
       logger.info('Photo found', {
         photoId,
         hasOriginal: !!photo.original_url,
@@ -163,20 +239,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         userId: photo.user_id
       })
 
-      // Extract file paths from URLs for deletion
+      // Extract file paths from URLs for deletion (handles both originals and aligned buckets)
       const filesToDelete: { bucket: string; path: string }[] = []
+      const seenKeys = new Set<string>()
 
-      if (photo.original_url) {
-        const originalPath = photo.original_url.split('/storage/v1/object/public/originals/')[1]
-        if (originalPath) {
-          filesToDelete.push({ bucket: 'originals', path: originalPath })
-        }
-      }
-
-      if (photo.aligned_url) {
-        const alignedPath = photo.aligned_url.split('/storage/v1/object/public/aligned/')[1]
-        if (alignedPath) {
-          filesToDelete.push({ bucket: 'aligned', path: alignedPath })
+      for (const url of [photo.original_url, photo.aligned_url]) {
+        if (!url) continue
+        const loc = extractStorageLocation(url)
+        if (!loc) continue
+        const key = `${loc.bucket}:${loc.path}`
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key)
+          filesToDelete.push(loc)
         }
       }
 
@@ -201,12 +275,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      // Delete the database record
+      // Delete the database record (scoped to owner as defense-in-depth)
       logger.info('Deleting database record', { photoId })
       const { error: dbDeleteError } = await supabase
         .from('photos')
         .delete()
         .eq('id', photoId)
+        .eq('user_id', auth.user.id)
 
       if (dbDeleteError) {
         logger.error('Error deleting photo from database', {

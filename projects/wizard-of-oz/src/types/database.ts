@@ -65,6 +65,7 @@ export interface Database {
           reminder_time: string | null;
           timezone: string;
           baby_birthdate: string | null; // YYYY-MM-DD format
+          baby_name: string | null;
           reminder_email: string | null;
           reminders_enabled: boolean; // For email reminders
           push_subscription: Record<string, unknown> | null;
@@ -81,6 +82,7 @@ export interface Database {
           reminder_time?: string | null;
           timezone?: string;
           baby_birthdate?: string | null;
+          baby_name?: string | null;
           reminder_email?: string | null;
           reminders_enabled?: boolean;
           push_subscription?: Record<string, unknown> | null;
@@ -97,6 +99,7 @@ export interface Database {
           reminder_time?: string | null;
           timezone?: string;
           baby_birthdate?: string | null;
+          baby_name?: string | null;
           reminder_email?: string | null;
           reminders_enabled?: boolean;
           push_subscription?: Record<string, unknown> | null;
@@ -221,6 +224,35 @@ export interface Database {
           created_at?: string;
         };
       };
+      place_visits: {
+        Row: {
+          id: string;
+          place_id: string;
+          user_id: string;
+          visit_date: string; // YYYY-MM-DD format
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          place_id: string;
+          user_id: string;
+          visit_date: string;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          place_id?: string;
+          user_id?: string;
+          visit_date?: string;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
     };
     Views: {
       places_with_stats: {
@@ -239,6 +271,20 @@ export interface Database {
           photo_count: number;
           visit_count: number;
           visit_dates: string[];
+        };
+      };
+    };
+    Functions: {
+      join_album_by_code: {
+        Args: {
+          p_code: string;
+        };
+        Returns: {
+          success: boolean;
+          owner_user_id: string | null;
+          baby_birthdate: string | null;
+          baby_name: string | null;
+          error?: string;
         };
       };
     };

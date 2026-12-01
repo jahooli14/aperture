@@ -26,21 +26,37 @@ export interface AlignmentResult {
 }
 
 
+const SUPPORTED_IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
+const HEIC_EXT_RE = /\.(heic|heif)$/i;
+const MAX_PADDED_CANVAS_PIXELS = 14_000_000;
+
+function isHeicFile(file: File): boolean {
+  return (
+    file.type === 'image/heic' ||
+    file.type === 'image/heif' ||
+    HEIC_EXT_RE.test(file.name)
+  );
+}
+
 /**
  * Compresses an image to reduce file size while maintaining quality.
  * Uses createImageBitmap with imageOrientation: 'from-image' to apply EXIF rotation
  * consistently across all browsers. This avoids the double-correction bug that occurs
  * when using an <img> element in Chrome 81+ where ctx.drawImage() already applies
  * CSS image-orientation: from-image before any manual EXIF transforms are applied.
+ * Caps both width and height (preserving aspect ratio) so tall screenshots or
+ * panoramas do not exhaust memory.
  * @param file - The image file to compress
  * @param maxWidth - Maximum width (default 1920)
  * @param quality - JPEG quality 0-1 (default 0.85)
+ * @param maxHeight - Maximum height (defaults to maxWidth)
  * @returns Promise resolving to compressed image file with correct orientation and no EXIF
  */
 export async function compressImage(
   file: File,
   maxWidth = 1920,
-  quality = 0.85
+  quality = 0.85,
+  maxHeight = maxWidth
 ): Promise<File> {
   const baseName = file.name.replace(/\.[^/.]+$/, '');
   const newFileName = `${baseName}.jpg`;
@@ -49,13 +65,24 @@ export async function compressImage(
   // before we ever touch the pixels. bitmap.width/height are the display dimensions
   // (already swapped for 90°/270° rotations). canvas.toBlob strips all metadata so
   // the output JPEG has orientation baked into its pixels with no EXIF tag.
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch (err) {
+    if (isHeicFile(file)) {
+      throw new Error(
+        'This browser cannot decode HEIC/HEIF photos directly. Please convert the photo to JPEG or PNG (or open in Safari on iOS/macOS) and try again.'
+      );
+    }
+    throw err;
+  }
 
   let outW = bitmap.width;
   let outH = bitmap.height;
-  if (outW > maxWidth) {
-    outH = Math.round((outH * maxWidth) / outW);
-    outW = maxWidth;
+  const scale = Math.min(1, maxWidth / outW, maxHeight / outH);
+  if (scale < 1) {
+    outW = Math.max(1, Math.round(outW * scale));
+    outH = Math.max(1, Math.round(outH * scale));
   }
 
   const canvas = document.createElement('canvas');
@@ -152,9 +179,18 @@ export function fileToDataURL(file: File): Promise<string> {
  * @returns Object with isValid flag and optional error message
  */
 export function validateImageFile(file: File): { isValid: boolean; error?: string } {
-  // Validate file type
-  if (!file.type.startsWith('image/')) {
-    return { isValid: false, error: 'Please select an image file' };
+  const hasImageMime = file.type.startsWith('image/');
+  const hasHeicExt = isHeicFile(file);
+  const hasKnownImageExt = SUPPORTED_IMAGE_EXT_RE.test(file.name);
+
+  // Many browsers (especially desktop Chrome/Windows or mobile share sheets)
+  // report an empty file.type for HEIC/HEIF or occasionally JPEG/PNG files.
+  // Allow image/* MIME types, HEIC/HEIF files, or known image extensions.
+  if (!hasImageMime && !hasHeicExt && !hasKnownImageExt) {
+    return {
+      isValid: false,
+      error: 'Please select an image file (JPEG, PNG, WebP, or HEIC).',
+    };
   }
 
   // Only reject extremely large files that would cause memory issues
@@ -372,55 +408,73 @@ export function hasWhiteCorners(
 async function padBitmapWithEdgeClamp(
   bitmap: ImageBitmap,
   pad: { padLeft: number; padRight: number; padTop: number; padBottom: number }
-): Promise<{ paddedBitmap: ImageBitmap; padLeft: number; padTop: number }> {
+): Promise<{ paddedBitmap: ImageBitmap; padLeft: number; padTop: number; downscale: number }> {
   const { padLeft, padRight, padTop, padBottom } = pad;
   if (!padLeft && !padRight && !padTop && !padBottom) {
-    return { paddedBitmap: bitmap, padLeft: 0, padTop: 0 };
+    return { paddedBitmap: bitmap, padLeft: 0, padTop: 0, downscale: 1 };
   }
 
+  const fullW = bitmap.width + padLeft + padRight;
+  const fullH = bitmap.height + padTop + padBottom;
+  const fullArea = fullW * fullH;
+
+  // Guard against exceeding iOS Safari's ~16.7MP canvas allocation limit by
+  // proportionally scaling down the bitmap and padding when area > 14MP.
+  const downscale =
+    fullArea > MAX_PADDED_CANVAS_PIXELS
+      ? Math.sqrt(MAX_PADDED_CANVAS_PIXELS / fullArea) * 0.999
+      : 1;
+
+  const sBitmapW = Math.max(1, Math.round(bitmap.width * downscale));
+  const sBitmapH = Math.max(1, Math.round(bitmap.height * downscale));
+  const sPadLeft = Math.round(padLeft * downscale);
+  const sPadRight = Math.round(padRight * downscale);
+  const sPadTop = Math.round(padTop * downscale);
+  const sPadBottom = Math.round(padBottom * downscale);
+
   const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width + padLeft + padRight;
-  canvas.height = bitmap.height + padTop + padBottom;
+  canvas.width = sBitmapW + sPadLeft + sPadRight;
+  canvas.height = sBitmapH + sPadTop + sPadBottom;
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  ctx.drawImage(bitmap, padLeft, padTop);
+  ctx.drawImage(bitmap, sPadLeft, sPadTop, sBitmapW, sBitmapH);
 
-  if (padTop > 0) {
+  if (sPadTop > 0) {
     ctx.drawImage(bitmap, 0, 0, bitmap.width, 1,
-                  padLeft, 0, bitmap.width, padTop);
+                  sPadLeft, 0, sBitmapW, sPadTop);
   }
-  if (padBottom > 0) {
+  if (sPadBottom > 0) {
     ctx.drawImage(bitmap, 0, bitmap.height - 1, bitmap.width, 1,
-                  padLeft, padTop + bitmap.height, bitmap.width, padBottom);
+                  sPadLeft, sPadTop + sBitmapH, sBitmapW, sPadBottom);
   }
-  if (padLeft > 0) {
+  if (sPadLeft > 0) {
     ctx.drawImage(bitmap, 0, 0, 1, bitmap.height,
-                  0, padTop, padLeft, bitmap.height);
+                  0, sPadTop, sPadLeft, sBitmapH);
   }
-  if (padRight > 0) {
+  if (sPadRight > 0) {
     ctx.drawImage(bitmap, bitmap.width - 1, 0, 1, bitmap.height,
-                  padLeft + bitmap.width, padTop, padRight, bitmap.height);
+                  sPadLeft + sBitmapW, sPadTop, sPadRight, sBitmapH);
   }
-  if (padTop > 0 && padLeft > 0) {
-    ctx.drawImage(bitmap, 0, 0, 1, 1, 0, 0, padLeft, padTop);
+  if (sPadTop > 0 && sPadLeft > 0) {
+    ctx.drawImage(bitmap, 0, 0, 1, 1, 0, 0, sPadLeft, sPadTop);
   }
-  if (padTop > 0 && padRight > 0) {
+  if (sPadTop > 0 && sPadRight > 0) {
     ctx.drawImage(bitmap, bitmap.width - 1, 0, 1, 1,
-                  padLeft + bitmap.width, 0, padRight, padTop);
+                  sPadLeft + sBitmapW, 0, sPadRight, sPadTop);
   }
-  if (padBottom > 0 && padLeft > 0) {
+  if (sPadBottom > 0 && sPadLeft > 0) {
     ctx.drawImage(bitmap, 0, bitmap.height - 1, 1, 1,
-                  0, padTop + bitmap.height, padLeft, padBottom);
+                  0, sPadTop + sBitmapH, sPadLeft, sPadBottom);
   }
-  if (padBottom > 0 && padRight > 0) {
+  if (sPadBottom > 0 && sPadRight > 0) {
     ctx.drawImage(bitmap, bitmap.width - 1, bitmap.height - 1, 1, 1,
-                  padLeft + bitmap.width, padTop + bitmap.height, padRight, padBottom);
+                  sPadLeft + sBitmapW, sPadTop + sBitmapH, sPadRight, sPadBottom);
   }
 
   const paddedBitmap = await createImageBitmap(canvas);
-  return { paddedBitmap, padLeft, padTop };
+  return { paddedBitmap, padLeft: sPadLeft, padTop: sPadTop, downscale };
 }
 
 /**
@@ -478,7 +532,7 @@ export async function alignPhoto(
     const pad = computeAlignmentPadding(
       bitmap.width, bitmap.height, sourceCenterX, sourceCenterY, angle, scale, zoomLevel
     );
-    const { paddedBitmap, padLeft, padTop } = await padBitmapWithEdgeClamp(bitmap, pad);
+    const { paddedBitmap, padLeft, padTop, downscale } = await padBitmapWithEdgeClamp(bitmap, pad);
 
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -486,10 +540,15 @@ export async function alignPhoto(
     ctx.save();
     ctx.translate(targetCenterX, targetCenterY);
     ctx.rotate(-angle);
-    ctx.scale(scale, scale);
-    // Eye midpoint in the padded bitmap is shifted by (padLeft, padTop); the
-    // draw offset compensates so the eyes still land at targetCenter.
-    ctx.drawImage(paddedBitmap, -(sourceCenterX + padLeft), -(sourceCenterY + padTop));
+    const effectiveScale = scale / downscale;
+    ctx.scale(effectiveScale, effectiveScale);
+    // Eye midpoint in the padded bitmap is shifted by (padLeft, padTop) and
+    // scaled by `downscale`; compensate so the eyes still land at targetCenter.
+    ctx.drawImage(
+      paddedBitmap,
+      -(sourceCenterX * downscale + padLeft),
+      -(sourceCenterY * downscale + padTop)
+    );
     ctx.restore();
     if (paddedBitmap !== bitmap) paddedBitmap.close();
     bitmap.close();
@@ -501,10 +560,11 @@ export async function alignPhoto(
           return;
         }
 
+        const baseName = file.name.replace(/\.[^/.]+$/, '');
         const alignedFile = new File(
           [blob],
-          file.name.replace(/\.(jpg|jpeg|png)$/i, '-aligned.$1'),
-          { type: file.type || 'image/jpeg' }
+          `${baseName}-aligned.jpg`,
+          { type: 'image/jpeg' }
         );
 
         resolve({
@@ -516,7 +576,7 @@ export async function alignPhoto(
             translateY: targetCenterY - sourceCenterY * scale,
           },
         });
-      }, file.type || 'image/jpeg', 0.95);
+      }, 'image/jpeg', 0.93);
     });
   } catch (error) {
     throw error instanceof Error ? error : new Error('Failed to align image');

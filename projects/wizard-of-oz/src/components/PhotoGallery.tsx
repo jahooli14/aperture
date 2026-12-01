@@ -1,5 +1,6 @@
-import { useEffect, useState, lazy, Suspense, useMemo, useCallback } from 'react';
+import { useEffect, useState, lazy, Suspense, useMemo, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
+import { ArrowLeftRight, Sparkles, Play } from 'lucide-react';
 import { lazyRetry } from '../lib/lazyRetry';
 import { usePhotoStore } from '../stores/usePhotoStore';
 import { useSettingsStore } from '../stores/useSettingsStore';
@@ -7,9 +8,10 @@ import { triggerHaptic } from '../lib/haptics';
 import { logger } from '../lib/logger';
 import { PhotoSkeleton } from './PhotoSkeleton';
 import { getPhotoDisplayUrl } from '../lib/photoUtils';
-import { formatRelativeDate, getTodayLocalDateString } from '../lib/dateUtils';
+import { formatRelativeDate, formatShortDate, getTodayLocalDateString } from '../lib/dateUtils';
 import { calculateAge, formatAge } from '../lib/ageUtils';
 import { currentStreak } from '../lib/streak';
+import { findGrowthSpotlight } from '../lib/onThisDay';
 import type { Database } from '../types/database';
 import type { ToastType } from './Toast';
 
@@ -50,15 +52,17 @@ function ImageWithRetry({ src, alt, className, privacyMode }: ImageWithRetryProp
 
   if (hasError) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
-        <div className="text-center text-gray-400 text-xs p-2">
+      <div className="absolute inset-0 flex items-center justify-center bg-linen-100">
+        <div className="text-center text-ink-400 text-xs p-2">
           <div className="text-2xl mb-1">📷</div>
           <button
-            onClick={() => {
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
               setHasError(false);
               setRetryCount(0);
             }}
-            className="text-blue-500 hover:underline"
+            className="text-primary-600 font-medium hover:underline"
           >
             Tap to retry
           </button>
@@ -94,21 +98,41 @@ type Photo = Database['public']['Tables']['photos']['Row'];
 
 interface PhotoGalleryProps {
   showToast?: (message: string, type?: ToastType, actionLabel?: string, onAction?: () => void) => void;
+  onComparePair?: (photo1Id: string, photo2Id: string) => void;
 }
 
 const PRIVACY_MODE_KEY = 'wizard-privacy-mode';
+const PAGE_SIZE = 60;
 
-export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
-  const { photos, loading, fetchError, fetchPhotos, deletePhoto, restorePhoto, deleting, reAlignBacklog } = usePhotoStore();
+export function PhotoGallery({ showToast, onComparePair }: PhotoGalleryProps = {}) {
+  const { photos, loading, fetchError, fetchPhotos, deletePhoto, softHidePhoto, restorePhoto, deleting, reAlignBacklog } = usePhotoStore();
   const { getJoinedAccount, settings } = useSettingsStore();
   const [realignState, setRealignState] = useState<{ done: number; total: number } | null>(null);
   const [isOverlayOpen, setIsOverlayOpen] = useState(false);
   const [photoToDelete, setPhotoToDelete] = useState<Photo | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
-  const [undoTimer, setUndoTimer] = useState<NodeJS.Timeout | null>(null);
   const [isConnectedToAlbum, setIsConnectedToAlbum] = useState<boolean | null>(null);
   const [privacyMode, setPrivacyMode] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const pendingDeleteRef = useRef<{ photo: Photo; timer: ReturnType<typeof setTimeout> } | null>(null);
+
+  // Flush any pending soft-deleted photo if the component unmounts before the 5s undo window expires
+  useEffect(() => {
+    return () => {
+      const pending = pendingDeleteRef.current;
+      if (pending) {
+        clearTimeout(pending.timer);
+        pendingDeleteRef.current = null;
+        void deletePhoto(pending.photo.id).catch((err) => {
+          logger.error('Failed to flush pending photo delete on unmount', {
+            error: err instanceof Error ? err.message : String(err),
+            photoId: pending.photo.id,
+          }, 'PhotoGallery');
+        });
+      }
+    };
+  }, [deletePhoto]);
 
   // Load privacy mode setting
   useEffect(() => {
@@ -142,7 +166,7 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
   }, [photos]);
 
 
-  const handlePhotoClick = (photo: Photo, e: React.MouseEvent) => {
+  const handlePhotoClick = (photo: Photo, e: React.MouseEvent | React.KeyboardEvent) => {
     e.preventDefault();
     // Click opens photo details
     setSelectedPhoto(photo);
@@ -169,6 +193,13 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
   const streak = useMemo(
     () => currentStreak(photos.map((p) => p.upload_date)),
     [photos]
+  );
+
+  const todayStr = getTodayLocalDateString();
+
+  const spotlight = useMemo(
+    () => findGrowthSpotlight(photos, todayStr),
+    [photos, todayStr]
   );
 
   const handleFixAlignment = async () => {
@@ -199,16 +230,16 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="bg-red-50 border border-red-200 rounded-lg p-6"
+        className="bg-rose-50 border border-rose-200 rounded-3xl p-6 shadow-soft"
       >
-        <h3 className="text-red-800 font-semibold text-lg mb-2">❌ Error Loading Photos</h3>
-        <pre className="text-xs text-red-700 whitespace-pre-wrap font-mono bg-white p-4 rounded border border-red-200 overflow-auto max-h-96">
+        <h3 className="font-serif text-rose-900 font-semibold text-lg mb-2">Error Loading Photos</h3>
+        <pre className="text-xs text-rose-800 whitespace-pre-wrap font-mono bg-white/90 p-4 rounded-2xl border border-rose-200/80 overflow-auto max-h-96">
           {fetchError}
         </pre>
         <button
           type="button"
           onClick={() => fetchPhotos()}
-          className="mt-4 bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition"
+          className="mt-4 bg-primary-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-700 shadow-warm transition-colors"
         >
           Retry
         </button>
@@ -220,10 +251,10 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <div className="h-8 w-48 bg-gray-200 rounded animate-shimmer bg-gradient-to-r from-gray-200 via-gray-300 to-gray-200 bg-[length:200%_100%]" />
-          <div className="h-6 w-16 bg-gray-200 rounded animate-shimmer bg-gradient-to-r from-gray-200 via-gray-300 to-gray-200 bg-[length:200%_100%]" />
+          <div className="h-8 w-48 bg-linen-200 rounded-xl animate-shimmer bg-gradient-to-r from-linen-100 via-linen-200 to-linen-100 bg-[length:200%_100%]" />
+          <div className="h-7 w-24 bg-linen-200 rounded-full animate-shimmer bg-gradient-to-r from-linen-100 via-linen-200 to-linen-100 bg-[length:200%_100%]" />
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 md:gap-4">
           <PhotoSkeleton count={8} />
         </div>
       </div>
@@ -233,28 +264,34 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
   if (photos.length === 0) {
     return (
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="text-center py-12 max-w-md mx-auto space-y-6"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-6 sm:p-8 text-center max-w-lg mx-auto space-y-5"
       >
-        <div className="mb-6 text-6xl">📸</div>
-        <h3 className="text-xl font-semibold text-gray-900 mb-2">Start Your Journey</h3>
-        <p className="text-gray-600 mb-6">
-          Capture one photo each day and watch your baby grow over time
-        </p>
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-linen-100 border border-linen-200/80 text-3xl mx-auto">
+          📸
+        </div>
+        <div>
+          <h3 className="font-serif text-2xl font-semibold text-ink-900 mb-2">
+            Start Your Keepsake
+          </h3>
+          <p className="text-sm text-ink-500 leading-relaxed max-w-sm mx-auto">
+            Capture one portrait each day and watch your baby grow into a seamless, eye-aligned timelapse.
+          </p>
+        </div>
 
         {/* Shared Album Notice - show if user is not connected */}
         {isConnectedToAlbum === false && (
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-left">
+          <div className="bg-gold-50/80 border border-gold-200/80 rounded-2xl p-4 text-left">
             <div className="flex items-start gap-3">
               <div className="flex-shrink-0 w-5 h-5 mt-0.5">
-                <svg className="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-5 h-5 text-gold-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
               </div>
               <div>
-                <p className="text-sm font-semibold text-amber-900 mb-1">Join a Shared Album?</p>
-                <p className="text-xs text-amber-700">
+                <p className="text-sm font-semibold text-ink-900 mb-1">Join a Shared Album?</p>
+                <p className="text-xs text-ink-700 leading-relaxed">
                   If your partner has already uploaded photos, ask them for their invite code. Go to <strong>Settings</strong> and enter the code under "Join Shared Album" to see their photos.
                 </p>
               </div>
@@ -263,29 +300,31 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
         )}
 
         {/* Privacy Indicator */}
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-left">
+        <div className="bg-sage-50/80 border border-sage-200/80 rounded-2xl p-4 text-left">
           <div className="flex items-start gap-3">
             <div className="flex-shrink-0 w-5 h-5 mt-0.5">
-              <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 text-sage-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
             </div>
             <div>
-              <p className="text-sm font-semibold text-green-900 mb-1">Your Photos Are Private</p>
-              <p className="text-xs text-green-700">
+              <p className="text-sm font-semibold text-ink-900 mb-1">Your Photos Are Private</p>
+              <p className="text-xs text-sage-700 leading-relaxed">
                 Only you can see your photos. They're securely stored and never shared with anyone.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-left">
-          <p className="text-sm font-semibold text-blue-900 mb-2">✨ Tips:</p>
-          <ul className="text-sm text-blue-800 space-y-1">
-            <li>• Use good lighting for best results</li>
-            <li>• Keep your baby's face visible</li>
+        <div className="bg-linen-50 border border-linen-200/80 rounded-2xl p-4 text-left">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-500 mb-2">
+            Tips for a great timelapse
+          </p>
+          <ul className="text-xs text-ink-700 space-y-1.5 leading-relaxed">
+            <li>• Use soft, natural lighting for the clearest portraits</li>
+            <li>• Keep your baby's face visible and facing forward</li>
             <li>• Photos align automatically with eye detection</li>
-            <li>• One photo per day creates a beautiful timelapse</li>
+            <li>• One photo per day builds an unforgettable keepsake</li>
           </ul>
         </div>
       </motion.div>
@@ -297,40 +336,62 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
 
   // Baby's age today, shown in the header for emotional context.
   const ageToday = settings?.baby_birthdate
-    ? formatAge(calculateAge(settings.baby_birthdate, getTodayLocalDateString()))
+    ? formatAge(calculateAge(settings.baby_birthdate, todayStr))
     : null;
 
-  const todayStr = getTodayLocalDateString();
+  const babyName = settings?.baby_name?.trim() || null;
+  const visiblePhotos = filteredPhotos.slice(0, visibleCount);
+  const remainingCount = Math.max(0, filteredPhotos.length - visibleCount);
+
+  const spotlightThenAge =
+    spotlight && settings?.baby_birthdate
+      ? formatAge(calculateAge(settings.baby_birthdate, spotlight.thenPhoto.upload_date))
+      : null;
+  const spotlightNowAge =
+    spotlight && settings?.baby_birthdate
+      ? formatAge(calculateAge(settings.baby_birthdate, spotlight.nowPhoto.upload_date))
+      : null;
 
   return (
     <div className="space-y-6">
-      <div>
-        <div className="flex items-center justify-between mb-4">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">Your Journey</h2>
-            <p className="text-sm text-gray-600 mt-1">
-              {filteredPhotos.length} {filteredPhotos.length === 1 ? 'day' : 'days'} captured
-              {ageToday && <span className="text-gray-400"> · {ageToday} old</span>}
-            </p>
-          </div>
-          {streak >= 2 && (
-            <div className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-orange-50 border border-orange-200 rounded-full">
-              <span className="text-base leading-none">🔥</span>
-              <span className="text-sm font-semibold text-orange-700">
-                {streak} day streak
+            <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-ink-900 tracking-tight">
+              {babyName ? `${babyName}'s Journey` : 'Your Journey'}
+            </h2>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-linen-100 border border-linen-200/80 text-xs font-semibold text-ink-700 tabular-nums">
+                {filteredPhotos.length} {filteredPhotos.length === 1 ? 'day' : 'days'} captured
               </span>
+              {ageToday && (
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-white border border-linen-200/80 text-xs font-medium text-ink-500 tabular-nums">
+                  {ageToday} old
+                </span>
+              )}
+              {streak >= 2 && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-50 text-gold-600 border border-gold-200/80 text-xs font-semibold tabular-nums">
+                  <span className="leading-none">🔥</span>
+                  <span>{streak} day streak</span>
+                </span>
+              )}
             </div>
-          )}
+          </div>
         </div>
 
         {hasPhotos && photos.length > 1 && (
           <motion.button
             onClick={handleViewAll}
-            whileHover={{ scale: 1.02, y: -2 }}
-            whileTap={{ scale: 0.98 }}
-            className="w-full mb-3 py-3 px-6 bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white font-semibold rounded-lg transition-all shadow-lg"
+            whileHover={{ scale: 1.01, y: -1 }}
+            whileTap={{ scale: 0.985 }}
+            className="w-full py-3.5 px-6 bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-700 hover:to-primary-600 text-white font-semibold rounded-2xl transition-all shadow-warm flex items-center justify-center gap-2.5 min-h-[52px]"
           >
-            🎬 Watch Their Growth
+            <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
+              <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+            </span>
+            <span className="text-base">
+              {babyName ? `Watch ${babyName} Grow` : 'Watch Their Growth'}
+            </span>
           </motion.button>
         )}
 
@@ -338,7 +399,7 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
           <button
             onClick={handleFixAlignment}
             disabled={!!realignState}
-            className="w-full mb-6 py-3 px-6 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 font-medium rounded-lg transition-colors disabled:opacity-60"
+            className="w-full py-3 px-5 bg-white hover:bg-linen-50 border border-linen-200 text-ink-700 text-sm font-medium rounded-2xl shadow-soft transition-colors disabled:opacity-60"
           >
             {realignState
               ? `Re-aligning ${realignState.done}/${realignState.total}…`
@@ -347,8 +408,87 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
         )}
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
-        {filteredPhotos.map((photo) => {
+      {/* "On This Day" / Growth Spotlight Card */}
+      {spotlight && (
+        <div className="bg-gradient-to-br from-white via-linen-50 to-gold-50/60 border border-linen-200 shadow-card rounded-3xl p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-gold-100/90 text-gold-600 border border-gold-200/70">
+                <Sparkles className="w-3.5 h-3.5" />
+                {spotlight.headline}
+              </span>
+              <span className="text-xs text-ink-500 font-medium tabular-nums">
+                {spotlight.sublabel}
+              </span>
+            </div>
+          </div>
+
+          {babyName && (
+            <h3 className="font-serif text-lg sm:text-xl font-semibold text-ink-900 mb-4">
+              Look how much {babyName} has grown
+            </h3>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 mb-5 sm:px-2">
+            <div className="bg-white rounded-2xl p-2 sm:p-2.5 border border-linen-200/90 shadow-soft sm:-rotate-1 hover:rotate-0 transition-transform duration-300">
+              <div className="aspect-[4/5] rounded-xl overflow-hidden bg-linen-100 mb-2">
+                <img
+                  src={getPhotoDisplayUrl(spotlight.thenPhoto)}
+                  alt={`Photo from ${spotlight.thenPhoto.upload_date}`}
+                  className={`w-full h-full object-cover ${privacyMode ? 'blur-2xl' : ''}`}
+                  loading="lazy"
+                />
+              </div>
+              <div className="px-0.5">
+                <p className="text-xs font-semibold text-ink-900 truncate tabular-nums">
+                  {formatShortDate(spotlight.thenPhoto.upload_date)}
+                </p>
+                {spotlightThenAge && (
+                  <p className="text-[11px] text-ink-500 truncate tabular-nums">{spotlightThenAge} old</p>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl p-2 sm:p-2.5 border border-linen-200/90 shadow-soft sm:rotate-1 hover:rotate-0 transition-transform duration-300">
+              <div className="aspect-[4/5] rounded-xl overflow-hidden bg-linen-100 mb-2">
+                <img
+                  src={getPhotoDisplayUrl(spotlight.nowPhoto)}
+                  alt={`Photo from ${spotlight.nowPhoto.upload_date}`}
+                  className={`w-full h-full object-cover ${privacyMode ? 'blur-2xl' : ''}`}
+                  loading="lazy"
+                />
+              </div>
+              <div className="px-0.5">
+                <p className="text-xs font-semibold text-ink-900 truncate tabular-nums">
+                  {formatRelativeDate(spotlight.nowPhoto.upload_date, todayStr)}
+                </p>
+                {spotlightNowAge && (
+                  <p className="text-[11px] text-ink-500 truncate tabular-nums">{spotlightNowAge} old</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {onComparePair && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  onComparePair(spotlight.thenPhoto.id, spotlight.nowPhoto.id);
+                }}
+                className="w-full sm:w-auto py-2.5 px-6 bg-primary-50 hover:bg-primary-100/90 active:bg-primary-100 border border-primary-200 text-primary-700 font-semibold text-sm rounded-full transition-colors flex items-center justify-center gap-2 shadow-soft min-h-[44px]"
+              >
+                <ArrowLeftRight className="w-4 h-4" />
+                <span>Compare Side-by-Side</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 md:gap-4">
+        {visiblePhotos.map((photo) => {
           // Comment chip metadata — computed inline so we don't churn the JSX
           // object identity per render.
           let chipEmoji = '';
@@ -360,23 +500,30 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
             }
           }
 
-          // Plain <button> with CSS transitions instead of framer-motion per
-          // tile. The old stagger (delay: index * 0.05) blocked the grid for
-          // ~5s with 100 photos before everything was visible — now the whole
-          // grid paints in one frame, with CSS-only press/hover affordances.
+          // Plain <div role="button"> with CSS transitions instead of framer-motion per
+          // tile (and avoiding nested <button> with ImageWithRetry's retry control).
           const isToday = photo.upload_date === todayStr;
+          const photoAgeLabel = settings?.baby_birthdate
+            ? formatAge(calculateAge(settings.baby_birthdate, photo.upload_date))
+            : null;
 
           return (
-            <button
+            <div
               key={photo.id}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={(e) => handlePhotoClick(photo, e)}
-              className={`relative aspect-square rounded-lg overflow-hidden bg-gray-200 shadow-md hover:shadow-2xl active:scale-[0.97] hover:-translate-y-0.5 transition-[transform,box-shadow] duration-150 cursor-pointer group select-none touch-manipulation ${
-                isToday ? 'ring-2 ring-primary-500 ring-offset-2' : ''
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  handlePhotoClick(photo, e);
+                }
+              }}
+              className={`relative aspect-[4/5] rounded-2xl overflow-hidden bg-linen-100 shadow-soft hover:shadow-elevated active:scale-[0.98] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group select-none touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                isToday ? 'ring-2 ring-primary-500 ring-offset-2 ring-offset-linen-50' : ''
               }`}
             >
-              {/* Smooth background placeholder - no more skeleton flash */}
-              <div className="absolute inset-0 bg-gray-100" />
+              {/* Smooth warm linen placeholder */}
+              <div className="absolute inset-0 bg-linen-100" />
 
               <ImageWithRetry
                 src={getPhotoDisplayUrl(photo)}
@@ -386,23 +533,40 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
               />
 
               {chipEmoji && (
-                <div className="absolute top-2 right-2 bg-blue-500/90 backdrop-blur-sm text-white px-2 py-1 rounded-full flex items-center shadow-lg">
-                  <span className="text-base">{chipEmoji}</span>
+                <div className="absolute top-2.5 right-2.5 bg-white/85 backdrop-blur-md border border-white/60 text-ink-900 px-2 py-0.5 rounded-full flex items-center shadow-soft">
+                  <span className="text-sm leading-snug">{chipEmoji}</span>
                 </div>
               )}
 
-              {/* Overlay with date - always visible on mobile, hover on desktop */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent md:opacity-0 md:group-hover:opacity-100 transition-opacity pointer-events-none">
-                <div className="absolute bottom-0 left-0 right-0 p-2 md:p-3 text-left">
-                  <p className="text-white text-xs md:text-sm font-medium">
+              {/* Soft bottom gradient scrim for legible white date/age captions */}
+              <div className="absolute inset-0 bg-gradient-to-t from-ink-900/75 via-ink-900/15 to-transparent transition-opacity pointer-events-none">
+                <div className="absolute bottom-0 left-0 right-0 p-2.5 md:p-3 text-left">
+                  <p className="text-white text-xs md:text-sm font-semibold tabular-nums leading-tight drop-shadow-sm">
                     {formatRelativeDate(photo.upload_date)}
                   </p>
+                  {photoAgeLabel && (
+                    <p className="text-white/80 text-[11px] tabular-nums leading-tight mt-0.5 truncate">
+                      {photoAgeLabel}
+                    </p>
+                  )}
                 </div>
               </div>
-            </button>
+            </div>
           );
         })}
       </div>
+
+      {remainingCount > 0 && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+            className="px-6 py-3 bg-white hover:bg-linen-50 active:bg-linen-100 border border-linen-200 rounded-2xl text-sm font-semibold text-ink-700 shadow-soft transition-colors min-h-[44px] tabular-nums"
+          >
+            Show more photos ({remainingCount} remaining)
+          </button>
+        </div>
+      )}
 
       {/* Photo Overlay - Lazy loaded */}
       {isOverlayOpen && (
@@ -442,59 +606,64 @@ export function PhotoGallery({ showToast }: PhotoGalleryProps = {}) {
             isOpen={!!photoToDelete}
             onClose={() => setPhotoToDelete(null)}
             onConfirm={async () => {
-              if (photoToDelete) {
-                try {
-                  // Delete the photo
-                  await deletePhoto(photoToDelete.id);
+              if (!photoToDelete) return;
 
-                  // Close modal
-                  setPhotoToDelete(null);
+              // If another photo was still in its 5s undo window, commit it now.
+              if (pendingDeleteRef.current) {
+                const prev = pendingDeleteRef.current;
+                clearTimeout(prev.timer);
+                pendingDeleteRef.current = null;
+                void deletePhoto(prev.photo.id).catch((err) => {
+                  logger.error('Failed to commit previous pending delete', {
+                    error: err instanceof Error ? err.message : String(err),
+                    photoId: prev.photo.id,
+                  }, 'PhotoGallery');
+                  restorePhoto(prev.photo);
+                });
+              }
 
-                  // Trigger haptic feedback
-                  triggerHaptic('warning');
+              const photoToRestore = photoToDelete;
+              const photoDate = formatRelativeDate(photoToRestore.upload_date);
 
-                  // Show undo toast with action
-                  const photoDate = formatRelativeDate(photoToDelete.upload_date);
+              // Optimistically hide immediately; real DELETE fires after 5s unless undone.
+              softHidePhoto(photoToRestore.id);
+              setPhotoToDelete(null);
+              triggerHaptic('warning');
 
-                  // Capture the photo in closure for undo callback
-                  const photoToRestore = photoToDelete;
-
-                  if (showToast) {
-                    showToast(
-                      `Photo from ${photoDate} deleted`,
-                      'info',
-                      'UNDO',
-                      () => {
-                        // Restore the photo
-                        restorePhoto(photoToRestore);
-                        triggerHaptic('success');
-                        if (undoTimer) {
-                          clearTimeout(undoTimer);
-                          setUndoTimer(null);
-                        }
-                      }
-                    );
-                  }
-
-                  // Set timer to clear undo after 5 seconds
-                  if (undoTimer) {
-                    clearTimeout(undoTimer);
-                  }
-
-                  const timer = setTimeout(() => {
-                    // Timer expired, undo is no longer available
-                    setUndoTimer(null);
-                  }, 5000);
-
-                  setUndoTimer(timer);
-
-                } catch (error) {
-                  logger.error('Failed to delete photo', { error: error instanceof Error ? error.message : String(error), photoId: photoToDelete.id }, 'PhotoGallery');
-                  if (showToast) {
-                    showToast('Failed to delete photo', 'error');
-                  }
-                  // Keep modal open on error so user can try again
+              const timer = setTimeout(async () => {
+                if (pendingDeleteRef.current?.photo.id === photoToRestore.id) {
+                  pendingDeleteRef.current = null;
                 }
+                try {
+                  await deletePhoto(photoToRestore.id);
+                } catch (error) {
+                  logger.error('Failed to delete photo', {
+                    error: error instanceof Error ? error.message : String(error),
+                    photoId: photoToRestore.id,
+                  }, 'PhotoGallery');
+                  restorePhoto(photoToRestore);
+                  if (showToast) {
+                    showToast('Failed to delete photo — restored to gallery', 'error');
+                  }
+                }
+              }, 5000);
+
+              pendingDeleteRef.current = { photo: photoToRestore, timer };
+
+              if (showToast) {
+                showToast(
+                  `Photo from ${photoDate} deleted`,
+                  'info',
+                  'UNDO',
+                  () => {
+                    if (pendingDeleteRef.current?.photo.id === photoToRestore.id) {
+                      clearTimeout(pendingDeleteRef.current.timer);
+                      pendingDeleteRef.current = null;
+                      restorePhoto(photoToRestore);
+                      triggerHaptic('success');
+                    }
+                  }
+                );
               }
             }}
             deleting={deleting}

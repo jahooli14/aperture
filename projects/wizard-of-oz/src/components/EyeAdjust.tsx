@@ -160,15 +160,28 @@ export function EyeAdjust({
   const [transform, setTransform] = useState<Transform>(() =>
     computeInitialTransform(initial, imageWidth, imageHeight, zoomLevel)
   );
+  const transformRef = useRef<Transform>(transform);
+  transformRef.current = transform;
+
+  const updateTransform = useCallback(
+    (updater: Transform | ((prev: Transform) => Transform)) => {
+      setTransform((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        transformRef.current = next;
+        return next;
+      });
+    },
+    []
+  );
 
   // Re-seed when the inputs change (photo swapped, zoom recomputed, etc.).
   useEffect(() => {
-    setTransform(computeInitialTransform(initial, imageWidth, imageHeight, zoomLevel));
-  }, [initial, imageWidth, imageHeight, zoomLevel]);
+    updateTransform(computeInitialTransform(initial, imageWidth, imageHeight, zoomLevel));
+  }, [initial, imageWidth, imageHeight, zoomLevel, updateTransform]);
 
   const reset = useCallback(() => {
-    setTransform(computeInitialTransform(initial, imageWidth, imageHeight, zoomLevel));
-  }, [initial, imageWidth, imageHeight, zoomLevel]);
+    updateTransform(computeInitialTransform(initial, imageWidth, imageHeight, zoomLevel));
+  }, [initial, imageWidth, imageHeight, zoomLevel, updateTransform]);
 
   // Clamp scale to sensible bounds so users can't zoom to invisibility.
   const clampScale = (s: number) => Math.max(0.05, Math.min(20, s));
@@ -204,7 +217,7 @@ export function EyeAdjust({
         }
         if (containerWidth <= 0) return;
         const stageScale = TARGET_WIDTH / containerWidth;
-        setTransform((prev) => ({
+        updateTransform((prev) => ({
           ...prev,
           tx: prev.tx + dx * stageScale,
           ty: prev.ty + dy * stageScale,
@@ -216,7 +229,7 @@ export function EyeAdjust({
         const rect = el.getBoundingClientRect();
         const stageScale = TARGET_WIDTH / Math.max(rect.width, 1);
         pinchMemoRef.current = {
-          initial: transform,
+          initial: transformRef.current,
           initialOffset: { scale: oScale, angle: oAngle },
           anchorFrame: {
             x: (ox - rect.left) * stageScale,
@@ -244,7 +257,7 @@ export function EyeAdjust({
           { ...memo.initial, scale: newScale, rotation: newRotation, tx: 0, ty: 0 },
           anchorSrc
         );
-        setTransform({
+        updateTransform({
           tx: memo.anchorFrame.x - rotated.x,
           ty: memo.anchorFrame.y - rotated.y,
           scale: newScale,
@@ -253,6 +266,28 @@ export function EyeAdjust({
       },
       onPinchEnd: () => {
         pinchMemoRef.current = null;
+      },
+      onWheel: ({ event, delta: [, dy] }) => {
+        event.preventDefault();
+        if (dy === 0) return;
+        // Smooth exponential zoom centered on the container frame.
+        const zoomFactor = Math.exp(-dy * 0.002);
+        const anchorFrame = { x: TARGET_WIDTH / 2, y: TARGET_HEIGHT / 2 };
+        updateTransform((prev) => {
+          const newScale = clampScale(prev.scale * zoomFactor);
+          if (newScale === prev.scale) return prev;
+          const anchorSrc = invertTransform(prev, anchorFrame);
+          const scaled = applyTransform(
+            { ...prev, scale: newScale, tx: 0, ty: 0 },
+            anchorSrc
+          );
+          return {
+            ...prev,
+            scale: newScale,
+            tx: anchorFrame.x - scaled.x,
+            ty: anchorFrame.y - scaled.y,
+          };
+        });
       },
     },
     {
@@ -274,7 +309,7 @@ export function EyeAdjust({
     // Rotate about the center of the target frame so the user's framing is
     // preserved as they adjust the angle.
     const anchorFrame = { x: TARGET_WIDTH / 2, y: TARGET_HEIGHT * zoomLevel };
-    setTransform((prev) => {
+    updateTransform((prev) => {
       const newRotation = (value * Math.PI) / 180;
       const anchorSrc = invertTransform(prev, anchorFrame);
       const rotated = applyTransform(

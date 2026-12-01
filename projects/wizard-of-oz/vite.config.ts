@@ -17,13 +17,13 @@ export default defineConfig({
     // PWA configuration with push notifications
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
+      includeAssets: ['favicon.png', 'pupils-logo.svg'],
       manifest: {
         name: 'Pupils - Baby Photo Timeline',
         short_name: 'Pupils',
         description: 'Track your baby\'s growth with daily photos',
-        theme_color: '#0891B2',
-        background_color: '#ffffff',
+        theme_color: '#FAF7F2',
+        background_color: '#FAF7F2',
         display: 'standalone',
         scope: '/',
         start_url: '/',
@@ -79,7 +79,15 @@ export default defineConfig({
               },
               cacheableResponse: {
                 statuses: [200]
-              }
+              },
+              plugins: [
+                {
+                  cacheKeyWillBeUsed: async ({ request }) => {
+                    const url = new URL(request.url);
+                    return `${url.origin}${url.pathname}`;
+                  }
+                }
+              ]
             }
           }
           // Note: Auth endpoints (/auth/*) are NOT cached - they always go to network
@@ -94,8 +102,8 @@ export default defineConfig({
 
   // Optimization settings
   build: {
-    // Generate source maps for better debugging
-    sourcemap: true,
+    // Disable source maps in production builds
+    sourcemap: false,
 
     // Manual chunking for better caching
     rollupOptions: {
@@ -105,7 +113,6 @@ export default defineConfig({
           vendor: ['react', 'react-dom'],
           ui: ['framer-motion', 'lucide-react'],
           supabase: ['@supabase/supabase-js'],
-          ai: ['@google/generative-ai'],
         },
       },
     },

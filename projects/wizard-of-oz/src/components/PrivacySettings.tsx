@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Shield, Lock, Eye, EyeOff, Download, ChevronRight, AlertCircle, Baby, Bell, BellRing, Users, Copy, RefreshCw, Wand2 } from 'lucide-react';
+import { Shield, Lock, Eye, EyeOff, Download, ChevronRight, AlertCircle, Baby, Bell, BellRing, Users, Copy, RefreshCw, Wand2, LogOut, X } from 'lucide-react';
 import { usePhotoStore } from '../stores/usePhotoStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { hasWhiteCorners } from '../lib/imageUtils';
 import { getTodayLocalDateString } from '../lib/dateUtils';
 import { useSettingsStore } from '../stores/useSettingsStore';
@@ -16,14 +17,26 @@ const PRIVACY_MODE_KEY = 'wizard-privacy-mode';
 const PASSCODE_KEY = 'wizard-passcode';
 
 export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps) {
+  const { user } = useAuthStore();
   const { photos, fetchPhotos, fixWhiteCornerPhotos } = usePhotoStore();
-  const { settings, updateBirthdate, updateReminderSettings, generateInviteCode, getSharedUsers, removeSharedUser, joinWithCode, getJoinedAccount } = useSettingsStore();
+  const {
+    settings,
+    updateBabyProfile,
+    updateReminderSettings,
+    generateInviteCode,
+    getSharedUsers,
+    removeSharedUser,
+    joinWithCode,
+    leaveSharedAlbum,
+    getJoinedAccount,
+  } = useSettingsStore();
   const [privacyMode, setPrivacyMode] = useState(false);
   const [hasPasscode, setHasPasscode] = useState(false);
   const [showPasscodeSetup, setShowPasscodeSetup] = useState(false);
   const [passcode, setPasscode] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
   const [passcodeError, setPasscodeError] = useState('');
+  const [babyName, setBabyName] = useState('');
   const [birthdate, setBirthdate] = useState('');
   const [saving, setSaving] = useState(false);
   const [reminderEmail, setReminderEmail] = useState('');
@@ -40,7 +53,8 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState('');
-  const [joinedAccount, setJoinedAccount] = useState<{ owner_user_id: string } | null>(null);
+  const [joinedAccount, setJoinedAccount] = useState<{ id: string; owner_user_id: string } | null>(null);
+  const [leavingAlbum, setLeavingAlbum] = useState(false);
   const [fixingCorners, setFixingCorners] = useState(false);
   const [fixProgress, setFixProgress] = useState<{ done: number; total: number } | null>(null);
   const [fixResult, setFixResult] = useState<{ aligned: number; skipped: number; failed: number } | null>(null);
@@ -78,11 +92,16 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
   }, []);
 
   useEffect(() => {
+    if (settings?.baby_name !== undefined && settings?.baby_name !== null) {
+      setBabyName(settings.baby_name);
+    }
     if (settings?.baby_birthdate) {
       setBirthdate(settings.baby_birthdate);
     }
     if (settings?.reminder_email) {
       setReminderEmail(settings.reminder_email);
+    } else if (user?.email) {
+      setReminderEmail((prev) => prev || user.email || '');
     }
     if (settings?.reminders_enabled !== undefined) {
       setRemindersEnabled(settings.reminders_enabled);
@@ -90,7 +109,7 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
     if (settings?.reminder_time) {
       setReminderTime(settings.reminder_time);
     }
-  }, [settings]);
+  }, [settings, user?.email]);
 
   // Check push notification status only once on first render
   // Use a lazy approach to avoid blocking app load
@@ -166,29 +185,23 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
     }
   };
 
-  const handleSaveBirthdate = async () => {
-    if (!birthdate) return;
+  const handleSaveBabyProfile = async () => {
+    if (!babyName.trim() && !birthdate) return;
 
     try {
       setSaving(true);
-      await updateBirthdate(birthdate);
+      await updateBabyProfile(babyName.trim() || null, birthdate || null);
       setSaving(false);
     } catch (error) {
       setSaving(false);
-      console.error('Birthdate save error:', error);
-
-      // Check if it's a database column error
-      const errorMessage = error instanceof Error ? error.message : '';
-      if (errorMessage.includes('column') || errorMessage.includes('baby_birthdate')) {
-        alert('Database migration needed! Please run the migration from QUICK_FIX_BIRTHDATE.md to add the birthdate column.');
-      } else {
-        alert('Failed to save birthdate. Please try again. Error: ' + errorMessage);
-      }
+      console.error('Baby profile save error:', error);
+      alert('Failed to save baby profile. Please try again.');
     }
   };
 
   const handleSaveReminders = async () => {
-    if (!reminderEmail || !reminderEmail.includes('@')) {
+    const emailToSave = reminderEmail.trim() || user?.email || '';
+    if (emailToSave && !emailToSave.includes('@')) {
       alert('Please enter a valid email address');
       return;
     }
@@ -196,7 +209,7 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
     try {
       setSavingReminders(true);
       await updateReminderSettings({
-        reminder_email: reminderEmail,
+        reminder_email: emailToSave,
         reminders_enabled: remindersEnabled,
         reminder_time: reminderTime,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -223,13 +236,12 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
         setPushNotificationsEnabled(!!subscription);
 
         if (!subscription) {
-          alert('Could not enable push notifications.\n\nPossible reasons:\n• Notification permission was denied\n• App needs to be installed to home screen (iOS requirement)\n• VAPID keys not configured on server\n\nCheck browser console (F12) for details.');
+          alert('Could not enable push notifications.\n\nPossible reasons:\n• Notification permission was denied\n• On iOS, add Pupils to your Home Screen first');
         }
       }
     } catch (error) {
       console.error('Push notification error:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      alert(`Failed to enable push notifications:\n\n${errorMessage}\n\nCheck the browser console (F12) for more details.`);
+      alert('Failed to enable push notifications. Please check your browser notification permissions and try again.');
     } finally {
       setEnablingPushNotifications(false);
     }
@@ -256,7 +268,7 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
   };
 
   const handleRemoveSharedUser = async (userId: string) => {
-    if (confirm('Remove this user\'s access to your photos?')) {
+    if (confirm("Remove this user's access to your photos?")) {
       try {
         await removeSharedUser(userId);
         const users = await getSharedUsers();
@@ -293,6 +305,25 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
     }
   };
 
+  const handleLeaveAlbum = async () => {
+    if (!joinedAccount) return;
+    if (!confirm('Leave this shared album? You will no longer see photos shared by the album owner.')) {
+      return;
+    }
+
+    try {
+      setLeavingAlbum(true);
+      await leaveSharedAlbum(joinedAccount.id);
+      setJoinedAccount(null);
+      await fetchPhotos();
+    } catch (error) {
+      console.error('Error leaving shared album:', error);
+      alert(error instanceof Error ? error.message : 'Failed to leave shared album. Please try again.');
+    } finally {
+      setLeavingAlbum(false);
+    }
+  };
+
   const handleExportData = () => {
     const data = {
       exportDate: new Date().toISOString(),
@@ -315,96 +346,143 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
     URL.revokeObjectURL(url);
   };
 
+  const inputClassName =
+    'w-full px-3.5 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl text-ink-900 placeholder:text-ink-400 focus:bg-white focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-200 transition-all text-sm';
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-ink-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
       <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl"
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: 'easeOut' }}
+        className="bg-linen-50 rounded-3xl border border-linen-200/80 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-elevated"
       >
         {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 rounded-t-2xl">
+        <div className="sticky top-0 z-10 bg-linen-50/95 backdrop-blur-md border-b border-linen-200/80 px-5 sm:px-6 py-4 rounded-t-3xl">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                <Shield className="w-5 h-5 text-green-600" />
+              <div className="w-10 h-10 bg-sage-50 border border-sage-200/80 rounded-full flex items-center justify-center">
+                <Shield className="w-5 h-5 text-sage-600" />
               </div>
-              <h2 className="text-xl font-bold text-gray-900">Privacy & Security</h2>
+              <h2 className="font-serif text-xl font-semibold text-ink-900 tracking-tight">
+                Privacy &amp; Settings
+              </h2>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="text-gray-500 hover:text-gray-700 transition-colors"
+              aria-label="Close settings"
+              className="flex items-center justify-center min-w-[40px] min-h-[40px] text-ink-400 hover:text-ink-900 hover:bg-linen-200/60 rounded-full transition-colors"
             >
-              ✕
+              <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-6">
+        <div className="p-4 sm:p-6 space-y-4">
           {/* Privacy Mode */}
-          <div className="bg-gray-50 rounded-xl p-4">
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-start gap-3 flex-1">
-                <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
+          <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3.5 flex-1">
+                <div className="w-10 h-10 bg-linen-100 border border-linen-200 rounded-full flex items-center justify-center flex-shrink-0">
                   {privacyMode ? (
-                    <EyeOff className="w-5 h-5 text-purple-600" />
+                    <EyeOff className="w-5 h-5 text-ink-700" />
                   ) : (
-                    <Eye className="w-5 h-5 text-purple-600" />
+                    <Eye className="w-5 h-5 text-ink-700" />
                   )}
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900 mb-1">Privacy Mode</h3>
-                  <p className="text-sm text-gray-600">
+                  <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
+                    Privacy Mode
+                  </h3>
+                  <p className="text-sm text-ink-500 leading-relaxed">
                     Hide photo thumbnails in gallery view. Photos will show as blurred until tapped.
                   </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={handlePrivacyModeToggle}
-                className="relative flex items-center justify-center flex-shrink-0 min-w-[44px] min-h-[44px] cursor-pointer rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+                aria-label="Toggle privacy mode"
+                className="relative flex items-center justify-center flex-shrink-0 min-w-[44px] min-h-[44px] cursor-pointer rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-300 focus:ring-offset-2"
               >
-                <div className={`relative inline-flex h-6 w-11 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${privacyMode ? 'bg-primary-600' : 'bg-gray-200'}`}>
+                <div
+                  className={`relative inline-flex h-6 w-11 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                    privacyMode ? 'bg-primary-600' : 'bg-linen-200'
+                  }`}
+                >
                   <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${privacyMode ? 'translate-x-5' : 'translate-x-0'}`}
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      privacyMode ? 'translate-x-5' : 'translate-x-0'
+                    }`}
                   />
                 </div>
               </button>
             </div>
           </div>
 
-          {/* Baby's Birthdate */}
-          <div className="bg-purple-50 rounded-xl p-4">
-            <div className="flex items-start gap-3 mb-3">
-              <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <Baby className="w-5 h-5 text-purple-600" />
+          {/* Baby's Profile (Name & Birthdate) */}
+          <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 bg-gold-50 border border-gold-200/80 rounded-full flex items-center justify-center flex-shrink-0">
+                <Baby className="w-5 h-5 text-gold-600" />
               </div>
               <div className="flex-1">
-                <h3 className="font-semibold text-gray-900 mb-1">Baby's Birthdate</h3>
-                <p className="text-sm text-gray-600 mb-3">
-                  Set your baby's birthdate to see age information on photos
+                <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
+                  Baby's Profile
+                </h3>
+                <p className="text-sm text-ink-500 mb-4 leading-relaxed">
+                  Personalize the app and show your baby's age on photos
                 </p>
-                <div className="flex gap-2">
-                  <div className="flex-1">
+                <div className="space-y-3">
+                  <div>
+                    <label htmlFor="babyNameInput" className="block text-xs font-medium text-ink-700 mb-1.5">
+                      Baby's Name
+                    </label>
                     <input
+                      id="babyNameInput"
+                      type="text"
+                      value={babyName}
+                      onChange={(e) => setBabyName(e.target.value)}
+                      placeholder="e.g. Maya"
+                      maxLength={50}
+                      className={inputClassName}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="babyBirthdateInput" className="block text-xs font-medium text-ink-700 mb-1.5">
+                      Baby's Birthdate
+                    </label>
+                    <input
+                      id="babyBirthdateInput"
                       type="date"
                       value={birthdate}
                       onChange={(e) => setBirthdate(e.target.value)}
                       max={getTodayLocalDateString()}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                      className={`${inputClassName} tabular-nums`}
                     />
                   </div>
                   <button
-                    onClick={handleSaveBirthdate}
-                    disabled={!birthdate || saving}
-                    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
+                    type="button"
+                    onClick={handleSaveBabyProfile}
+                    disabled={(!babyName.trim() && !birthdate) || saving}
+                    className="w-full px-4 py-2.5 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl shadow-soft transition-colors"
                   >
-                    {saving ? 'Saving...' : 'Save'}
+                    {saving ? 'Saving...' : 'Save Baby Profile'}
                   </button>
                 </div>
-                {settings?.baby_birthdate && (
-                  <p className="text-xs text-purple-700 mt-2">
-                    ✓ Birthdate set to {new Date(settings.baby_birthdate + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                {(settings?.baby_name || settings?.baby_birthdate) && (
+                  <p className="text-xs text-sage-700 bg-sage-50 border border-sage-200/70 rounded-xl px-3 py-2 mt-3 tabular-nums">
+                    ✓{' '}
+                    {[
+                      settings?.baby_name ? `Name: ${settings.baby_name}` : null,
+                      settings?.baby_birthdate
+                        ? `Born ${new Date(settings.baby_birthdate + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 )}
               </div>
@@ -412,70 +490,84 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
           </div>
 
           {/* Daily Reminders */}
-          <div className="bg-blue-50 rounded-xl p-4">
-            <div className="flex items-start gap-3 mb-3">
-              <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <Bell className="w-5 h-5 text-blue-600" />
+          <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 bg-primary-50 border border-primary-200/70 rounded-full flex items-center justify-center flex-shrink-0">
+                <Bell className="w-5 h-5 text-primary-600" />
               </div>
               <div className="flex-1">
-                <h3 className="font-semibold text-gray-900 mb-1">Daily Photo Reminders</h3>
-                <p className="text-sm text-gray-600 mb-3">
-                  Get an email reminder if you haven't uploaded today's photo
+                <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
+                  Daily Photo Reminders
+                </h3>
+                <p className="text-sm text-ink-500 mb-4 leading-relaxed">
+                  Delivered via <strong className="text-ink-700 font-medium">Push Notifications</strong> if you haven't uploaded today's photo yet
                 </p>
 
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
-                      Email Address
-                    </label>
-                    <input
-                      type="email"
-                      value={reminderEmail}
-                      onChange={(e) => setReminderEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                    <label className="block text-xs font-medium text-ink-700 mb-1.5">
                       Reminder Time
                     </label>
                     <input
                       type="time"
                       value={reminderTime}
                       onChange={(e) => setReminderTime(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className={`${inputClassName} tabular-nums`}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between pt-2">
-                    <label className="text-sm font-medium text-gray-900">
-                      Enable reminders
+                  <div>
+                    <label className="block text-xs font-medium text-ink-700 mb-1.5">
+                      Account Email (optional)
+                    </label>
+                    <input
+                      type="email"
+                      value={reminderEmail}
+                      onChange={(e) => setReminderEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className={inputClassName}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <label className="text-sm font-medium text-ink-900">
+                      Enable daily push reminders
                     </label>
                     <button
+                      type="button"
                       onClick={() => setRemindersEnabled(!remindersEnabled)}
-                      className="relative flex items-center justify-center flex-shrink-0 min-w-[44px] min-h-[44px] cursor-pointer rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                      aria-label="Toggle daily push reminders"
+                      className="relative flex items-center justify-center flex-shrink-0 min-w-[44px] min-h-[44px] cursor-pointer rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-300 focus:ring-offset-2"
                     >
-                      <div className={`relative inline-flex h-6 w-11 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${remindersEnabled ? 'bg-blue-600' : 'bg-gray-200'}`}>
+                      <div
+                        className={`relative inline-flex h-6 w-11 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                          remindersEnabled ? 'bg-primary-600' : 'bg-linen-200'
+                        }`}
+                      >
                         <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${remindersEnabled ? 'translate-x-5' : 'translate-x-0'}`}
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            remindersEnabled ? 'translate-x-5' : 'translate-x-0'
+                          }`}
                         />
                       </div>
                     </button>
                   </div>
 
                   <button
+                    type="button"
                     onClick={handleSaveReminders}
-                    disabled={!reminderEmail || savingReminders}
-                    className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
+                    disabled={savingReminders}
+                    className="w-full px-4 py-2.5 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl shadow-soft transition-colors"
                   >
                     {savingReminders ? 'Saving...' : 'Save Reminder Settings'}
                   </button>
 
                   {settings?.reminders_enabled && (
-                    <p className="text-xs text-blue-700">
-                      ✓ Reminders enabled at {settings.reminder_time} in your timezone
+                    <p className="text-xs text-sage-700 bg-sage-50 border border-sage-200/70 rounded-xl px-3 py-2 tabular-nums">
+                      ✓ Push reminders scheduled at {settings.reminder_time} in your timezone
+                      {pushNotificationsSupported && !pushNotificationsEnabled
+                        ? ' — enable Push Notifications below to receive them on this device.'
+                        : ''}
                     </p>
                   )}
                 </div>
@@ -485,53 +577,63 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
 
           {/* Push Notifications */}
           {pushNotificationsSupported && (
-            <div className="bg-purple-50 rounded-xl p-4">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                  <BellRing className="w-5 h-5 text-purple-600" />
+            <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
+              <div className="flex items-start gap-3.5">
+                <div className="w-10 h-10 bg-primary-50 border border-primary-200/70 rounded-full flex items-center justify-center flex-shrink-0">
+                  <BellRing className="w-5 h-5 text-primary-600" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900 mb-1">Push Notifications</h3>
-                  <p className="text-sm text-gray-600 mb-3">
-                    Get instant reminders on your device (preferred over email)
+                  <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
+                    Push Notifications
+                  </h3>
+                  <p className="text-sm text-ink-500 mb-3 leading-relaxed">
+                    Daily reminders are delivered to this device via push notifications
                   </p>
 
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-900">
+                      <p className="text-sm font-medium text-ink-900">
                         {pushNotificationsEnabled ? 'Enabled' : 'Disabled'}
                       </p>
-                      <p className="text-xs text-gray-600 mt-1">
+                      <p className="text-xs text-ink-500 mt-0.5">
                         {pushNotificationsEnabled
-                          ? 'You\'ll receive instant notifications'
+                          ? "You'll receive instant notifications"
                           : 'Enable to get instant reminders'}
                       </p>
                     </div>
                     <button
+                      type="button"
                       onClick={handleTogglePushNotifications}
                       disabled={enablingPushNotifications}
-                      className="relative flex items-center justify-center flex-shrink-0 min-w-[44px] min-h-[44px] cursor-pointer rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      aria-label="Toggle push notifications"
+                      className="relative flex items-center justify-center flex-shrink-0 min-w-[44px] min-h-[44px] cursor-pointer rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-300 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <div className={`relative inline-flex h-6 w-11 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${pushNotificationsEnabled ? 'bg-purple-600' : 'bg-gray-200'}`}>
+                      <div
+                        className={`relative inline-flex h-6 w-11 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                          pushNotificationsEnabled ? 'bg-primary-600' : 'bg-linen-200'
+                        }`}
+                      >
                         <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${pushNotificationsEnabled ? 'translate-x-5' : 'translate-x-0'}`}
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            pushNotificationsEnabled ? 'translate-x-5' : 'translate-x-0'
+                          }`}
                         />
                       </div>
                     </button>
                   </div>
 
                   {pushNotificationsEnabled && (
-                    <div className="mt-3 p-3 bg-purple-100 rounded-lg">
-                      <p className="text-xs text-purple-900">
+                    <div className="mt-3 p-3 bg-sage-50 border border-sage-200/80 rounded-xl">
+                      <p className="text-xs text-sage-700 leading-relaxed">
                         ✓ Push notifications are active. You'll receive reminders even when the app is closed.
                       </p>
                     </div>
                   )}
 
                   {!pushNotificationsEnabled && (
-                    <div className="mt-3 p-3 bg-gray-100 rounded-lg">
-                      <p className="text-xs text-gray-700">
-                        💡 Tip: Push notifications work even when you're not in the app. Perfect for daily reminders after 5pm!
+                    <div className="mt-3 p-3 bg-linen-50 border border-linen-200/80 rounded-xl">
+                      <p className="text-xs text-ink-500 leading-relaxed">
+                        Tip: Push notifications work even when you're not in the app. Perfect for daily reminders after 5pm!
                       </p>
                     </div>
                   )}
@@ -541,53 +643,65 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
           )}
 
           {/* Join Shared Album */}
-          <div className="bg-teal-50 rounded-xl p-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 bg-teal-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <Users className="w-5 h-5 text-teal-600" />
+          <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 bg-sage-50 border border-sage-200/80 rounded-full flex items-center justify-center flex-shrink-0">
+                <Users className="w-5 h-5 text-sage-600" />
               </div>
               <div className="flex-1">
-                <h3 className="font-semibold text-gray-900 mb-1">Join Shared Album</h3>
+                <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
+                  Join Shared Album
+                </h3>
 
                 {joinedAccount ? (
-                  <div className="space-y-3">
-                    <div className="p-3 bg-green-100 border border-green-300 rounded-lg">
-                      <p className="text-sm text-green-800 font-medium flex items-center gap-2">
-                        <span className="w-2 h-2 bg-green-600 rounded-full"></span>
+                  <div className="space-y-3 mt-2">
+                    <div className="p-3.5 bg-sage-50 border border-sage-200 rounded-2xl">
+                      <p className="text-sm text-sage-700 font-medium flex items-center gap-2">
+                        <span className="w-2 h-2 bg-sage-600 rounded-full"></span>
                         Connected to a shared album
                       </p>
-                      <p className="text-xs text-green-700 mt-1">
-                        You are viewing photos shared with you. Owner ID: {joinedAccount.owner_user_id.slice(0, 8)}...
+                      <p className="text-xs text-sage-600 mt-1 font-mono">
+                        Owner ID: {joinedAccount.owner_user_id.slice(0, 8)}...
                       </p>
                     </div>
-                    <p className="text-xs text-gray-600">
+                    <p className="text-xs text-ink-500 leading-relaxed">
                       You can see all photos uploaded by the album owner and any other connected users.
                     </p>
+                    <button
+                      type="button"
+                      onClick={handleLeaveAlbum}
+                      disabled={leavingAlbum}
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-red-50/90 hover:bg-red-100 text-red-700 border border-red-200/80 disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm rounded-xl transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      {leavingAlbum ? 'Leaving...' : 'Leave Shared Album'}
+                    </button>
                   </div>
                 ) : (
                   <>
-                    <p className="text-sm text-gray-600 mb-3">
+                    <p className="text-sm text-ink-500 mb-4 leading-relaxed">
                       Enter your partner's invite code to access their photos
                     </p>
 
                     <form onSubmit={handleJoinAlbum} className="space-y-3">
                       <div>
-                        <label htmlFor="joinCodeSettings" className="block text-xs font-medium text-gray-700 mb-1">
+                        <label htmlFor="joinCodeSettings" className="block text-xs font-medium text-ink-700 mb-1.5">
                           6-Digit Invite Code
                         </label>
                         <input
                           id="joinCodeSettings"
                           type="text"
+                          inputMode="numeric"
                           value={joinCode}
                           onChange={(e) => setJoinCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                           placeholder="000000"
                           maxLength={6}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent text-center text-lg tracking-wider font-mono"
+                          className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-200 text-center text-lg tracking-[0.25em] font-mono tabular-nums text-ink-900 placeholder:text-ink-400/60 transition-all"
                         />
                       </div>
 
                       {joinError && (
-                        <div className="p-2 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">
+                        <div className="p-3 bg-red-50/90 border border-red-200 rounded-xl text-red-700 text-xs">
                           {joinError}
                         </div>
                       )}
@@ -595,15 +709,15 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
                       <button
                         type="submit"
                         disabled={joining || joinCode.length !== 6}
-                        className="w-full px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
+                        className="w-full px-4 py-2.5 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl shadow-soft transition-colors"
                       >
                         {joining ? 'Joining...' : 'Join Album'}
                       </button>
                     </form>
 
-                    <div className="mt-3 p-2 bg-amber-50 border border-amber-200 rounded-lg">
-                      <p className="text-xs text-amber-800">
-                        <strong>Not seeing photos?</strong> You need to enter your partner's invite code to see their photos. Ask them to generate a code in their Settings.
+                    <div className="mt-3 p-3 bg-gold-50 border border-gold-200/80 rounded-xl">
+                      <p className="text-xs text-ink-700 leading-relaxed">
+                        <strong className="font-semibold text-ink-900">Not seeing photos?</strong> You need to enter your partner's invite code to see their photos. Ask them to generate a code in their Settings.
                       </p>
                     </div>
                   </>
@@ -613,71 +727,87 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
           </div>
 
           {/* Shared Access */}
-          <div className="bg-indigo-50 rounded-xl p-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <Users className="w-5 h-5 text-indigo-600" />
+          <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 bg-primary-50 border border-primary-200/70 rounded-full flex items-center justify-center flex-shrink-0">
+                <Users className="w-5 h-5 text-primary-600" />
               </div>
               <div className="flex-1">
-                <h3 className="font-semibold text-gray-900 mb-1">Shared Access</h3>
-                <p className="text-sm text-gray-600 mb-3">
+                <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
+                  Shared Access
+                </h3>
+                <p className="text-sm text-ink-500 mb-4 leading-relaxed">
                   Invite your partner to access and upload photos
                 </p>
 
                 {!settings?.invite_code ? (
                   <button
+                    type="button"
                     onClick={handleGenerateCode}
                     disabled={generatingCode}
-                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 text-white rounded-lg font-medium transition-colors"
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 text-white rounded-xl text-sm font-semibold shadow-soft transition-colors"
                   >
                     <RefreshCw className={`w-4 h-4 ${generatingCode ? 'animate-spin' : ''}`} />
                     {generatingCode ? 'Generating...' : 'Generate Invite Code'}
                   </button>
                 ) : (
                   <div className="space-y-3">
-                    <div className="bg-white border-2 border-indigo-300 rounded-lg p-4">
-                      <div className="flex items-center justify-between">
+                    <div className="bg-linen-50 border border-linen-200 rounded-2xl p-4">
+                      <div className="flex items-center justify-between gap-2">
                         <div>
-                          <p className="text-xs font-medium text-gray-600 mb-1">Your Invite Code</p>
-                          <p className="text-3xl font-bold text-indigo-600 tracking-wider">{settings.invite_code}</p>
+                          <p className="text-xs font-medium text-ink-500 mb-1">Your Invite Code</p>
+                          <p className="text-2xl sm:text-3xl font-bold text-primary-700 font-mono tracking-[0.25em] tabular-nums">
+                            {settings.invite_code}
+                          </p>
                         </div>
                         <button
+                          type="button"
                           onClick={handleCopyCode}
-                          className="flex items-center justify-center min-w-[44px] min-h-[44px] hover:bg-indigo-100 active:bg-indigo-200 rounded-lg transition-colors"
+                          aria-label="Copy invite code"
+                          className="flex items-center justify-center min-w-[44px] min-h-[44px] bg-white border border-linen-200 hover:bg-linen-100 active:bg-linen-200 rounded-xl shadow-soft transition-colors"
                         >
-                          <Copy className="w-5 h-5 text-indigo-600" />
+                          <Copy className="w-5 h-5 text-primary-600" />
                         </button>
                       </div>
                       {copiedCode && (
-                        <p className="text-xs text-green-600 mt-2">✓ Copied to clipboard!</p>
+                        <p className="text-xs text-sage-700 font-medium mt-2">✓ Copied to clipboard!</p>
                       )}
                     </div>
 
-                    <p className="text-xs text-gray-600">
+                    <p className="text-xs text-ink-500 leading-relaxed">
                       Share this code with your partner. They can enter it when they first open the app to access your shared photos.
                     </p>
 
                     <div className="flex gap-2">
                       <button
+                        type="button"
                         onClick={handleGenerateCode}
                         disabled={generatingCode}
-                        className="flex-1 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition-colors"
+                        className="flex-1 px-3 py-2.5 bg-linen-100 hover:bg-linen-200/80 text-ink-700 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-1.5"
                       >
-                        <RefreshCw className="w-3 h-3 inline mr-1" />
+                        <RefreshCw className={`w-3.5 h-3.5 ${generatingCode ? 'animate-spin' : ''}`} />
                         New Code
                       </button>
                     </div>
 
                     {sharedUsers.length > 0 && (
-                      <div className="mt-4 pt-4 border-t border-indigo-200">
-                        <p className="text-xs font-medium text-gray-700 mb-2">Connected Users ({sharedUsers.length})</p>
+                      <div className="mt-4 pt-4 border-t border-linen-200/80">
+                        <p className="text-xs font-semibold text-ink-700 mb-2.5">
+                          Connected Users ({sharedUsers.length})
+                        </p>
                         <div className="space-y-2">
-                          {sharedUsers.map(user => (
-                            <div key={user.user_id} className="flex items-center justify-between bg-white rounded-lg p-2">
-                              <span className="text-sm text-gray-700">User ID: {user.user_id.slice(0, 8)}...</span>
+                          {sharedUsers.map(sharedUser => (
+                            <div
+                              key={sharedUser.user_id}
+                              className="flex items-center justify-between bg-linen-50 border border-linen-200/70 rounded-xl px-3 py-2.5"
+                            >
+                              <span className="text-sm text-ink-700 font-mono">
+                                User ID: {sharedUser.user_id.slice(0, 8)}...
+                              </span>
                               <button
-                                onClick={() => handleRemoveSharedUser(user.user_id)}
-                                className="text-xs text-red-600 hover:text-red-700 font-medium"
+                                type="button"
+                                onClick={() => handleRemoveSharedUser(sharedUser.user_id)}
+                                className="text-xs text-red-600 hover:text-red-700 font-semibold px-2 py-1 rounded-lg hover:bg-red-50 transition-colors"
                               >
                                 Remove
                               </button>
@@ -693,36 +823,40 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
           </div>
 
           {/* Passcode Lock */}
-          <div className="bg-gray-50 rounded-xl p-4">
-            <div className="flex items-start gap-3 mb-3">
-              <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <Lock className="w-5 h-5 text-blue-600" />
+          <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 bg-linen-100 border border-linen-200 rounded-full flex items-center justify-center flex-shrink-0">
+                <Lock className="w-5 h-5 text-ink-700" />
               </div>
               <div className="flex-1">
-                <h3 className="font-semibold text-gray-900 mb-1">App Lock</h3>
-                <p className="text-sm text-gray-600 mb-3">
+                <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
+                  App Lock
+                </h3>
+                <p className="text-sm text-ink-500 mb-3 leading-relaxed">
                   Require a passcode to open the app
                 </p>
 
                 {!showPasscodeSetup ? (
                   <div className="space-y-2">
                     {hasPasscode ? (
-                      <div className="flex gap-2">
-                        <div className="flex-1 text-sm text-green-600 font-medium flex items-center gap-2">
-                          <div className="w-2 h-2 bg-green-600 rounded-full" />
+                      <div className="flex items-center justify-between bg-sage-50 border border-sage-200/80 rounded-xl px-3.5 py-2.5">
+                        <div className="text-sm text-sage-700 font-medium flex items-center gap-2">
+                          <div className="w-2 h-2 bg-sage-600 rounded-full" />
                           Passcode enabled
                         </div>
                         <button
+                          type="button"
                           onClick={handleRemovePasscode}
-                          className="text-sm text-red-600 hover:text-red-700 font-medium"
+                          className="text-xs text-red-600 hover:text-red-700 font-semibold px-2.5 py-1 rounded-lg hover:bg-red-50 transition-colors"
                         >
                           Remove
                         </button>
                       </div>
                     ) : (
                       <button
+                        type="button"
                         onClick={() => setShowPasscodeSetup(true)}
-                        className="flex items-center gap-2 text-sm text-primary-600 hover:text-primary-700 font-medium"
+                        className="inline-flex items-center gap-1.5 text-sm text-primary-600 hover:text-primary-700 font-semibold transition-colors"
                       >
                         <span>Set up passcode</span>
                         <ChevronRight className="w-4 h-4" />
@@ -730,9 +864,9 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
                     )}
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-3 mt-2">
                     <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                      <label className="block text-xs font-medium text-ink-700 mb-1.5">
                         Enter Passcode (4+ digits)
                       </label>
                       <input
@@ -741,12 +875,12 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
                         pattern="[0-9]*"
                         value={passcode}
                         onChange={(e) => setPasscode(e.target.value.replace(/\D/g, ''))}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        className={inputClassName}
                         placeholder="••••"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                      <label className="block text-xs font-medium text-ink-700 mb-1.5">
                         Confirm Passcode
                       </label>
                       <input
@@ -755,31 +889,33 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
                         pattern="[0-9]*"
                         value={confirmPasscode}
                         onChange={(e) => setConfirmPasscode(e.target.value.replace(/\D/g, ''))}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        className={inputClassName}
                         placeholder="••••"
                       />
                     </div>
                     {passcodeError && (
-                      <div className="flex items-center gap-2 text-xs text-red-600">
-                        <AlertCircle className="w-3 h-3" />
+                      <div className="flex items-center gap-2 text-xs text-red-600 font-medium">
+                        <AlertCircle className="w-3.5 h-3.5" />
                         {passcodeError}
                       </div>
                     )}
                     <div className="flex gap-2">
                       <button
+                        type="button"
                         onClick={() => {
                           setShowPasscodeSetup(false);
                           setPasscode('');
                           setConfirmPasscode('');
                           setPasscodeError('');
                         }}
-                        className="flex-1 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition-colors"
+                        className="flex-1 px-3 py-2.5 bg-linen-100 hover:bg-linen-200/80 text-ink-700 rounded-xl text-sm font-medium transition-colors"
                       >
                         Cancel
                       </button>
                       <button
+                        type="button"
                         onClick={handleSetPasscode}
-                        className="flex-1 px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors"
+                        className="flex-1 px-3 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-semibold shadow-soft transition-colors"
                       >
                         Save
                       </button>
@@ -791,19 +927,22 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
           </div>
 
           {/* Data Export */}
-          <div className="bg-gray-50 rounded-xl p-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <Download className="w-5 h-5 text-orange-600" />
+          <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 bg-gold-50 border border-gold-200/80 rounded-full flex items-center justify-center flex-shrink-0">
+                <Download className="w-5 h-5 text-gold-600" />
               </div>
               <div className="flex-1">
-                <h3 className="font-semibold text-gray-900 mb-1">Export Your Data</h3>
-                <p className="text-sm text-gray-600 mb-3">
+                <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
+                  Export Your Data
+                </h3>
+                <p className="text-sm text-ink-500 mb-3 leading-relaxed">
                   Download a JSON file with your photo metadata
                 </p>
                 <button
+                  type="button"
                   onClick={handleExportData}
-                  className="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center gap-2"
+                  className="text-sm text-primary-600 hover:text-primary-700 font-semibold inline-flex items-center gap-1.5 transition-colors tabular-nums"
                 >
                   <span>Export data ({photos.length} photos)</span>
                   <ChevronRight className="w-4 h-4" />
@@ -814,32 +953,35 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
 
           {/* Fix old photos with white edges */}
           {whiteCornerCount > 0 && (
-            <div className="bg-gray-50 rounded-xl p-4">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                  <Wand2 className="w-5 h-5 text-purple-600" />
+            <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
+              <div className="flex items-start gap-3.5">
+                <div className="w-10 h-10 bg-primary-50 border border-primary-200/70 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Wand2 className="w-5 h-5 text-primary-600" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900 mb-1">Fix white edges</h3>
-                  <p className="text-sm text-gray-600 mb-3">
+                  <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
+                    Fix white edges
+                  </h3>
+                  <p className="text-sm text-ink-500 mb-3 leading-relaxed">
                     {whiteCornerCount} photo{whiteCornerCount === 1 ? '' : 's'} {whiteCornerCount === 1 ? 'has' : 'have'} white triangles in the corners from earlier alignments. Re-render with mirrored edges. Pupils stay in the same place.
                   </p>
                   {fixProgress && (
-                    <p className="text-sm text-gray-500 mb-2">
+                    <p className="text-sm text-ink-500 mb-2 tabular-nums">
                       Re-aligning {fixProgress.done} of {fixProgress.total}…
                     </p>
                   )}
                   {fixResult && (
-                    <p className="text-sm text-gray-600 mb-2">
+                    <p className="text-sm text-sage-700 mb-2 tabular-nums">
                       Fixed {fixResult.aligned}
                       {fixResult.skipped > 0 ? `, ${fixResult.skipped} skipped (no untouched original)` : ''}
                       {fixResult.failed > 0 ? `, ${fixResult.failed} failed (check console)` : ''}.
                     </p>
                   )}
                   <button
+                    type="button"
                     onClick={handleFixCorners}
                     disabled={fixingCorners}
-                    className="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center gap-2 disabled:opacity-50"
+                    className="text-sm text-primary-600 hover:text-primary-700 font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                   >
                     <span>{fixingCorners ? 'Working…' : `Fix ${whiteCornerCount} photo${whiteCornerCount === 1 ? '' : 's'}`}</span>
                     {!fixingCorners && <ChevronRight className="w-4 h-4" />}
@@ -850,12 +992,14 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
           )}
 
           {/* Privacy Info */}
-          <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+          <div className="bg-sage-50 border border-sage-200/80 rounded-3xl p-5">
             <div className="flex items-start gap-3">
-              <Shield className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+              <Shield className="w-5 h-5 text-sage-600 flex-shrink-0 mt-0.5" />
               <div>
-                <h4 className="font-semibold text-green-900 text-sm mb-1">Your Data is Private</h4>
-                <ul className="text-xs text-green-700 space-y-1">
+                <h4 className="font-serif font-semibold text-sage-700 text-base mb-1.5">
+                  Your Data is Private
+                </h4>
+                <ul className="text-xs text-sage-700/90 space-y-1.5 leading-relaxed">
                   <li>• Photos are stored securely in your private account</li>
                   <li>• Only you can access your photos</li>
                   <li>• We never share or sell your data</li>
@@ -867,12 +1011,13 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
         </div>
 
         {/* Footer */}
-        <div className="sticky bottom-0 bg-white border-t border-gray-200 px-6 py-4 rounded-b-2xl">
+        <div className="sticky bottom-0 bg-linen-50/95 backdrop-blur-md border-t border-linen-200/80 px-5 sm:px-6 py-4 rounded-b-3xl">
           <motion.button
+            type="button"
             onClick={onClose}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.985 }}
+            className="w-full bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white font-semibold py-3 px-6 rounded-xl shadow-warm transition-colors min-h-[48px]"
           >
             Done
           </motion.button>

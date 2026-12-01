@@ -1,18 +1,19 @@
 import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Upload, Sparkles, MapPin, Calendar, Clock } from 'lucide-react';
+import { Upload, Sparkles, MapPin, Calendar, Clock, Plus } from 'lucide-react';
 import { usePhotoStore } from '../stores/usePhotoStore';
 import { useMilestoneStore } from '../stores/useMilestoneStore';
 import { usePlaceStore } from '../stores/usePlaceStore';
 import { getPhotoDisplayUrl } from '../lib/photoUtils';
-import { getTodayLocalDateString } from '../lib/dateUtils';
+import { getTodayLocalDateString, toLocalDateString } from '../lib/dateUtils';
 import { milestones } from '../data/milestones';
 
 interface CalendarViewProps {
   onUploadClick?: () => void;
+  onUploadForDate?: (date: string) => void;
 }
 
-export function CalendarView({ onUploadClick }: CalendarViewProps = {}) {
+export function CalendarView({ onUploadClick, onUploadForDate }: CalendarViewProps = {}) {
   const { photos, fetchPhotos } = usePhotoStore();
   const { achievements, fetchAchievements } = useMilestoneStore();
   const { photoPlaces, places, placeVisits, fetchPhotoPlaces, fetchPlaces, fetchPlaceVisits } = usePlaceStore();
@@ -135,50 +136,60 @@ export function CalendarView({ onUploadClick }: CalendarViewProps = {}) {
     setSelectedDate(null);
   };
 
+  const today = getTodayLocalDateString();
+  const minUploadDate = useMemo(() => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - 5);
+    return toLocalDateString(d);
+  }, []);
+
   const handleDateClick = (dateString: string) => {
     if (photosByDate.has(dateString)) {
       setSelectedDate(selectedDate === dateString ? null : dateString);
+    } else if (onUploadForDate && dateString <= today && dateString >= minUploadDate) {
+      onUploadForDate(dateString);
     }
   };
 
   const selectedPhoto = selectedDate ? photosByDate.get(selectedDate) : null;
-  const today = getTodayLocalDateString();
   const hasTodayPhoto = photosByDate.has(today);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-white rounded-lg shadow-lg p-6"
+      className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-4 sm:p-6"
     >
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold text-gray-900">Calendar</h2>
-        <div className="flex items-center gap-3">
-          {/* View toggle */}
-          <div className="flex gap-2 bg-gray-100 p-1 rounded-lg">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <h2 className="text-2xl sm:text-3xl font-serif font-semibold text-ink-900">
+          {viewMode === 'calendar' ? 'Calendar' : 'Journal'}
+        </h2>
+        <div className="flex items-center gap-2.5">
+          {/* Warm Pill View Toggle */}
+          <div className="flex gap-1 bg-linen-100 p-1 rounded-full border border-linen-200/80">
             <button
               type="button"
               onClick={() => setViewMode('calendar')}
-              className={`px-3 py-1 rounded text-sm font-medium transition-colors flex items-center gap-1 ${
+              className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 ${
                 viewMode === 'calendar'
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-white text-ink-900 shadow-soft'
+                  : 'text-ink-500 hover:text-ink-900'
               }`}
             >
-              <Calendar className="w-4 h-4" />
+              <Calendar className="w-3.5 h-3.5" />
               Calendar
             </button>
             <button
               type="button"
               onClick={() => setViewMode('timeline')}
-              className={`px-3 py-1 rounded text-sm font-medium transition-colors flex items-center gap-1 ${
+              className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 ${
                 viewMode === 'timeline'
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-white text-ink-900 shadow-soft'
+                  : 'text-ink-500 hover:text-ink-900'
               }`}
             >
-              <Clock className="w-4 h-4" />
+              <Clock className="w-3.5 h-3.5" />
               Timeline
             </button>
           </div>
@@ -186,7 +197,7 @@ export function CalendarView({ onUploadClick }: CalendarViewProps = {}) {
           <button
             type="button"
             onClick={goToToday}
-            className="text-sm text-primary-600 hover:text-primary-700 font-medium whitespace-nowrap"
+            className="text-xs sm:text-sm text-primary-700 hover:text-primary-800 bg-linen-100 hover:bg-linen-200/70 border border-linen-200/80 px-3.5 py-1.5 rounded-full font-medium whitespace-nowrap transition-colors"
           >
             Today
           </button>
@@ -198,14 +209,14 @@ export function CalendarView({ onUploadClick }: CalendarViewProps = {}) {
         <motion.div
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
-          className="mb-6 bg-gradient-to-r from-primary-50 to-primary-100 border-2 border-primary-200 rounded-lg p-5"
+          className="mb-6 bg-gradient-to-br from-primary-50/90 via-linen-50 to-gold-50/60 border border-primary-200/70 rounded-2xl p-4 sm:p-5 shadow-soft"
         >
           <div className="flex items-center justify-between gap-4">
-            <div className="flex-1">
-              <h3 className="text-lg font-semibold text-primary-900 mb-1">
-                📸 Today's Photo
+            <div className="flex-1 min-w-0">
+              <h3 className="text-lg font-serif font-semibold text-ink-900 mb-0.5">
+                Today's Portrait
               </h3>
-              <p className="text-sm text-primary-700">
+              <p className="text-xs sm:text-sm text-ink-500 tabular-nums">
                 {new Date().toLocaleDateString('en-US', {
                   weekday: 'long',
                   month: 'long',
@@ -216,11 +227,11 @@ export function CalendarView({ onUploadClick }: CalendarViewProps = {}) {
             <motion.button
               type="button"
               onClick={onUploadClick}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-5 py-3 rounded-lg font-medium shadow-md transition-colors"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-4 sm:px-5 py-2.5 rounded-full font-semibold text-sm shadow-warm transition-colors flex-shrink-0"
             >
-              <Upload className="w-5 h-5" />
+              <Upload className="w-4 h-4" />
               <span className="hidden sm:inline">Upload Photo</span>
               <span className="sm:hidden">Upload</span>
             </motion.button>
@@ -231,188 +242,250 @@ export function CalendarView({ onUploadClick }: CalendarViewProps = {}) {
       {viewMode === 'calendar' ? (
         <>
           {/* Month Navigation */}
-          <div className="flex items-center justify-between mb-6">
-        <button
-          type="button"
-          onClick={goToPreviousMonth}
-          className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
+          <div className="flex items-center justify-between mb-5">
+            <button
+              type="button"
+              onClick={goToPreviousMonth}
+              className="p-2 text-ink-700 hover:bg-linen-100 rounded-full transition-colors border border-transparent hover:border-linen-200"
+              aria-label="Previous month"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
 
-        <h3 className="text-lg font-semibold text-gray-900">{monthName}</h3>
+            <h3 className="text-lg sm:text-xl font-serif font-semibold text-ink-900">
+              {monthName}
+            </h3>
 
-        <button
-          type="button"
-          onClick={goToNextMonth}
-          className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
-      </div>
+            <button
+              type="button"
+              onClick={goToNextMonth}
+              className="p-2 text-ink-700 hover:bg-linen-100 rounded-full transition-colors border border-transparent hover:border-linen-200"
+              aria-label="Next month"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
 
-      {/* Calendar Grid */}
-      <div className="mb-6">
-        {/* Day headers */}
-        <div className="grid grid-cols-7 gap-1 mb-2">
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-            <div key={day} className="text-center text-xs font-medium text-gray-500 py-2">
-              {day}
-            </div>
-          ))}
-        </div>
-
-        {/* Calendar days */}
-        <div className="grid grid-cols-7 gap-1">
-          {calendarData.map((day, index) => {
-            if (!day) {
-              return <div key={`empty-${index}`} className="aspect-square" />;
-            }
-
-            const isToday = day.dateString === today;
-            const isSelected = day.dateString === selectedDate;
-            const hasPhoto = day.hasPhoto;
-            const hasMilestone = milestonesByDate.has(day.dateString);
-            const hasPlace = placesByDate.has(day.dateString);
-
-            return (
-              <motion.button
-                key={day.dateString}
-                type="button"
-                onClick={() => handleDateClick(day.dateString)}
-                disabled={!hasPhoto}
-                whileHover={hasPhoto ? { scale: 1.05 } : {}}
-                whileTap={hasPhoto ? { scale: 0.95 } : {}}
-                className={`
-                  aspect-square p-2 rounded-lg text-sm font-medium transition-colors relative
-                  ${isToday ? 'ring-2 ring-primary-600' : ''}
-                  ${isSelected ? 'bg-primary-600 text-white' : ''}
-                  ${hasPhoto && !isSelected ? 'bg-primary-50 text-primary-900 hover:bg-primary-100' : ''}
-                  ${!hasPhoto ? 'text-gray-400 cursor-default' : 'cursor-pointer'}
-                `}
-              >
-                {day.date}
-                {hasPhoto && !isSelected && (
-                  <div className="absolute bottom-1 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-primary-600 rounded-full" />
-                )}
-                {hasMilestone && (
-                  <div className="absolute top-0.5 right-0.5">
-                    <Sparkles className="w-3 h-3 text-yellow-500" fill="currentColor" />
-                  </div>
-                )}
-                {hasPlace && (
-                  <div className="absolute top-0.5 left-0.5">
-                    <MapPin className="w-3 h-3 text-blue-600" fill="currentColor" />
-                  </div>
-                )}
-              </motion.button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Selected Photo Display */}
-      {selectedPhoto && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          exit={{ opacity: 0, height: 0 }}
-          className="border-t border-gray-200 pt-6"
-        >
-          <div className="flex items-start gap-4">
-            <div className="flex-shrink-0 w-32 h-32 rounded-lg overflow-hidden bg-gray-100">
-              <img
-                src={getPhotoDisplayUrl(selectedPhoto)}
-                alt={`Photo from ${selectedPhoto.upload_date}`}
-                className="w-full h-full object-cover"
-              />
-            </div>
-
-            <div className="flex-1">
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-semibold text-gray-900">
-                  {new Date(selectedPhoto.upload_date + 'T00:00:00').toLocaleDateString('en-US', {
-                    weekday: 'long',
-                    month: 'long',
-                    day: 'numeric',
-                    year: 'numeric',
-                  })}
-                </h4>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDate(null)}
-                  className="text-gray-400 hover:text-gray-600"
+          {/* Calendar Grid */}
+          <div className="mb-6">
+            {/* Day headers */}
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2">
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                <div
+                  key={day}
+                  className="text-center text-[11px] font-semibold uppercase tracking-wider text-ink-400 py-1.5"
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
+                  {day}
+                </div>
+              ))}
+            </div>
 
-              <div className="space-y-2 text-sm text-gray-600">
-                {selectedPhoto.eye_coordinates && (
-                  <p className="flex items-center gap-1">
-                    <span className="text-green-600">✓</span>
-                    Eyes detected and aligned
-                  </p>
-                )}
-                {!selectedPhoto.eye_coordinates && (
-                  <p className="flex items-center gap-1">
-                    <span className="text-blue-600">📷</span>
-                    Original photo (no alignment)
-                  </p>
-                )}
-                {milestonesByDate.has(selectedPhoto.upload_date) && (
-                  <div className="mt-3 p-2 bg-yellow-50 border border-yellow-200 rounded-lg">
-                    <p className="flex items-center gap-1 font-medium text-yellow-800 mb-1">
-                      <Sparkles className="w-4 h-4" fill="currentColor" />
-                      Milestones Achieved
-                    </p>
-                    <ul className="text-xs text-yellow-700 space-y-0.5">
-                      {milestonesByDate.get(selectedPhoto.upload_date)!.map(achievement => {
-                        const milestone = milestones.find(m => m.id === achievement.milestone_id);
-                        return (
-                          <li key={achievement.id}>
-                            {milestone?.icon} {milestone?.title || achievement.milestone_id}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
-                {placesByDate.has(selectedPhoto.upload_date) && (
-                  <div className="mt-3 p-2 bg-blue-50 border border-blue-200 rounded-lg">
-                    <p className="flex items-center gap-1 font-medium text-blue-800 mb-1">
-                      <MapPin className="w-4 h-4" fill="currentColor" />
-                      Places
-                    </p>
-                    <ul className="text-xs text-blue-700 space-y-0.5">
-                      {placesByDate.get(selectedPhoto.upload_date)!.map(place => (
-                        <li key={place.id}>
-                          📍 {place.name}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
+            {/* Calendar days */}
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+              {calendarData.map((day, index) => {
+                if (!day) {
+                  return <div key={`empty-${index}`} className="aspect-square" />;
+                }
+
+                const isToday = day.dateString === today;
+                const isSelected = day.dateString === selectedDate;
+                const dayPhoto = photosByDate.get(day.dateString);
+                const hasPhoto = Boolean(dayPhoto);
+                const canUploadEmpty =
+                  !hasPhoto &&
+                  !!onUploadForDate &&
+                  day.dateString <= today &&
+                  day.dateString >= minUploadDate;
+                const hasMilestone = milestonesByDate.has(day.dateString);
+                const hasPlace = placesByDate.has(day.dateString);
+
+                return (
+                  <motion.button
+                    key={day.dateString}
+                    type="button"
+                    onClick={() => handleDateClick(day.dateString)}
+                    disabled={!hasPhoto && !canUploadEmpty}
+                    whileHover={hasPhoto || canUploadEmpty ? { scale: 1.04 } : {}}
+                    whileTap={hasPhoto || canUploadEmpty ? { scale: 0.96 } : {}}
+                    aria-label={
+                      canUploadEmpty
+                        ? `Add photo for ${day.dateString}`
+                        : `${day.dateString}${hasPhoto ? ' (has photo)' : ''}`
+                    }
+                    title={canUploadEmpty ? 'Tap to add a photo for this day' : undefined}
+                    className={`
+                      aspect-square rounded-xl text-xs sm:text-sm font-medium tabular-nums transition-all relative group overflow-hidden flex items-center justify-center
+                      ${isSelected ? 'ring-2 ring-primary-600 ring-offset-2 ring-offset-white shadow-warm' : ''}
+                      ${isToday && !isSelected ? 'ring-2 ring-primary-400/80 ring-offset-1 ring-offset-white' : ''}
+                      ${hasPhoto ? 'bg-linen-100 shadow-soft cursor-pointer' : ''}
+                      ${canUploadEmpty ? 'text-ink-500 border border-dashed border-linen-200 hover:border-primary-300 hover:bg-primary-50/40 hover:text-primary-700 cursor-pointer' : ''}
+                      ${!hasPhoto && !canUploadEmpty ? 'text-ink-400/45 cursor-default bg-linen-50/40' : ''}
+                    `}
+                  >
+                    {dayPhoto ? (
+                      <>
+                        <img
+                          src={getPhotoDisplayUrl(dayPhoto)}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <div
+                          className={`absolute inset-0 transition-colors ${
+                            isSelected
+                              ? 'bg-primary-900/25'
+                              : 'bg-gradient-to-t from-ink-900/55 via-ink-900/10 to-transparent'
+                          }`}
+                        />
+                        <span className="relative z-10 mt-auto mb-1 px-1.5 py-0.5 rounded-full bg-ink-900/55 backdrop-blur-xs text-[11px] font-semibold text-linen-50 leading-none">
+                          {day.date}
+                        </span>
+                      </>
+                    ) : (
+                      <span>{day.date}</span>
+                    )}
+
+                    {canUploadEmpty && (
+                      <span className="absolute bottom-1 right-1 opacity-40 group-hover:opacity-100 transition-opacity text-primary-600">
+                        <Plus className="w-3 h-3" />
+                      </span>
+                    )}
+
+                    {/* Delicate gold / sage indicator dots */}
+                    {(hasMilestone || hasPlace) && (
+                      <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1">
+                        {hasMilestone && (
+                          <span
+                            className="w-2 h-2 rounded-full bg-gold-500 ring-2 ring-white/90 shadow-sm"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {hasPlace && (
+                          <span
+                            className="w-2 h-2 rounded-full bg-sage-500 ring-2 ring-white/90 shadow-sm"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+                    )}
+                  </motion.button>
+                );
+              })}
             </div>
           </div>
-        </motion.div>
-      )}
+
+          {/* Selected Photo Display */}
+          {selectedPhoto && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="border-t border-linen-200 pt-5"
+            >
+              <div className="bg-linen-50/75 border border-linen-200/90 rounded-2xl p-4 sm:p-5">
+                <div className="flex items-start gap-4">
+                  <div className="flex-shrink-0 w-24 sm:w-28 aspect-[4/5] rounded-2xl overflow-hidden bg-linen-100 ring-1 ring-linen-200 shadow-soft">
+                    <img
+                      src={getPhotoDisplayUrl(selectedPhoto)}
+                      alt={`Photo from ${selectedPhoto.upload_date}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <h4 className="font-serif font-semibold text-base sm:text-lg text-ink-900">
+                        {new Date(selectedPhoto.upload_date + 'T00:00:00').toLocaleDateString('en-US', {
+                          weekday: 'long',
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDate(null)}
+                        className="p-1 text-ink-400 hover:text-ink-700 hover:bg-linen-200/60 rounded-full transition-colors"
+                        aria-label="Close selected photo details"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+
+                    <div className="space-y-2 text-sm text-ink-500">
+                      {selectedPhoto.eye_coordinates && (
+                        <p className="flex items-center gap-1.5 text-xs sm:text-sm text-sage-700">
+                          <span className="w-4 h-4 rounded-full bg-sage-100 text-sage-600 inline-flex items-center justify-center text-[10px] font-bold">
+                            ✓
+                          </span>
+                          Eyes detected and aligned
+                        </p>
+                      )}
+                      {!selectedPhoto.eye_coordinates && (
+                        <p className="flex items-center gap-1.5 text-xs sm:text-sm text-ink-500">
+                          <span>📷</span>
+                          Original photo (no alignment)
+                        </p>
+                      )}
+                      {milestonesByDate.has(selectedPhoto.upload_date) && (
+                        <div className="mt-3 p-3 bg-gold-50/90 border border-gold-200/80 rounded-xl">
+                          <p className="flex items-center gap-1.5 text-xs font-semibold text-gold-600 uppercase tracking-wider mb-1">
+                            <Sparkles className="w-3.5 h-3.5" fill="currentColor" />
+                            Milestones Achieved
+                          </p>
+                          <ul className="text-xs sm:text-sm text-ink-700 space-y-0.5">
+                            {milestonesByDate.get(selectedPhoto.upload_date)!.map(achievement => {
+                              const milestone = milestones.find(m => m.id === achievement.milestone_id);
+                              return (
+                                <li key={achievement.id}>
+                                  {milestone?.icon} {milestone?.title || achievement.milestone_id}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
+                      {placesByDate.has(selectedPhoto.upload_date) && (
+                        <div className="mt-3 p-3 bg-sage-50/90 border border-sage-200/80 rounded-xl">
+                          <p className="flex items-center gap-1.5 text-xs font-semibold text-sage-700 uppercase tracking-wider mb-1">
+                            <MapPin className="w-3.5 h-3.5" fill="currentColor" />
+                            Places
+                          </p>
+                          <ul className="text-xs sm:text-sm text-ink-700 space-y-0.5">
+                            {placesByDate.get(selectedPhoto.upload_date)!.map(place => (
+                              <li key={place.id}>
+                                📍 {place.name}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
 
           {/* Stats */}
-          <div className="mt-6 pt-6 border-t border-gray-200">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-600">
-                {photosByDate.size} {photosByDate.size === 1 ? 'photo' : 'photos'} in total
+          <div className="mt-6 pt-4 border-t border-linen-200/80">
+            <div className="flex items-center justify-between text-xs sm:text-sm tabular-nums">
+              <span className="text-ink-500">
+                <strong className="font-semibold text-ink-900">{photosByDate.size}</strong>{' '}
+                {photosByDate.size === 1 ? 'portrait' : 'portraits'} in total
               </span>
-              <span className="text-gray-600">
-                {calendarData.filter(d => d?.hasPhoto).length} this month
+              <span className="text-ink-500">
+                <strong className="font-semibold text-ink-900">
+                  {calendarData.filter(d => d?.hasPhoto).length}
+                </strong>{' '}
+                this month
               </span>
             </div>
           </div>
@@ -448,14 +521,30 @@ function TimelineView({
   places: any[];
   onUploadClick?: () => void;
 }) {
-  // Get all unique dates with milestones and visits only (not every photo)
+  // Extract memory note / custom day icon from a photo's metadata
+  const getPhotoMemory = (photo: any): { note: string; emoji: string } | null => {
+    if (!photo?.metadata || typeof photo.metadata !== 'object') return null;
+    const meta = photo.metadata as Record<string, unknown>;
+    const note = typeof meta.note === 'string' ? meta.note.trim() : '';
+    const rawEmoji = typeof meta.emoji === 'string' ? meta.emoji.trim() : '';
+    const hasCustomEmoji = rawEmoji.length > 0 && rawEmoji !== '💬';
+    if (!note && !hasCustomEmoji) return null;
+    return { note, emoji: rawEmoji || '💬' };
+  };
+
+  // Get all unique dates with milestones, places, visits, OR photo memory notes/day icons
   const allDates = useMemo(() => {
     const dateSet = new Set<string>();
     milestonesByDate.forEach((_, date) => dateSet.add(date));
     placesByDate.forEach((_, date) => dateSet.add(date));
     visitsByDate.forEach((_, date) => dateSet.add(date));
+    photosByDate.forEach((photo, date) => {
+      if (getPhotoMemory(photo)) {
+        dateSet.add(date);
+      }
+    });
     return Array.from(dateSet).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
-  }, [milestonesByDate, placesByDate, visitsByDate]);
+  }, [milestonesByDate, placesByDate, visitsByDate, photosByDate]);
 
 
   const formatDate = (dateStr: string) => {
@@ -500,21 +589,25 @@ function TimelineView({
   return (
     <div className="relative">
       {allDates.length === 0 ? (
-        <div className="text-center py-12 text-gray-500">
-          <p>No photos, visits, or milestones yet</p>
+        <div className="text-center py-14 px-4 bg-linen-50/70 rounded-2xl border border-linen-200/80">
+          <p className="font-serif text-lg text-ink-900 mb-1">Your journal is waiting</p>
+          <p className="text-sm text-ink-500">
+            No memory notes, visits, or milestones recorded yet.
+          </p>
           {onUploadClick && (
             <button
+              type="button"
               onClick={onUploadClick}
-              className="mt-4 text-primary-600 hover:text-primary-700 font-medium"
+              className="mt-4 px-5 py-2 rounded-full bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold shadow-warm transition-colors"
             >
               Upload your first photo
             </button>
           )}
         </div>
       ) : (
-        <div className="space-y-6">
-          {/* Timeline vertical line */}
-          <div className="absolute left-8 top-0 bottom-0 w-1 bg-gradient-to-b from-primary-300 via-primary-500 to-primary-300" />
+        <div className="relative space-y-6">
+          {/* Subtle vertical linen hairline */}
+          <div className="absolute left-4 sm:left-5 top-2 bottom-2 border-l border-linen-200" />
 
           {allDates.map((date, index) => {
             // Calculate photos between this date and the next one
@@ -531,22 +624,21 @@ function TimelineView({
                   initial={{ opacity: 0, x: -12 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: rowDelay, duration: 0.18, ease: 'easeOut' }}
-                  className="relative pl-20"
+                  className="relative pl-11 sm:pl-14"
                 >
-                  {/* Timeline dot with pulse effect */}
-                  <div className="absolute -left-2 top-6 flex items-center justify-center">
-                    <div className="absolute w-5 h-5 bg-primary-400 rounded-full animate-pulse" />
-                    <div className="relative w-5 h-5 bg-primary-600 rounded-full border-4 border-white shadow-lg" />
+                  {/* Serene editorial timeline node */}
+                  <div className="absolute left-[11px] sm:left-[15px] top-1.5 flex items-center justify-center">
+                    <div className="w-2.5 h-2.5 bg-primary-500 rounded-full ring-4 ring-linen-50 shadow-sm" />
                   </div>
 
                   {/* Date heading */}
-                  <h3 className="font-bold text-gray-900 text-base mb-4 flex items-center gap-2">
+                  <h3 className="font-serif font-semibold text-ink-900 text-base sm:text-lg mb-3 flex items-center gap-2 tabular-nums">
                     {formatDate(date)}
                   </h3>
 
-                  {/* Items for this date - grouped in card */}
-                  <div className="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
-                    <div className="divide-y divide-gray-100">
+                  {/* Items for this date - grouped in serene card */}
+                  <div className="bg-linen-50/50 rounded-2xl border border-linen-200/90 shadow-soft hover:shadow-card transition-shadow overflow-hidden">
+                    <div className="divide-y divide-linen-200/70">
 
                       {/* Visits */}
                       {visitsByDate.has(date) &&
@@ -558,16 +650,20 @@ function TimelineView({
                               initial={{ opacity: 0 }}
                               animate={{ opacity: 1 }}
                               transition={{ delay: Math.min(visitIndex, 4) * 0.02, duration: 0.15 }}
-                              className="px-4 py-3 hover:bg-yellow-50 transition-colors"
+                              className="px-4 py-3.5 bg-white/70 hover:bg-sage-50/40 transition-colors"
                             >
                               <div className="flex items-start gap-3">
-                                <span className="text-2xl">{place ? getCategoryIcon(place.category) : '📍'}</span>
+                                <span className="text-xl leading-none mt-0.5">
+                                  {place ? getCategoryIcon(place.category) : '📍'}
+                                </span>
                                 <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-semibold text-gray-900">
+                                  <p className="text-sm font-semibold text-ink-900">
                                     {place?.name || 'Unknown place'}
                                   </p>
                                   {visit.notes && (
-                                    <p className="text-xs text-gray-600 mt-1 italic">"{visit.notes}"</p>
+                                    <p className="text-xs sm:text-sm text-ink-500 mt-1 italic">
+                                      "{visit.notes}"
+                                    </p>
                                   )}
                                 </div>
                               </div>
@@ -584,17 +680,51 @@ function TimelineView({
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             transition={{ delay: Math.min(placeIndex, 4) * 0.02, duration: 0.15 }}
-                            className="px-4 py-3 hover:bg-blue-50 transition-colors"
+                            className="px-4 py-3.5 bg-white/70 hover:bg-sage-50/40 transition-colors"
                           >
                             <div className="flex items-start gap-3">
-                              <span className="text-2xl">{getCategoryIcon(place.category)}</span>
+                              <span className="text-xl leading-none mt-0.5">
+                                {getCategoryIcon(place.category)}
+                              </span>
                               <div className="flex-1 min-w-0">
-                                <p className="text-sm font-semibold text-gray-900">{place.name}</p>
-                                <p className="text-xs text-gray-600">Photographed</p>
+                                <p className="text-sm font-semibold text-ink-900">{place.name}</p>
+                                <p className="text-xs text-sage-600 mt-0.5">Photographed</p>
                               </div>
                             </div>
                           </motion.div>
                         ))}
+
+                      {/* Photo Memory Note / Day Icon */}
+                      {(() => {
+                        const photo = photosByDate.get(date);
+                        const memory = getPhotoMemory(photo);
+                        if (!photo || !memory) return null;
+                        return (
+                          <div className="px-4 py-3.5 bg-white/80 hover:bg-white transition-colors">
+                            <div className="flex items-start gap-3.5">
+                              <img
+                                src={getPhotoDisplayUrl(photo)}
+                                alt={`Photo from ${date}`}
+                                className="w-12 aspect-[4/5] rounded-xl object-cover shrink-0 bg-linen-100 ring-1 ring-linen-200/80 shadow-soft"
+                                loading="lazy"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-base leading-none">{memory.emoji}</span>
+                                  <span className="text-[11px] font-semibold text-ink-400 uppercase tracking-[0.12em]">
+                                    Memory Note
+                                  </span>
+                                </div>
+                                {memory.note && (
+                                  <p className="text-sm text-ink-700 mt-1.5 italic leading-relaxed whitespace-pre-wrap">
+                                    {memory.note}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {/* Milestones */}
                       {milestonesByDate.has(date) &&
@@ -606,13 +736,18 @@ function TimelineView({
                               initial={{ opacity: 0 }}
                               animate={{ opacity: 1 }}
                               transition={{ delay: Math.min(milestoneIndex, 4) * 0.02, duration: 0.15 }}
-                              className="px-4 py-3 bg-yellow-50 hover:bg-yellow-100 transition-colors"
+                              className="px-4 py-3.5 bg-gold-50/75 hover:bg-gold-50 transition-colors"
                             >
                               <div className="flex items-center gap-3">
-                                <span className="text-2xl">{milestone?.icon}</span>
-                                <p className="text-sm font-semibold text-gray-900">
-                                  {milestone?.title || achievement.milestone_id}
-                                </p>
+                                <span className="text-xl leading-none">{milestone?.icon}</span>
+                                <div className="min-w-0">
+                                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gold-600">
+                                    Milestone
+                                  </p>
+                                  <p className="text-sm font-semibold text-ink-900">
+                                    {milestone?.title || achievement.milestone_id}
+                                  </p>
+                                </div>
                               </div>
                             </motion.div>
                           );
@@ -627,14 +762,14 @@ function TimelineView({
                     initial={{ opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: rowDelay + 0.08, duration: 0.15 }}
-                    className="relative pl-20 my-3"
+                    className="relative pl-11 sm:pl-14 my-3.5"
                   >
-                    <div className="flex items-center gap-3 text-sm text-gray-500">
-                      <div className="flex-1 h-px bg-gradient-to-r from-gray-200 to-transparent" />
-                      <span className="px-2 py-1 bg-gray-50 rounded-full text-xs font-medium">
-                        📷 {photoCount} {photoCount === 1 ? 'photo' : 'photos'}
+                    <div className="flex items-center gap-3 text-xs text-ink-400">
+                      <div className="flex-1 h-px bg-gradient-to-r from-linen-200 to-transparent" />
+                      <span className="px-3 py-1 bg-linen-100/90 border border-linen-200/80 rounded-full text-xs font-medium text-ink-500 tabular-nums">
+                        {photoCount} {photoCount === 1 ? 'portrait' : 'portraits'}
                       </span>
-                      <div className="flex-1 h-px bg-gradient-to-l from-gray-200 to-transparent" />
+                      <div className="flex-1 h-px bg-gradient-to-l from-linen-200 to-transparent" />
                     </div>
                   </motion.div>
                 )}

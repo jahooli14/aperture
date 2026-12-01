@@ -50,38 +50,14 @@ export function MilestoneBanner() {
 
   if (!currentMilestone) return null;
 
-  const categoryColors = {
-    physical: {
-      bg: 'bg-purple-50',
-      border: 'border-purple-200',
-      text: 'text-purple-800',
-      icon: 'text-purple-600',
-      badge: 'bg-purple-100 text-purple-700',
-    },
-    social: {
-      bg: 'bg-pink-50',
-      border: 'border-pink-200',
-      text: 'text-pink-800',
-      icon: 'text-pink-600',
-      badge: 'bg-pink-100 text-pink-700',
-    },
-    communication: {
-      bg: 'bg-blue-50',
-      border: 'border-blue-200',
-      text: 'text-blue-800',
-      icon: 'text-blue-600',
-      badge: 'bg-blue-100 text-blue-700',
-    },
-    cognitive: {
-      bg: 'bg-green-50',
-      border: 'border-green-200',
-      text: 'text-green-800',
-      icon: 'text-green-600',
-      badge: 'bg-green-100 text-green-700',
-    },
+  const categoryBadges = {
+    physical: 'bg-primary-100/80 text-primary-700 border border-primary-200/70',
+    social: 'bg-gold-100/90 text-gold-600 border border-gold-200/80',
+    communication: 'bg-linen-200/80 text-ink-700 border border-linen-300/60',
+    cognitive: 'bg-sage-100/90 text-sage-700 border border-sage-200/80',
   };
 
-  const colors = categoryColors[currentMilestone.category];
+  const badgeClass = categoryBadges[currentMilestone.category];
 
   const categoryLabels = {
     physical: 'Physical',
@@ -94,30 +70,33 @@ export function MilestoneBanner() {
     <>
       <AnimatePresence>
         <motion.div
-          initial={{ opacity: 0, y: -20 }}
+          initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -20 }}
-          className={`${colors.bg} ${colors.border} border rounded-xl p-4 mb-6 relative`}
+          exit={{ opacity: 0, y: -12 }}
+          className="bg-gradient-to-r from-gold-50/80 to-linen-50 border border-gold-200/70 rounded-2xl p-4 sm:p-5 mb-6 shadow-soft relative"
         >
           <button
             onClick={handleDismiss}
-            className={`absolute top-2 right-2 p-1 ${colors.text} hover:opacity-70 transition-opacity rounded-full`}
+            className="absolute top-3 right-3 p-1.5 text-ink-400 hover:text-ink-700 hover:bg-white/70 transition-colors rounded-full"
             aria-label="Dismiss milestone"
           >
             <X className="w-4 h-4" />
           </button>
 
-          <div className="flex items-start gap-3 pr-8">
-            <div className="text-4xl flex-shrink-0" aria-hidden="true">
+          <div className="flex items-start gap-3.5 pr-8">
+            <div
+              className="w-12 h-12 rounded-2xl bg-white/85 border border-gold-200/60 shadow-soft flex items-center justify-center text-2xl flex-shrink-0"
+              aria-hidden="true"
+            >
               {currentMilestone.icon}
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${colors.badge}`}>
+              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                <span className={`text-[11px] font-semibold tracking-wide uppercase px-2.5 py-0.5 rounded-full ${badgeClass}`}>
                   {categoryLabels[currentMilestone.category]}
                 </span>
-                <span className={`text-xs ${colors.text} opacity-80`}>
+                <span className="text-xs text-ink-500 font-medium tabular-nums">
                   {formatAgeRange(
                     currentMilestone.ageRangeWeeks.start,
                     currentMilestone.ageRangeWeeks.end
@@ -125,19 +104,19 @@ export function MilestoneBanner() {
                 </span>
               </div>
 
-              <h3 className={`font-semibold ${colors.text} mb-1`}>
+              <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1 leading-snug">
                 {currentMilestone.title}
               </h3>
 
-              <p className={`text-sm ${colors.text} opacity-90`}>
+              <p className="text-sm text-ink-700 leading-relaxed">
                 {currentMilestone.description}
               </p>
 
               <button
                 onClick={() => setShowInfo(true)}
-                className={`mt-2 text-xs ${colors.icon} hover:underline flex items-center gap-1`}
+                className="mt-3 text-xs font-medium text-sage-700 hover:text-sage-600 bg-sage-50/90 hover:bg-sage-100/80 border border-sage-200/80 px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 transition-colors"
               >
-                <Info className="w-3 h-3" />
+                <Info className="w-3.5 h-3.5" />
                 About milestones
               </button>
             </div>
@@ -149,35 +128,37 @@ export function MilestoneBanner() {
       <AnimatePresence>
         {showInfo && (
           <div
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-ink-900/45 backdrop-blur-sm flex items-center justify-center p-4"
             onClick={() => setShowInfo(false)}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl"
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              className="bg-linen-50 border border-linen-200 rounded-3xl p-6 max-w-md w-full shadow-elevated"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between mb-4">
-                <h2 className="text-xl font-bold text-gray-900">About Developmental Milestones</h2>
+              <div className="flex items-start justify-between gap-4 mb-4">
+                <h2 className="font-serif text-xl font-semibold text-ink-900">
+                  About Developmental Milestones
+                </h2>
                 <button
                   onClick={() => setShowInfo(false)}
-                  className="p-1 text-gray-500 hover:text-gray-700 transition-colors"
+                  className="p-1.5 text-ink-400 hover:text-ink-700 hover:bg-linen-100 rounded-full transition-colors"
                   aria-label="Close"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="space-y-4 text-sm text-gray-700">
-                <p className="font-semibold text-gray-900">
+              <div className="space-y-3.5 text-sm text-ink-700 leading-relaxed">
+                <p className="font-semibold text-ink-900">
                   Every baby is unique and develops at their own pace.
                 </p>
 
                 <p>
                   These milestones are based on NHS guidance and represent a rough guide to
-                  typical development - not a checklist or test.
+                  typical development — not a checklist or test.
                 </p>
 
                 <p>
@@ -185,22 +166,22 @@ export function MilestoneBanner() {
                   earlier, some later. Both are perfectly normal!
                 </p>
 
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                  <p className="text-xs text-blue-800">
-                    <strong>💡 Remember:</strong> If you have any concerns about your baby's
+                <div className="bg-sage-50/90 border border-sage-200/80 rounded-2xl p-3.5">
+                  <p className="text-xs text-sage-700 leading-relaxed">
+                    <strong className="text-sage-700">Remember:</strong> If you have any concerns about your baby's
                     development, speak to your health visitor or GP. They're there to support
                     you, not to judge.
                   </p>
                 </div>
 
-                <p className="text-xs text-gray-600">
+                <p className="text-xs text-ink-400">
                   Source: NHS Start4Life and NHS.uk developmental guidance
                 </p>
               </div>
 
               <button
                 onClick={() => setShowInfo(false)}
-                className="mt-6 w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-3 px-4 rounded-lg transition-colors"
+                className="mt-6 w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-4 rounded-2xl shadow-warm transition-colors"
               >
                 Got it
               </button>

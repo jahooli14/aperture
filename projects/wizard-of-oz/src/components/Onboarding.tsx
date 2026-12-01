@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, Camera, Eye, Shield, X } from 'lucide-react';
+import { ChevronRight, Camera, Eye, Shield, X, Baby } from 'lucide-react';
+import { useSettingsStore } from '../stores/useSettingsStore';
+import { getTodayLocalDateString } from '../lib/dateUtils';
 
 interface OnboardingProps {
   onComplete: () => void;
@@ -8,13 +10,14 @@ interface OnboardingProps {
 
 const screens = [
   {
-    id: 1,
+    id: 'welcome',
     icon: Camera,
-    iconColor: 'text-blue-600',
-    iconBg: 'bg-blue-100',
+    iconColor: 'text-primary-600',
+    iconBg: 'bg-primary-50 border border-primary-200/70',
     title: 'Welcome to Pupils',
     subtitle: 'Watch Your Baby Grow',
-    description: 'Capture one photo each day and create a magical timelapse of your baby\'s first year. Our app automatically aligns photos for a smooth, professional result.',
+    description:
+      "Capture one photo each day and create a magical timelapse of your baby's first year. Our app automatically aligns photos for a smooth, professional result.",
     features: [
       '📸 One photo per day',
       '✨ Automatic face alignment',
@@ -22,46 +25,93 @@ const screens = [
     ],
   },
   {
-    id: 2,
+    id: 'baby-profile',
+    icon: Baby,
+    iconColor: 'text-gold-600',
+    iconBg: 'bg-gold-50 border border-gold-200/80',
+    title: 'Who are we watching grow?',
+    subtitle: 'Optional — you can change this anytime',
+    description:
+      "Adding your baby's name and birthdate personalizes your timeline, unlocks age labels & milestones, and tunes face framing as they grow.",
+    features: [] as string[],
+  },
+  {
+    id: 'privacy',
     icon: Shield,
-    iconColor: 'text-green-600',
-    iconBg: 'bg-green-100',
+    iconColor: 'text-sage-600',
+    iconBg: 'bg-sage-50 border border-sage-200/80',
     title: 'Your Privacy Matters',
     subtitle: 'Safe & Secure',
-    description: 'Your baby\'s photos are precious. We take security seriously with enterprise-grade encryption and privacy controls.',
+    description:
+      "Your baby's photos are precious. We take security seriously with private storage and optional passcode protection.",
     features: [
-      '🔒 End-to-end encryption',
-      '👤 Only you can see your photos',
+      '🔒 Private by default',
+      '👤 Only you (and invited partners) can view',
       '🚫 Never shared or sold',
     ],
   },
   {
-    id: 3,
+    id: 'features',
     icon: Eye,
-    iconColor: 'text-purple-600',
-    iconBg: 'bg-purple-100',
+    iconColor: 'text-primary-700',
+    iconBg: 'bg-linen-100 border border-linen-200',
     title: 'Key Features',
     subtitle: 'Getting Started',
     description: 'Everything you need to create beautiful daily memories of your growing baby.',
     features: [
-      '📅 Backdate photos - never miss a day',
+      '📅 Backdate photos — never miss a day',
       '🔍 Smart eye detection & alignment',
-      '📱 Works offline - upload later',
+      '📱 Install on your home screen for quick capture',
     ],
   },
 ];
 
 export function Onboarding({ onComplete }: OnboardingProps) {
+  const { settings, updateBabyProfile } = useSettingsStore();
   const [currentScreen, setCurrentScreen] = useState(0);
   const [direction, setDirection] = useState(1);
+  const [babyName, setBabyName] = useState(settings?.baby_name ?? '');
+  const [babyBirthdate, setBabyBirthdate] = useState(settings?.baby_birthdate ?? '');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
 
-  const handleNext = () => {
+  const today = getTodayLocalDateString();
+  const screen = screens[currentScreen];
+  const Icon = screen.icon;
+  const isProfileStep = screen.id === 'baby-profile';
+
+  const persistProfileIfEntered = async () => {
+    const trimmedName = babyName.trim();
+    const trimmedDate = babyBirthdate.trim();
+    if ((!trimmedName && !trimmedDate) || profileSaved) return;
+    setSavingProfile(true);
+    try {
+      await updateBabyProfile(trimmedName || null, trimmedDate || null);
+      setProfileSaved(true);
+    } catch {
+      // Non-blocking — parent can always set this later in Privacy & Settings.
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleNext = async () => {
+    if (isProfileStep) {
+      await persistProfileIfEntered();
+    }
+
     if (currentScreen < screens.length - 1) {
       setDirection(1);
       setCurrentScreen(currentScreen + 1);
     } else {
+      await persistProfileIfEntered();
       onComplete();
     }
+  };
+
+  const handleSkipProfile = () => {
+    setDirection(1);
+    setCurrentScreen(currentScreen + 1);
   };
 
   const handleSkip = () => {
@@ -73,130 +123,193 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     setCurrentScreen(index);
   };
 
-  const screen = screens[currentScreen];
-  const Icon = screen.icon;
-
   const slideVariants = {
-    enter: (direction: number) => ({
-      x: direction > 0 ? '100%' : '-100%',
+    enter: (dir: number) => ({
+      x: dir > 0 ? '100%' : '-100%',
       opacity: 0,
     }),
     center: {
       x: 0,
       opacity: 1,
     },
-    exit: (direction: number) => ({
-      x: direction > 0 ? '-100%' : '100%',
+    exit: (dir: number) => ({
+      x: dir > 0 ? '-100%' : '100%',
       opacity: 0,
     }),
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-white">
-      {/* Skip Button */}
-      <div className="absolute top-4 right-4 z-10">
-        <motion.button
-          onClick={handleSkip}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="flex items-center justify-center min-w-[44px] min-h-[44px] text-gray-500 hover:text-gray-700 active:text-gray-900 transition-colors rounded-full hover:bg-gray-100 active:bg-gray-200"
-          aria-label="Skip onboarding"
-        >
-          <X className="w-6 h-6" />
-        </motion.button>
-      </div>
-
-      {/* Content */}
-      <div className="h-full flex flex-col items-center justify-center px-6 py-12 max-w-md mx-auto">
-        {/* Icon */}
-        <motion.div
-          key={`icon-${currentScreen}`}
-          initial={{ scale: 0, rotate: -180 }}
-          animate={{ scale: 1, rotate: 0 }}
-          transition={{ type: 'spring', stiffness: 200, damping: 15 }}
-          className={`w-24 h-24 ${screen.iconBg} rounded-full flex items-center justify-center mb-8`}
-        >
-          <Icon className={`w-12 h-12 ${screen.iconColor}`} />
-        </motion.div>
-
-        {/* Animated Content */}
-        <div className="flex-1 flex items-center justify-center w-full overflow-hidden relative">
-          <AnimatePresence initial={false} custom={direction} mode="wait">
-            <motion.div
-              key={currentScreen}
-              custom={direction}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="absolute w-full text-center"
+    <div className="fixed inset-0 z-50 bg-gradient-to-b from-linen-50 via-[#FBF5EC] to-linen-100 overflow-y-auto">
+      <div className="min-h-full flex items-center justify-center px-4 py-8 sm:p-6">
+        <div className="relative w-full max-w-md bg-white rounded-3xl border border-linen-200/80 shadow-elevated px-6 py-8 sm:px-9 sm:py-10 flex flex-col items-center">
+          {/* Skip Button */}
+          <div className="absolute top-4 right-4 z-10">
+            <motion.button
+              type="button"
+              onClick={handleSkip}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="flex items-center justify-center min-w-[44px] min-h-[44px] text-ink-400 hover:text-ink-700 active:text-ink-900 transition-colors rounded-full hover:bg-linen-100 active:bg-linen-200"
+              aria-label="Skip onboarding"
             >
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                {screen.title}
-              </h1>
-              <p className="text-lg text-primary-600 font-semibold mb-6">
-                {screen.subtitle}
-              </p>
-              <p className="text-gray-600 mb-8 leading-relaxed">
-                {screen.description}
-              </p>
+              <X className="w-5 h-5" />
+            </motion.button>
+          </div>
 
-              {/* Features */}
-              <div className="space-y-4 mb-8">
-                {screen.features.map((feature, index) => (
-                  <motion.div
-                    key={feature}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.1 + 0.3 }}
-                    className="flex items-center justify-center gap-3 text-left"
-                  >
-                    <div className="flex-1 max-w-xs">
-                      <p className="text-base text-gray-700">{feature}</p>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            </motion.div>
-          </AnimatePresence>
-        </div>
+          {/* Icon */}
+          <motion.div
+            key={`icon-${currentScreen}`}
+            initial={{ scale: 0.7, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+            className={`w-20 h-20 ${screen.iconBg} rounded-full flex items-center justify-center mb-6 shrink-0 shadow-soft`}
+          >
+            <Icon className={`w-9 h-9 ${screen.iconColor}`} />
+          </motion.div>
 
-        {/* Dots Indicator */}
-        <div className="flex gap-2 mb-8">
-          {screens.map((_, index) => (
-            <button
-              key={index}
-              onClick={() => handleDotClick(index)}
-              className="group p-3"
-              aria-label={`Go to screen ${index + 1}`}
-            >
+          {/* Animated Content */}
+          <div className="w-full overflow-hidden mb-6">
+            <AnimatePresence initial={false} custom={direction} mode="wait">
               <motion.div
-                animate={{
-                  width: currentScreen === index ? 32 : 8,
-                  backgroundColor:
-                    currentScreen === index ? 'rgb(37, 99, 235)' : 'rgb(209, 213, 219)',
-                }}
+                key={currentScreen}
+                custom={direction}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
                 transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                className="h-2 rounded-full group-hover:bg-blue-400"
-              />
-            </button>
-          ))}
-        </div>
+                className="w-full text-center"
+              >
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary-600 mb-2">
+                  {screen.subtitle}
+                </p>
+                <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-ink-900 mb-3 tracking-tight">
+                  {screen.title}
+                </h1>
+                <p className="text-ink-500 mb-6 leading-relaxed text-sm sm:text-[15px]">
+                  {screen.description}
+                </p>
 
-        {/* Next/Get Started Button */}
-        <motion.button
-          onClick={handleNext}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 17 }}
-          className="w-full max-w-xs bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white font-semibold py-4 px-6 rounded-lg transition-colors shadow-lg hover:shadow-xl flex items-center justify-center gap-2 min-h-[56px]"
-        >
-          <span>
-            {currentScreen === screens.length - 1 ? 'Get Started' : 'Next'}
-          </span>
-          <ChevronRight className="w-5 h-5" />
-        </motion.button>
+                {isProfileStep ? (
+                  <div className="space-y-4 text-left bg-linen-50/80 border border-linen-200/80 rounded-2xl p-4 sm:p-5">
+                    <div>
+                      <label
+                        htmlFor="onboarding-baby-name"
+                        className="block text-sm font-medium text-ink-700 mb-1.5"
+                      >
+                        Baby's Name
+                      </label>
+                      <input
+                        id="onboarding-baby-name"
+                        type="text"
+                        value={babyName}
+                        onChange={(e) => {
+                          setBabyName(e.target.value);
+                          setProfileSaved(false);
+                        }}
+                        placeholder="e.g. Mia, Leo…"
+                        maxLength={60}
+                        className="w-full px-3.5 py-2.5 bg-white border border-linen-200 rounded-xl focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-200 text-base text-ink-900 placeholder:text-ink-400 transition-all"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="onboarding-baby-birthdate"
+                        className="block text-sm font-medium text-ink-700 mb-1.5"
+                      >
+                        Baby's Birthdate
+                      </label>
+                      <input
+                        id="onboarding-baby-birthdate"
+                        type="date"
+                        value={babyBirthdate}
+                        max={today}
+                        onChange={(e) => {
+                          setBabyBirthdate(e.target.value);
+                          setProfileSaved(false);
+                        }}
+                        className="w-full px-3.5 py-2.5 bg-white border border-linen-200 rounded-xl focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-200 text-base text-ink-900 tabular-nums transition-all"
+                      />
+                      <p className="text-xs text-ink-400 mt-1.5">
+                        Used for age labels, milestones, and age-based framing.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {screen.features.map((feature, index) => (
+                      <motion.div
+                        key={feature}
+                        initial={{ opacity: 0, x: -16 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.08 + 0.15 }}
+                        className="flex items-center gap-3 text-left bg-linen-50/75 border border-linen-200/70 rounded-2xl px-4 py-3"
+                      >
+                        <p className="text-sm sm:text-[15px] text-ink-700 font-medium">{feature}</p>
+                      </motion.div>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Dots Indicator */}
+          <div className="flex gap-1 mb-6">
+            {screens.map((s, index) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => handleDotClick(index)}
+                className="group p-2.5"
+                aria-label={`Go to screen ${index + 1}`}
+              >
+                <motion.div
+                  animate={{
+                    width: currentScreen === index ? 28 : 8,
+                    backgroundColor:
+                      currentScreen === index ? '#B0522B' : '#D8CBB8',
+                  }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                  className="h-2 rounded-full group-hover:bg-primary-300"
+                />
+              </button>
+            ))}
+          </div>
+
+          {/* Next / Get Started Button */}
+          <motion.button
+            type="button"
+            onClick={handleNext}
+            disabled={savingProfile}
+            whileHover={{ scale: 1.015 }}
+            whileTap={{ scale: 0.985 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+            className="w-full bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white font-semibold py-3.5 px-6 rounded-xl transition-colors shadow-warm flex items-center justify-center gap-2 min-h-[52px] disabled:opacity-60"
+          >
+            <span>
+              {savingProfile
+                ? 'Saving…'
+                : currentScreen === screens.length - 1
+                  ? 'Get Started'
+                  : isProfileStep && (babyName.trim() || babyBirthdate)
+                    ? 'Save & Continue'
+                    : 'Next'}
+            </span>
+            <ChevronRight className="w-5 h-5" />
+          </motion.button>
+
+          {isProfileStep && (
+            <button
+              type="button"
+              onClick={handleSkipProfile}
+              className="mt-3 text-sm text-ink-500 hover:text-ink-900 py-2 px-4 transition-colors"
+            >
+              Set this up later
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -43,35 +43,54 @@ const logger = {
   }
 }
 
-// Get today's date in YYYY-MM-DD format
-function getTodayDate(): string {
-  return new Date().toISOString().split('T')[0]
+// Get local date (YYYY-MM-DD) for a user's IANA timezone, falling back safely to UTC
+function getLocalDateForTimezone(timeZone: string | null | undefined, now: Date = new Date()): string {
+  const tz = timeZone && timeZone.trim() ? timeZone.trim() : 'UTC'
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(now)
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(now)
+  }
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // Verify this is a cron request (Vercel adds this header)
+  // Verify this is a cron request (Vercel adds this header) — fail closed if CRON_SECRET is unset
   const authHeader = req.headers['authorization']
   const cronSecret = process.env.CRON_SECRET
 
-  // In production, verify the cron secret if configured
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    logger.warn('Unauthorized cron request attempted')
+  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    logger.warn('Unauthorized cron request attempted', { hasCronSecret: Boolean(cronSecret) })
     return res.status(401).json({ error: 'Unauthorized' })
   }
 
   logger.info('Starting daily reminder cron job')
 
   try {
-    const today = getTodayDate()
+    const now = new Date()
+    const utcToday = getLocalDateForTimezone('UTC', now)
 
     // 1. Get all users who have push notifications enabled and have a valid subscription
     // NOTE: We now use push_enabled (not reminders_enabled) for push notifications
     // reminders_enabled is only for email reminders
+    type ReminderUser = Pick<
+      Database['public']['Tables']['user_settings']['Row'],
+      'user_id' | 'push_subscription' | 'reminder_time' | 'timezone'
+    >
     const { data: usersWithReminders, error: fetchError } = await supabase
       .from('user_settings')
       .select('user_id, push_subscription, reminder_time, timezone')
       .eq('push_enabled', true)
-      .not('push_subscription', 'is', null)
+      .not('push_subscription', 'is', null) as { data: ReminderUser[] | null; error: { message: string } | null }
 
     if (fetchError) {
       logger.error('Failed to fetch users with reminders', { error: fetchError.message })
@@ -85,32 +104,90 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     logger.info('Found users with push notifications enabled', { count: usersWithReminders.length })
 
-    // 2. Get all photos uploaded today to check who has already uploaded
+    // Compute each user's local "today" date based on their configured timezone
+    const userLocalDates = new Map<string, string>()
+    const uniqueLocalDates = new Set<string>()
+    for (const user of usersWithReminders) {
+      const localDate = getLocalDateForTimezone(user.timezone, now)
+      userLocalDates.set(user.user_id, localDate)
+      uniqueLocalDates.add(localDate)
+    }
+
+    // 2. Load shared album relationships (bidirectional) so partners aren't reminded if the other already uploaded
+    type UserShare = Pick<Database['public']['Tables']['user_shares']['Row'], 'owner_user_id' | 'shared_user_id'>
+    const { data: shares, error: sharesError } = await supabase
+      .from('user_shares')
+      .select('owner_user_id, shared_user_id') as { data: UserShare[] | null; error: { message: string } | null }
+
+    if (sharesError) {
+      logger.error('Failed to fetch user shares', { error: sharesError.message })
+      return res.status(500).json({ error: 'Failed to fetch user shares' })
+    }
+
+    const partnersByUser = new Map<string, Set<string>>()
+    for (const share of shares || []) {
+      if (!partnersByUser.has(share.owner_user_id)) {
+        partnersByUser.set(share.owner_user_id, new Set())
+      }
+      if (!partnersByUser.has(share.shared_user_id)) {
+        partnersByUser.set(share.shared_user_id, new Set())
+      }
+      partnersByUser.get(share.owner_user_id)!.add(share.shared_user_id)
+      partnersByUser.get(share.shared_user_id)!.add(share.owner_user_id)
+    }
+
+    // Collect all user IDs whose uploads could satisfy today's photo (each user + their shared partners)
+    const relevantUserIds = new Set<string>()
+    for (const user of usersWithReminders) {
+      relevantUserIds.add(user.user_id)
+      const partners = partnersByUser.get(user.user_id)
+      if (partners) {
+        for (const partnerId of partners) {
+          relevantUserIds.add(partnerId)
+        }
+      }
+    }
+
+    // 3. Get all photos uploaded on any relevant local date by relevant users
+    type TodayPhoto = Pick<Database['public']['Tables']['photos']['Row'], 'user_id' | 'upload_date'>
     const { data: todaysPhotos, error: photosError } = await supabase
       .from('photos')
-      .select('user_id')
-      .eq('upload_date', today)
+      .select('user_id, upload_date')
+      .in('upload_date', Array.from(uniqueLocalDates))
+      .in('user_id', Array.from(relevantUserIds)) as { data: TodayPhoto[] | null; error: { message: string } | null }
 
     if (photosError) {
       logger.error('Failed to fetch today\'s photos', { error: photosError.message })
       return res.status(500).json({ error: 'Failed to fetch photos' })
     }
 
-    // Create a Set of user IDs who have already uploaded today
-    const usersWithPhotosToday = new Set(
-      (todaysPhotos || []).map(photo => photo.user_id)
+    // Track (user_id, upload_date) pairs that already have a photo
+    const uploadedKeys = new Set(
+      (todaysPhotos || []).map(photo => `${photo.user_id}:${photo.upload_date}`)
     )
 
-    logger.info('Users who have already uploaded today', { count: usersWithPhotosToday.size })
+    // 4. Filter to users where neither they nor any shared partner uploaded for their local date
+    const usersToNotify = usersWithReminders.filter(user => {
+      const localDate = userLocalDates.get(user.user_id)!
+      if (uploadedKeys.has(`${user.user_id}:${localDate}`)) {
+        return false
+      }
+      const partners = partnersByUser.get(user.user_id)
+      if (partners) {
+        for (const partnerId of partners) {
+          if (uploadedKeys.has(`${partnerId}:${localDate}`)) {
+            return false
+          }
+        }
+      }
+      return true
+    })
 
-    // 3. Filter to users who haven't uploaded today
-    const usersToNotify = usersWithReminders.filter(
-      user => !usersWithPhotosToday.has(user.user_id)
-    )
-
+    const usersAlreadyUploadedCount = usersWithReminders.length - usersToNotify.length
+    logger.info('Users already covered by own or shared photo today', { count: usersAlreadyUploadedCount })
     logger.info('Users to notify', { count: usersToNotify.length })
 
-    // 4. Send push notifications
+    // 5. Send push notifications
     let successCount = 0
     let failureCount = 0
     const expiredSubscriptions: string[] = []
@@ -125,7 +202,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           url: '/'
         })
 
-        await webpush.sendNotification(user.push_subscription as webpush.PushSubscription, payload)
+        await webpush.sendNotification(user.push_subscription as unknown as webpush.PushSubscription, payload)
         successCount++
         logger.info('Push notification sent', { userId: user.user_id })
       } catch (pushError: unknown) {
@@ -145,7 +222,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    // 5. Clean up expired subscriptions - set push_enabled = false and clear subscription
+    // 6. Clean up expired subscriptions - set push_enabled = false and clear subscription
     if (expiredSubscriptions.length > 0) {
       logger.info('Cleaning up expired subscriptions', { count: expiredSubscriptions.length })
 
@@ -162,10 +239,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const result = {
       message: 'Daily push notification reminders processed',
-      date: today,
+      date: utcToday,
       stats: {
         usersWithPushEnabled: usersWithReminders.length,
-        usersAlreadyUploaded: usersWithPhotosToday.size,
+        usersAlreadyUploaded: usersAlreadyUploadedCount,
         pushNotificationsSent: successCount,
         pushNotificationsFailed: failureCount,
         expiredSubscriptionsRemoved: expiredSubscriptions.length

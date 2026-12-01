@@ -114,10 +114,10 @@ export function PlacesList({ onEditPlace }: PlacesListProps) {
 
   if (loading && placesWithStats.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center h-full py-16">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading places...</p>
+          <div className="animate-spin rounded-full h-10 w-10 border-2 border-primary-600 border-t-transparent mx-auto mb-4"></div>
+          <p className="text-ink-500 text-sm">Loading places...</p>
         </div>
       </div>
     );
@@ -127,9 +127,11 @@ export function PlacesList({ onEditPlace }: PlacesListProps) {
     return (
       <div className="flex items-center justify-center h-full p-8">
         <div className="text-center max-w-md">
-          <MapPin className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-          <h2 className="text-xl font-semibold mb-2">No Places Yet</h2>
-          <p className="text-gray-600">
+          <div className="w-16 h-16 rounded-full bg-linen-100 border border-linen-200 flex items-center justify-center mx-auto mb-4">
+            <MapPin className="w-8 h-8 text-ink-400" />
+          </div>
+          <h2 className="font-serif text-xl font-semibold text-ink-900 mb-2">No Places Yet</h2>
+          <p className="text-ink-500 text-sm">
             Start tracking special places you've visited with your baby!
           </p>
         </div>
@@ -138,33 +140,39 @@ export function PlacesList({ onEditPlace }: PlacesListProps) {
   }
 
   return (
-    <div className="h-full flex flex-col bg-white">
-      {/* Header */}
-      <div className="border-b border-gray-200 p-4">
-        <div className="flex items-center justify-between mb-4">
+    <div className="h-full flex flex-col bg-linen-50">
+      {/* Header & Filters */}
+      <div className="border-b border-linen-200/80 px-5 py-4 sm:px-6 bg-linen-50">
+        <div className="flex items-center justify-between mb-3.5">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Places Timeline</h1>
-            <p className="text-sm text-gray-600">Track visits to special locations</p>
+            <h2 className="font-serif text-lg sm:text-xl font-semibold text-ink-900 tracking-tight">
+              Places Timeline
+            </h2>
+            <p className="text-xs sm:text-sm text-ink-500">Track visits to special locations</p>
           </div>
         </div>
 
         {/* Sort options */}
         <div className="flex gap-2 mb-3">
           <button
+            type="button"
             onClick={() => setSortBy('first-visit')}
-            className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${sortBy === 'first-visit'
-              ? 'bg-blue-100 text-blue-700'
-              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
+            className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
+              sortBy === 'first-visit'
+                ? 'bg-primary-600 text-white shadow-soft'
+                : 'bg-white border border-linen-200 text-ink-700 hover:bg-linen-100'
+            }`}
           >
             First Visit
           </button>
           <button
+            type="button"
             onClick={() => setSortBy('name')}
-            className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${sortBy === 'name'
-              ? 'bg-blue-100 text-blue-700'
-              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
+            className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
+              sortBy === 'name'
+                ? 'bg-primary-600 text-white shadow-soft'
+                : 'bg-white border border-linen-200 text-ink-700 hover:bg-linen-100'
+            }`}
           >
             By Name
           </button>
@@ -174,22 +182,26 @@ export function PlacesList({ onEditPlace }: PlacesListProps) {
         {availableCategories.length > 0 && (
           <div className="flex gap-2 flex-wrap">
             <button
+              type="button"
               onClick={() => setSelectedCategory(null)}
-              className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${selectedCategory === null
-                ? 'bg-green-100 text-green-700'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
+              className={`px-3 py-1 rounded-full text-xs sm:text-sm font-medium transition-all ${
+                selectedCategory === null
+                  ? 'bg-sage-600 text-white shadow-soft'
+                  : 'bg-white border border-linen-200 text-ink-700 hover:bg-linen-100'
+              }`}
             >
               All Places
             </button>
             {availableCategories.map((category) => (
               <button
+                type="button"
                 key={category}
                 onClick={() => setSelectedCategory(category)}
-                className={`px-3 py-1 rounded-full text-sm font-medium transition-colors flex items-center gap-1 ${selectedCategory === category
-                  ? 'bg-green-100 text-green-700'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
+                className={`px-3 py-1 rounded-full text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 ${
+                  selectedCategory === category
+                    ? 'bg-sage-600 text-white shadow-soft'
+                    : 'bg-white border border-linen-200 text-ink-700 hover:bg-linen-100'
+                }`}
               >
                 <span>{CATEGORY_ICONS[category] || '📍'}</span>
                 {CATEGORY_LABELS[category] || category}
@@ -200,8 +212,8 @@ export function PlacesList({ onEditPlace }: PlacesListProps) {
       </div>
 
       {/* Places List with Click to Expand */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="divide-y divide-gray-200 p-4">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="space-y-3">
           {sortedPlaces.map((place) => {
             const visits = getPlaceVisits(place.id);
             const isExpanded = expandedPlaceId === place.id;
@@ -211,27 +223,35 @@ export function PlacesList({ onEditPlace }: PlacesListProps) {
                 key={place.id}
                 layout
                 initial={false}
+                className="bg-white rounded-2xl border border-linen-200/80 shadow-soft hover:shadow-card transition-shadow overflow-hidden"
               >
                 {/* Compact Row - Always Visible */}
                 <button
+                  type="button"
                   onClick={() => setExpandedPlaceId(isExpanded ? null : place.id)}
-                  className="w-full flex items-center justify-between py-3 px-4 hover:bg-gray-50 transition-colors text-left"
+                  className="w-full flex items-center justify-between py-3.5 px-4 sm:px-5 hover:bg-linen-50/60 transition-colors text-left"
                 >
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <span className="text-2xl flex-shrink-0">{CATEGORY_ICONS[place.category || 'other'] || '📍'}</span>
+                  <div className="flex items-center gap-3.5 flex-1 min-w-0">
+                    <span className="w-11 h-11 rounded-xl bg-linen-50 border border-linen-200/80 flex items-center justify-center text-xl flex-shrink-0">
+                      {CATEGORY_ICONS[place.category || 'other'] || '📍'}
+                    </span>
                     <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-gray-900 truncate">{place.name}</p>
-                      <p className="text-xs text-gray-500">{visits.length} {visits.length === 1 ? 'visit' : 'visits'}</p>
+                      <p className="font-serif font-semibold text-ink-900 truncate text-base">
+                        {place.name}
+                      </p>
+                      <p className="text-xs text-ink-500 tabular-nums mt-0.5">
+                        {visits.length} {visits.length === 1 ? 'visit' : 'visits'}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded hidden sm:block">
+                  <div className="flex items-center gap-2.5 flex-shrink-0 ml-2">
+                    <span className="text-xs font-medium text-ink-500 bg-linen-100 border border-linen-200/70 px-2.5 py-1 rounded-full hidden sm:block">
                       {CATEGORY_LABELS[place.category || 'other'] || 'Other'}
                     </span>
                     {isExpanded ? (
-                      <ChevronUp className="w-5 h-5 text-gray-400" />
+                      <ChevronUp className="w-5 h-5 text-ink-400" />
                     ) : (
-                      <ChevronDown className="w-5 h-5 text-gray-400" />
+                      <ChevronDown className="w-5 h-5 text-ink-400" />
                     )}
                   </div>
                 </button>
@@ -244,31 +264,41 @@ export function PlacesList({ onEditPlace }: PlacesListProps) {
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
                       transition={{ duration: 0.2 }}
-                      className="overflow-hidden bg-blue-50"
+                      className="overflow-hidden bg-linen-50/75 border-t border-linen-200/70"
                     >
-                      <div className="px-4 py-4 space-y-4">
+                      <div className="px-4 sm:px-5 py-4 space-y-4">
                         {/* Place Info */}
-                        <div className="space-y-2">
+                        <div className="space-y-3">
                           {place.description && (
                             <div>
-                              <p className="text-xs font-medium text-gray-600 mb-1">Description</p>
-                              <p className="text-sm text-gray-700">{place.description}</p>
+                              <p className="text-xs font-medium text-ink-400 uppercase tracking-wider mb-1">
+                                Description
+                              </p>
+                              <p className="text-sm text-ink-700 leading-relaxed">{place.description}</p>
                             </div>
                           )}
                           {place.first_visit_date && (
                             <div>
-                              <p className="text-xs font-medium text-gray-600">First visited</p>
-                              <p className="text-sm text-gray-700">{formatDate(place.first_visit_date)}</p>
+                              <p className="text-xs font-medium text-ink-400 uppercase tracking-wider mb-0.5">
+                                First visited
+                              </p>
+                              <p className="text-sm text-ink-700 tabular-nums">
+                                {formatDate(place.first_visit_date)}
+                              </p>
                             </div>
                           )}
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="bg-white rounded p-2">
-                              <p className="text-xs text-gray-600">Visits</p>
-                              <p className="text-lg font-bold text-blue-600">{visits.length}</p>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div className="bg-white rounded-xl border border-linen-200/70 p-3">
+                              <p className="text-xs text-ink-500">Visits</p>
+                              <p className="text-xl font-serif font-semibold text-primary-600 tabular-nums mt-0.5">
+                                {visits.length}
+                              </p>
                             </div>
-                            <div className="bg-white rounded p-2">
-                              <p className="text-xs text-gray-600">Photos</p>
-                              <p className="text-lg font-bold text-purple-600">{place.photo_count || 0}</p>
+                            <div className="bg-white rounded-xl border border-linen-200/70 p-3">
+                              <p className="text-xs text-ink-500">Photos</p>
+                              <p className="text-xl font-serif font-semibold text-sage-600 tabular-nums mt-0.5">
+                                {place.photo_count || 0}
+                              </p>
                             </div>
                           </div>
                         </div>
@@ -276,20 +306,32 @@ export function PlacesList({ onEditPlace }: PlacesListProps) {
                         {/* Visits List */}
                         {visits.length > 0 && (
                           <div className="space-y-2">
-                            <p className="text-xs font-medium text-gray-600 uppercase">Recent Visits</p>
-                            <div className="space-y-1">
+                            <p className="text-xs font-semibold text-ink-400 uppercase tracking-wider">
+                              Recent Visits
+                            </p>
+                            <div className="space-y-1.5">
                               {visits.slice(0, 5).map((visit) => (
-                                <div key={visit.id} className="flex items-center justify-between text-sm bg-white rounded p-2">
+                                <div
+                                  key={visit.id}
+                                  className="flex items-center justify-between text-sm bg-white border border-linen-200/70 rounded-xl px-3 py-2.5"
+                                >
                                   <div className="flex-1 min-w-0">
-                                    <p className="text-gray-900">{formatDate(visit.visit_date)}</p>
-                                    {visit.notes && <p className="text-xs text-gray-600 truncate">{visit.notes}</p>}
+                                    <p className="text-ink-900 font-medium tabular-nums">
+                                      {formatDate(visit.visit_date)}
+                                    </p>
+                                    {visit.notes && (
+                                      <p className="text-xs text-ink-500 truncate mt-0.5">
+                                        {visit.notes}
+                                      </p>
+                                    )}
                                   </div>
                                   <button
+                                    type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleDeleteVisit(visit.id);
                                     }}
-                                    className="flex-shrink-0 p-1 text-gray-400 hover:text-red-600 rounded transition-colors ml-2"
+                                    className="flex-shrink-0 p-1.5 text-ink-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors ml-2"
                                     aria-label="Delete visit"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -297,31 +339,35 @@ export function PlacesList({ onEditPlace }: PlacesListProps) {
                                 </div>
                               ))}
                               {visits.length > 5 && (
-                                <p className="text-xs text-gray-500 text-center py-1">+{visits.length - 5} more visits</p>
+                                <p className="text-xs text-ink-400 text-center py-1 tabular-nums">
+                                  +{visits.length - 5} more visits
+                                </p>
                               )}
                             </div>
                           </div>
                         )}
 
                         {/* Action Buttons */}
-                        <div className="flex gap-2">
+                        <div className="flex gap-2.5 pt-1">
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedPlace(place);
                               setShowAddVisitModal(true);
                             }}
-                            className="flex-1 flex items-center justify-center gap-2 py-2 text-sm text-blue-600 hover:bg-blue-100 rounded-lg transition-colors font-medium"
+                            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm bg-primary-50 text-primary-700 border border-primary-200/80 hover:bg-primary-100 rounded-xl transition-colors font-semibold"
                           >
                             <Plus className="w-4 h-4" />
                             Add Visit
                           </button>
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               onEditPlace?.(place);
                             }}
-                            className="flex-1 flex items-center justify-center gap-2 py-2 text-sm text-gray-600 hover:bg-gray-200 rounded-lg transition-colors font-medium"
+                            className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm bg-white text-ink-700 border border-linen-200 hover:bg-linen-100 rounded-xl transition-colors font-medium"
                           >
                             <Edit2 className="w-4 h-4" />
                             Edit / Delete
