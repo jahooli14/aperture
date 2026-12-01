@@ -84,7 +84,10 @@ export async function checkPage(find: Pick<Find, 'title' | 'url'>, timeoutMs = P
     const res = await fetch(find.url, {
       redirect: 'follow',
       signal: AbortSignal.timeout(timeoutMs),
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Polymath/1.0)', Accept: 'text/html,*/*' },
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,*/*',
+      },
     })
     if (!res.ok) return `page returned ${res.status}`
     const type = res.headers.get('content-type') ?? ''

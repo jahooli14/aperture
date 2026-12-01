@@ -85,7 +85,7 @@ Rules:
 - It has to be real, and the link has to be that exact article.
 - Specific beats famous. Not a roundup, not a "top 10", not a course, not a product page, not a video, not a paywalled page.
 - "why" is one sentence, under 25 words, saying what is in the article that connects. Talk about the article, not about them.
-- If nothing you find is clearly worth their time, say so. Nothing is better than a stretch.
+- If a literal match is scarce, broaden slightly to the underlying craft, idea, or tension — a good neighbouring essay beats returning nothing. Only return {"none": true} if the seed itself is completely meaningless.
 
 ${PLAIN_ENGLISH_RULES}
 

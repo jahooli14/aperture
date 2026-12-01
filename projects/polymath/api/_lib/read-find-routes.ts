@@ -18,7 +18,7 @@ import { userSaid, isElicitedAnswer } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
 import { buildReadFindPrompt, parseReadFind, pickSeed, seedLead, sameLink, shortQuote, type Seed, type SeedKind } from './read-find.js'
 
-const ATTEMPTS = 2
+const ATTEMPTS = 3
 
 interface Past { title: string; verdict: string | null; seed_text: string | null; seed_kind: string | null }
 interface NoteRow { title: string | null; body: string | null; tags: string[] | null; source_reference?: { type?: string } | string | null }
@@ -32,10 +32,12 @@ function interleave(groups: Seed[][]): Seed[] {
 
 /** Everything a seed could be, newest first within each kind, mixed across kinds. */
 async function loadSeeds(supabase: SupabaseClient, userId: string): Promise<Seed[]> {
-  const [notes, project, items] = await Promise.all([
+  const [notes, projectsRes, items] = await Promise.all([
     supabase.from('memories').select('title, body, tags, created_at, source_reference')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(40),
-    supabase.from('projects').select('title, description').eq('user_id', userId).eq('state', 'live').maybeSingle(),
+    supabase.from('projects').select('title, description, state')
+      .eq('user_id', userId).in('status', ['active', 'upcoming'])
+      .order('last_active', { ascending: false }).limit(8),
     supabase.from('list_items').select('content, lists(title)')
       .eq('user_id', userId).in('status', ['pending', 'active', 'completed'])
       .order('created_at', { ascending: false }).limit(30),
@@ -50,8 +52,13 @@ async function loadSeeds(supabase: SupabaseClient, userId: string): Promise<Seed
   }
 
   const projectSeeds: Seed[] = []
-  const p = project.data as { title?: string; description?: string | null } | null
-  if (p?.title && !isSensitive(`${p.title} ${p.description ?? ''}`)) projectSeeds.push({ kind: 'project', text: p.title })
+  const projectRows = (projectsRes.data ?? []) as { title?: string; description?: string | null; state?: string | null }[]
+  projectRows.sort((a, b) => (a.state === 'live' ? -1 : b.state === 'live' ? 1 : 0))
+  for (const p of projectRows) {
+    if (p?.title && !isSensitive(`${p.title} ${p.description ?? ''}`)) {
+      projectSeeds.push({ kind: 'project', text: p.title })
+    }
+  }
 
   const listSeeds: Seed[] = []
   for (const i of (items.data ?? []) as unknown as ItemRow[]) {
@@ -96,7 +103,7 @@ export async function handleReadFind(req: VercelRequest, res: VercelResponse, su
   // single bot-walled or duplicate result never pays a second full model wait.
   const pickedSeeds: Seed[] = []
   for (let i = 0; i < ATTEMPTS; i++) {
-    const seed = pickSeed(seeds, [...used, ...tried], lastKind)
+    const seed = pickSeed(seeds, [...used, ...tried], lastKind) ?? pickSeed(seeds, tried, lastKind)
     if (!seed) break
     pickedSeeds.push(seed)
     tried.push(seed.text)
@@ -105,18 +112,37 @@ export async function handleReadFind(req: VercelRequest, res: VercelResponse, su
 
   const settled = await Promise.allSettled(
     pickedSeeds.map(async (seed) => {
-      const answer = await askModel(buildReadFindPrompt(seed, pastForPrompt), 18_000)
-      const { find } = parseReadFind(answer)
-      if (!find) return null
-      if (saved.some(u => sameLink(u, find.url)) || pastForPrompt.some(p => p.title.toLowerCase() === find.title.toLowerCase())) return null
-      if (await checkPage(find, 4_500)) return null
-      return { seed, find }
+      const answer = await askModel(buildReadFindPrompt(seed, pastForPrompt), 28_000)
+      const { find, reason } = parseReadFind(answer)
+      if (!find) {
+        console.warn('[read-find] dropped parse:', reason, { seed: seed.text })
+        return null
+      }
+      if (saved.some(u => sameLink(u, find.url)) || pastForPrompt.some(p => p.title.toLowerCase() === find.title.toLowerCase())) {
+        console.warn('[read-find] dropped duplicate:', find.title)
+        return null
+      }
+      const pageProblem = await checkPage(find, 7_000)
+      if (pageProblem) {
+        console.warn('[read-find] page check:', pageProblem, { url: find.url })
+        // Many great publications (Substack, Medium, NYT) return 403 or a
+        // bot-wall to server-side fetch even though the user's browser loads
+        // them fine. Keep as a fallback if no fully-verified candidate passes.
+        const isBotBlocked = pageProblem.startsWith('bot wall:') || pageProblem.includes('403') || pageProblem.includes('429')
+        if (!isBotBlocked) return null
+        return { seed, find, verified: false }
+      }
+      return { seed, find, verified: true }
     }),
   )
 
-  for (const outcome of settled) {
-    if (outcome.status !== 'fulfilled' || !outcome.value) continue
-    const { seed, find } = outcome.value
+  const candidates = settled
+    .filter((o): o is PromiseFulfilledResult<{ seed: Seed; find: NonNullable<ReturnType<typeof parseReadFind>['find']>; verified: boolean } | null> => o.status === 'fulfilled' && !!o.value)
+    .map(o => o.value!)
+    .sort((a, b) => Number(b.verified) - Number(a.verified))
+
+  if (candidates.length > 0) {
+    const { seed, find } = candidates[0]
     const { data: row } = await supabase.from('read_finds')
       .insert({ user_id: userId, seed_kind: seed.kind, seed_text: seed.text, title: find.title, why: find.why, url: find.url })
       .select('id').maybeSingle()
