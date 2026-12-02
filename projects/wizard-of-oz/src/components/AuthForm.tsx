@@ -95,7 +95,7 @@ export function AuthForm() {
             <img
               src="/pupils-logo.svg"
               alt="Pupils"
-              className="w-12 h-12 mx-auto mb-3 drop-shadow-sm"
+              className="w-16 h-16 mx-auto mb-3.5 rounded-2xl shadow-soft"
             />
             <h1 className="font-serif text-4xl font-semibold text-ink-900 mb-2 tracking-tight">
               Pupils
@@ -200,7 +200,7 @@ export function AuthForm() {
           <img
             src="/pupils-logo.svg"
             alt="Pupils"
-            className="w-12 h-12 mx-auto mb-3 drop-shadow-sm"
+            className="w-16 h-16 mx-auto mb-3.5 rounded-2xl shadow-soft"
           />
           <h1 className="font-serif text-4xl font-semibold text-ink-900 mb-2 tracking-tight">
             Pupils

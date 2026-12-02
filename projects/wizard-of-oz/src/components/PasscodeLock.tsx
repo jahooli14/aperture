@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Lock, AlertCircle, Delete } from 'lucide-react';
+import { PupilsLogo } from './PupilsLogo';
 
 interface PasscodeLockProps {
   onUnlock: () => void;
@@ -87,15 +88,13 @@ export function PasscodeLock({ onUnlock, expectedPasscode }: PasscodeLockProps) 
           transition={{ duration: 0.4 }}
           className="flex justify-center mb-5"
         >
-          <div
-            className={`w-16 h-16 rounded-full flex items-center justify-center border transition-colors shadow-soft ${
-              error
-                ? 'bg-red-50 border-red-200'
-                : 'bg-white border-linen-200'
-            }`}
-          >
-            <Lock className={`w-7 h-7 ${error ? 'text-red-600' : 'text-primary-600'}`} />
-          </div>
+          {error ? (
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center border bg-red-50 border-red-200 transition-colors shadow-soft">
+              <Lock className="w-7 h-7 text-red-600" />
+            </div>
+          ) : (
+            <PupilsLogo size={64} className="rounded-2xl shadow-card" />
+          )}
         </motion.div>
 
         {/* Title */}

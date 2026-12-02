@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Settings, LogOut, Smartphone, Lock, ChevronRight } from 'lucide-react';
 import { useAuthStore } from './stores/useAuthStore';
+import { PupilsLogo } from './components/PupilsLogo';
 import { useSettingsStore } from './stores/useSettingsStore';
 import { usePhotoStore } from './stores/usePhotoStore';
 import { calculateAge, formatAge } from './lib/ageUtils';
@@ -408,15 +409,7 @@ function App() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-center justify-between sm:justify-start gap-3">
               <div className="flex items-center gap-2.5">
-                {/* Warm terracotta & gold iris mark */}
-                <span
-                  aria-hidden="true"
-                  className="relative inline-flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-primary-500 via-primary-600 to-gold-500 shadow-soft"
-                >
-                  <span className="w-3.5 h-3.5 rounded-full bg-linen-50 flex items-center justify-center">
-                    <span className="w-1.5 h-1.5 rounded-full bg-ink-900" />
-                  </span>
-                </span>
+                <PupilsLogo size={34} className="rounded-xl shadow-soft shrink-0" />
                 <h1 className="font-serif text-xl sm:text-2xl font-semibold text-ink-900 tracking-tight">
                   Pupils
                 </h1>
@@ -634,13 +627,16 @@ function App() {
       {showIosInstallBanner && (
         <div className="fixed bottom-0 left-0 right-0 bg-ink-900/95 backdrop-blur-xl text-linen-50 border-t border-linen-200/15 px-4 pt-3.5 pb-safe shadow-elevated z-40">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-serif font-semibold text-linen-50">
-                Install Pupils on your home screen
-              </p>
-              <p className="text-xs text-linen-300 mt-0.5">
-                Get the full keepsake app experience
-              </p>
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <PupilsLogo size={38} className="rounded-xl shrink-0 shadow-soft" />
+              <div className="min-w-0">
+                <p className="text-sm font-serif font-semibold text-linen-50">
+                  Install Pupils on your home screen
+                </p>
+                <p className="text-xs text-linen-300 mt-0.5">
+                  Get the full keepsake app experience
+                </p>
+              </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button

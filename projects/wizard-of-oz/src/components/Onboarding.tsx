@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, Camera, Eye, Shield, X, Baby } from 'lucide-react';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { getTodayLocalDateString } from '../lib/dateUtils';
+import { PupilsLogo } from './PupilsLogo';
 
 interface OnboardingProps {
   onComplete: () => void;
@@ -162,9 +163,17 @@ export function Onboarding({ onComplete }: OnboardingProps) {
             initial={{ scale: 0.7, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-            className={`w-20 h-20 ${screen.iconBg} rounded-full flex items-center justify-center mb-6 shrink-0 shadow-soft`}
+            className={
+              screen.id === 'welcome'
+                ? 'mb-6 shrink-0'
+                : `w-20 h-20 ${screen.iconBg} rounded-full flex items-center justify-center mb-6 shrink-0 shadow-soft`
+            }
           >
-            <Icon className={`w-9 h-9 ${screen.iconColor}`} />
+            {screen.id === 'welcome' ? (
+              <PupilsLogo size={76} className="rounded-2xl shadow-card" />
+            ) : (
+              <Icon className={`w-9 h-9 ${screen.iconColor}`} />
+            )}
           </motion.div>
 
           {/* Animated Content */}
