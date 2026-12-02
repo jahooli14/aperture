@@ -75,7 +75,7 @@ export function AddVisitModal({ isOpen, selectedPlace, onClose, onSuccess }: Add
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 z-50 bg-ink-900/45 backdrop-blur-sm"
             onClick={handleClose}
           />
 
@@ -84,37 +84,37 @@ export function AddVisitModal({ isOpen, selectedPlace, onClose, onSuccess }: Add
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed inset-4 z-50 bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-w-md mx-auto my-auto"
+            className="fixed inset-4 z-50 bg-white rounded-3xl border border-linen-200/80 shadow-elevated overflow-hidden flex flex-col max-w-md mx-auto my-auto"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h2 className="text-xl font-bold text-gray-900">Add Visit</h2>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-linen-200/80">
+              <h2 className="font-serif text-xl font-semibold text-ink-900 tracking-tight">Add Visit</h2>
               <button
                 onClick={handleClose}
-                className="p-2 -mr-2 rounded-full hover:bg-gray-100 transition-colors"
+                className="p-2 -mr-2 rounded-full text-ink-400 hover:text-ink-900 hover:bg-linen-100 transition-colors"
                 aria-label="Close"
               >
-                <X className="w-5 h-5 text-gray-500" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Content */}
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                  <p className="text-sm text-red-800">{error}</p>
+                <div className="bg-red-50/90 border border-red-200 rounded-xl p-3.5">
+                  <p className="text-sm text-red-700">{error}</p>
                 </div>
               )}
 
               {/* Place Selection */}
               <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-2">
+                <label className="block text-sm font-medium text-ink-700 mb-2">
                   Select Place *
                 </label>
                 <select
                   value={selectedPlaceId || ''}
                   onChange={(e) => setSelectedPlaceId(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 transition-all"
                 >
                   <option value="">-- Choose a place --</option>
                   {placesWithStats.map((place) => (
@@ -127,45 +127,45 @@ export function AddVisitModal({ isOpen, selectedPlace, onClose, onSuccess }: Add
 
               {/* Date Selection */}
               <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-2">
+                <label className="block text-sm font-medium text-ink-700 mb-2">
                   Date of Visit *
                 </label>
                 <input
                   type="date"
                   value={visitDate}
                   onChange={(e) => setVisitDate(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 transition-all"
                 />
               </div>
 
               {/* Notes */}
               <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-2">
+                <label className="block text-sm font-medium text-ink-700 mb-2">
                   Notes (Optional)
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g., First time, visited with grandma, great beer..."
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm resize-none h-20"
+                  className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 placeholder:text-ink-400/70 transition-all resize-none h-20"
                 />
               </div>
 
               {/* Selected place info */}
               {selectedPlaceId && placesWithStats.find((p) => p.id === selectedPlaceId) && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="bg-primary-50/70 border border-primary-200/80 rounded-2xl p-4">
                   {(() => {
                     const place = placesWithStats.find((p) => p.id === selectedPlaceId);
                     return (
                       <>
                         <div className="flex items-start gap-3">
-                          <MapPin className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                          <MapPin className="w-5 h-5 text-primary-600 flex-shrink-0 mt-0.5" />
                           <div className="flex-1">
-                            <p className="font-semibold text-blue-900">{place?.name}</p>
+                            <p className="font-semibold text-ink-900">{place?.name}</p>
                             {place?.address && (
-                              <p className="text-xs text-blue-700 mt-1">{place.address}</p>
+                              <p className="text-xs text-ink-700 mt-1">{place.address}</p>
                             )}
-                            <p className="text-xs text-blue-600 mt-1">
+                            <p className="text-xs text-primary-700 font-medium mt-1">
                               {place?.visit_dates?.length || 0} visit{place?.visit_dates?.length === 1 ? '' : 's'} recorded
                             </p>
                           </div>
@@ -178,17 +178,17 @@ export function AddVisitModal({ isOpen, selectedPlace, onClose, onSuccess }: Add
             </div>
 
             {/* Footer */}
-            <div className="bg-gray-50 border-t border-gray-200 px-6 py-4 flex gap-3">
+            <div className="bg-linen-50/80 border-t border-linen-200/80 px-6 py-4 flex gap-3">
               <button
                 onClick={handleClose}
-                className="flex-1 px-4 py-2 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-colors"
+                className="flex-1 px-4 py-2.5 bg-white border border-linen-200 text-ink-700 font-semibold rounded-xl hover:bg-linen-100 hover:border-linen-300 transition-colors min-h-[44px]"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSubmit}
                 disabled={isSubmitting || !selectedPlaceId || !visitDate}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none text-white font-semibold rounded-xl shadow-warm transition-all min-h-[44px]"
               >
                 <Plus className="w-4 h-4" />
                 {isSubmitting ? 'Adding...' : 'Add Visit'}

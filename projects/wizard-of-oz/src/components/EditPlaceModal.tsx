@@ -112,7 +112,7 @@ export function EditPlaceModal({ isOpen, place, onClose, onSuccess }: EditPlaceM
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 z-50 bg-ink-900/45 backdrop-blur-sm"
             onClick={handleClose}
           />
 
@@ -121,31 +121,31 @@ export function EditPlaceModal({ isOpen, place, onClose, onSuccess }: EditPlaceM
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed inset-4 z-50 bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-w-md mx-auto my-auto"
+            className="fixed inset-4 z-50 bg-white rounded-3xl border border-linen-200/80 shadow-elevated overflow-hidden flex flex-col max-w-md mx-auto my-auto"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h2 className="text-xl font-bold text-gray-900">Edit Place</h2>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-linen-200/80">
+              <h2 className="font-serif text-xl font-semibold text-ink-900 tracking-tight">Edit Place</h2>
               <button
                 onClick={handleClose}
-                className="p-2 -mr-2 rounded-full hover:bg-gray-100 transition-colors"
+                className="p-2 -mr-2 rounded-full text-ink-400 hover:text-ink-900 hover:bg-linen-100 transition-colors"
                 aria-label="Close"
               >
-                <X className="w-5 h-5 text-gray-500" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Content */}
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                  <p className="text-sm text-red-800">{error}</p>
+                <div className="bg-red-50/90 border border-red-200 rounded-xl p-3.5">
+                  <p className="text-sm text-red-700">{error}</p>
                 </div>
               )}
 
               {/* Name */}
               <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-2">
+                <label className="block text-sm font-medium text-ink-700 mb-2">
                   Place Name *
                 </label>
                 <input
@@ -153,13 +153,13 @@ export function EditPlaceModal({ isOpen, place, onClose, onSuccess }: EditPlaceM
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   maxLength={100}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 transition-all"
                 />
               </div>
 
               {/* Description */}
               <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-2">
+                <label className="block text-sm font-medium text-ink-700 mb-2">
                   Description (optional)
                 </label>
                 <textarea
@@ -167,19 +167,19 @@ export function EditPlaceModal({ isOpen, place, onClose, onSuccess }: EditPlaceM
                   onChange={(e) => setDescription(e.target.value)}
                   maxLength={300}
                   rows={3}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm resize-none"
+                  className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 transition-all resize-none"
                 />
               </div>
 
               {/* Category */}
               <div>
-                <label className="block text-sm font-semibold text-gray-900 mb-2">
+                <label className="block text-sm font-medium text-ink-700 mb-2">
                   Type of Place
                 </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 transition-all"
                 >
                   {CATEGORIES.map((cat) => (
                     <option key={cat.value} value={cat.value}>
@@ -192,41 +192,41 @@ export function EditPlaceModal({ isOpen, place, onClose, onSuccess }: EditPlaceM
               {/* Address (read-only) */}
               {place.address && (
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">
+                  <label className="block text-sm font-medium text-ink-700 mb-2">
                     Address
                   </label>
-                  <p className="text-sm text-gray-600 bg-gray-50 px-3 py-2 rounded">
+                  <p className="text-sm text-ink-700 bg-linen-50 border border-linen-200/80 px-3.5 py-2.5 rounded-xl">
                     {place.address}
                   </p>
                 </div>
               )}
 
               {/* Stats */}
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                <div className="bg-blue-50 rounded-lg p-3">
-                  <p className="text-xs text-blue-600 font-medium">Visits</p>
-                  <p className="text-lg font-bold text-blue-900">{place.visit_count || 0}</p>
+              <div className="grid grid-cols-2 gap-3.5 pt-2">
+                <div className="bg-sage-50 border border-sage-200/80 rounded-2xl p-3.5">
+                  <p className="text-xs text-sage-700 font-medium">Visits</p>
+                  <p className="font-serif text-xl font-semibold text-ink-900 tabular-nums">{place.visit_count || 0}</p>
                 </div>
-                <div className="bg-purple-50 rounded-lg p-3">
-                  <p className="text-xs text-purple-600 font-medium">Photos</p>
-                  <p className="text-lg font-bold text-purple-900">{place.photo_count || 0}</p>
+                <div className="bg-gold-50 border border-gold-200/80 rounded-2xl p-3.5">
+                  <p className="text-xs text-gold-600 font-medium">Photos</p>
+                  <p className="font-serif text-xl font-semibold text-ink-900 tabular-nums">{place.photo_count || 0}</p>
                 </div>
               </div>
             </div>
 
             {/* Footer */}
-            <div className="bg-gray-50 border-t border-gray-200 px-6 py-4 space-y-3">
+            <div className="bg-linen-50/80 border-t border-linen-200/80 px-6 py-4 space-y-3">
               <div className="flex gap-3">
                 <button
                   onClick={handleClose}
-                  className="flex-1 px-4 py-2 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-colors"
+                  className="flex-1 px-4 py-2.5 bg-white border border-linen-200 text-ink-700 font-semibold rounded-xl hover:bg-linen-100 hover:border-linen-300 transition-colors min-h-[44px]"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSubmit}
                   disabled={isSubmitting || !name.trim()}
-                  className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
+                  className="flex-1 px-4 py-2.5 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none text-white font-semibold rounded-xl shadow-warm transition-all min-h-[44px]"
                 >
                   {isSubmitting ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -234,7 +234,7 @@ export function EditPlaceModal({ isOpen, place, onClose, onSuccess }: EditPlaceM
               <button
                 onClick={() => setShowDeleteConfirm(true)}
                 disabled={isSubmitting}
-                className="w-full px-4 py-2 text-red-600 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+                className="w-full px-4 py-2.5 text-red-600 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 min-h-[44px]"
               >
                 <Trash2 className="w-4 h-4" />
                 Delete Place
@@ -255,7 +255,7 @@ export function EditPlaceModal({ isOpen, place, onClose, onSuccess }: EditPlaceM
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+                className="absolute inset-0 bg-ink-900/45 backdrop-blur-sm"
                 onClick={() => !isSubmitting && setShowDeleteConfirm(false)}
               />
 
@@ -264,25 +264,25 @@ export function EditPlaceModal({ isOpen, place, onClose, onSuccess }: EditPlaceM
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative z-50 bg-white rounded-2xl shadow-2xl p-6 max-w-sm mx-4"
+                className="relative z-50 bg-white rounded-3xl border border-linen-200/80 shadow-elevated p-6 max-w-sm mx-4"
               >
-                <h3 className="text-lg font-bold text-gray-900 mb-2">Delete Place?</h3>
-                <p className="text-gray-600 mb-6">
-                  Are you sure you want to delete <strong>{place.name}</strong>? This action cannot be undone.
+                <h3 className="font-serif text-xl font-semibold text-ink-900 mb-2 tracking-tight">Delete Place?</h3>
+                <p className="text-ink-500 text-sm leading-relaxed mb-6">
+                  Are you sure you want to delete <strong className="text-ink-900 font-semibold">{place.name}</strong>? This action cannot be undone.
                 </p>
 
                 <div className="flex gap-3">
                   <button
                     onClick={() => setShowDeleteConfirm(false)}
                     disabled={isSubmitting}
-                    className="flex-1 px-4 py-2 text-gray-700 font-medium rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    className="flex-1 px-4 py-2.5 bg-linen-100 hover:bg-linen-200/80 text-ink-700 font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-colors min-h-[44px]"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleDelete}
                     disabled={isSubmitting}
-                    className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+                    className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-xl shadow-soft transition-colors flex items-center justify-center gap-2 min-h-[44px]"
                   >
                     <Trash2 className="w-4 h-4" />
                     {isSubmitting ? 'Deleting...' : 'Delete'}

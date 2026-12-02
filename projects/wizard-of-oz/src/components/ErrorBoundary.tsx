@@ -52,22 +52,22 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.hasError) return this.props.children;
 
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-gray-50">
-        <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-gray-200 p-6 text-center">
+      <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-gradient-to-b from-linen-50 via-[#FBF5EC] to-linen-100">
+        <div className="max-w-md w-full bg-white rounded-3xl shadow-elevated border border-linen-200/80 p-7 sm:p-8 text-center">
           <div className="text-5xl mb-4">😕</div>
-          <h1 className="text-xl font-semibold text-gray-900 mb-2">Something went wrong</h1>
-          <p className="text-gray-600 mb-5">
+          <h1 className="font-serif text-2xl font-semibold text-ink-900 mb-2 tracking-tight">Something went wrong</h1>
+          <p className="text-ink-500 text-sm sm:text-[15px] leading-relaxed mb-5">
             Pupils hit an unexpected error. Reloading usually fixes it — your photos are safe.
           </p>
           {this.state.error?.message && (
-            <pre className="text-xs text-gray-500 whitespace-pre-wrap bg-gray-50 border border-gray-200 rounded-lg p-3 mb-5 text-left overflow-auto max-h-40">
+            <pre className="text-xs text-ink-500 whitespace-pre-wrap bg-linen-50 border border-linen-200/80 rounded-2xl p-3.5 mb-6 text-left overflow-auto max-h-40 font-mono">
               {this.state.error.message}
             </pre>
           )}
           <button
             type="button"
             onClick={this.handleReload}
-            className="bg-cyan-600 text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-cyan-700 transition-colors min-h-[44px]"
+            className="bg-primary-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-primary-700 active:bg-primary-800 shadow-warm transition-all min-h-[46px]"
           >
             Reload
           </button>

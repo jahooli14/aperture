@@ -88,18 +88,18 @@ function PlacePickerMap({
   }, [places, onCenterChange, onMarkerChange]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {/* Warning if autocomplete failed */}
       {autocompleteError && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-xs">
-          <p className="font-semibold text-yellow-900">Places API not enabled</p>
-          <p className="text-yellow-800">Enable "Places API" in Google Cloud Console for address search.</p>
+        <div className="bg-gold-50 border border-gold-200/80 rounded-2xl p-3.5 text-xs">
+          <p className="font-semibold text-ink-900">Places API not enabled</p>
+          <p className="text-ink-700">Enable "Places API" in Google Cloud Console for address search.</p>
         </div>
       )}
 
       {/* Search box */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+        <Search className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-ink-400" />
         <input
           ref={inputRef}
           type="text"
@@ -107,18 +107,18 @@ function PlacePickerMap({
           onChange={(e) => setSearchValue(e.target.value)}
           placeholder={isPlacesLoaded ? "Search for an address or place..." : "Loading search..."}
           disabled={!isPlacesLoaded}
-          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm disabled:bg-gray-100 disabled:cursor-not-allowed"
+          className="w-full pl-10 pr-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 placeholder:text-ink-400/70 transition-all disabled:bg-linen-100 disabled:cursor-not-allowed"
         />
         {!isPlacesLoaded && !autocompleteError && (
-          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-            <div className="animate-spin rounded-full h-4 w-4 border-2 border-gray-300 border-t-blue-600"></div>
+          <div className="absolute right-3.5 top-1/2 transform -translate-y-1/2">
+            <div className="animate-spin rounded-full h-4 w-4 border-2 border-linen-300 border-t-primary-600"></div>
           </div>
         )}
       </div>
 
       {/* Map */}
       <div
-        className="h-64 rounded-lg overflow-hidden border border-gray-300 relative touch-none"
+        className="h-64 rounded-2xl overflow-hidden border border-linen-200 shadow-soft relative touch-none"
         onTouchMove={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
       >
@@ -136,12 +136,12 @@ function PlacePickerMap({
           clickableIcons={false}
         >
           <AdvancedMarker position={markerPosition}>
-            <Pin background="#3b82f6" glyphColor="#ffffff" borderColor="#ffffff" scale={1.2} />
+            <Pin background="#B0522B" glyphColor="#ffffff" borderColor="#ffffff" scale={1.2} />
           </AdvancedMarker>
         </Map>
       </div>
 
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-ink-500">
         Search for an address, click on the map, or use your current location
       </p>
     </div>
@@ -324,7 +324,7 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 z-50 bg-ink-900/45 backdrop-blur-sm"
             onClick={handleClose}
           />
 
@@ -333,16 +333,16 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed inset-4 z-50 bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-w-2xl mx-auto my-auto max-h-[90vh]"
+            className="fixed inset-4 z-50 bg-white rounded-3xl border border-linen-200/80 shadow-elevated overflow-hidden flex flex-col max-w-2xl mx-auto my-auto max-h-[90vh]"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-linen-200/80">
               <div>
-                <h2 className="text-xl font-bold text-gray-900">
+                <h2 className="font-serif text-xl font-semibold text-ink-900 tracking-tight">
                   {hasPhoto ? 'Tag Location' : 'Add New Place'}
                 </h2>
                 {hasPhoto && photo && (
-                  <p className="text-sm text-gray-600">
+                  <p className="text-sm text-ink-500">
                     {new Date(photo.upload_date).toLocaleDateString('en-US', {
                       month: 'long',
                       day: 'numeric',
@@ -353,32 +353,32 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
               </div>
               <button
                 onClick={handleClose}
-                className="p-2 -mr-2 rounded-full hover:bg-gray-100 transition-colors"
+                className="p-2 -mr-2 rounded-full text-ink-400 hover:text-ink-900 hover:bg-linen-100 transition-colors"
                 aria-label="Close"
               >
-                <X className="w-5 h-5 text-gray-500" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Mode Toggle - only show if photo is provided */}
             {hasPhoto && (
-              <div className="flex border-b border-gray-200">
+              <div className="flex border-b border-linen-200/80 bg-linen-50/50">
                 <button
                   onClick={() => setMode('select')}
-                  className={`flex-1 px-6 py-3 font-medium transition-colors ${
+                  className={`flex-1 px-6 py-3 font-semibold text-sm transition-colors ${
                     mode === 'select'
-                      ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50'
-                      : 'text-gray-600 hover:bg-gray-50'
+                      ? 'text-primary-700 border-b-2 border-primary-600 bg-primary-50/60'
+                      : 'text-ink-500 hover:text-ink-900 hover:bg-linen-100/60'
                   }`}
                 >
                   Existing Places
                 </button>
                 <button
                   onClick={() => setMode('create')}
-                  className={`flex-1 px-6 py-3 font-medium transition-colors ${
+                  className={`flex-1 px-6 py-3 font-semibold text-sm transition-colors ${
                     mode === 'create'
-                      ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50'
-                      : 'text-gray-600 hover:bg-gray-50'
+                      ? 'text-primary-700 border-b-2 border-primary-600 bg-primary-50/60'
+                      : 'text-ink-500 hover:text-ink-900 hover:bg-linen-100/60'
                   }`}
                 >
                   <Plus className="w-4 h-4 inline mr-1" />
@@ -394,18 +394,18 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
                   {/* Already linked places */}
                   {linkedPlaces.length > 0 && (
                     <div className="mb-6">
-                      <h3 className="text-sm font-semibold text-gray-700 mb-2">Already tagged:</h3>
+                      <h3 className="text-sm font-semibold text-ink-700 mb-2">Already tagged:</h3>
                       <div className="space-y-2">
                         {linkedPlaces.map((place) => (
                           <div
                             key={place.id}
-                            className="p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2"
+                            className="p-3.5 bg-sage-50 border border-sage-200/80 rounded-2xl flex items-center gap-2.5"
                           >
-                            <Check className="w-4 h-4 text-green-600 flex-shrink-0" />
+                            <Check className="w-4 h-4 text-sage-600 flex-shrink-0" />
                             <div className="flex-1">
-                              <p className="font-medium text-green-900">{place.name}</p>
+                              <p className="font-medium text-ink-900">{place.name}</p>
                               {place.description && (
-                                <p className="text-sm text-green-700">{place.description}</p>
+                                <p className="text-sm text-sage-700">{place.description}</p>
                               )}
                             </div>
                           </div>
@@ -415,10 +415,10 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
                   )}
 
                   {/* Select existing place */}
-                  <h3 className="text-sm font-semibold text-gray-700 mb-3">Select a place:</h3>
+                  <h3 className="text-sm font-semibold text-ink-700 mb-3">Select a place:</h3>
                   {places.length === 0 ? (
-                    <div className="text-center py-8 text-gray-500">
-                      <MapPin className="w-12 h-12 mx-auto mb-2 text-gray-400" />
+                    <div className="text-center py-8 text-ink-500">
+                      <MapPin className="w-12 h-12 mx-auto mb-2 text-ink-400" />
                       <p>No places yet. Create your first one!</p>
                     </div>
                   ) : (
@@ -429,22 +429,22 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
                           <button
                             key={place.id}
                             onClick={() => setSelectedPlaceId(place.id)}
-                            className={`w-full text-left p-4 rounded-lg border-2 transition-all ${
+                            className={`w-full text-left p-4 rounded-2xl border-2 transition-all ${
                               selectedPlaceId === place.id
-                                ? 'border-blue-600 bg-blue-50'
-                                : 'border-gray-200 hover:border-gray-300'
+                                ? 'border-primary-600 bg-primary-50/70 shadow-soft'
+                                : 'border-linen-200 bg-white hover:border-linen-300 hover:bg-linen-50/50'
                             }`}
                           >
                             <div className="flex items-start gap-3">
                               <MapPin
                                 className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
-                                  selectedPlaceId === place.id ? 'text-blue-600' : 'text-gray-400'
+                                  selectedPlaceId === place.id ? 'text-primary-600' : 'text-ink-400'
                                 }`}
                               />
                               <div className="flex-1">
-                                <p className="font-medium text-gray-900">{place.name}</p>
+                                <p className="font-medium text-ink-900">{place.name}</p>
                                 {place.description && (
-                                  <p className="text-sm text-gray-600 mt-1">{place.description}</p>
+                                  <p className="text-sm text-ink-500 mt-1">{place.description}</p>
                                 )}
                               </div>
                             </div>
@@ -458,7 +458,7 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
                   {/* Create new place */}
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      <label className="block text-sm font-medium text-ink-700 mb-2">
                         Place Name *
                       </label>
                       <input
@@ -467,12 +467,12 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
                         onChange={(e) => setPlaceName(e.target.value)}
                         placeholder="e.g., Grandma's House, The Red Lion Pub"
                         maxLength={100}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 placeholder:text-ink-400/70 transition-all"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      <label className="block text-sm font-medium text-ink-700 mb-2">
                         Description (optional)
                       </label>
                       <textarea
@@ -481,18 +481,18 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
                         placeholder="Add a note about this place..."
                         maxLength={300}
                         rows={2}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                        className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 placeholder:text-ink-400/70 transition-all resize-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      <label className="block text-sm font-medium text-ink-700 mb-2">
                         Type of Place
                       </label>
                       <select
                         value={placeCategory}
                         onChange={(e) => setPlaceCategory(e.target.value as any)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        className="w-full px-4 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-sm text-ink-900 transition-all"
                       >
                         <option value="pub">🍺 Pub</option>
                         <option value="restaurant">🍽️ Restaurant</option>
@@ -511,13 +511,13 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
 
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <label className="block text-sm font-semibold text-gray-700">
+                        <label className="block text-sm font-medium text-ink-700">
                           Location *
                         </label>
                         <button
                           onClick={handleGetCurrentLocation}
                           disabled={isLoadingLocation || !GOOGLE_MAPS_API_KEY}
-                          className="text-xs text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="text-xs text-primary-600 hover:text-primary-700 font-semibold flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                         >
                           <Navigation className="w-3 h-3" />
                           {isLoadingLocation ? 'Getting location...' : 'Use my location'}
@@ -535,8 +535,8 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
                           />
                         </APIProvider>
                       ) : (
-                        <div className="h-64 rounded-lg border border-gray-300 bg-gray-50 flex items-center justify-center">
-                          <p className="text-sm text-gray-500">Google Maps API key required</p>
+                        <div className="h-64 rounded-2xl border border-linen-200 bg-linen-50 flex items-center justify-center">
+                          <p className="text-sm text-ink-500">Google Maps API key required</p>
                         </div>
                       )}
                     </div>
@@ -545,18 +545,18 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
               )}
 
               {error && (
-                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
+                <div className="mt-4 p-3.5 bg-red-50/90 border border-red-200 rounded-xl text-sm text-red-700">
                   {error}
                 </div>
               )}
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 border-t border-gray-200 flex gap-3">
+            <div className="px-6 py-4 bg-linen-50/80 border-t border-linen-200/80 flex gap-3">
               <button
                 onClick={handleClose}
                 disabled={isSubmitting}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
+                className="flex-1 px-4 py-2.5 bg-white border border-linen-200 text-ink-700 font-semibold rounded-xl hover:bg-linen-100 hover:border-linen-300 transition-colors disabled:opacity-50 min-h-[44px]"
               >
                 Cancel
               </button>
@@ -567,7 +567,7 @@ export function AddPlaceModal({ photo, isOpen, onClose, onSuccess }: AddPlaceMod
                   (mode === 'select' && !selectedPlaceId) ||
                   (mode === 'create' && !placeName.trim())
                 }
-                className="flex-1 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 px-4 py-2.5 bg-primary-600 text-white font-semibold rounded-xl hover:bg-primary-700 active:bg-primary-800 shadow-warm transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none min-h-[44px]"
               >
                 {isSubmitting
                   ? 'Saving...'
