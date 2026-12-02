@@ -262,4 +262,5 @@ export async function handleReadFind(req: VercelRequest, res: VercelResponse, su
   res.write(`${JSON.stringify({ seeking: search.seeds.map(seedTopic) })}\n`)
   const find = await search.first.catch(() => null)
   res.end(`${JSON.stringify({ find })}\n`)
+  return undefined
 }
