@@ -1,14 +1,18 @@
 /**
  * `reading?resource=read-find` -- "Find me something to read".
  *
- *   POST {}                         one article for one seed from their own material
- *   POST { avoid?: string[] }       titles to skip this session (the table may not exist yet)
- *   POST { id, verdict }            'saved' | 'dismissed'; dismissed ones go into the next prompt
+ *   GET                             the ready finds (up to BANK_SIZE), newest first
+ *   POST { avoid?: string[] }       search now; streams NDJSON: {"seeking":[...]} then {"find":...}
+ *   POST { id, verdict }            'saved' | 'dismissed'; then the bank is topped up in the background
+ *
+ * Speed comes from two things. A bank: the cron and every verdict keep a few
+ * finds ready, so a tap is instant. A race: a live search asks for several
+ * seeds at once and answers with the FIRST that passes the page check, not
+ * the slowest; the rest land in the bank after the response is sent.
  *
  * Saving the article is the client's job through the usual save flow, so
  * the link lands in the reading queue and counts for nothing until voted.
- * Needs 20261128_read_finds.sql; without it a find still works, it just
- * can't remember what was turned down.
+ * Needs 20261128_read_finds.sql (and 20261202 for portrait-line seeds).
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
@@ -17,13 +21,26 @@ import { waitUntil } from '@vercel/functions'
 import { askModel, checkPage } from './outside-find.js'
 import { userSaid, isElicitedAnswer } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
-import { buildReadFindPrompt, parseReadFind, pickSeed, seedLead, sameLink, shortQuote, type Seed, type SeedKind } from './read-find.js'
+import { loadPortrait } from './portrait.js'
+import { readThemes } from './project-themes.js'
+import {
+  buildReadFindPrompt, parseReadFind, pickSeed, seedLead, seedTopic, sameLink, shortQuote,
+  type ReadFind, type Seed, type SeedKind, type Taste,
+} from './read-find.js'
 
 const ATTEMPTS = 3
+export const BANK_SIZE = 3
+const MODEL_MS = 22_000
+const PAGE_MS = 6_000
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 interface Past { title: string; verdict: string | null; seed_text: string | null; seed_kind: string | null }
 interface NoteRow { title: string | null; body: string | null; tags: string[] | null; source_reference?: { type?: string } | string | null }
 interface ItemRow { content: string; lists: { title?: string } | { title?: string }[] | null }
+interface ProjectRow { title?: string; description?: string | null; state?: string | null; metadata?: unknown }
+interface Candidate { seed: Seed; find: ReadFind; verified: boolean }
+
+export interface ReadFindPayload { id: string | null; title: string; why: string; url: string; lead: string; host: string }
 
 function interleave(groups: Seed[][]): Seed[] {
   const out: Seed[] = []
@@ -31,18 +48,27 @@ function interleave(groups: Seed[][]): Seed[] {
   return out
 }
 
-/** Everything a seed could be, newest first within each kind, mixed across kinds. */
-async function loadSeeds(supabase: SupabaseClient, userId: string): Promise<Seed[]> {
-  const [notes, projectsRes, items] = await Promise.all([
+/** Everything a seed could be, strongest kinds first, mixed across kinds. */
+async function loadSeeds(supabase: SupabaseClient, userId: string): Promise<{ seeds: Seed[]; taste: Taste }> {
+  const [notes, projectsRes, items, good, portrait] = await Promise.all([
     supabase.from('memories').select('title, body, tags, created_at, source_reference')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(40),
-    supabase.from('projects').select('title, description, state')
+    supabase.from('projects').select('title, description, state, metadata')
       .eq('user_id', userId).in('status', ['active', 'upcoming'])
       .order('last_active', { ascending: false }).limit(8),
     supabase.from('list_items').select('content, lists(title)')
       .eq('user_id', userId).in('status', ['pending', 'active', 'completed'])
       .order('created_at', { ascending: false }).limit(30),
+    supabase.from('reading_queue').select('title').eq('user_id', userId).eq('resonance', 'good')
+      .order('created_at', { ascending: false }).limit(6),
+    loadPortrait(supabase, userId),
   ])
+
+  // The picture of you: lines already proven to recur across their notes.
+  const lineSeeds: Seed[] = (portrait?.lines ?? [])
+    .map(l => l.name?.trim() ?? '')
+    .filter(t => t && !isSensitive(t))
+    .map(text => ({ kind: 'line' as const, text }))
 
   const noteSeeds: Seed[] = []
   for (const m of userSaid((notes.data ?? []) as NoteRow[])) {
@@ -53,12 +79,13 @@ async function loadSeeds(supabase: SupabaseClient, userId: string): Promise<Seed
   }
 
   const projectSeeds: Seed[] = []
-  const projectRows = (projectsRes.data ?? []) as { title?: string; description?: string | null; state?: string | null }[]
+  const projectRows = (projectsRes.data ?? []) as ProjectRow[]
   projectRows.sort((a, b) => (a.state === 'live' ? -1 : b.state === 'live' ? 1 : 0))
   for (const p of projectRows) {
-    if (p?.title && !isSensitive(`${p.title} ${p.description ?? ''}`)) {
-      projectSeeds.push({ kind: 'project', text: p.title })
-    }
+    if (!p?.title || isSensitive(`${p.title} ${p.description ?? ''}`)) continue
+    const threads = readThemes(p.metadata).map(t => t.text).join('; ')
+    const context = [p.description?.slice(0, 240), threads && `Keep in mind: ${threads}`].filter(Boolean).join('. ')
+    projectSeeds.push({ kind: 'project', text: p.title, context: context || undefined })
   }
 
   const listSeeds: Seed[] = []
@@ -68,7 +95,9 @@ async function loadSeeds(supabase: SupabaseClient, userId: string): Promise<Seed
     const list = Array.isArray(i.lists) ? i.lists[0] : i.lists
     listSeeds.push({ kind: 'list', text: content, listTitle: list?.title })
   }
-  return interleave([noteSeeds, listSeeds, projectSeeds])
+
+  const taste: Taste = { good: ((good.data ?? []) as { title: string | null }[]).map(r => r.title ?? '').filter(Boolean) }
+  return { seeds: interleave([lineSeeds, projectSeeds, noteSeeds, listSeeds]), taste }
 }
 
 async function loadPast(supabase: SupabaseClient, userId: string): Promise<Past[]> {
@@ -83,24 +112,57 @@ async function savedUrls(supabase: SupabaseClient, userId: string): Promise<stri
   return ((data ?? []) as { url: string | null }[]).map(r => r.url ?? '').filter(Boolean)
 }
 
-export interface ReadFindPayload {
-  id: string | null
-  title: string
-  why: string
-  url: string
-  lead: string
-  host: string
+async function loadBank(supabase: SupabaseClient, userId: string): Promise<ReadFindPayload[]> {
+  const { data, error } = await supabase.from('read_finds')
+    .select('id, seed_kind, seed_text, title, why, url').eq('user_id', userId).is('verdict', null)
+    .gte('created_at', new Date(Date.now() - WEEK_MS).toISOString())
+    .order('created_at', { ascending: false }).limit(BANK_SIZE)
+  if (error) return []
+  const out: ReadFindPayload[] = []
+  for (const r of (data ?? []) as { id: string; seed_kind: string; seed_text: string; title: string; why: string; url: string }[]) {
+    try {
+      const host = new URL(r.url).hostname.replace(/^www\./, '')
+      const seed: Seed = { kind: (r.seed_kind as SeedKind) || 'note', text: r.seed_text || '' }
+      out.push({ id: r.id, title: r.title, why: r.why, url: r.url, host, lead: seed.text ? seedLead(seed) : 'Picked from your notes' })
+    } catch { /* a bad url is just not shown */ }
+  }
+  return out
 }
 
-export async function generateAndStoreReadFind(
-  supabase: SupabaseClient,
-  userId: string,
-  avoid: string[] = []
-): Promise<ReadFindPayload | null> {
-  const [seeds, past, saved] = await Promise.all([
-    loadSeeds(supabase, userId),
-    loadPast(supabase, userId),
-    savedUrls(supabase, userId),
+async function store(supabase: SupabaseClient, userId: string, { seed, find }: Candidate): Promise<ReadFindPayload> {
+  const row = { user_id: userId, seed_kind: seed.kind, seed_text: seed.text, title: find.title, why: find.why, url: find.url }
+  let res = await supabase.from('read_finds').insert(row).select('id').maybeSingle()
+  // Before 20261202 runs, a portrait-line seed breaks the CHECK; keep the find.
+  if (res.error?.code === '23514') res = await supabase.from('read_finds').insert({ ...row, seed_kind: 'note' }).select('id').maybeSingle()
+  return {
+    id: (res.data as { id?: string } | null)?.id ?? null,
+    ...find,
+    lead: seedLead(seed),
+    host: new URL(find.url).hostname.replace(/^www\./, ''),
+  }
+}
+
+/** Resolves with the first verified candidate; if none verifies, the first unverified one; else null. */
+function firstGood(tasks: Promise<Candidate | null>[]): Promise<Candidate | null> {
+  return new Promise(resolve => {
+    let left = tasks.length
+    let fallback: Candidate | null = null
+    if (left === 0) resolve(null)
+    for (const t of tasks) {
+      t.then(c => {
+        if (c?.verified) resolve(c)
+        else if (c && !fallback) fallback = c
+      }, () => {}).finally(() => { if (--left === 0) resolve(fallback) })
+    }
+  })
+}
+
+interface Search { seeds: Seed[]; first: Promise<ReadFindPayload | null>; rest: Promise<void> }
+
+/** Starts up to `attempts` searches in parallel. `first` is the answer; `rest` banks the others. */
+async function startSearch(supabase: SupabaseClient, userId: string, avoid: string[] = [], attempts = ATTEMPTS): Promise<Search> {
+  const [{ seeds, taste }, past, saved] = await Promise.all([
+    loadSeeds(supabase, userId), loadPast(supabase, userId), savedUrls(supabase, userId),
   ])
   const pastForPrompt = [
     ...past.map(p => ({ title: p.title, verdict: p.verdict })),
@@ -108,110 +170,73 @@ export async function generateAndStoreReadFind(
   ]
   const used = past.map(p => p.seed_text ?? '').filter(Boolean)
   let lastKind = (past[0]?.seed_kind as SeedKind | undefined) ?? null
-  const tried: string[] = []
-
-  const pickedSeeds: Seed[] = []
-  for (let i = 0; i < ATTEMPTS; i++) {
+  const picked: Seed[] = []
+  for (let i = 0; i < attempts; i++) {
+    const tried = picked.map(s => s.text)
     const seed = pickSeed(seeds, [...used, ...tried], lastKind) ?? pickSeed(seeds, tried, lastKind)
     if (!seed) break
-    pickedSeeds.push(seed)
-    tried.push(seed.text)
+    picked.push(seed)
     lastKind = seed.kind
   }
-  if (pickedSeeds.length === 0) return null
+  if (picked.length === 0) return { seeds: [], first: Promise.resolve(null), rest: Promise.resolve() }
 
-  const settled = await Promise.allSettled(
-    pickedSeeds.map(async (seed) => {
-      const answer = await askModel(buildReadFindPrompt(seed, pastForPrompt), 28_000)
-      const { find, reason } = parseReadFind(answer)
-      if (!find) {
-        console.warn('[read-find] dropped parse:', reason, { seed: seed.text })
-        return null
-      }
-      if (saved.some(u => sameLink(u, find.url)) || pastForPrompt.some(p => p.title.toLowerCase() === find.title.toLowerCase())) {
-        console.warn('[read-find] dropped duplicate:', find.title)
-        return null
-      }
-      const pageProblem = await checkPage(find, 7_000)
-      if (pageProblem) {
-        console.warn('[read-find] page check:', pageProblem, { url: find.url })
-        const isBotBlocked = pageProblem.startsWith('bot wall:') || pageProblem.includes('403') || pageProblem.includes('429')
-        if (!isBotBlocked) return null
-        return { seed, find, verified: false }
-      }
-      return { seed, find, verified: true }
-    }),
-  )
+  const taken = new Set<string>()
+  const tasks = picked.map(async (seed): Promise<Candidate | null> => {
+    const { find, reason } = parseReadFind(await askModel(buildReadFindPrompt(seed, pastForPrompt, taste), MODEL_MS))
+    if (!find) { console.warn('[read-find] dropped:', reason, { seed: seed.text }); return null }
+    if (saved.some(u => sameLink(u, find.url)) || pastForPrompt.some(p => p.title.toLowerCase() === find.title.toLowerCase())) return null
+    const problem = await checkPage(find, PAGE_MS)
+    if (!problem) return { seed, find, verified: true }
+    console.warn('[read-find] page check:', problem, { url: find.url })
+    // A real site that blocks bots is still a real article; a 404 or off-topic page isn't.
+    const blocked = problem.startsWith('bot wall:') || problem.includes('403') || problem.includes('429')
+    return blocked ? { seed, find, verified: false } : null
+  })
 
-  const candidates = settled
-    .filter((o): o is PromiseFulfilledResult<{ seed: Seed; find: NonNullable<ReturnType<typeof parseReadFind>['find']>; verified: boolean } | null> => o.status === 'fulfilled' && !!o.value)
-    .map(o => o.value!)
-    .sort((a, b) => Number(b.verified) - Number(a.verified))
+  const first = firstGood(tasks).then(async c => {
+    if (!c) return null
+    taken.add(c.find.url)
+    return store(supabase, userId, c)
+  })
+  const rest = (async () => {
+    await first
+    const done = await Promise.allSettled(tasks)
+    let room = BANK_SIZE - (await loadBank(supabase, userId)).length
+    for (const d of done) {
+      if (room <= 0) break
+      const c = d.status === 'fulfilled' ? d.value : null
+      if (!c?.verified || [...taken].some(u => sameLink(u, c.find.url))) continue
+      taken.add(c.find.url)
+      await store(supabase, userId, c)
+      room--
+    }
+  })().catch(e => console.warn('[read-find] banking failed:', e))
 
-  if (candidates.length === 0) return null
-
-  const { seed, find } = candidates[0]
-  const { data: row } = await supabase.from('read_finds')
-    .insert({ user_id: userId, seed_kind: seed.kind, seed_text: seed.text, title: find.title, why: find.why, url: find.url })
-    .select('id').maybeSingle()
-  return {
-    id: (row as { id?: string } | null)?.id ?? null,
-    ...find,
-    lead: seedLead(seed),
-    host: new URL(find.url).hostname.replace(/^www\./, ''),
-  }
+  return { seeds: picked, first, rest }
 }
 
+/** Used by the cron: one find, then the bank filled behind it. */
+export async function generateAndStoreReadFind(supabase: SupabaseClient, userId: string, avoid: string[] = []): Promise<ReadFindPayload | null> {
+  const s = await startSearch(supabase, userId, avoid)
+  const find = await s.first
+  await s.rest
+  return find
+}
+
+/** Fills the bank up to BANK_SIZE. Returns whether anything was added. */
 export async function prebakeReadFindIfNeeded(supabase: SupabaseClient, userId: string): Promise<boolean> {
-  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-  const { data: existing, error } = await supabase
-    .from('read_finds')
-    .select('id')
-    .eq('user_id', userId)
-    .is('verdict', null)
-    .gte('created_at', weekAgo)
-    .limit(1)
-  if (error || (existing && existing.length > 0)) return false
-  const created = await generateAndStoreReadFind(supabase, userId)
-  return !!created
+  const room = BANK_SIZE - (await loadBank(supabase, userId)).length
+  if (room <= 0) return false
+  const s = await startSearch(supabase, userId, [], Math.min(ATTEMPTS, room + 1))
+  const find = await s.first
+  await s.rest
+  return !!find
 }
 
 export async function handleReadFind(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient, userId: string) {
   if (req.method === 'GET') {
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-    const { data: row, error } = await supabase
-      .from('read_finds')
-      .select('id, seed_kind, seed_text, title, why, url')
-      .eq('user_id', userId)
-      .is('verdict', null)
-      .gte('created_at', weekAgo)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (error || !row || !row.url) {
-      return res.status(200).json({ find: null })
-    }
-    const seed: Seed = {
-      kind: (row.seed_kind as SeedKind) || 'note',
-      text: row.seed_text || '',
-    }
-    let host = ''
-    try {
-      host = new URL(row.url).hostname.replace(/^www\./, '')
-    } catch {
-      return res.status(200).json({ find: null })
-    }
-    return res.status(200).json({
-      find: {
-        id: row.id,
-        title: row.title,
-        why: row.why,
-        url: row.url,
-        lead: seed.text ? seedLead(seed) : 'Picked from your notes',
-        host,
-      },
-    })
+    const finds = await loadBank(supabase, userId)
+    return res.status(200).json({ finds, find: finds[0] ?? null })
   }
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST required' })
@@ -225,6 +250,16 @@ export async function handleReadFind(req: VercelRequest, res: VercelResponse, su
   }
 
   const avoid = Array.isArray(body.avoid) ? body.avoid.filter((t): t is string => typeof t === 'string').slice(0, 20) : []
-  const find = await generateAndStoreReadFind(supabase, userId, avoid)
-  return res.status(200).json({ find })
+  const search = await startSearch(supabase, userId, avoid)
+  waitUntil(search.rest)
+
+  // NDJSON: what it's reading around goes out at once, so the wait shows
+  // their own words; the find follows on the next line.
+  res.status(200)
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('X-Accel-Buffering', 'no')
+  res.write(`${JSON.stringify({ seeking: search.seeds.map(seedTopic) })}\n`)
+  const find = await search.first.catch(() => null)
+  res.end(`${JSON.stringify({ find })}\n`)
 }

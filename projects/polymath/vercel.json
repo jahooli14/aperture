@@ -51,7 +51,7 @@
       "maxDuration": 60
     },
     "api/reading.ts": {
-      "maxDuration": 30
+      "maxDuration": 60
     },
     "api/utilities.ts": {
       "maxDuration": 90

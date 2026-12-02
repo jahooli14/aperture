@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { shortQuote, pickSeed, seedLead, parseReadFind, buildReadFindPrompt, sameLink, type Seed } from './read-find.js'
+import { shortQuote, pickSeed, seedLead, seedTopic, isWorthReadingAround, parseReadFind, buildReadFindPrompt, sameLink, type Seed } from './read-find.js'
 
 describe('shortQuote', () => {
   it('takes the first sentence, verbatim', () => {
@@ -34,11 +34,32 @@ describe('pickSeed', () => {
   it('falls back to the same kind when nothing else is left', () => {
     expect(pickSeed([seeds[0]], [], 'note')?.kind).toBe('note')
   })
+  it('never seeds from an errand', () => {
+    const errand: Seed = { kind: 'note', text: 'Buy glue and sandpaper for the shelf this weekend' }
+    expect(pickSeed([errand], [], null)).toBeNull()
+  })
+})
+
+describe('isWorthReadingAround', () => {
+  it('skips reminders, keeps thoughts', () => {
+    expect(isWorthReadingAround('Remember to email the printer')).toBe(false)
+    expect(isWorthReadingAround('Every shed on the allotment had a different door')).toBe(true)
+  })
+})
+
+describe('seedTopic', () => {
+  it('quotes their words and leaves titles bare', () => {
+    expect(seedTopic({ kind: 'note', text: 'every shed had a different door' })).toBe('“every shed had a different door”')
+    expect(seedTopic({ kind: 'project', text: 'Going Analogue' })).toBe('Going Analogue')
+  })
 })
 
 describe('seedLead', () => {
   it('quotes a note in their words', () => {
     expect(seedLead({ kind: 'note', text: 'every shed had a different door' })).toBe('Because you said: “every shed had a different door”')
+  })
+  it('names a portrait line as something they keep coming back to', () => {
+    expect(seedLead({ kind: 'line', text: 'things that loop back on themselves' })).toBe('Because you keep coming back to: “things that loop back on themselves”')
   })
   it('names the list for a list item', () => {
     expect(seedLead({ kind: 'list', text: 'Flowers for Algernon', listTitle: 'Books' })).toContain('on your Books list')
@@ -73,6 +94,12 @@ describe('buildReadFindPrompt', () => {
     expect(p).toContain('Bad why')
     expect(p).toContain('Old one')
     expect(p).toContain('zebras are like dazzle ships')
+  })
+  it('hands over taste and project background, and never asks it to broaden', () => {
+    const p = buildReadFindPrompt({ kind: 'project', text: 'Going Analogue', context: 'A novel about leaving the internet' }, [], { good: ['The Lost Art of the Letter'] })
+    expect(p).toContain('The Lost Art of the Letter')
+    expect(p).toContain('A novel about leaving the internet')
+    expect(p).not.toMatch(/broaden/i)
   })
 })
 

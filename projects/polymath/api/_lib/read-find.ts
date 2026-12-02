@@ -14,7 +14,7 @@ import { PLAIN_ENGLISH_RULES, findVoiceViolations } from './plain-english.js'
 import { parseModelJson } from './schemas.js'
 import { LISTICLE, TITLE_MAX, WHY_MAX_WORDS } from './outside-find-check.js'
 
-export type SeedKind = 'note' | 'project' | 'list'
+export type SeedKind = 'line' | 'note' | 'project' | 'list'
 
 export interface Seed {
   kind: SeedKind
@@ -22,6 +22,13 @@ export interface Seed {
   text: string
   /** Only for a list item: which list it sits on. */
   listTitle?: string
+  /** Extra background for the model only, never shown: a project's description and threads. */
+  context?: string
+}
+
+/** What they've liked reading, so a find matches their taste and not only the topic. */
+export interface Taste {
+  good: string[]
 }
 
 export interface ReadFind {
@@ -31,7 +38,7 @@ export interface ReadFind {
   why: string
 }
 
-const SEED_MIN_WORDS = 4
+const SEED_MIN_WORDS = 6
 const SEED_MAX_WORDS = 22
 
 /** The first sentence of a note, cut to a quotable length. Null when it is too thin to seed anything. */
@@ -45,13 +52,20 @@ export function shortQuote(text: string | null | undefined): string | null {
   return cut.replace(/[.!?]+$/, '')
 }
 
+/** Errands and reminders make dead seeds: nobody wants an essay about buying glue. */
+const ADMIN = /^(buy|get|order|call|ring|text|email|book|pay|remember|remind|todo|to do|pick up|return|cancel|renew|send|reply)\b/i
+
+export function isWorthReadingAround(text: string): boolean {
+  return !ADMIN.test(text.trim())
+}
+
 /**
  * One seed, chosen in code. A seed already used for a recent find is never
  * picked again. Rotates through the three kinds before repeating one, so a
  * run of presses doesn't all hang off notes.
  */
 export function pickSeed(cands: Seed[], used: string[], lastKind: SeedKind | null, rand: () => number = Math.random): Seed | null {
-  const fresh = cands.filter(c => !used.includes(c.text))
+  const fresh = cands.filter(c => !used.includes(c.text) && isWorthReadingAround(c.text))
   if (fresh.length === 0) return null
   const otherKind = fresh.filter(c => c.kind !== lastKind)
   const pool = otherKind.length > 0 ? otherKind : fresh
@@ -60,38 +74,54 @@ export function pickSeed(cands: Seed[], used: string[], lastKind: SeedKind | nul
   return top[Math.floor(rand() * top.length)] ?? null
 }
 
+/** The short thing shown while searching: what it's reading around, in their words. */
+export function seedTopic(seed: Seed): string {
+  if (seed.kind === 'note' || seed.kind === 'list') return `“${seed.text}”`
+  return seed.text
+}
+
 /** The line shown above the reason, in the owner's words. */
 export function seedLead(seed: Seed): string {
+  if (seed.kind === 'line') return `Because you keep coming back to: “${seed.text}”`
   if (seed.kind === 'note') return `Because you said: “${seed.text}”`
   if (seed.kind === 'project') return `Because you're making ${seed.text}`
   return seed.listTitle ? `Because “${seed.text}” is on your ${seed.listTitle} list` : `Because “${seed.text}” is on one of your lists`
 }
 
-export function buildReadFindPrompt(seed: Seed, past: { title: string; verdict: string | null }[]): string {
+export function buildReadFindPrompt(seed: Seed, past: { title: string; verdict: string | null }[], taste: Taste = { good: [] }): string {
   const about =
-    seed.kind === 'note' ? `Something they said lately, in their own words: "${seed.text}"`
+    seed.kind === 'line' ? `A thread that keeps turning up in their notes, in their words: "${seed.text}"`
+    : seed.kind === 'note' ? `Something they said lately, in their own words: "${seed.text}"`
     : seed.kind === 'project' ? `A project they are making: ${seed.text}`
     : `Something on their ${seed.listTitle ?? ''} list: "${seed.text}"`
+  const background = seed.context ? `\nMore about it, for you only: ${seed.context}\n` : ''
+  const liked = taste.good.slice(0, 6).map(t => `- ${t}`).join('\n')
   const dismissed = past.filter(p => p.verdict === 'dismissed').map(p => `- ${p.title}`).join('\n')
   const shown = past.filter(p => p.verdict !== 'dismissed').map(p => `- ${p.title}`).join('\n')
 
   return `Find ONE real article for someone to read, picked for them in particular.
 
 ${about}
+${background}
+Search the web. Find one essay, article or long post that goes deep on exactly that. They will read it in one sitting, so it should reward the time.
 
-Search the web. Find one article, essay or long post that speaks straight to that. They will read it in one sitting.
+What makes a good pick:
+- It is about the same specific thing, not the general area. If they said "zebra stripes", an essay on zebra stripes beats one on animal camouflage.
+- A person with real knowledge wrote it: a maker, a researcher, a practitioner, a good magazine writer. Personal sites and long-form magazines often beat news.
+- It gives them something they can't get from the first search result: a story, a case, an argument.
 
-Rules:
-- It has to be real, and the link has to be that exact article.
-- Specific beats famous. Not a roundup, not a "top 10", not a course, not a product page, not a video, not a paywalled page.
-- "why" is one sentence, under 25 words, saying what is in the article that connects. Talk about the article, not about them.
-- If a literal match is scarce, broaden slightly to the underlying craft, idea, or tension — a good neighbouring essay beats returning nothing. Only return {"none": true} if the seed itself is completely meaningless.
+Never:
+- A roundup, "top 10", listicle, course, product page, video, forum thread, or paywalled page.
+- A loosely related piece. Answer {"none": true} rather than send something only near the topic.
+- A link you didn't find in this search. Don't write a URL from memory: copy the one from the result.
+
+"why" is one sentence, under 25 words, saying what is in the article that connects. Talk about the article, not about them.
 
 ${PLAIN_ENGLISH_RULES}
 
 Bad why: "This piece unlocks a richer understanding of your creative process."
 Good why: "A sound engineer explains why a room's own hum ends up on every recording made in it."
-${dismissed ? `\nThey said these were not useful. Don't offer anything like them:\n${dismissed}\n` : ''}${shown ? `\nAlready offered, don't repeat:\n${shown}\n` : ''}
+${liked ? `\nThings they read and liked, for their taste (don't send these):\n${liked}\n` : ''}${dismissed ? `\nThey said these were not useful. Don't offer anything like them:\n${dismissed}\n` : ''}${shown ? `\nAlready offered, don't repeat:\n${shown}\n` : ''}
 Answer with JSON only, no other text:
 {"title": "...", "why": "...", "url": "https://..."}
 or {"none": true}`
