@@ -798,23 +798,46 @@
 /* The illustrated Advent / seasonal calendar board. */
 .advent-board {
   position: relative;
+  overflow: hidden;
   border-radius: 20px;
   padding: 1.15rem 0.95rem 1.25rem;
-  background:
-    radial-gradient(circle at 14% 12%, var(--board-star) 1.2px, transparent 1.4px),
-    radial-gradient(circle at 82% 18%, var(--board-star) 1px, transparent 1.3px),
-    radial-gradient(circle at 38% 6%, var(--board-star) 1.4px, transparent 1.6px),
-    radial-gradient(circle at 64% 34%, var(--board-star) 1px, transparent 1.2px),
-    radial-gradient(circle at 22% 58%, var(--board-star) 1.2px, transparent 1.5px),
-    radial-gradient(circle at 88% 72%, var(--board-star) 1.3px, transparent 1.5px),
-    radial-gradient(circle at 48% 88%, var(--board-star) 1px, transparent 1.3px),
-    linear-gradient(170deg, var(--board-top) 0%, var(--board-bottom) 100%);
+  background: linear-gradient(170deg, var(--board-top) 0%, var(--board-bottom) 100%);
   color: var(--door-ink);
   border: 1.5px solid var(--board-border);
   box-shadow:
     inset 0 0 0 5px transparent,
     inset 0 0 0 6px rgb(255 255 255 / 0.08),
     0 18px 42px -22px rgb(0 0 0 / 0.55);
+}
+
+.advent-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.snow-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+@keyframes snow-drift {
+  0% { transform: translate3d(0, -10px, 0); opacity: 0; }
+  12% { opacity: 0.65; }
+  85% { opacity: 0.45; }
+  100% { transform: translate3d(14px, 680px, 0); opacity: 0; }
+}
+
+.snow-flake {
+  position: absolute;
+  top: -8px;
+  border-radius: 9999px;
+  background: rgb(255 252 242 / 0.78);
+  box-shadow: 0 0 4px rgb(255 250 230 / 0.5);
+  animation: snow-drift 10s linear infinite;
 }
 
 @media (min-width: 640px) {
@@ -1019,41 +1042,80 @@
 
 /* ----------------------------------------------------- 3D Door Stage */
 
+.door-stage-backdrop {
+  background:
+    radial-gradient(circle at 50% 42%, var(--door-glow) 0%, transparent 55%),
+    rgb(8 12 14 / 0.78);
+  backdrop-filter: blur(9px);
+}
+
+@keyframes stage-enter {
+  from { opacity: 0; transform: scale(0.94) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
 .door-stage-viewport {
-  perspective: 1400px;
+  perspective: 1600px;
+  animation: stage-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .door-stage-frame {
   position: relative;
-  border-radius: 18px;
+  border-radius: 20px;
   overflow: visible;
   transform-style: preserve-3d;
 }
 
 .door-stage-alcove {
   position: relative;
-  border-radius: 18px;
+  border-radius: 20px;
   background: rgb(var(--surface));
   border: 1px solid rgb(var(--rule));
   box-shadow:
-    inset 0 2px 24px -10px var(--door-glow),
-    0 24px 60px -20px rgb(0 0 0 / 0.45);
-  min-height: 22rem;
+    inset 0 2px 32px -10px var(--door-glow),
+    0 28px 70px -20px rgb(0 0 0 / 0.58);
+  min-height: 24rem;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.door-stage-alcove.is-waiting {
+  transform: scale(0.965);
+}
+
+@keyframes lantern-bloom {
+  0% { opacity: 0; transform: scale(0.65); }
+  35% { opacity: 0.9; transform: scale(1.06); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+
+.door-lantern-bloom {
+  position: absolute;
+  inset: -12px;
+  border-radius: 24px;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(circle at 55% 45%, var(--door-glow) 0%, transparent 70%);
+  animation: lantern-bloom 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .door-stage-leaf {
   position: absolute;
   inset: 0;
   z-index: 10;
-  border-radius: 18px;
+  border-radius: 20px;
   transform-origin: left center;
   transform-style: preserve-3d;
-  transition: transform 0.92s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease 0.58s;
+  transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease 0.68s;
   cursor: pointer;
 }
 
+.door-stage-leaf.is-unsealing {
+  transform: rotateY(-9deg);
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 .door-stage-leaf.is-opening {
-  transform: rotateY(-108deg);
+  transform: rotateY(-122deg);
   opacity: 0;
   pointer-events: none;
 }
@@ -1062,19 +1124,61 @@
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  border-radius: 18px;
-  background: linear-gradient(155deg, var(--door-face-hi) 0%, var(--door-face) 100%);
+  border-radius: 20px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 25%, rgb(255 255 255 / 0.08) 0%, transparent 58%),
+    linear-gradient(155deg, var(--door-face-hi) 0%, var(--door-face) 100%);
   color: var(--door-ink);
-  border: 1px solid var(--door-trim);
+  border: 1.5px solid var(--board-thread);
   box-shadow:
-    inset 0 0 0 10px transparent,
-    inset 0 0 0 11px var(--door-trim),
-    0 22px 54px -18px rgb(0 0 0 / 0.55);
+    inset 6px 0 0 0 rgb(0 0 0 / 0.25),
+    inset 12px 0 0 0 transparent,
+    inset 0 0 0 11px transparent,
+    inset 0 0 0 12.5px var(--door-trim),
+    0 26px 64px -18px rgb(0 0 0 / 0.65),
+    0 0 36px -10px var(--door-glow);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 1.75rem 1.5rem;
+  padding: 2rem 1.75rem;
+}
+
+/* Subtle metallic brass shimmer gliding across the closed Advent door. */
+@keyframes door-sheen {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  35%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+
+.door-stage-front::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgb(255 244 210 / 0.12), transparent);
+  pointer-events: none;
+  animation: door-sheen 5.2s ease-in-out infinite;
+}
+
+/* Golden light spilling from the right door seam as the seal breaks. */
+.door-seam-glow {
+  position: absolute;
+  top: 8%;
+  bottom: 8%;
+  right: -2px;
+  width: 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--board-thread));
+  filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+}
+
+.door-stage-leaf.is-unsealing .door-seam-glow,
+.door-stage-leaf.is-opening .door-seam-glow {
+  opacity: 0.95;
 }
 
 .door-stage-back {
@@ -1082,23 +1186,24 @@
   inset: 0;
   backface-visibility: hidden;
   transform: rotateY(180deg);
-  border-radius: 18px;
-  background: rgb(var(--sunk));
+  border-radius: 20px;
+  background: linear-gradient(90deg, rgb(var(--sunk)) 0%, rgb(var(--surface)) 100%);
   border: 1px solid rgb(var(--rule));
 }
 
 @keyframes wax-break {
-  0% { transform: scale(1); opacity: 1; }
-  40% { transform: scale(1.16) rotate(-6deg); opacity: 0.95; }
-  100% { transform: scale(0.4) rotate(14deg); opacity: 0; }
+  0% { transform: scale(1); opacity: 1; filter: brightness(1); }
+  38% { transform: scale(1.22) rotate(-7deg); opacity: 1; filter: brightness(1.45); }
+  100% { transform: scale(0.32) rotate(18deg); opacity: 0; filter: brightness(1.8); }
 }
 
 .wax-breaking {
-  animation: wax-break 0.38s cubic-bezier(0.32, 0, 0.67, 0) forwards;
+  animation: wax-break 0.42s cubic-bezier(0.32, 0, 0.67, 0) forwards;
 }
 
 @keyframes mote-burst {
-  0% { transform: translate(0, 0) scale(0.6); opacity: 0.95; }
+  0% { transform: translate(0, 0) scale(0.7); opacity: 1; }
+  75% { opacity: 0.85; }
   100% { transform: translate(var(--mx), var(--my)) scale(0); opacity: 0; }
 }
 
@@ -1108,26 +1213,41 @@
   height: 6px;
   border-radius: 9999px;
   background: var(--door-ink);
+  box-shadow: 0 0 8px var(--board-thread);
   pointer-events: none;
-  animation: mote-burst 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: mote-burst 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes prose-emerge {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 
 .prose-emerge {
-  animation: prose-emerge 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: prose-emerge 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes seal-stamp {
-  0% { transform: scale(1.9) rotate(-14deg); opacity: 0; }
+  0% { transform: scale(2) rotate(-14deg); opacity: 0; }
   55% { transform: scale(0.92) rotate(3deg); opacity: 1; }
-  78% { transform: scale(1.04) rotate(-1deg); opacity: 1; }
+  78% { transform: scale(1.05) rotate(-1deg); opacity: 1; }
   100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 
 .seal-stamp-anim {
-  animation: seal-stamp 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: seal-stamp 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes seal-ring {
+  0% { transform: scale(0.7); opacity: 0.8; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+.seal-ring-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid var(--board-thread);
+  pointer-events: none;
+  animation: seal-ring 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
 }

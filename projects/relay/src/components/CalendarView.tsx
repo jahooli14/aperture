@@ -20,6 +20,7 @@ import { typesetInline } from '../lib/typeset'
 import type { Line, Member } from '../lib/types'
 import { DoorStage } from './DoorStage'
 import { SeasonMotif } from './SeasonMotif'
+import { SeasonScene } from './SeasonScene'
 
 /**
  * The story as an illustrated Advent & seasonal calendar board, with a visible
@@ -231,6 +232,8 @@ export function CalendarView({
 
       {/* 2. The Illustrated Advent / Seasonal Storyboard */}
       <section className="advent-board">
+        <SeasonScene theme={theme.id} />
+        <div className="relative z-10">
         {/* Board crest & month controls */}
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-white/15 pb-3.5">
           <div>
@@ -480,6 +483,7 @@ export function CalendarView({
             </div>
           </div>
         )}
+        </div>
       </section>
 
       {/* Thread continuing smoothly into the next month / season */}

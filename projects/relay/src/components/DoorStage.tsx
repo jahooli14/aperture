@@ -6,15 +6,21 @@ import { typeset, typesetInline } from '../lib/typeset'
 import type { Line, Member } from '../lib/types'
 import { SeasonMotif } from './SeasonMotif'
 
-type StagePhase = 'sealed' | 'opening' | 'open' | 'sent'
+type StagePhase = 'sealed' | 'unsealing' | 'opening' | 'open' | 'sent'
 
 const MOTES = [
-  { mx: '-42px', my: '-34px' },
-  { mx: '46px', my: '-28px' },
-  { mx: '-52px', my: '12px' },
-  { mx: '50px', my: '16px' },
-  { mx: '-20px', my: '46px' },
-  { mx: '26px', my: '42px' },
+  { mx: '-62px', my: '-48px' },
+  { mx: '66px', my: '-42px' },
+  { mx: '-74px', my: '4px' },
+  { mx: '72px', my: '12px' },
+  { mx: '-38px', my: '62px' },
+  { mx: '44px', my: '58px' },
+  { mx: '0px', my: '-72px' },
+  { mx: '0px', my: '72px' },
+  { mx: '-48px', my: '-18px' },
+  { mx: '52px', my: '-16px' },
+  { mx: '-24px', my: '-58px' },
+  { mx: '28px', my: '-56px' },
 ]
 
 /**
@@ -55,7 +61,13 @@ export function DoorStage({
   onJumpToThread: (position: number) => void
   onClose: () => void
 }) {
-  const [phase, setPhase] = useState<StagePhase>(() => (day.hasUnread ? 'sealed' : 'open'))
+  // Capture whether this door opened with a wax seal so the break + mote burst
+  // finishes cleanly even after `onUnseal` marks the line read.
+  const [hadSeal] = useState(() => day.hasUnread)
+  const [phase, setPhase] = useState<StagePhase>(() =>
+    day.hasUnread ? 'sealed' : day.state === 'today' && day.lines.length === 0 ? 'opening' : 'open'
+  )
+  const [showBloom, setShowBloom] = useState(false)
   const [body, setBody] = useState(() => readDraft(storyId))
   const [chapterTitle, setChapterTitle] = useState('')
   const [newChapter, setNewChapter] = useState(false)
@@ -91,16 +103,30 @@ export function DoorStage({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  // Auto-complete the quick swing when opening a fresh today door to write.
+  useEffect(() => {
+    if (hadSeal || phase !== 'opening') return
+    setShowBloom(true)
+    const timer = window.setTimeout(() => setPhase('open'), 720)
+    return () => window.clearTimeout(timer)
+  }, [hadSeal, phase])
+
   function breakSeal() {
     if (phase !== 'sealed') return
-    setPhase('opening')
+    setPhase('unsealing')
     const unreadIds = day.lines
       .filter((l) => l.author_id !== currentUserId)
       .map((l) => l.id)
     onUnseal(unreadIds)
+
+    window.setTimeout(() => {
+      setPhase('opening')
+      setShowBloom(true)
+    }, 340)
+
     window.setTimeout(() => {
       setPhase('open')
-    }, 780)
+    }, 1160)
   }
 
   async function submit(event: FormEvent) {
@@ -133,7 +159,7 @@ export function DoorStage({
 
   return (
     <div
-      className={`cal-theme-${theme.id} fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm`}
+      className={`cal-theme-${theme.id} door-stage-backdrop fixed inset-0 z-40 flex items-center justify-center p-4`}
       role="dialog"
       aria-modal="true"
       aria-label={`Door ${day.day} — ${fullDate}`}
@@ -159,12 +185,21 @@ export function DoorStage({
         </div>
 
         <div className="door-stage-frame">
+          {showBloom && <div className="door-lantern-bloom" aria-hidden="true" />}
+
           {/* The revealed paper alcove behind the door */}
-          <div className="door-stage-alcove max-h-[78dvh] overflow-y-auto p-5 sm:p-6">
+          <div
+            className={`door-stage-alcove max-h-[78dvh] overflow-y-auto p-5 sm:p-6 ${
+              phase === 'sealed' || phase === 'unsealing' ? 'is-waiting' : ''
+            }`}
+          >
             {phase === 'sent' ? (
               <div className="flex min-h-[19rem] flex-col items-center justify-center py-6 text-center">
-                <div className="wax-seal seal-stamp-anim h-16 w-16 text-2xl">
-                  {myInitial}
+                <div className="relative">
+                  <span className="seal-ring-ripple" aria-hidden="true" />
+                  <div className="wax-seal seal-stamp-anim h-16 w-16 text-2xl">
+                    {myInitial}
+                  </div>
                 </div>
                 <p className="display mt-5 text-xl font-semibold">
                   Sealed &amp; sent to {sentTo}
@@ -357,17 +392,20 @@ export function DoorStage({
           </div>
 
           {/* The physical hinged door that swings open in 3D */}
-          {(phase === 'sealed' || phase === 'opening') && (
+          {(phase === 'sealed' || phase === 'unsealing' || phase === 'opening') && (
             <button
               type="button"
               onClick={breakSeal}
-              className={`door-stage-leaf text-center ${phase === 'opening' ? 'is-opening' : ''}`}
+              className={`door-stage-leaf text-center ${
+                phase === 'unsealing' ? 'is-unsealing' : phase === 'opening' ? 'is-opening' : ''
+              }`}
               aria-label={`Break seal and open Door ${day.day}`}
             >
               <div className="door-stage-front">
-                <div className="flex w-full items-center justify-between opacity-75">
+                <div className="door-seam-glow" aria-hidden="true" />
+                <div className="flex w-full items-center justify-between opacity-80">
                   <SeasonMotif motif={theme.motif} size={18} />
-                  <span className="text-[0.65rem] font-semibold uppercase tracking-[0.16em]">
+                  <span className="text-[0.65rem] font-semibold uppercase tracking-[0.18em]">
                     {theme.label}
                   </span>
                   <SeasonMotif motif={theme.motif} size={18} />
@@ -376,37 +414,45 @@ export function DoorStage({
                 <div className="my-4 flex flex-col items-center">
                   <span
                     className="display select-none font-semibold leading-none"
-                    style={{ fontSize: '4.5rem', color: 'var(--door-ink)' }}
+                    style={{ fontSize: '4.75rem', color: 'var(--door-ink)' }}
                   >
                     {day.day}
                   </span>
                   <span className="mt-2 text-xs tracking-wide opacity-80">{fullDate}</span>
 
-                  <div className="relative mt-6 flex items-center justify-center">
-                    <span
-                      className={`wax-seal h-16 w-16 text-2xl ${
-                        phase === 'opening' ? 'wax-breaking' : 'wax-seal-pulse'
-                      }`}
-                    >
-                      {sealInitial}
-                    </span>
-                    {phase === 'opening' &&
-                      MOTES.map((m, i) => (
-                        <span
-                          key={i}
-                          className="door-mote"
-                          style={{ '--mx': m.mx, '--my': m.my } as CSSProperties}
-                        />
-                      ))}
-                  </div>
+                  {hadSeal && (
+                    <div className="relative mt-6 flex items-center justify-center">
+                      <span
+                        className={`wax-seal h-16 w-16 text-2xl ${
+                          phase === 'unsealing' || phase === 'opening' ? 'wax-breaking' : 'wax-seal-pulse'
+                        }`}
+                      >
+                        {sealInitial}
+                      </span>
+                      {(phase === 'unsealing' || phase === 'opening') &&
+                        MOTES.map((m, i) => (
+                          <span
+                            key={i}
+                            className="door-mote"
+                            style={{ '--mx': m.mx, '--my': m.my } as CSSProperties}
+                          />
+                        ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-sm font-medium">
-                    From {day.sealedBy?.display_name ?? 'your friend'}
-                    {(day.sealedBy?.count ?? 1) > 1 ? ` · ${day.sealedBy?.count} lines` : ''}
-                  </p>
-                  <p className="text-xs opacity-80">Tap the wax seal to open Door {day.day}</p>
+                  {hadSeal ? (
+                    <>
+                      <p className="text-sm font-medium">
+                        From {day.sealedBy?.display_name ?? 'your friend'}
+                        {(day.sealedBy?.count ?? 1) > 1 ? ` · ${day.sealedBy?.count} lines` : ''}
+                      </p>
+                      <p className="text-xs opacity-80">Tap the wax seal to open Door {day.day}</p>
+                    </>
+                  ) : (
+                    <p className="text-xs opacity-80">Opening Door {day.day}…</p>
+                  )}
                 </div>
               </div>
               <div className="door-stage-back" />
