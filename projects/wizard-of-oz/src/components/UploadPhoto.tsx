@@ -24,6 +24,7 @@ interface BatchImportState {
   current: number;
   currentName: string;
   uploaded: number;
+  skippedDuplicates: string[];
   skippedExisting: string[];
   skippedNoDate: string[];
   failedDetection: Array<{ name: string; date: string }>;
@@ -449,6 +450,7 @@ export function UploadPhoto({
       current: 0,
       currentName: files[0]?.name || '',
       uploaded: 0,
+      skippedDuplicates: [],
       skippedExisting: [],
       skippedNoDate: [],
       failedDetection: [],
@@ -457,6 +459,7 @@ export function UploadPhoto({
     setBatchState(initialBatch);
     setError('');
 
+    const skippedDuplicates: string[] = [];
     const skippedExisting: string[] = [];
     const skippedNoDate: string[] = [];
     const failedDetection: Array<{ name: string; date: string }> = [];
@@ -471,6 +474,7 @@ export function UploadPhoto({
         current: i + 1,
         currentName: file.name,
         uploaded: uploadedCount,
+        skippedDuplicates: [...skippedDuplicates],
         skippedExisting: [...skippedExisting],
         skippedNoDate: [...skippedNoDate],
         failedDetection: [...failedDetection],
@@ -490,7 +494,12 @@ export function UploadPhoto({
           continue;
         }
 
-        if (usedDates.has(exifDate) || usePhotoStore.getState().hasUploadedForDate(exifDate)) {
+        if (usedDates.has(exifDate)) {
+          skippedDuplicates.push(`${formatShortDate(exifDate)} (${file.name})`);
+          continue;
+        }
+
+        if (usePhotoStore.getState().hasUploadedForDate(exifDate)) {
           skippedExisting.push(`${formatShortDate(exifDate)} (${file.name})`);
           continue;
         }
@@ -532,6 +541,7 @@ export function UploadPhoto({
       current: files.length,
       currentName: '',
       uploaded: uploadedCount,
+      skippedDuplicates,
       skippedExisting,
       skippedNoDate,
       failedDetection,
@@ -600,9 +610,15 @@ export function UploadPhoto({
           </button>
         </div>
 
+        {batchState.skippedDuplicates.length > 0 && (
+          <p className="text-xs text-ink-500">
+            Kept the first photo per day (skipped {batchState.skippedDuplicates.length} extra same-day photo{batchState.skippedDuplicates.length === 1 ? '' : 's'}).
+          </p>
+        )}
+
         {batchState.skippedExisting.length > 0 && (
           <p className="text-xs text-ink-500">
-            Skipped {batchState.skippedExisting.length} date{batchState.skippedExisting.length === 1 ? '' : 's'} that already had a photo.
+            Skipped {batchState.skippedExisting.length} date{batchState.skippedExisting.length === 1 ? '' : 's'} already on your calendar.
           </p>
         )}
 
@@ -832,11 +848,14 @@ export function UploadPhoto({
                 type="button"
                 onClick={handleBatchClick}
                 disabled={batchState?.running}
-                className="mt-3 w-full py-3 px-4 bg-white hover:bg-linen-50 active:bg-linen-100 border border-linen-200/90 rounded-2xl text-sm font-medium text-ink-500 hover:text-ink-900 transition-colors flex items-center justify-center gap-2 min-h-[44px] disabled:opacity-50"
+                className="mt-3 w-full py-3 px-4 bg-white hover:bg-linen-50 active:bg-linen-100 border border-linen-200/90 rounded-2xl text-sm font-medium text-ink-600 hover:text-ink-900 transition-colors flex items-center justify-center gap-2 min-h-[44px] disabled:opacity-50"
               >
                 <Images className="w-4 h-4 text-ink-400" />
                 <span>Batch Import from Camera Roll</span>
               </button>
+              <p className="mt-1.5 text-[11px] text-ink-400 text-center leading-snug">
+                Select as many photos as you like — we&apos;ll read each photo&apos;s date taken, keep the first one per day, and place it on your calendar.
+              </p>
             </>
           )}
 

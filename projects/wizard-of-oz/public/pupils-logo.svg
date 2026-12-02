@@ -1,50 +1,148 @@
 <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <!-- Warm linen keepsake tile background -->
+    <!-- Warm linen keepsake tile -->
     <linearGradient id="tileBg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#FAF7F2" />
-      <stop offset="100%" stop-color="#EFE7DA" />
+      <stop offset="100%" stop-color="#EDE4D5" />
     </linearGradient>
 
-    <!-- Rich ocean-sapphire blue iris gradient (clear, vivid, not pastel) -->
-    <radialGradient id="blueIris" cx="46%" cy="44%" r="54%">
-      <stop offset="0%" stop-color="#5AA9E6" />
-      <stop offset="48%" stop-color="#256FA8" />
-      <stop offset="84%" stop-color="#174B78" />
-      <stop offset="100%" stop-color="#0F3557" />
+    <!-- Soft 3D sclera shading (subtle shadow under upper lid) -->
+    <linearGradient id="scleraShade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#DCE4EC" />
+      <stop offset="28%" stop-color="#FFFFFF" />
+      <stop offset="85%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#EAECEF" />
+    </linearGradient>
+
+    <!-- Rich oceanic blue iris -->
+    <radialGradient id="blueIris" cx="48%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#4AA8E8" />
+      <stop offset="45%" stop-color="#2271B3" />
+      <stop offset="80%" stop-color="#144A7C" />
+      <stop offset="100%" stop-color="#0C2E52" />
     </radialGradient>
 
-    <!-- Subtle inner iris glow around the pupil -->
-    <radialGradient id="irisInner" cx="50%" cy="50%" r="50%">
-      <stop offset="55%" stop-color="#7BC4F8" stop-opacity="0.35" />
-      <stop offset="100%" stop-color="#174B78" stop-opacity="0" />
-    </radialGradient>
+    <!-- Subtle upper-lid shadow cast onto the iris -->
+    <linearGradient id="lidShadow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#091C32" stop-opacity="0.34" />
+      <stop offset="42%" stop-color="#091C32" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Soft world/continent glow inside the blue iris -->
+    <linearGradient id="worldLand" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#9BEBD8" stop-opacity="0.72" />
+      <stop offset="55%" stop-color="#58C7B6" stop-opacity="0.58" />
+      <stop offset="100%" stop-color="#3BA39C" stop-opacity="0.45" />
+    </linearGradient>
+
+    <!-- Eye opening clip so iris is naturally framed by the lids -->
+    <clipPath id="eyeClip">
+      <path d="M 22 102 C 52 52, 148 52, 178 102 C 148 148, 52 148, 22 102 Z" />
+    </clipPath>
+
+    <!-- Iris circle clip for the world continents & fibers -->
+    <clipPath id="irisClip">
+      <circle cx="100" cy="100" r="44" />
+    </clipPath>
   </defs>
 
   <!-- Rounded squircle app icon base -->
   <rect width="200" height="200" rx="44" fill="url(#tileBg)" />
   <rect x="2" y="2" width="196" height="196" rx="42" fill="none" stroke="#DFD4C3" stroke-width="2" />
 
-  <!-- Clean geometric sclera (eye aperture) -->
+  <!-- Everything inside the natural eye opening -->
+  <g clip-path="url(#eyeClip)">
+    <!-- Sclera -->
+    <rect x="18" y="46" width="164" height="108" fill="url(#scleraShade)" />
+
+    <!-- Blue Iris + World Within -->
+    <g clip-path="url(#irisClip)">
+      <!-- Ocean base -->
+      <circle cx="100" cy="100" r="44" fill="url(#blueIris)" />
+
+      <!-- Delicate iris radial depth fibers -->
+      <g stroke="#7FD0FF" stroke-width="1.1" stroke-opacity="0.16" stroke-linecap="round">
+        <line x1="100" y1="58" x2="100" y2="78" />
+        <line x1="121" y1="63" x2="111" y2="81" />
+        <line x1="136" y1="79" x2="119" y2="89" />
+        <line x1="142" y1="100" x2="122" y2="100" />
+        <line x1="136" y1="121" x2="119" y2="111" />
+        <line x1="121" y1="137" x2="111" y2="119" />
+        <line x1="100" y1="142" x2="100" y2="122" />
+        <line x1="79" y1="137" x2="89" y2="119" />
+        <line x1="64" y1="121" x2="81" y2="111" />
+        <line x1="58" y1="100" x2="78" y2="100" />
+        <line x1="64" y1="79" x2="81" y2="89" />
+        <line x1="79" y1="63" x2="89" y2="81" />
+      </g>
+
+      <!-- Organic continents / world within the blue iris -->
+      <path
+        d="M 62 84 C 68 74, 82 70, 89 77 C 94 82, 87 90, 82 95 C 77 100, 84 108, 79 116 C 74 123, 64 118, 60 107 C 57 98, 58 90, 62 84 Z"
+        fill="url(#worldLand)"
+      />
+      <path
+        d="M 114 70 C 125 69, 136 78, 138 90 C 140 99, 132 103, 126 100 C 121 97, 120 90, 114 86 C 109 82, 108 71, 114 70 Z"
+        fill="url(#worldLand)"
+      />
+      <path
+        d="M 118 110 C 127 108, 135 115, 131 124 C 127 132, 114 134, 109 127 C 105 121, 111 112, 118 110 Z"
+        fill="url(#worldLand)"
+      />
+      <path
+        d="M 88 124 C 95 121, 104 125, 102 132 C 100 138, 88 139, 84 133 C 82 129, 84 126, 88 124 Z"
+        fill="url(#worldLand)"
+      />
+
+      <!-- Subtle globe horizon / latitude arc -->
+      <path
+        d="M 56 103 Q 100 116 144 103"
+        fill="none"
+        stroke="#B4F0E6"
+        stroke-width="1.2"
+        stroke-opacity="0.28"
+      />
+      <path
+        d="M 66 77 Q 100 88 134 77"
+        fill="none"
+        stroke="#B4F0E6"
+        stroke-width="1"
+        stroke-opacity="0.22"
+      />
+
+      <!-- Soft limbal ring -->
+      <circle cx="100" cy="100" r="43" fill="none" stroke="#0B2A4A" stroke-width="3" />
+    </g>
+
+    <!-- Upper lid cast shadow across eye -->
+    <rect x="18" y="46" width="164" height="60" fill="url(#lidShadow)" />
+
+    <!-- Deep soulful pupil -->
+    <circle cx="100" cy="100" r="16.5" fill="#0B121C" />
+
+    <!-- Natural window catchlights -->
+    <path
+      d="M 107 82 C 114 81, 120 86, 119 93 C 118 96, 114 96, 112 94 C 109 91, 106 87, 107 82 Z"
+      fill="#FFFFFF"
+      opacity="0.92"
+    />
+    <circle cx="88" cy="111" r="2.8" fill="#FFFFFF" opacity="0.55" />
+  </g>
+
+  <!-- Refined upper-lid line (soft, architectural, zero cartoon lashes) -->
   <path
-    d="M 24 100 Q 100 32 176 100 Q 100 168 24 100 Z"
-    fill="#FFFFFF"
-    stroke="#1F242D"
-    stroke-width="6"
-    stroke-linejoin="round"
+    d="M 21 102 C 51 51, 149 51, 179 102"
+    fill="none"
+    stroke="#262D38"
+    stroke-width="4.5"
+    stroke-linecap="round"
   />
-
-  <!-- Unmistakable bright blue iris -->
-  <circle cx="100" cy="100" r="42" fill="url(#blueIris)" />
-  <circle cx="100" cy="100" r="34" fill="url(#irisInner)" />
-
-  <!-- Crisp dark limbal ring around iris -->
-  <circle cx="100" cy="100" r="42" fill="none" stroke="#103352" stroke-width="3" />
-
-  <!-- Deep ink pupil -->
-  <circle cx="100" cy="100" r="18" fill="#11161E" />
-
-  <!-- Crisp architectural catchlights -->
-  <circle cx="114" cy="85" r="7.5" fill="#FFFFFF" />
-  <circle cx="88" cy="111" r="3" fill="#FFFFFF" opacity="0.75" />
+  <!-- Delicate lower-lid contour -->
+  <path
+    d="M 24 103 C 54 147, 146 147, 176 103"
+    fill="none"
+    stroke="#9A9287"
+    stroke-width="2"
+    stroke-linecap="round"
+  />
 </svg>
