@@ -42,6 +42,7 @@ export default defineConfig({
         ]
       },
       workbox: {
+        globIgnores: ['**/stats.html'],
         // Enable navigation preload for faster page loads
         navigationPreload: true,
         // Don't skip waiting — let the UpdateNotification prompt control activation.
@@ -83,8 +84,12 @@ export default defineConfig({
               plugins: [
                 {
                   cacheKeyWillBeUsed: async ({ request }) => {
-                    const url = new URL(request.url);
-                    return `${url.origin}${url.pathname}`;
+                    try {
+                      const url = new URL(request.url);
+                      return `${url.origin}${url.pathname}`;
+                    } catch {
+                      return request.url;
+                    }
                   }
                 }
               ]

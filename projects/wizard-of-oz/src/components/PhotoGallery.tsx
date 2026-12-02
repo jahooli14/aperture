@@ -77,6 +77,7 @@ function ImageWithRetry({ src, alt, className, privacyMode }: ImageWithRetryProp
       alt={alt}
       className={`${className} ${isLoaded ? 'opacity-100' : 'opacity-0'} ${privacyMode ? 'blur-2xl' : ''}`}
       loading="lazy"
+      decoding="async"
       onLoad={handleLoad}
       onError={handleError}
     />
@@ -102,7 +103,7 @@ interface PhotoGalleryProps {
 }
 
 const PRIVACY_MODE_KEY = 'wizard-privacy-mode';
-const PAGE_SIZE = 60;
+const PAGE_SIZE = 24;
 
 export function PhotoGallery({ showToast, onComparePair }: PhotoGalleryProps = {}) {
   const { photos, loading, fetchError, fetchPhotos, deletePhoto, softHidePhoto, restorePhoto, deleting, reAlignBacklog } = usePhotoStore();
@@ -153,12 +154,14 @@ export function PhotoGallery({ showToast, onComparePair }: PhotoGalleryProps = {
     checkConnection();
   }, [getJoinedAccount]);
 
-  // Fetch photos on mount
+  // Fetch photos on mount (guard with ref so empty albums never loop)
+  const hasAttemptedInitialFetch = useRef(false);
   useEffect(() => {
-    if (photos.length === 0 && !loading) {
+    if (!hasAttemptedInitialFetch.current && photos.length === 0 && !loading && !fetchError) {
+      hasAttemptedInitialFetch.current = true;
       fetchPhotos();
     }
-  }, [photos.length, loading, fetchPhotos]);
+  }, [photos.length, loading, fetchError, fetchPhotos]);
 
   // All photos are displayed without filtering
   const filteredPhotos = useMemo(() => {
@@ -533,7 +536,7 @@ export function PhotoGallery({ showToast, onComparePair }: PhotoGalleryProps = {
               />
 
               {chipEmoji && (
-                <div className="absolute top-2.5 right-2.5 bg-white/85 backdrop-blur-md border border-white/60 text-ink-900 px-2 py-0.5 rounded-full flex items-center shadow-soft">
+                <div className="absolute top-2.5 right-2.5 bg-white/95 border border-linen-200/80 text-ink-900 px-2 py-0.5 rounded-full flex items-center shadow-soft">
                   <span className="text-sm leading-snug">{chipEmoji}</span>
                 </div>
               )}

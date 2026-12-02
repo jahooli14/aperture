@@ -404,7 +404,7 @@ function App() {
   return (
     <div className="min-h-screen bg-linen-50">
       {/* Frosted Editorial Top Header */}
-      <header className="bg-linen-50/85 backdrop-blur-xl border-b border-linen-200/70 sticky top-0 z-30">
+      <header className="bg-linen-50/95 backdrop-blur-md border-b border-linen-200/70 sticky top-0 z-30">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-center justify-between sm:justify-start gap-3">
@@ -625,7 +625,7 @@ function App() {
 
       {/* Install PWA Banner for iOS Safari users */}
       {showIosInstallBanner && (
-        <div className="fixed bottom-0 left-0 right-0 bg-ink-900/95 backdrop-blur-xl text-linen-50 border-t border-linen-200/15 px-4 pt-3.5 pb-safe shadow-elevated z-40">
+        <div className="fixed bottom-0 left-0 right-0 bg-ink-900/95 text-linen-50 border-t border-linen-200/15 px-4 pt-3.5 pb-safe shadow-elevated z-40">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <PupilsLogo size={38} className="rounded-xl shrink-0 shadow-soft" />
