@@ -40,6 +40,19 @@ export function FindToRead({ onSave }: Props) {
   const [phaseIdx, setPhaseIdx] = useState(0)
 
   useEffect(() => {
+    let cancelled = false
+    fetch('/api/reading?resource=read-find')
+      .then(r => (r.ok ? r.json() : null))
+      .then((data: { find?: Find | null } | null) => {
+        if (!cancelled && data?.find) {
+          setFind(data.find)
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
     if (!busy) {
       setPhaseIdx(0)
       return
@@ -65,10 +78,19 @@ export function FindToRead({ onSave }: Props) {
     if (find.id) void call({ id: find.id, verdict })
     if (verdict === 'saved') {
       if (!(await onSave(find.url))) return
+      setFind(null)
     } else {
-      setSkipped(prev => [...prev, find.title])
+      const nextAvoid = [...skipped, find.title]
+      setSkipped(nextAvoid)
+      setFind(null)
+      setBusy(true)
+      setNone(false)
+      const res = await call({ avoid: nextAvoid })
+      const data = res?.ok ? ((await res.json()) as { find: Find | null }) : null
+      setFind(data?.find ?? null)
+      setNone(!data?.find)
+      setBusy(false)
     }
-    setFind(null)
   }
 
   return (
@@ -82,9 +104,9 @@ export function FindToRead({ onSave }: Props) {
           </a>
           <p className="text-[13px] mb-2">{find.host}</p>
           <p className="text-[15px] mb-4">{find.why}</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button type="button" className="neon-button min-h-[48px] px-5" onClick={() => void resolve('saved')}>Save to read</button>
-            <button type="button" className="quiet-pill min-h-[48px] px-4" onClick={() => void resolve('dismissed')}>Not useful</button>
+            <button type="button" className="quiet-pill min-h-[48px] px-4" onClick={() => void resolve('dismissed')}>Another</button>
           </div>
         </div>
       ) : (

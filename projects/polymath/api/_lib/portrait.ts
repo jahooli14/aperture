@@ -39,6 +39,7 @@ export interface PortraitLine {
 }
 export interface Portrait {
   lines: PortraitLine[]
+  shifts?: string[]
   built_at: string
   /** Fingerprint of what the lines were read from (portraitInputHash). Lets a
    *  night with nothing new skip the model call. Absent on older pictures. */
@@ -60,10 +61,11 @@ ${corrections ? `\nTHEY HAVE CORRECTED US BEFORE (trust these over the notes):\n
 Find the ${MAX_LINES - 2} to ${MAX_LINES} things they keep coming back to without saying so -- the picture a friend would have after reading all of it.
 - "name": what it is, under 8 words, plain and specific ("people quietly swapped for someone else"). Never a theme word alone ("memory", "identity").
 - "refs": EVERY ref that shows it, across projects, notes, answers and lists. At least ${MIN_ROWS}, from at least two different kinds of place.
+- "shifts": 0 to 3 short sentences (under 20 words each) on how their focus or taste has shifted over time (comparing the last 45 days to earlier months — what they've started making, stopped reading/watching, or moved away from). Leave [] if too new.
 - Never about their health, family worries, drink or money. Never a verdict on their character.
 ${PLAIN_ENGLISH_RULES}
 
-JSON only: { "lines": [ { "name": "", "refs": ["N12"] } ] }`
+JSON only: { "lines": [ { "name": "", "refs": ["N12"] } ], "shifts": ["..."] }`
 }
 
 const refOf = (r: string) => r.replace(/[[\]\s]/g, '')
@@ -92,6 +94,16 @@ export function groundLines(raw: unknown, corpus: Corpus): PortraitLine[] {
     })
   }
   return out.sort((a, b) => b.rows.length - a.rows.length).slice(0, MAX_LINES)
+}
+
+export function groundShifts(raw: unknown): string[] {
+  const list = (raw as { shifts?: unknown })?.shifts
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((s): s is string => typeof s === 'string')
+    .map(s => s.trim())
+    .filter(s => s.length >= 10 && s.split(/\s+/).length <= 28 && findVoiceViolations(s).length === 0)
+    .slice(0, 3)
 }
 
 export async function loadPortrait(supabase: SupabaseClient, userId: string): Promise<Portrait | null> {
@@ -125,10 +137,12 @@ export async function buildPortrait(
     const raw = await generateText(portraitPrompt(corpus.text, previous?.lines ?? [], opts.corrections ?? ''), {
       responseFormat: 'json', model: MODEL, maxTokens: 8192, thinkingLevel: 'low', timeoutMs: opts.timeoutMs ?? 25_000,
     })
-    const lines = groundLines(parseModelJson(raw), corpus)
+    const parsed = parseModelJson(raw)
+    const lines = groundLines(parsed, corpus)
+    const shifts = groundShifts(parsed)
     trace.push(`portrait: ${lines.length} lines (${lines.map(l => `${l.name} [${l.rows.length}]`).join('; ')})`)
     if (lines.length === 0) return previous
-    const portrait: Portrait = { lines, built_at: new Date().toISOString(), input_hash }
+    const portrait: Portrait = { lines, shifts, built_at: new Date().toISOString(), input_hash }
     const { error } = await supabase.from('user_settings').upsert({ user_id: userId, portrait }, { onConflict: 'user_id' })
     if (error) trace.push(`portrait not saved (run 20261116_portrait.sql): ${error.message}`)
     return portrait

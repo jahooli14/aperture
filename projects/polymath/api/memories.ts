@@ -1622,9 +1622,11 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
       // plainly matches a title/body — fall through to the text search
       // below instead of returning that dead end.
       if (allResults.length > 0) {
+        const answer = await maybeAnswerQuestion(searchTerm, allResults, supabase, userId)
         return res.status(200).json({
           query: searchTerm,
           semantic: true,
+          answer,
           total: allResults.length,
           results: allResults,
           breakdown: {
@@ -1651,9 +1653,11 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
       ...articlesResults
     ].sort((a, b) => b.score - a.score)
 
+    const answer = await maybeAnswerQuestion(searchTerm, allResults, supabase, userId)
     return res.status(200).json({
       query: searchTerm,
       semantic: false,
+      answer,
       total: allResults.length,
       results: allResults,
       breakdown: {
@@ -1667,6 +1671,69 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
   } catch (error) {
     console.error('[handleSearch] Error:', error)
     return res.status(500).json({ error: 'Internal server error' })
+  }
+}
+
+function isQuestionQuery(q: string): boolean {
+  const trimmed = q.trim()
+  return trimmed.endsWith('?') || /^(why|what|how|when|where|who|which|do i|did i|have i|am i|should i)\b/i.test(trimmed)
+}
+
+async function maybeAnswerQuestion(
+  query: string,
+  results: SearchResult[],
+  supabase: any,
+  userId: string
+): Promise<string | null> {
+  if (!isQuestionQuery(query)) return null
+  try {
+    const snippets = results.slice(0, 8).map((r, i) => {
+      const text = (r.body || r.description || '').replace(/\s+/g, ' ').trim().slice(0, 220)
+      return `${i + 1}. [${r.type}] ${r.title}${text ? `: ${text}` : ''}`
+    })
+
+    // Also include put-down / paused Taste items if the question is about reading/books/stopping
+    if (/\b(stop|stopped|quit|abandoned|put down|pause|paused|read|reading|book|books|film|films|watch|watching)\b/i.test(query)) {
+      const { data: items } = await supabase
+        .from('list_items')
+        .select('content, status, metadata')
+        .eq('user_id', userId)
+        .in('status', ['abandoned', 'pending', 'active', 'completed'])
+        .order('created_at', { ascending: false })
+        .limit(20)
+      for (const li of (items ?? []) as any[]) {
+        const reason = li.metadata?.stopped_reason || li.metadata?.stopped_note
+        const likelihood = li.metadata?.return_likelihood
+        if (reason || likelihood || li.status === 'abandoned') {
+          snippets.push(`- [taste:${li.status}] ${li.content}${likelihood ? ` (return: ${likelihood})` : ''}${reason ? ` — ${reason}` : ''}`)
+        }
+      }
+    }
+
+    if (snippets.length === 0) return null
+
+    const prompt = `Answer this person's question using ONLY the snippets from their own notes, projects, and taste list below.
+
+Question: "${query}"
+
+Snippets:
+${snippets.join('\n')}
+
+Rules:
+- Reply in 2 to 3 short, plain-English sentences.
+- Be specific (cite real titles/notes from the snippets).
+- If the snippets don't actually answer the question, reply with exactly: NONE
+${PLAIN_ENGLISH_RULES}`
+
+    const reply = (await generateText(prompt, {
+      model: MODELS.DEFAULT_CHAT,
+      maxTokens: 256,
+      timeoutMs: 8_000,
+    })).trim()
+    if (!reply || reply === 'NONE' || reply.startsWith('NONE')) return null
+    return reply
+  } catch {
+    return null
   }
 }
 

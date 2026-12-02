@@ -22,12 +22,17 @@ function month(iso?: string): string {
 
 export function WhatItKnowsPage() {
   const [lines, setLines] = useState<Line[] | null>(null)
+  const [shifts, setShifts] = useState<string[]>([])
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<number | null>(null)
 
   useEffect(() => {
     api.get('utilities?resource=portrait', { timeout: 60_000 })
-      .then((d: unknown) => setLines((d as { portrait?: { lines?: Line[] } | null }).portrait?.lines ?? []))
+      .then((d: unknown) => {
+        const p = (d as { portrait?: { lines?: Line[]; shifts?: string[] } | null }).portrait
+        setLines(p?.lines ?? [])
+        setShifts(Array.isArray(p?.shifts) ? p!.shifts! : [])
+      })
       .catch(() => setFailed(true))
   }, [])
 
@@ -42,6 +47,31 @@ export function WhatItKnowsPage() {
         </header>
 
         <YearLedger />
+
+        {shifts.length > 0 && (
+          <section className="mb-8">
+            <p className="eyebrow mb-2">How you’ve changed</p>
+            <div
+              className="p-5 rounded-[14px] space-y-2.5"
+              style={{
+                background: 'var(--butter)',
+                color: '#11152a',
+                border: '1.5px solid #11152a',
+                boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.25)',
+              }}
+            >
+              {shifts.map((shift, idx) => (
+                <p
+                  key={idx}
+                  className="text-[15px] leading-relaxed"
+                  style={{ fontFamily: 'var(--brand-font-reading)' }}
+                >
+                  {shift}
+                </p>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="mb-6">
           <p className="eyebrow mb-2">What you keep coming back to</p>

@@ -4,10 +4,11 @@
  * months of notes, month by month.
  */
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { YearAgo } from '../home/YearAgo'
+import { api } from '../../lib/apiClient'
 import { useProjectStore } from '../../stores/useProjectStore'
 import type { Memory } from '../../types'
 import { isSpoken, noteDate, noteProjectId } from '../../lib/notesList'
@@ -95,9 +96,37 @@ function cellFill(count: number, maxCount: number): string {
 export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note: Memory) => void }) {
   const projects = useProjectStore(s => s.allProjects)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
+  const [postcard, setPostcard] = useState<{ monthLabel: string; lines: string[] } | null>(null)
   useEffect(() => {
     if (projects.length === 0) void fetchProjects()
   }, [projects.length, fetchProjects])
+
+  useEffect(() => {
+    let cancelled = false
+    const now = new Date()
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const cacheKey = `monthly-postcard:${monthKey}`
+    try {
+      const cached = sessionStorage.getItem(cacheKey)
+      if (cached) {
+        setPostcard(JSON.parse(cached))
+        return
+      }
+    } catch { /* ignore storage errors */ }
+
+    api.get(`utilities?resource=monthly-postcard&month=${monthKey}`, { timeout: 20_000 })
+      .then((d: unknown) => {
+        if (cancelled) return
+        const pc = (d as { postcard?: { monthLabel: string; lines: string[] } | null })?.postcard ?? null
+        if (pc) {
+          setPostcard(pc)
+          try { sessionStorage.setItem(cacheKey, JSON.stringify(pc)) } catch { /* ignore */ }
+        }
+      })
+      .catch(() => {})
+
+    return () => { cancelled = true }
+  }, [])
 
   const cutoff = Date.now() - YEAR_MS
   const lastYear = useMemo(
@@ -210,6 +239,28 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
   return (
     <div className="space-y-6">
       <YearAgo />
+
+      {postcard && (
+        <section
+          aria-label="Monthly postcard"
+          className="riso-slip p-5 pr-7 space-y-2"
+        >
+          <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
+            {postcard.monthLabel} postcard
+          </p>
+          <div className="space-y-1.5">
+            {postcard.lines.map((line, i) => (
+              <p
+                key={i}
+                className="text-[15px] leading-relaxed"
+                style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--txt)' }}
+              >
+                {line}
+              </p>
+            ))}
+          </div>
+        </section>
+      )}
 
       {lastYear.length === 0 ? (
         <div className="space-y-3 py-4">

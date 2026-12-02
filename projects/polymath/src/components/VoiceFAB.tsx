@@ -14,7 +14,7 @@
 
 import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Mic, Sun, LayoutPanelTop, FileText, Heart } from 'lucide-react'
+import { X, Mic, Sun, LayoutPanelTop, FileText, Heart, Camera } from 'lucide-react'
 import { VoiceInput } from './VoiceInput'
 import { cn } from '../lib/utils'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
@@ -143,8 +143,29 @@ export function VoiceFAB({
     }
   }, [hidden])
 
+  const [snapFile, setSnapFile] = useState<File | null>(null)
+  const [snapPreviewUrl, setSnapPreviewUrl] = useState<string | null>(null)
+  const snapInputRef = useRef<HTMLInputElement>(null)
+
+  const clearSnap = useCallback(() => {
+    if (snapPreviewUrl) URL.revokeObjectURL(snapPreviewUrl)
+    setSnapFile(null)
+    setSnapPreviewUrl(null)
+  }, [snapPreviewUrl])
+
   const handleTranscript = (text: string) => {
-    onTranscript(text)
+    if (snapFile) {
+      const fileToSave = snapFile
+      clearSnap()
+      void import('../stores/useMemoryStore').then(({ useMemoryStore }) =>
+        useMemoryStore.getState().createMemory({
+          body: text,
+          image_files: [fileToSave],
+        })
+      ).catch(() => {})
+    } else {
+      onTranscript(text)
+    }
     setIsVoiceOpen(false)
   }
 
@@ -169,8 +190,9 @@ export function VoiceFAB({
       setIsDoubleTapRecording(false)
       setIsLongPressRecording(false)
       setShouldStopRecording(false)
+      clearSnap()
     }
-  }, [isVoiceOpen])
+  }, [isVoiceOpen, clearSnap])
 
   // --- Press handlers ---
 
@@ -486,7 +508,49 @@ export function VoiceFAB({
                       <X className="h-5 w-5 sm:h-6 sm:w-6 text-[var(--brand-text-primary)]" />
                     </button>
                   </div>
-                  <div className="px-5 sm:px-8 pb-8 sm:pb-10">
+                  <div className="px-5 sm:px-8 pb-8 sm:pb-10 space-y-3">
+                    {snapPreviewUrl ? (
+                      <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--raised)] border border-[var(--edge)]">
+                        <img src={snapPreviewUrl} alt="Attached snapshot" className="w-12 h-12 rounded-lg object-cover shrink-0" />
+                        <span className="text-[13px] flex-1 truncate text-[var(--brand-text-secondary)]">
+                          Photo attached — talk over it
+                        </span>
+                        <button
+                          type="button"
+                          onClick={clearSnap}
+                          aria-label="Remove attached photo"
+                          className="p-1.5 rounded-full hover:bg-black/5 text-[var(--mut)]"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex justify-end">
+                        <input
+                          ref={snapInputRef}
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0]
+                            e.target.value = ''
+                            if (!f) return
+                            if (snapPreviewUrl) URL.revokeObjectURL(snapPreviewUrl)
+                            setSnapFile(f)
+                            setSnapPreviewUrl(URL.createObjectURL(f))
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => snapInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-medium bg-[var(--raised)] border border-[var(--edge)] text-[var(--brand-text-secondary)] hover:text-[var(--txt)]"
+                        >
+                          <Camera className="w-3.5 h-3.5" aria-hidden />
+                          <span>Snap a photo</span>
+                        </button>
+                      </div>
+                    )}
                     <VoiceInput
                       onTranscript={handleTranscript}
                       maxDuration={maxDuration}

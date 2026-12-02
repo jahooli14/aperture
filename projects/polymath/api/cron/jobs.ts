@@ -25,6 +25,7 @@ import { extractCapabilities } from '../_lib/capabilities-extraction.js'
 import { identifyRottingProjects } from '../_lib/project-maintenance.js'
 import { backfillProjectTags } from '../_lib/project-tags.js'
 import { linkItemForUser } from '../_lib/link-item.js'
+import { prebakeReadFindIfNeeded } from '../_lib/read-find-routes.js'
 import webpush from 'web-push'
 
 // Configure web-push (globally or within the handler if needed per-request)
@@ -305,6 +306,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // the frontend read. Morphs and composites do this job properly
       // now — see git history / CLAUDE.md for the removed duplicate.
 
+      if (userId) {
+        try {
+          const baked = await prebakeReadFindIfNeeded(supabase, userId)
+          results.tasks.read_find_prebake = { success: true, baked }
+        } catch (error) {
+          results.tasks.read_find_prebake = { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+        }
+      }
+
       return res.status(200).json(results)
 
     } else if (job === 'link-all') {
@@ -366,6 +376,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       console.log(`[cron/jobs/link-all] Done: ${results.processed} processed, ${results.autoLinked} auto-linked, ${results.suggestions} suggested`)
+      if (userId) {
+        try {
+          const baked = await prebakeReadFindIfNeeded(supabase, userId)
+          results.tasks.read_find_prebake = { success: true, baked }
+        } catch (error) {
+          results.tasks.read_find_prebake = { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+        }
+      }
+
       return res.status(200).json(results)
 
     } else if (job === 'synthesis') {
@@ -452,7 +471,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
         results.success = false
         results.error = 'VAPID keys not configured'
-        return res.status(200).json(results)
+        if (userId) {
+        try {
+          const baked = await prebakeReadFindIfNeeded(supabase, userId)
+          results.tasks.read_find_prebake = { success: true, baked }
+        } catch (error) {
+          results.tasks.read_find_prebake = { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+        }
+      }
+
+      return res.status(200).json(results)
       }
 
       // The Saturday "here's one that's been waiting" push rides on this
@@ -571,6 +599,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         if (anySent) {
           await supabase.from('voice_reminder_settings').update({ last_sent_date: localDate }).eq('user_id', schedule.user_id)
+        }
+      }
+
+      if (userId) {
+        try {
+          const baked = await prebakeReadFindIfNeeded(supabase, userId)
+          results.tasks.read_find_prebake = { success: true, baked }
+        } catch (error) {
+          results.tasks.read_find_prebake = { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
         }
       }
 

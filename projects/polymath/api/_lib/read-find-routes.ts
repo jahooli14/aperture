@@ -13,6 +13,7 @@
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { waitUntil } from '@vercel/functions'
 import { askModel, checkPage } from './outside-find.js'
 import { userSaid, isElicitedAnswer } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
@@ -82,25 +83,33 @@ async function savedUrls(supabase: SupabaseClient, userId: string): Promise<stri
   return ((data ?? []) as { url: string | null }[]).map(r => r.url ?? '').filter(Boolean)
 }
 
-export async function handleReadFind(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient, userId: string) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
-  const body = (req.body ?? {}) as { id?: unknown; verdict?: unknown; avoid?: unknown }
+export interface ReadFindPayload {
+  id: string | null
+  title: string
+  why: string
+  url: string
+  lead: string
+  host: string
+}
 
-  if (typeof body.id === 'string') {
-    if (body.verdict !== 'saved' && body.verdict !== 'dismissed') return res.status(400).json({ error: 'verdict must be saved or dismissed' })
-    await supabase.from('read_finds').update({ verdict: body.verdict }).eq('id', body.id).eq('user_id', userId)
-    return res.status(200).json({ ok: true })
-  }
-
-  const avoid = Array.isArray(body.avoid) ? body.avoid.filter((t): t is string => typeof t === 'string').slice(0, 20) : []
-  const [seeds, past, saved] = await Promise.all([loadSeeds(supabase, userId), loadPast(supabase, userId), savedUrls(supabase, userId)])
-  const pastForPrompt = [...past.map(p => ({ title: p.title, verdict: p.verdict })), ...avoid.map(title => ({ title, verdict: 'dismissed' as string | null }))]
+export async function generateAndStoreReadFind(
+  supabase: SupabaseClient,
+  userId: string,
+  avoid: string[] = []
+): Promise<ReadFindPayload | null> {
+  const [seeds, past, saved] = await Promise.all([
+    loadSeeds(supabase, userId),
+    loadPast(supabase, userId),
+    savedUrls(supabase, userId),
+  ])
+  const pastForPrompt = [
+    ...past.map(p => ({ title: p.title, verdict: p.verdict })),
+    ...avoid.map(title => ({ title, verdict: 'dismissed' as string | null })),
+  ]
   const used = past.map(p => p.seed_text ?? '').filter(Boolean)
   let lastKind = (past[0]?.seed_kind as SeedKind | undefined) ?? null
   const tried: string[] = []
 
-  // Pick up to ATTEMPTS distinct seeds upfront and search in parallel so a
-  // single bot-walled or duplicate result never pays a second full model wait.
   const pickedSeeds: Seed[] = []
   for (let i = 0; i < ATTEMPTS; i++) {
     const seed = pickSeed(seeds, [...used, ...tried], lastKind) ?? pickSeed(seeds, tried, lastKind)
@@ -109,6 +118,7 @@ export async function handleReadFind(req: VercelRequest, res: VercelResponse, su
     tried.push(seed.text)
     lastKind = seed.kind
   }
+  if (pickedSeeds.length === 0) return null
 
   const settled = await Promise.allSettled(
     pickedSeeds.map(async (seed) => {
@@ -125,9 +135,6 @@ export async function handleReadFind(req: VercelRequest, res: VercelResponse, su
       const pageProblem = await checkPage(find, 7_000)
       if (pageProblem) {
         console.warn('[read-find] page check:', pageProblem, { url: find.url })
-        // Many great publications (Substack, Medium, NYT) return 403 or a
-        // bot-wall to server-side fetch even though the user's browser loads
-        // them fine. Keep as a fallback if no fully-verified candidate passes.
         const isBotBlocked = pageProblem.startsWith('bot wall:') || pageProblem.includes('403') || pageProblem.includes('429')
         if (!isBotBlocked) return null
         return { seed, find, verified: false }
@@ -141,14 +148,83 @@ export async function handleReadFind(req: VercelRequest, res: VercelResponse, su
     .map(o => o.value!)
     .sort((a, b) => Number(b.verified) - Number(a.verified))
 
-  if (candidates.length > 0) {
-    const { seed, find } = candidates[0]
-    const { data: row } = await supabase.from('read_finds')
-      .insert({ user_id: userId, seed_kind: seed.kind, seed_text: seed.text, title: find.title, why: find.why, url: find.url })
-      .select('id').maybeSingle()
+  if (candidates.length === 0) return null
+
+  const { seed, find } = candidates[0]
+  const { data: row } = await supabase.from('read_finds')
+    .insert({ user_id: userId, seed_kind: seed.kind, seed_text: seed.text, title: find.title, why: find.why, url: find.url })
+    .select('id').maybeSingle()
+  return {
+    id: (row as { id?: string } | null)?.id ?? null,
+    ...find,
+    lead: seedLead(seed),
+    host: new URL(find.url).hostname.replace(/^www\./, ''),
+  }
+}
+
+export async function prebakeReadFindIfNeeded(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+  const { data: existing, error } = await supabase
+    .from('read_finds')
+    .select('id')
+    .eq('user_id', userId)
+    .is('verdict', null)
+    .gte('created_at', weekAgo)
+    .limit(1)
+  if (error || (existing && existing.length > 0)) return false
+  const created = await generateAndStoreReadFind(supabase, userId)
+  return !!created
+}
+
+export async function handleReadFind(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient, userId: string) {
+  if (req.method === 'GET') {
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    const { data: row, error } = await supabase
+      .from('read_finds')
+      .select('id, seed_kind, seed_text, title, why, url')
+      .eq('user_id', userId)
+      .is('verdict', null)
+      .gte('created_at', weekAgo)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (error || !row || !row.url) {
+      return res.status(200).json({ find: null })
+    }
+    const seed: Seed = {
+      kind: (row.seed_kind as SeedKind) || 'note',
+      text: row.seed_text || '',
+    }
+    let host = ''
+    try {
+      host = new URL(row.url).hostname.replace(/^www\./, '')
+    } catch {
+      return res.status(200).json({ find: null })
+    }
     return res.status(200).json({
-      find: { id: (row as { id?: string } | null)?.id ?? null, ...find, lead: seedLead(seed), host: new URL(find.url).hostname.replace(/^www\./, '') },
+      find: {
+        id: row.id,
+        title: row.title,
+        why: row.why,
+        url: row.url,
+        lead: seed.text ? seedLead(seed) : 'Picked from your notes',
+        host,
+      },
     })
   }
-  return res.status(200).json({ find: null })
+
+  if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST required' })
+  const body = (req.body ?? {}) as { id?: unknown; verdict?: unknown; avoid?: unknown }
+
+  if (typeof body.id === 'string') {
+    if (body.verdict !== 'saved' && body.verdict !== 'dismissed') return res.status(400).json({ error: 'verdict must be saved or dismissed' })
+    await supabase.from('read_finds').update({ verdict: body.verdict }).eq('id', body.id).eq('user_id', userId)
+    waitUntil(prebakeReadFindIfNeeded(supabase, userId).catch(() => {}))
+    return res.status(200).json({ ok: true })
+  }
+
+  const avoid = Array.isArray(body.avoid) ? body.avoid.filter((t): t is string => typeof t === 'string').slice(0, 20) : []
+  const find = await generateAndStoreReadFind(supabase, userId, avoid)
+  return res.status(200).json({ find })
 }

@@ -139,6 +139,84 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ portrait: await buildPortrait(supabase, userId, { force: true }) })
   }
 
+  // Monthly 4-line postcard recap for Notes > Your year.
+  if (resource === 'monthly-postcard') {
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const supabase = getSupabaseClient()
+    const now = new Date()
+    const monthParam = typeof req.query.month === 'string' && /^\d{4}-\d{2}$/.test(req.query.month)
+      ? req.query.month
+      : `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+    const [yr, mo] = monthParam.split('-').map(Number)
+    const start = new Date(Date.UTC(yr, mo - 1, 1))
+    const end = new Date(Date.UTC(yr, mo, 1))
+    const monthLabel = start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+    const [memRes, projRes, listRes] = await Promise.all([
+      supabase.from('memories').select('title, body, created_at').eq('user_id', userId).gte('created_at', start.toISOString()).lt('created_at', end.toISOString()).order('created_at', { ascending: false }).limit(30),
+      supabase.from('projects').select('title, status, last_active, last_closeout_text').eq('user_id', userId).gte('last_active', start.toISOString()).lt('last_active', end.toISOString()).limit(15),
+      supabase.from('list_items').select('content, status, metadata, created_at').eq('user_id', userId).gte('created_at', start.toISOString()).lt('created_at', end.toISOString()).limit(25),
+    ])
+
+    const mems = (memRes.data ?? []) as any[]
+    const projs = (projRes.data ?? []) as any[]
+    const items = (listRes.data ?? []) as any[]
+
+    if (mems.length + projs.length + items.length < 2) {
+      return res.status(200).json({ postcard: null, month: monthParam, monthLabel })
+    }
+
+    const { generateText } = await import('./_lib/gemini-chat.js')
+    const { parseModelJson } = await import('./_lib/schemas.js')
+    const { PLAIN_ENGLISH_RULES } = await import('./_lib/plain-english.js')
+    const { MODELS } = await import('./_lib/models.js')
+
+    const notesText = mems.slice(0, 20).map(m => `- ${m.title ? `${m.title}: ` : ''}${String(m.body ?? '').slice(0, 140)}`).join('\n')
+    const projText = projs.map(p => `- ${p.title} (${p.status})${p.last_closeout_text ? `: "${String(p.last_closeout_text).slice(0, 100)}"` : ''}`).join('\n')
+    const itemText = items.map(i => {
+      const stop = i.metadata?.stopped_reason || i.metadata?.stopped_note
+      return `- ${i.content} (${i.status}${stop ? `, stopped: ${stop}` : ''})`
+    }).join('\n')
+
+    const prompt = `Write a short 4-line monthly postcard for ${monthLabel} based only on what this person actually captured, worked on, finished, or put down this month.
+
+Notes:
+${notesText || '(none)'}
+
+Projects touched:
+${projText || '(none)'}
+
+Taste / reading items:
+${itemText || '(none)'}
+
+Rules:
+- Return exactly 3 or 4 short, plain-English sentences (each under 20 words).
+- Cover: what they moved forward, what they kept or put down, and one quiet thread running through the month.
+- Be specific (use real names/titles from above), never generic praise or coaching.
+${PLAIN_ENGLISH_RULES}
+
+JSON only: { "lines": ["...", "...", "..."] }`
+
+    try {
+      const raw = await generateText(prompt, {
+        responseFormat: 'json',
+        model: MODELS.DEFAULT_CHAT,
+        maxTokens: 512,
+        timeoutMs: 12_000,
+      })
+      const parsed = parseModelJson(raw) as { lines?: unknown }
+      const lines = Array.isArray(parsed?.lines)
+        ? parsed.lines.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).slice(0, 4)
+        : []
+      return res.status(200).json({
+        postcard: lines.length > 0 ? { month: monthParam, monthLabel, lines } : null,
+      })
+    } catch {
+      return res.status(200).json({ postcard: null })
+    }
+  }
+
   // The parts of a project you tick off (project-parts.ts).
   if (resource === 'project-parts') {
     const userId = await getUserId(req)

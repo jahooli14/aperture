@@ -28,6 +28,7 @@ interface SearchResult {
 
 interface SearchResponse {
   query: string
+  answer?: string | null
   total: number
   results: SearchResult[]
   breakdown: {
@@ -511,6 +512,27 @@ export function SearchPage() {
               </div>
 
               {/* Results List */}
+              {results.answer && (
+                <div
+                  className="mb-6 p-4 rounded-[14px]"
+                  style={{
+                    background: 'var(--butter)',
+                    color: '#11152a',
+                    border: '1.5px solid #11152a',
+                    boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.22)',
+                  }}
+                >
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#343a63] mb-1.5">
+                    From your archive
+                  </p>
+                  <p
+                    className="text-[15px] leading-relaxed"
+                    style={{ fontFamily: 'var(--brand-font-reading)' }}
+                  >
+                    {results.answer}
+                  </p>
+                </div>
+              )}
               {filteredResults.length === 0 ? (
                 <EmptyState
                   icon={Search}
