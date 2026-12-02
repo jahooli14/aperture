@@ -193,19 +193,28 @@ async function sendTurnNotification(
     })
 
     const preview = opts.body.length > 140 ? `${opts.body.slice(0, 137)}…` : opts.body
-    const url = `/story/${opts.storyId}`
+    const now = new Date()
+    const day = now.getUTCDate()
+    const month = now.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })
 
     await notifyStory(supabase, {
       storyId: opts.storyId,
       exceptUserId: opts.userId,
       payload: (recipient) => {
         const yours = opts.story.turn_mode === 'open' || recipient === upNext
-        return {
-          title: yours ? `Your turn — ${opts.story.title}` : opts.story.title,
-          body: `${author}: ${preview}`,
-          url,
-          tag: `story-${opts.storyId}`,
-        }
+        return yours
+          ? {
+              title: `Door ${day} — ${opts.story.title}`,
+              body: `${author} sealed a line for ${day} ${month}. Tap to open.`,
+              url: `/story/${opts.storyId}?view=doors&open=today`,
+              tag: `story-${opts.storyId}`,
+            }
+          : {
+              title: opts.story.title,
+              body: `${author}: ${preview}`,
+              url: `/story/${opts.storyId}`,
+              tag: `story-${opts.storyId}`,
+            }
       },
     })
   } catch (e) {

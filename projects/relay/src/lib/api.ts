@@ -1,5 +1,6 @@
 /** Typed wrapper over the /api routes. Auth is attached by setupAuthFetch. */
 import type { Line, Profile, StoryDetail, StoryIndexResponse, StorySummary, TurnMode } from './types'
+import type { SeasonThemeId, StoryMonth } from './calendar'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -110,4 +111,16 @@ export const api = {
 
   leaveStory: (storyId: string) =>
     request<{ removed: string }>(`/api/members?story=${storyId}`, { method: 'DELETE' }),
+
+  listStoryMonths: (storyId: string) =>
+    request<{ months: StoryMonth[]; storage_ready: boolean }>(`/api/stories?id=${storyId}&resource=months`),
+
+  saveStoryMonth: (
+    storyId: string,
+    input: { month_key: string; title: string | null; theme: SeasonThemeId | null }
+  ) =>
+    request<{ month: StoryMonth }>(`/api/stories?id=${storyId}&resource=months`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 }

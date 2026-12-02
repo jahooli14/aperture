@@ -3,92 +3,96 @@
 @tailwind utilities;
 
 /**
- * Relay reads like a shared manuscript, not a chat app.
+ * Relay: fine correspondence, postbox wax, and letterpress chapbook.
  *
- * Source Serif 4 carries the story — it has a real optical-size axis, so
- * running text and headings are drawn differently rather than just scaled.
- * The interface itself stays on the system sans and out of the way.
+ * Deliberately distinct from Pupils (warm linen & amber) and Polymath (dark
+ * glass): Relay sits on crisp cotton-rag stationery, Oxford blue-black ink,
+ * and postbox carmine sealing wax. Source Serif 4 carries the story; the
+ * interface stays crisp, tactile, and out of the way.
  */
 
 :root {
-  --ground: 252 250 246;
+  --ground: 244 245 242;
   --surface: 255 255 255;
-  --sunk: 243 239 231;
-  --ink: 25 23 19;
-  --body: 61 56 49;
-  --muted: 110 101 88;
-  --faint: 156 146 132;
-  --rule: 230 223 210;
-  --accent: 162 96 28;
-  --accent-ink: 255 255 255;
-  --highlight: 246 226 187;
+  --sunk: 234 237 232;
+  --ink: 20 33 43;
+  --body: 46 60 70;
+  --muted: 94 109 119;
+  --faint: 141 154 162;
+  --rule: 215 221 218;
+  --accent: 179 54 48;
+  --accent-ink: 255 251 249;
+  --highlight: 249 224 218;
+  --navy: 26 54 78;
 
-  --author-0: #A96A18;
-  --author-1: #2F7A70;
-  --author-2: #8A527E;
-  --author-3: #5C7C2E;
-  --author-4: #456684;
-  --author-5: #A9522C;
-  --author-6: #5A5FA8;
-  --author-7: #77702C;
-  --author-8: #A94E63;
-  --author-9: #2A6E92;
+  --author-0: #1E5670;
+  --author-1: #B33630;
+  --author-2: #2D6A4F;
+  --author-3: #7A4B8A;
+  --author-4: #9E5E24;
+  --author-5: #3F5E96;
+  --author-6: #8C4A5E;
+  --author-7: #4B7043;
+  --author-8: #A44D36;
+  --author-9: #2A6E7A;
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --ground: 20 19 15;
-    --surface: 28 26 21;
-    --sunk: 16 15 12;
-    --ink: 239 234 224;
-    --body: 216 209 196;
-    --muted: 154 145 132;
-    --faint: 111 103 92;
-    --rule: 51 48 42;
-    --accent: 217 160 91;
-    --accent-ink: 26 23 18;
-    --highlight: 61 48 26;
+    --ground: 17 23 26;
+    --surface: 24 33 38;
+    --sunk: 13 18 21;
+    --ink: 238 240 236;
+    --body: 206 213 216;
+    --muted: 143 157 166;
+    --faint: 100 115 124;
+    --rule: 43 56 64;
+    --accent: 226 109 92;
+    --accent-ink: 22 14 13;
+    --highlight: 72 37 33;
+    --navy: 118 164 198;
 
-    --author-0: #E0A65C;
-    --author-1: #5FBFB2;
-    --author-2: #C892BC;
-    --author-3: #9CC469;
-    --author-4: #8FB4D6;
-    --author-5: #E08C63;
-    --author-6: #9AA0E0;
-    --author-7: #C4BA6A;
-    --author-8: #E0879B;
-    --author-9: #6FB6DC;
+    --author-0: #6FB3D2;
+    --author-1: #E57A6D;
+    --author-2: #68B894;
+    --author-3: #C296D4;
+    --author-4: #DFAA6B;
+    --author-5: #87A6E0;
+    --author-6: #D98FA5;
+    --author-7: #9AC28E;
+    --author-8: #E08F72;
+    --author-9: #6AC2CC;
 
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --ground: 20 19 15;
-  --surface: 28 26 21;
-  --sunk: 16 15 12;
-  --ink: 239 234 224;
-  --body: 216 209 196;
-  --muted: 154 145 132;
-  --faint: 111 103 92;
-  --rule: 51 48 42;
-  --accent: 217 160 91;
-  --accent-ink: 26 23 18;
-  --highlight: 61 48 26;
+  --ground: 17 23 26;
+  --surface: 24 33 38;
+  --sunk: 13 18 21;
+  --ink: 238 240 236;
+  --body: 206 213 216;
+  --muted: 143 157 166;
+  --faint: 100 115 124;
+  --rule: 43 56 64;
+  --accent: 226 109 92;
+  --accent-ink: 22 14 13;
+  --highlight: 72 37 33;
+  --navy: 118 164 198;
 
-  --author-0: #E0A65C;
-  --author-1: #5FBFB2;
-  --author-2: #C892BC;
-  --author-3: #9CC469;
-  --author-4: #8FB4D6;
-  --author-5: #E08C63;
-  --author-6: #9AA0E0;
-  --author-7: #C4BA6A;
-  --author-8: #E0879B;
-  --author-9: #6FB6DC;
+  --author-0: #6FB3D2;
+  --author-1: #E57A6D;
+  --author-2: #68B894;
+  --author-3: #C296D4;
+  --author-4: #DFAA6B;
+  --author-5: #87A6E0;
+  --author-6: #D98FA5;
+  --author-7: #9AC28E;
+  --author-8: #E08F72;
+  --author-9: #6AC2CC;
 
   color-scheme: dark;
 }
@@ -103,6 +107,8 @@
     font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     font-size: 16px;
     line-height: 1.5;
+    background-image: radial-gradient(rgb(var(--ink) / 0.032) 0.75px, transparent 0.75px);
+    background-size: 18px 18px;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
       env(safe-area-inset-left);
   }
@@ -355,10 +361,52 @@
 
   /* ------------------------------------------------------------- controls */
 
+  /* Subtle airmail correspondence stripe — Relay's unmistakable mark. */
+  .postal-stripe {
+    height: 3px;
+    background: repeating-linear-gradient(
+      -55deg,
+      rgb(var(--accent)) 0 10px,
+      transparent 10px 16px,
+      rgb(var(--navy)) 16px 26px,
+      transparent 26px 32px
+    );
+    opacity: 0.78;
+  }
+
+  .relay-monogram {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    font-family: 'Source Serif 4 Variable', Georgia, serif;
+    font-weight: 700;
+    background: radial-gradient(
+      circle at 32% 28%,
+      color-mix(in srgb, rgb(var(--accent)) 88%, white) 0%,
+      rgb(var(--accent)) 74%
+    );
+    color: rgb(var(--accent-ink));
+    box-shadow:
+      inset 0 1px 2px rgb(255 255 255 / 0.35),
+      inset 0 -2px 3px rgb(0 0 0 / 0.28),
+      0 3px 8px -2px rgb(var(--accent) / 0.45);
+  }
+
   .surface {
     @apply rounded-xl border;
     background: rgb(var(--surface));
     border-color: rgb(var(--rule));
+    box-shadow: 0 1px 2px rgb(var(--ink) / 0.04), 0 6px 20px -14px rgb(var(--ink) / 0.14);
+  }
+
+  .folio-card {
+    @apply surface relative overflow-hidden transition-all duration-150;
+  }
+  .folio-card:hover {
+    border-color: rgb(var(--accent) / 0.55);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgb(var(--ink) / 0.05), 0 12px 26px -14px rgb(var(--ink) / 0.22);
   }
 
   .btn {
@@ -611,4 +659,327 @@
   width: 0.85rem;
   height: 0.85rem;
   border-radius: 3px;
+}
+
+/* ----------------------------------------------------- doors / calendar */
+
+.cal-theme-advent {
+  --door-face: #1e3a2f;
+  --door-face-hi: #274a3c;
+  --door-ink: #ebd08f;
+  --door-trim: rgb(235 208 143 / 0.34);
+  --door-seal: #9e2a2b;
+  --door-seal-hi: #bf3b3c;
+  --door-seal-ink: #fdf5e6;
+  --door-glow: rgb(217 166 72 / 0.24);
+  --door-badge-bg: rgb(30 58 47 / 0.1);
+  --door-badge-ink: #1e3a2f;
+}
+
+.cal-theme-winter {
+  --door-face: #233044;
+  --door-face-hi: #2d3e57;
+  --door-ink: #dce6f2;
+  --door-trim: rgb(220 230 242 / 0.28);
+  --door-seal: #b8732a;
+  --door-seal-hi: #d1893c;
+  --door-seal-ink: #fff8ee;
+  --door-glow: rgb(146 184 224 / 0.22);
+  --door-badge-bg: rgb(35 48 68 / 0.1);
+  --door-badge-ink: #233044;
+}
+
+.cal-theme-spring {
+  --door-face: #2e4a3d;
+  --door-face-hi: #395c4c;
+  --door-ink: #e8f0e4;
+  --door-trim: rgb(232 240 228 / 0.3);
+  --door-seal: #b55849;
+  --door-seal-hi: #cc6d5e;
+  --door-seal-ink: #fff7f4;
+  --door-glow: rgb(134 179 144 / 0.24);
+  --door-badge-bg: rgb(46 74 61 / 0.1);
+  --door-badge-ink: #2e4a3d;
+}
+
+.cal-theme-summer {
+  --door-face: #7b4e24;
+  --door-face-hi: #915d2c;
+  --door-ink: #fbf1dc;
+  --door-trim: rgb(251 241 220 / 0.32);
+  --door-seal: #266b6e;
+  --door-seal-hi: #328387;
+  --door-seal-ink: #f4fbfb;
+  --door-glow: rgb(224 170 86 / 0.25);
+  --door-badge-bg: rgb(123 78 36 / 0.1);
+  --door-badge-ink: #7b4e24;
+}
+
+.cal-theme-autumn {
+  --door-face: #5a2e22;
+  --door-face-hi: #6e3a2b;
+  --door-ink: #f4dfc4;
+  --door-trim: rgb(244 223 196 / 0.3);
+  --door-seal: #b67628;
+  --door-seal-hi: #cf8c38;
+  --door-seal-ink: #fff8ec;
+  --door-glow: rgb(206 130 62 / 0.24);
+  --door-badge-bg: rgb(90 46 34 / 0.1);
+  --door-badge-ink: #5a2e22;
+}
+
+.cal-theme-classic {
+  --door-face: #38322a;
+  --door-face-hi: #474036;
+  --door-ink: #f3ece0;
+  --door-trim: rgb(243 236 224 / 0.28);
+  --door-seal: #a2601c;
+  --door-seal-hi: #bc752b;
+  --door-seal-ink: #fffaf2;
+  --door-glow: rgb(162 96 28 / 0.22);
+  --door-badge-bg: rgb(56 50 42 / 0.1);
+  --door-badge-ink: #38322a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .cal-theme-advent { --door-badge-bg: rgb(235 208 143 / 0.14); --door-badge-ink: #ebd08f; }
+  :root:not([data-theme='light']) .cal-theme-winter { --door-badge-bg: rgb(220 230 242 / 0.14); --door-badge-ink: #dce6f2; }
+  :root:not([data-theme='light']) .cal-theme-spring { --door-badge-bg: rgb(232 240 228 / 0.14); --door-badge-ink: #cde3c6; }
+  :root:not([data-theme='light']) .cal-theme-summer { --door-badge-bg: rgb(251 241 220 / 0.14); --door-badge-ink: #f2d59d; }
+  :root:not([data-theme='light']) .cal-theme-autumn { --door-badge-bg: rgb(244 223 196 / 0.14); --door-badge-ink: #eab88d; }
+  :root:not([data-theme='light']) .cal-theme-classic { --door-badge-bg: rgb(243 236 224 / 0.14); --door-badge-ink: #e5d8c2; }
+}
+
+:root[data-theme='dark'] .cal-theme-advent { --door-badge-bg: rgb(235 208 143 / 0.14); --door-badge-ink: #ebd08f; }
+:root[data-theme='dark'] .cal-theme-winter { --door-badge-bg: rgb(220 230 242 / 0.14); --door-badge-ink: #dce6f2; }
+:root[data-theme='dark'] .cal-theme-spring { --door-badge-bg: rgb(232 240 228 / 0.14); --door-badge-ink: #cde3c6; }
+:root[data-theme='dark'] .cal-theme-summer { --door-badge-bg: rgb(251 241 220 / 0.14); --door-badge-ink: #f2d59d; }
+:root[data-theme='dark'] .cal-theme-autumn { --door-badge-bg: rgb(244 223 196 / 0.14); --door-badge-ink: #eab88d; }
+:root[data-theme='dark'] .cal-theme-classic { --door-badge-bg: rgb(243 236 224 / 0.14); --door-badge-ink: #e5d8c2; }
+
+.door-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 5.5rem;
+  border-radius: 12px;
+  padding: 0.6rem;
+  text-align: left;
+  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.door-tile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* A sealed door with an unread line waiting behind it. */
+.door-tile-sealed {
+  background: linear-gradient(155deg, var(--door-face-hi) 0%, var(--door-face) 100%);
+  color: var(--door-ink);
+  border: 1px solid var(--door-trim);
+  box-shadow:
+    inset 0 0 0 4px transparent,
+    inset 0 0 0 5px var(--door-trim),
+    0 10px 24px -12px rgb(0 0 0 / 0.45),
+    0 0 0 1px var(--door-glow);
+}
+
+.door-tile-sealed:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 4px transparent,
+    inset 0 0 0 5px var(--door-trim),
+    0 14px 28px -10px rgb(0 0 0 / 0.5),
+    0 0 22px 0 var(--door-glow);
+}
+
+/* A door that has been opened and holds part of the story. */
+.door-tile-open {
+  background: rgb(var(--surface));
+  border: 1px solid rgb(var(--rule));
+  box-shadow: inset 3px 0 0 0 rgb(var(--sunk));
+}
+
+.door-tile-open:hover {
+  border-color: rgb(var(--accent) / 0.6);
+  transform: translateY(-1px);
+}
+
+/* Today's door when it's ready for a fresh entry. */
+.door-tile-today {
+  background: linear-gradient(160deg, rgb(var(--surface)) 0%, rgb(var(--sunk)) 100%);
+  border: 1.5px solid var(--door-seal);
+  box-shadow: 0 0 0 3px var(--door-glow);
+}
+
+/* Quiet past day with no lines written. */
+.door-tile-empty {
+  background: rgb(var(--sunk) / 0.55);
+  border: 1px dashed rgb(var(--rule));
+  color: rgb(var(--faint));
+}
+
+/* Locked future door. */
+.door-tile-future {
+  background: rgb(var(--sunk) / 0.85);
+  border: 1px solid rgb(var(--rule));
+  color: rgb(var(--faint));
+  opacity: 0.72;
+}
+
+.door-tile-finale {
+  grid-column: span 2 / span 2;
+  min-height: 6.2rem;
+}
+
+.wax-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 28%, var(--door-seal-hi) 0%, var(--door-seal) 72%);
+  color: var(--door-seal-ink);
+  font-family: 'Source Serif 4 Variable', Georgia, serif;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 2px rgb(255 255 255 / 0.35),
+    inset 0 -2px 4px rgb(0 0 0 / 0.35),
+    0 4px 10px -2px rgb(0 0 0 / 0.42);
+  border: 1.5px solid rgb(255 255 255 / 0.16);
+}
+
+@keyframes seal-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--door-glow), 0 4px 10px -2px rgb(0 0 0 / 0.4); }
+  50% { box-shadow: 0 0 0 7px transparent, 0 6px 14px -2px rgb(0 0 0 / 0.45); }
+}
+
+.wax-seal-pulse {
+  animation: seal-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes door-shake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-4px); }
+  48% { transform: translateX(4px); }
+  74% { transform: translateX(-2px); }
+}
+
+.door-shake {
+  animation: door-shake 0.32s ease;
+}
+
+/* ----------------------------------------------------- 3D Door Stage */
+
+.door-stage-viewport {
+  perspective: 1400px;
+}
+
+.door-stage-frame {
+  position: relative;
+  border-radius: 18px;
+  overflow: visible;
+  transform-style: preserve-3d;
+}
+
+.door-stage-alcove {
+  position: relative;
+  border-radius: 18px;
+  background: rgb(var(--surface));
+  border: 1px solid rgb(var(--rule));
+  box-shadow:
+    inset 0 2px 24px -10px var(--door-glow),
+    0 24px 60px -20px rgb(0 0 0 / 0.45);
+  min-height: 22rem;
+}
+
+.door-stage-leaf {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border-radius: 18px;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.92s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease 0.58s;
+  cursor: pointer;
+}
+
+.door-stage-leaf.is-opening {
+  transform: rotateY(-108deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.door-stage-front {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 18px;
+  background: linear-gradient(155deg, var(--door-face-hi) 0%, var(--door-face) 100%);
+  color: var(--door-ink);
+  border: 1px solid var(--door-trim);
+  box-shadow:
+    inset 0 0 0 10px transparent,
+    inset 0 0 0 11px var(--door-trim),
+    0 22px 54px -18px rgb(0 0 0 / 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.75rem 1.5rem;
+}
+
+.door-stage-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  transform: rotateY(180deg);
+  border-radius: 18px;
+  background: rgb(var(--sunk));
+  border: 1px solid rgb(var(--rule));
+}
+
+@keyframes wax-break {
+  0% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.16) rotate(-6deg); opacity: 0.95; }
+  100% { transform: scale(0.4) rotate(14deg); opacity: 0; }
+}
+
+.wax-breaking {
+  animation: wax-break 0.38s cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+@keyframes mote-burst {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0.95; }
+  100% { transform: translate(var(--mx), var(--my)) scale(0); opacity: 0; }
+}
+
+.door-mote {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--door-ink);
+  pointer-events: none;
+  animation: mote-burst 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes prose-emerge {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.prose-emerge {
+  animation: prose-emerge 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes seal-stamp {
+  0% { transform: scale(1.9) rotate(-14deg); opacity: 0; }
+  55% { transform: scale(0.92) rotate(3deg); opacity: 1; }
+  78% { transform: scale(1.04) rotate(-1deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.seal-stamp-anim {
+  animation: seal-stamp 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

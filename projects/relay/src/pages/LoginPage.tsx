@@ -85,13 +85,22 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-reading flex-col justify-center px-6 py-12">
-      <div className="mb-10">
-        <h1 className="font-story text-4xl">Relay</h1>
-        <p className="mt-2 text-muted">Write a story with your friends, a line at a time.</p>
+      <div className="mb-8 flex items-center gap-3.5">
+        <span className="relay-monogram h-12 w-12 shrink-0 text-xl" aria-hidden="true">
+          R
+        </span>
+        <div>
+          <h1 className="display text-4xl font-semibold leading-none">Relay</h1>
+          <p className="mt-1.5 text-sm text-muted">
+            Write a story with your friends, a line at a time.
+          </p>
+        </div>
       </div>
 
+      <div className="surface overflow-hidden">
+        <div className="postal-stripe" aria-hidden="true" />
       {stage === 'email' ? (
-        <form onSubmit={onSendCode} className="surface p-5">
+        <form onSubmit={onSendCode} className="p-5">
           <label className="label" htmlFor="email">
             Email
           </label>
@@ -112,7 +121,7 @@ export default function LoginPage() {
           </button>
         </form>
       ) : (
-        <form onSubmit={onVerify} className="surface p-5">
+        <form onSubmit={onVerify} className="p-5">
           <label className="label" htmlFor="code">
             Your code
           </label>
@@ -164,6 +173,7 @@ export default function LoginPage() {
           </div>
         </form>
       )}
+      </div>
     </main>
   )
 }

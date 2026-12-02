@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/useAuth'
-import { LineList, type ViewMode } from '../components/LineList'
+import { LineList } from '../components/LineList'
+import { CalendarView } from '../components/CalendarView'
 import { Composer } from '../components/Composer'
 import { InviteSheet } from '../components/InviteSheet'
 import { StoryStats } from '../components/StoryStats'
 import { IndexSheet } from '../components/IndexSheet'
-import { StoryToolbar } from '../components/StoryToolbar'
+import { StoryToolbar, type StoryViewMode } from '../components/StoryToolbar'
 import { TurnActions } from '../components/TurnActions'
+import { persistUnsealedIds, readUnsealedIds, type SeasonThemeId, type StoryMonth } from '../lib/calendar'
 import { queueLine } from '../lib/outbox'
 import { useOutbox, useReadPosition, useTimezoneSync } from '../lib/story-hooks'
 import type { IndexEntry, Line, StoryDetail } from '../lib/types'
@@ -19,19 +21,28 @@ type Sheet = 'none' | 'writers' | 'stats' | 'index'
 
 export default function StoryPage() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { session } = useAuth()
   const userId = session?.user?.id ?? ''
 
   const [detail, setDetail] = useState<StoryDetail | null>(null)
   const [lines, setLines] = useState<Line[]>([])
+  const [storyMonths, setStoryMonths] = useState<StoryMonth[]>([])
+  const [monthsStorageReady, setMonthsStorageReady] = useState(true)
+  const [unsealedIds, setUnsealedIds] = useState<Set<string>>(() => (id ? readUnsealedIds(id) : new Set()))
   const [error, setError] = useState<string | null>(null)
   const [sheet, setSheet] = useState<Sheet>('none')
   const [landedOn, setLandedOn] = useState<number | null>(null)
   const [search, setSearch] = useState('')
   const [indexNames, setIndexNames] = useState<IndexEntry[]>([])
-  const [mode, setMode] = useState<ViewMode>(
-    () => (localStorage.getItem(VIEW_MODE_KEY) as ViewMode) || 'thread'
-  )
+  const [openTodayDoor, setOpenTodayDoor] = useState(() => searchParams.get('open') === 'today')
+  const [mode, setMode] = useState<StoryViewMode>(() => {
+    const requested = searchParams.get('view')
+    if (requested === 'doors' || requested === 'thread' || requested === 'read') return requested
+    if (searchParams.get('open') === 'today') return 'doors'
+    const stored = localStorage.getItem(VIEW_MODE_KEY)
+    return stored === 'thread' || stored === 'read' || stored === 'doors' ? stored : 'thread'
+  })
 
   const endRef = useRef<HTMLDivElement>(null)
   const hasScrolled = useRef(false)
@@ -61,6 +72,22 @@ export default function StoryPage() {
       .catch(() => setIndexNames([]))
   }, [id])
 
+  // Custom monthly titles & seasonal overrides for the Doors calendar.
+  useEffect(() => {
+    if (!id) return
+    setUnsealedIds(readUnsealedIds(id))
+    api
+      .listStoryMonths(id)
+      .then(({ months, storage_ready }) => {
+        setStoryMonths(months)
+        setMonthsStorageReady(storage_ready)
+      })
+      .catch(() => {
+        setStoryMonths([])
+        setMonthsStorageReady(false)
+      })
+  }, [id])
+
   // Realtime is a nudge, not a source of truth: a new row means "go and look",
   // and the API stays the only thing that decides what you're allowed to see.
   useEffect(() => {
@@ -82,10 +109,32 @@ export default function StoryPage() {
     localStorage.setItem(VIEW_MODE_KEY, mode)
   }, [mode])
 
+  useEffect(() => {
+    const requested = searchParams.get('view')
+    if (requested === 'doors' || requested === 'thread' || requested === 'read') {
+      setMode(requested)
+    }
+    if (searchParams.get('open') === 'today') {
+      setMode('doors')
+      setOpenTodayDoor(true)
+    }
+  }, [searchParams])
+
   const [queued, setQueued] = useOutbox(id, load)
 
   const readPosition = detail?.members.find((m) => m.user_id === userId)?.last_read_position ?? 0
-  useReadPosition(id, lines, readPosition)
+
+  const latestSealedLine = useMemo(() => {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const l = lines[i]
+      if (l.author_id !== userId && l.position > readPosition && !unsealedIds.has(l.id)) return l
+    }
+    return null
+  }, [lines, userId, readPosition, unsealedIds])
+
+  const hasSealedDoor = latestSealedLine !== null
+
+  useReadPosition(id, lines, readPosition, mode === 'doors' && hasSealedDoor)
   useTimezoneSync(id)
 
   // Where this visit's new lines start, fixed on arrival so the marker stays
@@ -189,12 +238,55 @@ export default function StoryPage() {
   function jumpToLine(position: number) {
     setSheet('none')
     setSearch('')
+    if (mode === 'doors') setMode('thread')
     setLandedOn(position)
     requestAnimationFrame(() => {
       document.getElementById(`line-${position}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     })
     setTimeout(() => setLandedOn(null), 2600)
   }
+
+  const handleUnseal = useCallback(
+    (lineIds: string[]) => {
+      if (!id || lineIds.length === 0) return
+      setUnsealedIds((prev) => {
+        const next = new Set(prev)
+        for (const lid of lineIds) next.add(lid)
+        persistUnsealedIds(id, next)
+        return next
+      })
+      const unsealedPositions = lines
+        .filter((l) => lineIds.includes(l.id))
+        .map((l) => l.position)
+      const highest = Math.max(0, ...unsealedPositions)
+      if (highest > readPosition) {
+        void api.setReadPosition(id, highest).catch(() => {})
+      }
+    },
+    [id, lines, readPosition]
+  )
+
+  const handleSaveMonth = useCallback(
+    async (input: { month_key: string; title: string | null; theme: SeasonThemeId | null }) => {
+      if (!id) return
+      const { month } = await api.saveStoryMonth(id, input)
+      setStoryMonths((prev) => {
+        const filtered = prev.filter((m) => m.month_key !== month.month_key)
+        return month.title || month.theme ? [...filtered, month] : filtered
+      })
+    },
+    [id]
+  )
+
+  const clearInitialOpen = useCallback(() => {
+    setOpenTodayDoor(false)
+    if (searchParams.has('open') || searchParams.has('view')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      next.delete('view')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   if (error && !detail) return <Shell title="Story"><p className="px-4 py-10 text-sm text-red-700 dark:text-red-400">{error}</p></Shell>
   if (!detail) return <Shell title="Story"><p className="px-4 py-10 text-sm text-muted">Loading…</p></Shell>
@@ -204,6 +296,8 @@ export default function StoryPage() {
   const waitingOn = can_write ? null : upNext ? upNext.display_name : null
   const isOwner = members.find((m) => m.user_id === userId)?.role === 'owner'
   const lastLine = lines[lines.length - 1] ?? null
+  const sealedDoorDay = latestSealedLine ? new Date(latestSealedLine.created_at).getDate() : new Date().getDate()
+  const currentMonthTheme = new Date().getMonth() === 11 ? 'advent' : 'classic'
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -213,6 +307,7 @@ export default function StoryPage() {
         waitingOn={waitingOn}
         mode={mode}
         onModeChange={setMode}
+        hasSealedDoor={hasSealedDoor}
         search={search}
         onSearchChange={setSearch}
         matchCount={search.trim().length >= 2 ? visibleLines.length : null}
@@ -222,32 +317,85 @@ export default function StoryPage() {
       {error && <p className="mx-auto max-w-reading px-4 pt-3 text-sm text-red-700 dark:text-red-400">{error}</p>}
 
       <main className="mx-auto w-full max-w-reading flex-1 px-4 pb-4">
-        <LineList
-          lines={visibleLines}
-          members={members}
-          mode={mode}
-          currentUserId={userId}
-          landedOn={landedOn}
-          newFrom={search ? null : newFrom}
-          highlight={search}
-          indexNames={indexNames}
-          onMark={mark}
-          onEdit={edit}
-          onOpenName={() => setSheet('index')}
-        />
+        {mode !== 'doors' && hasSealedDoor && latestSealedLine && !search.trim() && (
+          <div className={`cal-theme-${currentMonthTheme} pt-4`}>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('doors')
+                setOpenTodayDoor(true)
+              }}
+              className="door-tile-sealed flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left"
+            >
+              <div className="flex items-center gap-3">
+                <span className="wax-seal wax-seal-pulse h-9 w-9 shrink-0 text-sm">
+                  {(latestSealedLine.display_name.trim()[0] ?? '✦').toUpperCase()}
+                </span>
+                <div>
+                  <p className="text-sm font-semibold">
+                    {latestSealedLine.display_name} sealed Door {sealedDoorDay}
+                  </p>
+                  <p className="text-xs opacity-85">
+                    Tap to open the door &amp; read today&apos;s bit
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 text-xs font-semibold uppercase tracking-wider opacity-90">
+                Open →
+              </span>
+            </button>
+          </div>
+        )}
+        {mode === 'doors' && !search.trim() ? (
+          <CalendarView
+            storyId={story.id}
+            lines={lines}
+            members={members}
+            currentUserId={userId}
+            readPosition={readPosition}
+            unsealedLineIds={unsealedIds}
+            canWrite={can_write}
+            waitingOn={waitingOn}
+            storyMonths={storyMonths}
+            monthsStorageReady={monthsStorageReady}
+            initialOpenToday={openTodayDoor}
+            onClearInitialOpen={clearInitialOpen}
+            onUnseal={handleUnseal}
+            onSubmitLine={addLine}
+            onMark={mark}
+            onSaveMonth={handleSaveMonth}
+            onJumpToThread={jumpToLine}
+          />
+        ) : (
+          <LineList
+            lines={visibleLines}
+            members={members}
+            mode={mode === 'read' ? 'read' : 'thread'}
+            currentUserId={userId}
+            landedOn={landedOn}
+            newFrom={search ? null : newFrom}
+            highlight={search}
+            indexNames={indexNames}
+            onMark={mark}
+            onEdit={edit}
+            onOpenName={() => setSheet('index')}
+          />
+        )}
         <div ref={endRef} className="h-2" />
       </main>
 
       <div className="sticky bottom-0 border-t border-rule bg-paper/95 backdrop-blur">
         <div className="mx-auto max-w-reading">
-          <Composer
-            storyId={story.id}
-            canWrite={can_write}
-            waitingOn={waitingOn}
-            queuedBody={queued}
-            previousLine={lastLine ? { body: lastLine.body, display_name: lastLine.display_name } : null}
-            onSubmit={addLine}
-          />
+          {mode !== 'doors' && (
+            <Composer
+              storyId={story.id}
+              canWrite={can_write}
+              waitingOn={waitingOn}
+              queuedBody={queued}
+              previousLine={lastLine ? { body: lastLine.body, display_name: lastLine.display_name } : null}
+              onSubmit={addLine}
+            />
+          )}
           <TurnActions
             storyId={story.id}
             canWrite={can_write}

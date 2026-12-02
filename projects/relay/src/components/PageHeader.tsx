@@ -13,7 +13,8 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-rule bg-paper/90 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-rule bg-paper/94 backdrop-blur">
+      <div className="postal-stripe" aria-hidden="true" />
       <div className="mx-auto flex max-w-reading items-center gap-3 px-4 py-3">
         {back && (
           <Link

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { ViewMode } from './LineList'
+
+export type StoryViewMode = 'thread' | 'read' | 'doors'
 
 /**
  * The story's header: whose turn it is, which view you're in, and the ways
@@ -13,6 +14,7 @@ export function StoryToolbar({
   waitingOn,
   mode,
   onModeChange,
+  hasSealedDoor,
   search,
   onSearchChange,
   matchCount,
@@ -21,8 +23,9 @@ export function StoryToolbar({
   title: string
   canWrite: boolean
   waitingOn: string | null
-  mode: ViewMode
-  onModeChange: (mode: ViewMode) => void
+  mode: StoryViewMode
+  onModeChange: (mode: StoryViewMode) => void
+  hasSealedDoor?: boolean
   search: string
   onSearchChange: (value: string) => void
   matchCount: number | null
@@ -31,7 +34,8 @@ export function StoryToolbar({
   const [searching, setSearching] = useState(false)
 
   return (
-    <header className="sticky top-0 z-20 border-b border-rule bg-paper/92 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-rule bg-paper/94 backdrop-blur">
+      <div className="postal-stripe" aria-hidden="true" />
       <div className="mx-auto max-w-reading px-4">
         <div className="flex items-center gap-3 pb-2 pt-3">
           <Link to="/" aria-label="All stories" className="-ml-1 p-1 text-muted hover:text-ink">
@@ -81,6 +85,20 @@ export function StoryToolbar({
               </button>
               <button aria-pressed={mode === 'read'} onClick={() => onModeChange('read')}>
                 Read
+              </button>
+              <button
+                aria-pressed={mode === 'doors'}
+                onClick={() => onModeChange('doors')}
+                className="relative inline-flex items-center gap-1.5"
+              >
+                <span>Doors</span>
+                {hasSealedDoor && mode !== 'doors' && (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ background: 'rgb(var(--accent))' }}
+                    aria-label="Sealed door waiting"
+                  />
+                )}
               </button>
             </div>
             <div className="flex items-center gap-0.5">

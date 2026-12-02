@@ -1,12 +1,14 @@
 /**
  * Stories.
  *
- * GET    /api/stories                     -> every story you're in
- * GET    /api/stories?id=X                -> one story, its writers and its stats
- * POST   /api/stories                     -> create one
- * PATCH  /api/stories?id=X                -> rename / re-blurb / change turn mode (owner)
- * POST   /api/stories?id=X&resource=skip  -> move past whoever's stalling
- * POST   /api/stories?id=X&resource=nudge -> tap whoever's up on the shoulder
+ * GET    /api/stories                        -> every story you're in
+ * GET    /api/stories?id=X                   -> one story, its writers and its stats
+ * GET    /api/stories?id=X&resource=months   -> custom monthly titles & themes
+ * POST   /api/stories                        -> create one
+ * PATCH  /api/stories?id=X                   -> rename / re-blurb / change turn mode (owner)
+ * POST   /api/stories?id=X&resource=skip     -> move past whoever's stalling
+ * POST   /api/stories?id=X&resource=nudge    -> tap whoever's up on the shoulder
+ * POST   /api/stories?id=X&resource=months   -> save a custom title/theme for a month
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getSupabaseClient } from './_lib/supabase.js'
@@ -18,6 +20,7 @@ import { summarise, type StatLine } from './_lib/stats.js'
 import { computeStreak, streakHoursLeft } from './_lib/streaks.js'
 import { nudgeAllowed, nudgeRecipients } from './_lib/nudge.js'
 import { nudgeTurn } from './_lib/nudge-turn.js'
+import { listStoryMonths, upsertStoryMonth } from './_lib/story-months.js'
 
 const TURN_MODES: TurnMode[] = ['rotation', 'open']
 
@@ -30,6 +33,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const resource = firstParam(req, 'resource')
 
   return handleErrors(res, async () => {
+    if (req.method === 'GET' && resource === 'months' && storyId) {
+      return listStoryMonths(res, supabase, userId, storyId)
+    }
     if (req.method === 'GET' && storyId) return getStory(res, supabase, userId, storyId)
     if (req.method === 'GET') return listStories(res, supabase, userId)
     if (req.method === 'POST' && resource === 'skip' && storyId) {
@@ -37,6 +43,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if (req.method === 'POST' && resource === 'nudge' && storyId) {
       return nudgeTurn(res, supabase, userId, storyId)
+    }
+    if (req.method === 'POST' && resource === 'months' && storyId) {
+      return upsertStoryMonth(req, res, supabase, userId, storyId)
     }
     if (req.method === 'POST') return createStory(req, res, supabase, userId)
     if (req.method === 'PATCH' && storyId) return updateStory(req, res, supabase, userId, storyId)

@@ -43,15 +43,16 @@ export function useOutbox(storyId: string | undefined, onSent: () => void) {
 export function useReadPosition(
   storyId: string | undefined,
   lines: Line[],
-  currentPosition: number
+  currentPosition: number,
+  paused = false
 ) {
   useEffect(() => {
-    if (!storyId || lines.length === 0) return
+    if (!storyId || lines.length === 0 || paused) return
     const newest = lines[lines.length - 1].position
     if (newest <= currentPosition) return
     const timer = setTimeout(() => void api.setReadPosition(storyId, newest).catch(() => {}), 4000)
     return () => clearTimeout(timer)
-  }, [storyId, lines, currentPosition])
+  }, [storyId, lines, currentPosition, paused])
 }
 
 const TIMEZONE_SENT_KEY = 'relay:timezone-sent-for'
