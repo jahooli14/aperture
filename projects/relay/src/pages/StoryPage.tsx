@@ -16,7 +16,7 @@ import { queueLine } from '../lib/outbox'
 import { useOutbox, useReadPosition, useTimezoneSync } from '../lib/story-hooks'
 import type { IndexEntry, Line, StoryDetail } from '../lib/types'
 
-const VIEW_MODE_KEY = 'relay:view-mode'
+const VIEW_MODE_KEY = 'relay:view-mode-v2'
 type Sheet = 'none' | 'writers' | 'stats' | 'index'
 
 export default function StoryPage() {
@@ -41,7 +41,7 @@ export default function StoryPage() {
     if (requested === 'doors' || requested === 'thread' || requested === 'read') return requested
     if (searchParams.get('open') === 'today') return 'doors'
     const stored = localStorage.getItem(VIEW_MODE_KEY)
-    return stored === 'thread' || stored === 'read' || stored === 'doors' ? stored : 'thread'
+    return stored === 'thread' || stored === 'read' || stored === 'doors' ? stored : 'doors'
   })
 
   const endRef = useRef<HTMLDivElement>(null)

@@ -3,7 +3,9 @@ import {
   buildMonthDays,
   defaultThemeForMonth,
   findMostRecentSealedDay,
+  linesBeforeDay,
   monthProgress,
+  recentReadableLines,
   resolveMonthTheme,
   shiftMonth,
 } from './calendar'
@@ -108,5 +110,34 @@ describe('calendar helpers', () => {
       theme: 'spring',
     })
     expect(monthProgress(apr, 'spring')).toEqual({ written: 1, total: 30, label: '1 of 30 days' })
+  })
+
+  it('returns preceding context lines without spoiling sealed doors', () => {
+    const all = [
+      line({ id: 'l1', position: 1, author_id: 'ben', created_at: '2026-11-30T20:00:00', body: 'End of Nov.' }),
+      line({ id: 'l2', position: 2, author_id: 'dan', display_name: 'Dan', created_at: '2026-12-01T10:00:00', body: 'Door 1.' }),
+      line({ id: 'l3', position: 3, author_id: 'ben', created_at: '2026-12-02T09:00:00', body: 'Secret Door 2.' }),
+    ]
+
+    const readable = recentReadableLines({
+      lines: all,
+      currentUserId: 'dan',
+      readPosition: 2,
+      unsealedLineIds: new Set(),
+      count: 2,
+    })
+    expect(readable.map((l) => l.id)).toEqual(['l1', 'l2'])
+
+    const days = buildMonthDays({
+      monthKey: '2026-12',
+      lines: all,
+      currentUserId: 'dan',
+      readPosition: 2,
+      unsealedLineIds: new Set(),
+      todayKey: '2026-12-02',
+      theme: 'advent',
+    })
+    expect(linesBeforeDay(all, days[1], 2).map((l) => l.id)).toEqual(['l1', 'l2'])
+    expect(linesBeforeDay(all, days[2], 2).map((l) => l.id)).toEqual(['l2', 'l3'])
   })
 })

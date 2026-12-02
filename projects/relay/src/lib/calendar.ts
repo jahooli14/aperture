@@ -238,6 +238,39 @@ export function findMostRecentSealedDay(days: CalendarDay[]): CalendarDay | null
   return null
 }
 
+/**
+ * Returns the last `count` lines of the story that are safe to display
+ * without spoiling any currently sealed (unread) door.
+ */
+export function recentReadableLines(opts: {
+  lines: Line[]
+  currentUserId: string
+  readPosition: number
+  unsealedLineIds: ReadonlySet<string>
+  count?: number
+}): Line[] {
+  const { lines, currentUserId, readPosition, unsealedLineIds, count = 2 } = opts
+  const readable = lines.filter(
+    (line) =>
+      line.author_id === currentUserId ||
+      line.position <= readPosition ||
+      unsealedLineIds.has(line.id)
+  )
+  return readable.slice(-count)
+}
+
+/**
+ * Returns up to `count` lines written immediately before `day`, so opening a
+ * door always shows the narrative context you're continuing from.
+ */
+export function linesBeforeDay(lines: Line[], day: CalendarDay, count = 2): Line[] {
+  if (day.lines.length > 0) {
+    const firstPos = day.lines[0].position
+    return lines.filter((l) => l.position < firstPos).slice(-count)
+  }
+  return lines.filter((l) => toLocalDateKey(l.created_at) < day.dateKey).slice(-count)
+}
+
 const UNSEALED_PREFIX = 'relay:unsealed:'
 
 export function readUnsealedIds(storyId: string): Set<string> {

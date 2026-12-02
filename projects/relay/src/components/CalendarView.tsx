@@ -3,7 +3,9 @@ import {
   buildMonthDays,
   findMostRecentSealedDay,
   formatMonthHeading,
+  linesBeforeDay,
   monthProgress,
+  recentReadableLines,
   resolveMonthTheme,
   SEASON_THEMES,
   shiftMonth,
@@ -13,14 +15,16 @@ import {
   type SeasonThemeId,
   type StoryMonth,
 } from '../lib/calendar'
-import { authorColour } from '../lib/format'
+import { authorColour, timeAgo } from '../lib/format'
+import { typesetInline } from '../lib/typeset'
 import type { Line, Member } from '../lib/types'
 import { DoorStage } from './DoorStage'
 import { SeasonMotif } from './SeasonMotif'
 
 /**
- * The story as a calendar of doors — Advent in December, seasonal themes
- * year-round, with an optional custom title & theme per month.
+ * The story as an illustrated Advent & seasonal calendar board, with a visible
+ * story thread entering from earlier lines, weaving through every door, and
+ * continuing into the next month.
  */
 export function CalendarView({
   storyId,
@@ -101,19 +105,30 @@ export function CalendarView({
     [monthKey, lines, currentUserId, readPosition, unsealedLineIds, todayKey, theme.id]
   )
 
+  const storySoFar = useMemo(
+    () =>
+      recentReadableLines({
+        lines,
+        currentUserId,
+        readPosition,
+        unsealedLineIds,
+        count: 2,
+      }),
+    [lines, currentUserId, readPosition, unsealedLineIds]
+  )
+
   const sealedDay = useMemo(() => findMostRecentSealedDay(days), [days])
+  const todayDay = useMemo(() => days.find((d) => d.state === 'today') ?? null, [days])
   const progress = useMemo(() => monthProgress(days, theme.id), [days, theme.id])
   const { monthName, year } = formatMonthHeading(monthKey)
+  const nextMonthName = formatMonthHeading(shiftMonth(monthKey, 1)).monthName
 
-  // Sync theme editor inputs when switching months or opening the editor.
   useEffect(() => {
     setDraftTitle(monthConfig?.title ?? '')
     setDraftTheme(monthConfig?.theme ?? '')
     setThemeError(null)
   }, [monthKey, monthConfig, editingTheme])
 
-  // If the user arrived via a notification deep-link (?open=today), open the
-  // sealed door (or today's door) right away.
   useEffect(() => {
     if (!initialOpenToday || days.length === 0) return
     const target = findMostRecentSealedDay(days) ?? days.find((d) => d.state === 'today') ?? null
@@ -125,11 +140,15 @@ export function CalendarView({
   }, [initialOpenToday, days, currentMonthKey, onClearInitialOpen])
 
   const activeDay = activeDayKey ? days.find((d) => d.dateKey === activeDayKey) ?? null : null
-  const lastLine = lines[lines.length - 1] ?? null
+  const activePreceding = useMemo(
+    () => (activeDay ? linesBeforeDay(lines, activeDay, 2) : []),
+    [lines, activeDay]
+  )
 
-  const mainDays = theme.id === 'advent' && days.some((d) => d.isAfterAdvent)
-    ? days.filter((d) => !d.isAfterAdvent)
-    : days
+  const mainDays =
+    theme.id === 'advent' && days.some((d) => d.isAfterAdvent)
+      ? days.filter((d) => !d.isAfterAdvent)
+      : days
   const afterAdventDays = theme.id === 'advent' ? days.filter((d) => d.isAfterAdvent) : []
 
   function handleDoorClick(day: CalendarDay) {
@@ -160,220 +179,320 @@ export function CalendarView({
     }
   }
 
-  return (
-    <div className={`cal-theme-${theme.id} py-5`}>
-      {/* Month header */}
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full"
-              style={{ background: 'var(--door-badge-bg)', color: 'var(--door-badge-ink)' }}
-            >
-              <SeasonMotif motif={theme.motif} size={15} />
-            </span>
-            <h2 className="display text-2xl font-semibold leading-tight">
-              {monthName} <span className="font-normal text-muted">{year}</span>
-            </h2>
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            {monthConfig?.title ? (
-              <span className="font-medium text-ink">{monthConfig.title}</span>
-            ) : (
-              theme.subtitle
-            )}
-            <span className="mx-1.5 text-faint">·</span>
-            <span className="tabular-nums">{progress.label}</span>
-          </p>
-        </div>
+  const isAdventDec = theme.id === 'advent' && days.some((d) => d.isAdventFinale)
 
-        <div className="flex items-center gap-1 pt-0.5">
-          {monthKey !== currentMonthKey && (
+  return (
+    <div className={`cal-theme-${theme.id} py-4`}>
+      {/* 1. Story so far: what came before, so you never open a door blind */}
+      {storySoFar.length > 0 && (
+        <section className="surface p-4" aria-label="Where the story left off">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-[0.66rem] font-semibold uppercase tracking-[0.12em] text-muted">
+              Where the story left off
+            </span>
             <button
               type="button"
-              onClick={() => setMonthKey(currentMonthKey)}
-              className="rounded-md border border-rule px-2 py-1 text-xs font-medium text-muted hover:text-ink"
+              onClick={() => onJumpToThread(storySoFar[storySoFar.length - 1].position)}
+              className="text-xs font-medium text-muted hover:text-ink"
             >
-              Today
+              Read full thread →
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setMonthKey((k) => shiftMonth(k, -1))}
-            aria-label="Previous month"
-            className="rounded-md border border-rule p-1.5 text-muted hover:bg-sunk hover:text-ink"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMonthKey((k) => shiftMonth(k, 1))}
-            aria-label="Next month"
-            className="rounded-md border border-rule p-1.5 text-muted hover:bg-sunk hover:text-ink"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditingTheme((v) => !v)}
-            aria-expanded={editingTheme}
-            className="ml-0.5 rounded-md border border-rule px-2 py-1 text-xs font-medium text-muted hover:bg-sunk hover:text-ink"
-          >
-            Theme
-          </button>
-        </div>
+          </div>
+          <div className="space-y-2.5">
+            {storySoFar.map((line) => {
+              const colour = authorColour(orderByUser.get(line.author_id) ?? 0)
+              return (
+                <div
+                  key={line.id}
+                  className="border-l-2 pl-3"
+                  style={{ borderColor: colour }}
+                >
+                  <p className="prose-story line-clamp-3 text-[0.95rem] leading-relaxed">
+                    {typesetInline(line.body)}
+                  </p>
+                  <p className="mt-0.5 text-[0.68rem] font-medium text-faint">
+                    {line.display_name} · {timeAgo(line.created_at)}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Visual story thread entering this month's calendar board */}
+      <div className="story-thread-stem py-1" aria-hidden="true">
+        <span className="story-thread-line" />
+        <span className="text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-faint">
+          {isAdventDec ? 'Story thread · December Advent' : `Story thread · ${monthName}`}
+        </span>
+        <span className="story-thread-line" />
       </div>
 
-      {/* Optional custom monthly title & theme drawer */}
-      {editingTheme && (
-        <div className="surface mb-4 space-y-3 p-4">
-          <div className="flex items-center justify-between">
-            <p className="label mb-0">
-              {monthName} {year} theme
+      {/* 2. The Illustrated Advent / Seasonal Storyboard */}
+      <section className="advent-board">
+        {/* Board crest & month controls */}
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-white/15 pb-3.5">
+          <div>
+            <div className="flex items-center gap-2">
+              <span
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full"
+                style={{ background: 'var(--door-badge-bg)', color: 'var(--door-badge-ink)' }}
+              >
+                <SeasonMotif motif={theme.motif} size={15} />
+              </span>
+              <h2 className="display text-2xl font-semibold leading-tight" style={{ color: 'var(--door-ink)' }}>
+                {isAdventDec ? 'Advent Calendar' : monthName}{' '}
+                <span className="font-normal opacity-75">
+                  {isAdventDec ? `· Dec ${year}` : year}
+                </span>
+              </h2>
+            </div>
+            <p className="mt-1 text-xs opacity-80">
+              {monthConfig?.title ? (
+                <span className="font-semibold">{monthConfig.title}</span>
+              ) : (
+                theme.subtitle
+              )}
+              <span className="mx-1.5 opacity-50">·</span>
+              <span className="tabular-nums">{progress.label}</span>
             </p>
-            <button
-              type="button"
-              onClick={() => setEditingTheme(false)}
-              className="text-xs text-muted hover:text-ink"
-            >
-              Done
-            </button>
           </div>
-          <div>
-            <label htmlFor="month-title" className="mb-1 block text-xs text-muted">
-              Custom title for this month <span className="text-faint">(optional)</span>
-            </label>
-            <input
-              id="month-title"
-              className="field py-2 text-sm"
-              maxLength={80}
-              placeholder={theme.subtitle}
-              value={draftTitle}
-              onChange={(e) => setDraftTitle(e.target.value)}
-            />
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs text-muted">Look &amp; season</p>
-            <div className="flex flex-wrap gap-1.5">
+
+          <div className="flex items-center gap-1">
+            {monthKey !== currentMonthKey && (
               <button
                 type="button"
-                onClick={() => setDraftTheme('')}
-                className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
-                  draftTheme === ''
-                    ? 'border-ink bg-ink text-paper'
-                    : 'border-rule text-muted hover:text-ink'
-                }`}
+                onClick={() => setMonthKey(currentMonthKey)}
+                className="rounded-md border border-white/20 bg-white/10 px-2 py-1 text-xs font-medium hover:bg-white/20"
               >
-                Auto
+                Today
               </button>
-              {THEME_OPTIONS.map((id) => (
+            )}
+            <button
+              type="button"
+              onClick={() => setMonthKey((k) => shiftMonth(k, -1))}
+              aria-label="Previous month"
+              className="rounded-md border border-white/20 bg-white/5 p-1.5 hover:bg-white/15"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMonthKey((k) => shiftMonth(k, 1))}
+              aria-label="Next month"
+              className="rounded-md border border-white/20 bg-white/5 p-1.5 hover:bg-white/15"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingTheme((v) => !v)}
+              aria-expanded={editingTheme}
+              className="ml-0.5 rounded-md border border-white/20 bg-white/5 px-2.5 py-1 text-xs font-medium hover:bg-white/15"
+            >
+              Theme
+            </button>
+          </div>
+        </div>
+
+        {/* Optional custom monthly title & theme drawer */}
+        {editingTheme && (
+          <div className="surface mb-4 space-y-3 p-4 text-ink">
+            <div className="flex items-center justify-between">
+              <p className="label mb-0">
+                {monthName} {year} theme
+              </p>
+              <button
+                type="button"
+                onClick={() => setEditingTheme(false)}
+                className="text-xs text-muted hover:text-ink"
+              >
+                Done
+              </button>
+            </div>
+            <div>
+              <label htmlFor="month-title" className="mb-1 block text-xs text-muted">
+                Custom title for this month <span className="text-faint">(optional)</span>
+              </label>
+              <input
+                id="month-title"
+                className="field py-2 text-sm"
+                maxLength={80}
+                placeholder={theme.subtitle}
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+              />
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-muted">Look &amp; season</p>
+              <div className="flex flex-wrap gap-1.5">
                 <button
-                  key={id}
                   type="button"
-                  onClick={() => setDraftTheme(id)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${
-                    draftTheme === id
+                  onClick={() => setDraftTheme('')}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                    draftTheme === ''
                       ? 'border-ink bg-ink text-paper'
                       : 'border-rule text-muted hover:text-ink'
                   }`}
                 >
-                  <SeasonMotif motif={SEASON_THEMES[id].motif} size={12} />
-                  {SEASON_THEMES[id].label}
+                  Auto
                 </button>
+                {THEME_OPTIONS.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setDraftTheme(id)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${
+                      draftTheme === id
+                        ? 'border-ink bg-ink text-paper'
+                        : 'border-rule text-muted hover:text-ink'
+                    }`}
+                  >
+                    <SeasonMotif motif={SEASON_THEMES[id].motif} size={12} />
+                    {SEASON_THEMES[id].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {!monthsStorageReady && (
+              <p className="text-xs text-muted">
+                Automatic seasonal themes work right away. Run migration{' '}
+                <code className="text-[0.72rem]">0005_month_themes.sql</code> to save custom monthly titles.
+              </p>
+            )}
+            {themeError && <p className="text-xs text-red-700 dark:text-red-400">{themeError}</p>}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={saveMonthTheme}
+                disabled={savingTheme || !monthsStorageReady}
+                className="btn-primary min-h-0 px-3.5 py-1.5 text-xs"
+              >
+                {savingTheme ? 'Saving…' : 'Save theme'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Primary callout: either a sealed door from your friend, or today's open-to-write door */}
+        {sealedDay ? (
+          <button
+            type="button"
+            onClick={() => setActiveDayKey(sealedDay.dateKey)}
+            className="door-tile-sealed mb-4 flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left"
+          >
+            <div className="flex items-center gap-3">
+              <span className="wax-seal wax-seal-pulse h-9 w-9 shrink-0 text-sm">
+                {(sealedDay.sealedBy?.display_name?.trim()[0] ?? '✦').toUpperCase()}
+              </span>
+              <div>
+                <p className="text-sm font-semibold">
+                  {sealedDay.sealedBy?.display_name ?? 'Your friend'} sealed Door {sealedDay.day}
+                </p>
+                <p className="text-xs opacity-85">Tap to break the wax seal &amp; read today&apos;s bit</p>
+              </div>
+            </div>
+            <span className="shrink-0 text-xs font-semibold uppercase tracking-wider">Open →</span>
+          </button>
+        ) : todayDay && canWrite ? (
+          <button
+            type="button"
+            onClick={() => setActiveDayKey(todayDay.dateKey)}
+            className="mb-4 flex w-full items-center justify-between gap-3 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-left transition-colors hover:bg-white/15"
+          >
+            <div>
+              <p className="text-sm font-semibold">
+                Your turn — Door {todayDay.day} is ready
+              </p>
+              <p className="text-xs opacity-80">
+                Open today&apos;s door to continue the story and seal it across
+              </p>
+            </div>
+            <span className="shrink-0 text-xs font-semibold uppercase tracking-wider">Write →</span>
+          </button>
+        ) : null}
+
+        {/* Quiet whisper when tapping a locked future door */}
+        {lockedHint && (
+          <p className="mb-3 rounded-lg border border-white/20 bg-black/25 px-3 py-2 text-center text-xs">
+            {lockedHint.label}
+          </p>
+        )}
+
+        {/* Main Advent / Seasonal door grid with horizontal thread connectors */}
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+          {mainDays.map((day, idx) => {
+            const isLit = day.state !== 'future'
+            const isLast = idx === mainDays.length - 1
+            return (
+              <div
+                key={day.dateKey}
+                className={`door-slot ${isLast ? 'door-slot-end' : isLit ? 'door-slot-lit' : 'door-slot-dim'} ${
+                  day.isAdventFinale ? 'col-span-2' : ''
+                }`}
+              >
+                <DoorTile
+                  day={day}
+                  theme={theme}
+                  orderByUser={orderByUser}
+                  canWrite={canWrite}
+                  shaking={lockedHint?.day === day.day}
+                  onClick={() => handleDoorClick(day)}
+                />
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Dec 26–31 tucked quietly beneath the 25 Advent doors */}
+        {afterAdventDays.length > 0 && (
+          <div className="mt-5 border-t border-white/15 pt-4">
+            <p className="mb-2.5 text-[0.65rem] font-semibold uppercase tracking-[0.14em] opacity-65">
+              Between the years · Dec 26–31
+            </p>
+            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+              {afterAdventDays.map((day, idx) => (
+                <div
+                  key={day.dateKey}
+                  className={`door-slot ${
+                    idx === afterAdventDays.length - 1
+                      ? 'door-slot-end'
+                      : day.state !== 'future'
+                        ? 'door-slot-lit'
+                        : 'door-slot-dim'
+                  }`}
+                >
+                  <DoorTile
+                    day={day}
+                    theme={theme}
+                    orderByUser={orderByUser}
+                    canWrite={canWrite}
+                    shaking={lockedHint?.day === day.day}
+                    onClick={() => handleDoorClick(day)}
+                  />
+                </div>
               ))}
             </div>
           </div>
-          {!monthsStorageReady && (
-            <p className="text-xs text-muted">
-              Automatic seasonal themes work right away. Run migration{' '}
-              <code className="text-[0.72rem]">0005_month_themes.sql</code> to save custom monthly titles.
-            </p>
-          )}
-          {themeError && <p className="text-xs text-red-700 dark:text-red-400">{themeError}</p>}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={saveMonthTheme}
-              disabled={savingTheme || !monthsStorageReady}
-              className="btn-primary min-h-0 px-3.5 py-1.5 text-xs"
-            >
-              {savingTheme ? 'Saving…' : 'Save theme'}
-            </button>
-          </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      {/* Hero banner when a sealed door is waiting to be opened */}
-      {sealedDay && (
+      {/* Thread continuing smoothly into the next month / season */}
+      <div className="story-thread-stem pt-1">
+        <span className="story-thread-line-down" aria-hidden="true" />
         <button
           type="button"
-          onClick={() => setActiveDayKey(sealedDay.dateKey)}
-          className="door-tile-sealed mb-4 flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left"
+          onClick={() => setMonthKey((k) => shiftMonth(k, 1))}
+          className="rounded-full border border-rule bg-card px-3 py-1 text-[0.68rem] font-medium text-muted transition-colors hover:border-ink/30 hover:text-ink"
         >
-          <div className="flex items-center gap-3">
-            <span className="wax-seal wax-seal-pulse h-9 w-9 shrink-0 text-sm">
-              {(sealedDay.sealedBy?.display_name?.trim()[0] ?? '✦').toUpperCase()}
-            </span>
-            <div>
-              <p className="text-sm font-semibold">
-                {sealedDay.sealedBy?.display_name ?? 'Your friend'} sealed Door {sealedDay.day}
-              </p>
-              <p className="text-xs opacity-80">Tap to break the seal and read today&apos;s bit</p>
-            </div>
-          </div>
-          <span className="shrink-0 text-xs font-semibold uppercase tracking-wider opacity-90">
-            Open →
-          </span>
+          Thread continues into {nextMonthName} →
         </button>
-      )}
-
-      {/* Quiet whisper when tapping a locked future door */}
-      {lockedHint && (
-        <p className="mb-3 rounded-lg border border-rule bg-sunk px-3 py-2 text-center text-xs text-muted">
-          {lockedHint.label}
-        </p>
-      )}
-
-      {/* Main calendar door grid */}
-      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-        {mainDays.map((day) => (
-          <DoorTile
-            key={day.dateKey}
-            day={day}
-            theme={theme}
-            orderByUser={orderByUser}
-            canWrite={canWrite}
-            shaking={lockedHint?.day === day.day}
-            onClick={() => handleDoorClick(day)}
-          />
-        ))}
       </div>
-
-      {/* Dec 26–31 tucked quietly beneath the 25 Advent doors */}
-      {afterAdventDays.length > 0 && (
-        <div className="mt-5">
-          <p className="mb-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-faint">
-            Between the years
-          </p>
-          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
-            {afterAdventDays.map((day) => (
-              <DoorTile
-                key={day.dateKey}
-                day={day}
-                theme={theme}
-                orderByUser={orderByUser}
-                canWrite={canWrite}
-                shaking={lockedHint?.day === day.day}
-                onClick={() => handleDoorClick(day)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* The 3D Door Reveal & Seal-and-Send Stage */}
       {activeDay && (
@@ -386,7 +505,7 @@ export function CalendarView({
           currentUserId={currentUserId}
           canWrite={canWrite}
           waitingOn={waitingOn}
-          previousLine={lastLine ? { body: lastLine.body, display_name: lastLine.display_name } : null}
+          precedingLines={activePreceding}
           onUnseal={onUnseal}
           onSubmitLine={onSubmitLine}
           onMark={onMark}
@@ -454,7 +573,9 @@ function DoorTile({
           className={`display leading-none font-semibold tabular-nums ${
             day.isAdventFinale ? 'text-2xl' : 'text-xl'
           }`}
-          style={isSealed ? { color: 'var(--door-ink)' } : undefined}
+          style={{
+            color: isOpen ? 'var(--door-window-ink)' : isFuture || isSealed || isTodayEmpty ? 'var(--door-ink)' : undefined,
+          }}
         >
           {day.day}
         </span>
@@ -462,18 +583,26 @@ function DoorTile({
         {isSealed ? (
           <span className="wax-seal wax-seal-pulse h-6 w-6 text-[0.7rem]">{sealInitial}</span>
         ) : isFuture ? (
-          <span className="text-[0.65rem] text-faint" aria-hidden="true">
-            {day.isAdventFinale ? <SeasonMotif motif={theme.motif} size={13} /> : '·'}
+          <span className="opacity-55" aria-hidden="true">
+            {day.isAdventFinale ? <SeasonMotif motif={theme.motif} size={14} /> : '✦'}
           </span>
         ) : day.state === 'today' ? (
           <span
-            className="rounded-full px-1.5 py-0.5 text-[0.58rem] font-bold uppercase tracking-wider"
-            style={{ background: 'var(--door-badge-bg)', color: 'var(--door-badge-ink)' }}
+            className="rounded-full px-1.5 py-0.5 text-[0.56rem] font-bold uppercase tracking-wider"
+            style={{
+              background: isOpen ? 'var(--door-face)' : 'var(--door-badge-bg)',
+              color: 'var(--door-ink)',
+            }}
           >
             Today
           </span>
         ) : (
-          <span className="text-[0.62rem] text-faint">{day.weekday}</span>
+          <span
+            className="text-[0.6rem]"
+            style={{ color: isOpen ? 'var(--door-window-muted)' : undefined }}
+          >
+            {day.weekday}
+          </span>
         )}
       </div>
 
@@ -484,7 +613,10 @@ function DoorTile({
           </p>
         ) : isOpen && firstLine ? (
           <>
-            <p className="prose-story line-clamp-2 text-[0.74rem] leading-snug text-body">
+            <p
+              className="prose-story line-clamp-2 text-[0.74rem] leading-snug"
+              style={{ color: 'var(--door-window-ink)' }}
+            >
               {firstLine.body}
             </p>
             <div className="mt-1.5 flex items-center gap-1">
@@ -496,22 +628,25 @@ function DoorTile({
                 />
               ))}
               {day.lines.length > 1 && (
-                <span className="ml-0.5 text-[0.6rem] tabular-nums text-faint">
+                <span
+                  className="ml-0.5 text-[0.6rem] tabular-nums"
+                  style={{ color: 'var(--door-window-muted)' }}
+                >
                   {day.lines.length}
                 </span>
               )}
             </div>
           </>
         ) : isTodayEmpty ? (
-          <p className="text-[0.7rem] font-medium text-muted">
+          <p className="text-[0.68rem] font-medium opacity-90">
             {canWrite ? 'Open & write →' : 'Waiting…'}
           </p>
         ) : isFuture ? (
-          <p className="text-[0.65rem] text-faint">
+          <p className="text-[0.62rem] opacity-65">
             {day.isAdventFinale ? 'Christmas Day' : day.weekday}
           </p>
         ) : (
-          <p className="text-[0.64rem] text-faint">—</p>
+          <p className="text-[0.62rem] opacity-55">Quiet day</p>
         )}
       </div>
     </button>

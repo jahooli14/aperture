@@ -80,12 +80,6 @@ export function StoryToolbar({
         ) : (
           <div className="flex items-center justify-between gap-2 pb-2.5">
             <div className="segmented" role="group" aria-label="How to view the story">
-              <button aria-pressed={mode === 'thread'} onClick={() => onModeChange('thread')}>
-                Thread
-              </button>
-              <button aria-pressed={mode === 'read'} onClick={() => onModeChange('read')}>
-                Read
-              </button>
               <button
                 aria-pressed={mode === 'doors'}
                 onClick={() => onModeChange('doors')}
@@ -99,6 +93,12 @@ export function StoryToolbar({
                     aria-label="Sealed door waiting"
                   />
                 )}
+              </button>
+              <button aria-pressed={mode === 'thread'} onClick={() => onModeChange('thread')}>
+                Thread
+              </button>
+              <button aria-pressed={mode === 'read'} onClick={() => onModeChange('read')}>
+                Read
               </button>
             </div>
             <div className="flex items-center gap-0.5">

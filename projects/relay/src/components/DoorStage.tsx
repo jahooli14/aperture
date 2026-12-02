@@ -33,7 +33,7 @@ export function DoorStage({
   currentUserId,
   canWrite,
   waitingOn,
-  previousLine,
+  precedingLines,
   onUnseal,
   onSubmitLine,
   onMark,
@@ -47,7 +47,8 @@ export function DoorStage({
   currentUserId: string
   canWrite: boolean
   waitingOn: string | null
-  previousLine: { body: string; display_name: string } | null
+  /** Up to 2 lines immediately preceding this door, for effortless continuity. */
+  precedingLines: Line[]
   onUnseal: (lineIds: string[]) => void
   onSubmitLine: (body: string, chapterTitle?: string) => Promise<void>
   onMark: (line: Line) => void
@@ -186,16 +187,49 @@ export function DoorStage({
                       {day.isAdventFinale ? 'Door 25 · Christmas Day' : `Door ${day.day}`}
                     </h2>
                   </div>
-                  {day.lines.length > 0 && (
+                  {(day.lines.length > 0 || precedingLines.length > 0) && (
                     <button
                       type="button"
-                      onClick={() => onJumpToThread(day.lines[day.lines.length - 1].position)}
+                      onClick={() =>
+                        onJumpToThread(
+                          day.lines[day.lines.length - 1]?.position ??
+                            precedingLines[precedingLines.length - 1].position
+                        )
+                      }
                       className="text-xs font-medium text-muted hover:text-ink"
                     >
-                      In thread →
+                      Full thread →
                     </button>
                   )}
                 </div>
+
+                {/* Narrative context: the lines immediately before this door */}
+                {precedingLines.length > 0 && (
+                  <div className="mt-3.5 rounded-lg border border-rule/80 bg-sunk/60 px-3.5 py-2.5">
+                    <p className="mb-1.5 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-faint">
+                      Leading into Door {day.day}
+                    </p>
+                    <div className="space-y-2">
+                      {precedingLines.map((prev) => {
+                        const colour = authorColour(orderByUser.get(prev.author_id) ?? 0)
+                        return (
+                          <div
+                            key={prev.id}
+                            className="border-l-2 pl-2.5"
+                            style={{ borderColor: colour }}
+                          >
+                            <p className="prose-story text-[0.88rem] leading-relaxed text-muted">
+                              {typesetInline(prev.body)}
+                            </p>
+                            <p className="mt-0.5 text-[0.64rem] font-medium text-faint">
+                              {prev.display_name} · {timeAgo(prev.created_at)}
+                            </p>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {day.lines.length === 0 ? (
                   <p className="prose-story py-6 text-center italic text-faint">
@@ -254,15 +288,6 @@ export function DoorStage({
                     <p className="label mb-2">
                       {day.lines.length > 0 ? 'Send your bit back' : "Write today's bit"}
                     </p>
-
-                    {day.lines.length === 0 && previousLine && !newChapter && (
-                      <p
-                        className="prose-story mb-2 line-clamp-2 border-l-2 pl-3 text-[0.88rem] italic"
-                        style={{ borderColor: 'rgb(var(--rule))', color: 'rgb(var(--faint))' }}
-                      >
-                        {typesetInline(previousLine.body)}
-                      </p>
-                    )}
 
                     {newChapter && (
                       <input

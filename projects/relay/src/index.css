@@ -664,107 +664,225 @@
 /* ----------------------------------------------------- doors / calendar */
 
 .cal-theme-advent {
+  --board-top: #142b23;
+  --board-bottom: #0e1e18;
+  --board-border: rgb(232 199 124 / 0.42);
+  --board-star: rgb(245 224 166 / 0.28);
+  --board-thread: #e4be6a;
+  --board-thread-dim: rgb(232 199 124 / 0.24);
+  --door-window-bg: #fbf6eb;
+  --door-window-ink: #1a241f;
+  --door-window-muted: #5a635d;
   --door-face: #1e3a2f;
-  --door-face-hi: #274a3c;
-  --door-ink: #ebd08f;
-  --door-trim: rgb(235 208 143 / 0.34);
-  --door-seal: #9e2a2b;
-  --door-seal-hi: #bf3b3c;
+  --door-face-hi: #294e3f;
+  --door-ink: #f1d898;
+  --door-trim: rgb(241 216 152 / 0.44);
+  --door-seal: #a82829;
+  --door-seal-hi: #cc3a3b;
   --door-seal-ink: #fdf5e6;
-  --door-glow: rgb(217 166 72 / 0.24);
-  --door-badge-bg: rgb(30 58 47 / 0.1);
-  --door-badge-ink: #1e3a2f;
+  --door-glow: rgb(228 190 106 / 0.34);
+  --door-badge-bg: rgb(241 216 152 / 0.16);
+  --door-badge-ink: #f1d898;
 }
 
 .cal-theme-winter {
-  --door-face: #233044;
-  --door-face-hi: #2d3e57;
-  --door-ink: #dce6f2;
-  --door-trim: rgb(220 230 242 / 0.28);
-  --door-seal: #b8732a;
-  --door-seal-hi: #d1893c;
+  --board-top: #182538;
+  --board-bottom: #101927;
+  --board-border: rgb(206 223 242 / 0.36);
+  --board-star: rgb(220 236 255 / 0.26);
+  --board-thread: #b7d0ec;
+  --board-thread-dim: rgb(183 208 236 / 0.22);
+  --door-window-bg: #f6f8fb;
+  --door-window-ink: #162230;
+  --door-window-muted: #556577;
+  --door-face: #233349;
+  --door-face-hi: #2e425e;
+  --door-ink: #e2ecf8;
+  --door-trim: rgb(226 236 248 / 0.38);
+  --door-seal: #be7629;
+  --door-seal-hi: #d98e3d;
   --door-seal-ink: #fff8ee;
-  --door-glow: rgb(146 184 224 / 0.22);
-  --door-badge-bg: rgb(35 48 68 / 0.1);
-  --door-badge-ink: #233044;
+  --door-glow: rgb(164 200 238 / 0.3);
+  --door-badge-bg: rgb(226 236 248 / 0.16);
+  --door-badge-ink: #e2ecf8;
 }
 
 .cal-theme-spring {
-  --door-face: #2e4a3d;
-  --door-face-hi: #395c4c;
-  --door-ink: #e8f0e4;
-  --door-trim: rgb(232 240 228 / 0.3);
-  --door-seal: #b55849;
-  --door-seal-hi: #cc6d5e;
+  --board-top: #1e362b;
+  --board-bottom: #162820;
+  --board-border: rgb(221 236 218 / 0.34);
+  --board-star: rgb(232 244 226 / 0.22);
+  --board-thread: #e09a7d;
+  --board-thread-dim: rgb(221 236 218 / 0.22);
+  --door-window-bg: #faf9f4;
+  --door-window-ink: #1c2c23;
+  --door-window-muted: #596b60;
+  --door-face: #2a473a;
+  --door-face-hi: #365a4a;
+  --door-ink: #e8f2e4;
+  --door-trim: rgb(232 242 228 / 0.38);
+  --door-seal: #ba5849;
+  --door-seal-hi: #d26e5e;
   --door-seal-ink: #fff7f4;
-  --door-glow: rgb(134 179 144 / 0.24);
-  --door-badge-bg: rgb(46 74 61 / 0.1);
-  --door-badge-ink: #2e4a3d;
+  --door-glow: rgb(168 214 176 / 0.28);
+  --door-badge-bg: rgb(232 242 228 / 0.16);
+  --door-badge-ink: #e8f2e4;
 }
 
 .cal-theme-summer {
-  --door-face: #7b4e24;
-  --door-face-hi: #915d2c;
-  --door-ink: #fbf1dc;
-  --door-trim: rgb(251 241 220 / 0.32);
-  --door-seal: #266b6e;
-  --door-seal-hi: #328387;
+  --board-top: #4b311b;
+  --board-bottom: #382312;
+  --board-border: rgb(248 223 176 / 0.4);
+  --board-star: rgb(252 232 188 / 0.24);
+  --board-thread: #f0c97a;
+  --board-thread-dim: rgb(248 223 176 / 0.24);
+  --door-window-bg: #fdfaf2;
+  --door-window-ink: #2b1e12;
+  --door-window-muted: #6f5a45;
+  --door-face: #674322;
+  --door-face-hi: #7c512a;
+  --door-ink: #fbf0d8;
+  --door-trim: rgb(251 240 216 / 0.4);
+  --door-seal: #246a6d;
+  --door-seal-hi: #318488;
   --door-seal-ink: #f4fbfb;
-  --door-glow: rgb(224 170 86 / 0.25);
-  --door-badge-bg: rgb(123 78 36 / 0.1);
-  --door-badge-ink: #7b4e24;
+  --door-glow: rgb(240 201 122 / 0.32);
+  --door-badge-bg: rgb(251 240 216 / 0.16);
+  --door-badge-ink: #fbf0d8;
 }
 
 .cal-theme-autumn {
-  --door-face: #5a2e22;
-  --door-face-hi: #6e3a2b;
-  --door-ink: #f4dfc4;
-  --door-trim: rgb(244 223 196 / 0.3);
+  --board-top: #3e2018;
+  --board-bottom: #2c1610;
+  --board-border: rgb(240 205 162 / 0.38);
+  --board-star: rgb(245 216 176 / 0.22);
+  --board-thread: #e5a95e;
+  --board-thread-dim: rgb(240 205 162 / 0.22);
+  --door-window-bg: #fcf7f0;
+  --door-window-ink: #2a1812;
+  --door-window-muted: #6e5248;
+  --door-face: #562c20;
+  --door-face-hi: #6b3829;
+  --door-ink: #f5dfc4;
+  --door-trim: rgb(245 223 196 / 0.38);
   --door-seal: #b67628;
   --door-seal-hi: #cf8c38;
   --door-seal-ink: #fff8ec;
-  --door-glow: rgb(206 130 62 / 0.24);
-  --door-badge-bg: rgb(90 46 34 / 0.1);
-  --door-badge-ink: #5a2e22;
+  --door-glow: rgb(229 169 94 / 0.3);
+  --door-badge-bg: rgb(245 223 196 / 0.16);
+  --door-badge-ink: #f5dfc4;
 }
 
 .cal-theme-classic {
-  --door-face: #38322a;
-  --door-face-hi: #474036;
-  --door-ink: #f3ece0;
-  --door-trim: rgb(243 236 224 / 0.28);
-  --door-seal: #a2601c;
-  --door-seal-hi: #bc752b;
-  --door-seal-ink: #fffaf2;
-  --door-glow: rgb(162 96 28 / 0.22);
-  --door-badge-bg: rgb(56 50 42 / 0.1);
-  --door-badge-ink: #38322a;
+  --board-top: #172530;
+  --board-bottom: #101b23;
+  --board-border: rgb(225 232 236 / 0.34);
+  --board-star: rgb(232 238 242 / 0.2);
+  --board-thread: #e2786a;
+  --board-thread-dim: rgb(225 232 236 / 0.22);
+  --door-window-bg: #fbfbf8;
+  --door-window-ink: #14212b;
+  --door-window-muted: #5a6a75;
+  --door-face: #223544;
+  --door-face-hi: #2d4558;
+  --door-ink: #eef2f4;
+  --door-trim: rgb(238 242 244 / 0.36);
+  --door-seal: #b33630;
+  --door-seal-hi: #cf4740;
+  --door-seal-ink: #fffaf8;
+  --door-glow: rgb(226 120 106 / 0.28);
+  --door-badge-bg: rgb(238 242 244 / 0.16);
+  --door-badge-ink: #eef2f4;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .cal-theme-advent { --door-badge-bg: rgb(235 208 143 / 0.14); --door-badge-ink: #ebd08f; }
-  :root:not([data-theme='light']) .cal-theme-winter { --door-badge-bg: rgb(220 230 242 / 0.14); --door-badge-ink: #dce6f2; }
-  :root:not([data-theme='light']) .cal-theme-spring { --door-badge-bg: rgb(232 240 228 / 0.14); --door-badge-ink: #cde3c6; }
-  :root:not([data-theme='light']) .cal-theme-summer { --door-badge-bg: rgb(251 241 220 / 0.14); --door-badge-ink: #f2d59d; }
-  :root:not([data-theme='light']) .cal-theme-autumn { --door-badge-bg: rgb(244 223 196 / 0.14); --door-badge-ink: #eab88d; }
-  :root:not([data-theme='light']) .cal-theme-classic { --door-badge-bg: rgb(243 236 224 / 0.14); --door-badge-ink: #e5d8c2; }
+/* The illustrated Advent / seasonal calendar board. */
+.advent-board {
+  position: relative;
+  border-radius: 20px;
+  padding: 1.15rem 0.95rem 1.25rem;
+  background:
+    radial-gradient(circle at 14% 12%, var(--board-star) 1.2px, transparent 1.4px),
+    radial-gradient(circle at 82% 18%, var(--board-star) 1px, transparent 1.3px),
+    radial-gradient(circle at 38% 6%, var(--board-star) 1.4px, transparent 1.6px),
+    radial-gradient(circle at 64% 34%, var(--board-star) 1px, transparent 1.2px),
+    radial-gradient(circle at 22% 58%, var(--board-star) 1.2px, transparent 1.5px),
+    radial-gradient(circle at 88% 72%, var(--board-star) 1.3px, transparent 1.5px),
+    radial-gradient(circle at 48% 88%, var(--board-star) 1px, transparent 1.3px),
+    linear-gradient(170deg, var(--board-top) 0%, var(--board-bottom) 100%);
+  color: var(--door-ink);
+  border: 1.5px solid var(--board-border);
+  box-shadow:
+    inset 0 0 0 5px transparent,
+    inset 0 0 0 6px rgb(255 255 255 / 0.08),
+    0 18px 42px -22px rgb(0 0 0 / 0.55);
 }
 
-:root[data-theme='dark'] .cal-theme-advent { --door-badge-bg: rgb(235 208 143 / 0.14); --door-badge-ink: #ebd08f; }
-:root[data-theme='dark'] .cal-theme-winter { --door-badge-bg: rgb(220 230 242 / 0.14); --door-badge-ink: #dce6f2; }
-:root[data-theme='dark'] .cal-theme-spring { --door-badge-bg: rgb(232 240 228 / 0.14); --door-badge-ink: #cde3c6; }
-:root[data-theme='dark'] .cal-theme-summer { --door-badge-bg: rgb(251 241 220 / 0.14); --door-badge-ink: #f2d59d; }
-:root[data-theme='dark'] .cal-theme-autumn { --door-badge-bg: rgb(244 223 196 / 0.14); --door-badge-ink: #eab88d; }
-:root[data-theme='dark'] .cal-theme-classic { --door-badge-bg: rgb(243 236 224 / 0.14); --door-badge-ink: #e5d8c2; }
+@media (min-width: 640px) {
+  .advent-board {
+    padding: 1.35rem 1.25rem 1.45rem;
+  }
+}
+
+/* The vertical story thread entering & exiting the month board. */
+.story-thread-stem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.story-thread-line {
+  width: 2px;
+  height: 1.15rem;
+  background: linear-gradient(180deg, transparent 0%, var(--board-thread) 100%);
+}
+
+.story-thread-line-down {
+  width: 2px;
+  height: 1.15rem;
+  background: linear-gradient(180deg, var(--board-thread) 0%, transparent 100%);
+}
+
+/* Wrapper around each door tile carrying the horizontal story thread behind it. */
+.door-slot {
+  position: relative;
+}
+
+.door-slot::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -0.75rem;
+  width: 0.75rem;
+  height: 2px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.door-slot-lit::after {
+  background: var(--board-thread);
+  box-shadow: 0 0 6px var(--door-glow);
+}
+
+.door-slot-dim::after {
+  border-top: 1.5px dashed var(--board-thread-dim);
+}
+
+.door-slot-end::after {
+  display: none;
+}
 
 .door-tile {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 5.5rem;
-  border-radius: 12px;
-  padding: 0.6rem;
+  width: 100%;
+  min-height: 6rem;
+  border-radius: 10px;
+  padding: 0.55rem 0.55rem 0.55rem 0.7rem;
   text-align: left;
   transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -777,60 +895,90 @@
 .door-tile-sealed {
   background: linear-gradient(155deg, var(--door-face-hi) 0%, var(--door-face) 100%);
   color: var(--door-ink);
-  border: 1px solid var(--door-trim);
+  border: 1.5px solid var(--board-thread);
   box-shadow:
+    inset 3px 0 0 0 var(--board-thread),
     inset 0 0 0 4px transparent,
     inset 0 0 0 5px var(--door-trim),
-    0 10px 24px -12px rgb(0 0 0 / 0.45),
-    0 0 0 1px var(--door-glow);
+    0 10px 24px -10px rgb(0 0 0 / 0.55),
+    0 0 18px -2px var(--door-glow);
 }
 
 .door-tile-sealed:hover {
   transform: translateY(-2px);
   box-shadow:
+    inset 3px 0 0 0 var(--board-thread),
     inset 0 0 0 4px transparent,
     inset 0 0 0 5px var(--door-trim),
-    0 14px 28px -10px rgb(0 0 0 / 0.5),
-    0 0 22px 0 var(--door-glow);
+    0 14px 28px -10px rgb(0 0 0 / 0.6),
+    0 0 24px 0 var(--door-glow);
 }
 
-/* A door that has been opened and holds part of the story. */
+/* An opened Advent window: peeled-back flap hinge on the left + warm lit parchment inside. */
 .door-tile-open {
-  background: rgb(var(--surface));
-  border: 1px solid rgb(var(--rule));
-  box-shadow: inset 3px 0 0 0 rgb(var(--sunk));
+  background: var(--door-window-bg);
+  color: var(--door-window-ink);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  padding-left: 0.9rem;
+  box-shadow:
+    inset 7px 0 0 0 var(--door-face-hi),
+    inset 8px 0 0 0 var(--board-thread-dim),
+    inset 14px 0 12px -10px rgb(0 0 0 / 0.45),
+    0 4px 12px -6px rgb(0 0 0 / 0.38);
 }
 
 .door-tile-open:hover {
-  border-color: rgb(var(--accent) / 0.6);
   transform: translateY(-1px);
+  box-shadow:
+    inset 7px 0 0 0 var(--door-face-hi),
+    inset 8px 0 0 0 var(--board-thread),
+    inset 14px 0 12px -10px rgb(0 0 0 / 0.45),
+    0 8px 18px -6px rgb(0 0 0 / 0.45);
 }
 
-/* Today's door when it's ready for a fresh entry. */
+/* Today's ready Advent flap at the active tip of the story thread. */
 .door-tile-today {
-  background: linear-gradient(160deg, rgb(var(--surface)) 0%, rgb(var(--sunk)) 100%);
-  border: 1.5px solid var(--door-seal);
-  box-shadow: 0 0 0 3px var(--door-glow);
+  background: linear-gradient(155deg, var(--door-face-hi) 0%, var(--door-face) 100%);
+  color: var(--door-ink);
+  border: 1.5px solid var(--board-thread);
+  box-shadow:
+    inset 3px 0 0 0 var(--board-thread),
+    0 0 0 3px var(--door-glow),
+    0 8px 18px -10px rgb(0 0 0 / 0.5);
 }
 
-/* Quiet past day with no lines written. */
+.door-tile-today:hover {
+  transform: translateY(-2px);
+}
+
+/* Quiet past day with no lines written — recessed dark window. */
 .door-tile-empty {
-  background: rgb(var(--sunk) / 0.55);
-  border: 1px dashed rgb(var(--rule));
-  color: rgb(var(--faint));
+  background: rgb(0 0 0 / 0.22);
+  border: 1px dashed rgb(255 255 255 / 0.16);
+  color: rgb(255 255 255 / 0.45);
 }
 
-/* Locked future door. */
+/* Locked future Advent door — perforated cut-out cardboard flap with left hinge crease. */
 .door-tile-future {
-  background: rgb(var(--sunk) / 0.85);
-  border: 1px solid rgb(var(--rule));
-  color: rgb(var(--faint));
-  opacity: 0.72;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.05) 0%, rgb(0 0 0 / 0.12) 100%);
+  border-top: 1.5px dashed var(--door-trim);
+  border-right: 1.5px dashed var(--door-trim);
+  border-bottom: 1.5px dashed var(--door-trim);
+  border-left: 2px solid var(--door-trim);
+  color: var(--door-ink);
+  opacity: 0.74;
+}
+
+.door-tile-future:hover {
+  opacity: 0.9;
 }
 
 .door-tile-finale {
-  grid-column: span 2 / span 2;
-  min-height: 6.2rem;
+  min-height: 6.5rem;
+  border-color: var(--board-thread);
+  box-shadow:
+    inset 0 0 0 4px transparent,
+    inset 0 0 0 5px var(--door-trim);
 }
 
 .wax-seal {
