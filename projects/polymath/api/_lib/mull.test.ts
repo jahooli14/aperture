@@ -304,3 +304,30 @@ describe('pickLinePairs', () => {
     expect(pickLinePairs(['a'], 3)).toEqual([])
   })
 })
+
+describe('a name from the world the draft forgot to put in "outside"', () => {
+  const take = 'Charlie Gordon keeps a diary that loses its grammar as he slips back. The book could lose a swapped character the same way, one sentence at a time.'
+  it('ships only as part of the claim the web check reads', () => {
+    const c = { ...candidate(take), outside: 'In Flowers for Algernon the diary entries lose their spelling as the narrator regresses.' }
+    const r = checkCandidate(c, CORPUS)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.grounded.outside).toMatch(/Charlie Gordon keeps a diary/)
+  })
+  it('with no outside fact at all, it is still invented', () => {
+    const r = checkCandidate(candidate(take), CORPUS)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).toMatch(/names something its evidence doesn't/)
+  })
+})
+
+describe('awe in the judge', () => {
+  const base: JudgeScore = { n: 1, revelation: 7, truth: 8, specific: 7, answerable: 7, verdict: 'ship', reason: '' }
+  it('counts double in rank, and is read when given', () => {
+    expect(judgeRank({ ...base, awe: 8 })).toBe(judgeRank(base) + 16)
+    expect(parseJudgeScores({ scores: [{ ...base, awe: 9 }] }, 1).get(1)?.awe).toBe(9)
+  })
+  it('an older judge without it is scored as before', () => {
+    expect(parseJudgeScores({ scores: [base] }, 1).get(1)?.awe).toBeUndefined()
+    expect(judgePercent(base)).toBe(73)
+  })
+})

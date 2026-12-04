@@ -23,9 +23,9 @@ export const FORM_LABELS: Record<TakeForm, string> = {
 
 /** What each form is, as the draft is told it. */
 export const FORM_BRIEFS: Record<TakeForm, string> = {
-  thought_experiment: 'a "what if" about one of their own things, ending on a question with no right answer',
+  thought_experiment: 'a "what if" that starts from something real (a true case, place or work) and one of their things, ending on a question with no right answer',
   constraint: 'a small exercise for one of their projects, doable on a walk in a few minutes, with one odd rule; only when it would help that project',
-  fact: 'one true, well-known fact from the world that opens up one of their things; no question needed',
+  fact: 'one true, astonishing fact from the world, told concretely, that turns out to be about one of their things; no question needed',
   idea: 'a project only they would make, from where two or three of their things meet; one sentence of what it is',
 }
 

@@ -41,6 +41,7 @@ import { loadCorpus, normaliseTitle, type Corpus, type CorpusRow } from './mull-
 import { checkCandidate, crossingDepth, CROSSING_BONUS, TRIFECTA_BONUS, slotOf, orderBySlots, type Slot, judgePercent, judgeRank, pickSeeds, pickLinePairs, claimSentence, parseJudgeScores, type Candidate, type Grounded, type JudgeScore } from './mull.js'
 import { draftPrompt, judgePrompt } from './mull-prompts.js'
 import { checkFactSafely } from './fact-check.js'
+import { repairTake } from './fact-repair.js'
 import { loadPortrait, type Portrait } from './portrait.js'
 import { MODELS } from './models.js'
 import { loadFormStats, loadLandedLines } from './carry-signal.js'
@@ -626,10 +627,15 @@ export async function generateMull(
   }
   trace.push(`corpus + history: ${corpus.rows.length} rows, ${corpus.text.length} chars, loaded in ${Date.now() - corpusStart}ms`)
 
+  // The live project's own row is never "used recently": it is the map's
+  // default place to start, so it is in nearly every recent take. Measured
+  // on the real corpus (Dec 2026), this rule threw out every take the live
+  // draft wrote. The echo check below still stops the same claim twice.
+  const liveRowId = echo.season?.main?.id ?? echo.live?.id ?? null
   const recentIds = new Set<string>(creative ? [] : [
     ...(echo.recentSubjectIds ?? []),
     ...corpus.rows.filter(r => r.kind === 'project' && echo.recentProjectIds?.has(r.id)).map(r => r.id),
-  ])
+  ].filter(id => id !== liveRowId))
   const recentTexts = creative ? [] : echo.recentTexts
 
   const parallel = !reach && deadline - Date.now() >= PARALLEL_DRAFT_MIN_MS
@@ -750,7 +756,7 @@ export async function generateMull(
     grounded.forEach((g, i) => {
       const s = scores.get(i + 1)
       trace.push(s
-        ? `judge ${s.verdict.toUpperCase()} r${s.revelation} t${s.truth} s${s.specific} a${s.answerable}${s.overreach ? ' OVERREACH' : ''}${mark(depthOf(g, s))}: ${s.reason} -- ${label(g)}`
+        ? `judge ${s.verdict.toUpperCase()} r${s.revelation} t${s.truth} s${s.specific} a${s.answerable}${s.awe != null ? ` awe${s.awe}` : ''}${s.overreach ? ' OVERREACH' : ''}${mark(depthOf(g, s))}: ${s.reason} -- ${label(g)}`
         : `judge: no score -- ${label(g)}`)
     })
     ranked = grounded
@@ -767,7 +773,11 @@ export async function generateMull(
         // Not stacked on the crossing bonus: a take elsewhere that is
         // clearly better (by CROSSING_BONUS) still leads.
         const onLive = d === 0 && touchesProject(x.g.rows, liveId)
-        const rank = judgeRank(x.s) + bonus(d) + (onLive ? LIVE_BONUS : 0)
+        // Where it's from only breaks ties among takes the judge would ship.
+        // Measured (Dec 2026): a killed take on the book (awe 3) led over a
+        // shipped one, on bonuses alone. The judge still never blocks.
+        const lift = x.s.verdict === 'ship' ? bonus(d) + (onLive ? LIVE_BONUS : 0) : 0
+        const rank = judgeRank(x.s) + lift
           - (oneCircle ? ONE_CIRCLE_PENALTY : 0) - formPenalty(x.g.form, formStats)
         ranks.set(x.g, rank)
         percents.set(x.g, judgePercent(x.s))
@@ -880,13 +890,32 @@ export async function checkOutsideFacts(
   }
   const verdicts = await Promise.all(head.map(g => g.outside ? checkFactSafely(g.outside, budget) : Promise.resolve(null)))
   const dropped = new Set<Grounded>()
+  const fixable: { g: Grounded; why: string }[] = []
   head.forEach((g, i) => {
     const v = verdicts[i]
     if (!v) return
     trace.push(`fact ${v.verdict.toUpperCase()}${v.source ? ` (${v.source.url})` : ''}: ${v.why ?? ''} -- "${g.outside!.slice(0, 80)}"`)
-    if (v.verdict !== 'true') dropped.add(g)
-    else if (v.source) sources.set(g, v.source)
+    if (v.verdict !== 'true') {
+      dropped.add(g)
+      // A "false" names what is true; an "unsure" doesn't, so only a false
+      // near the top is worth a rewrite (fact-repair.ts).
+      if (v.verdict === 'false' && v.why && i < want) fixable.push({ g, why: v.why })
+    } else if (v.source) sources.set(g, v.source)
   })
+  if (fixable.length > 0) {
+    const left = deadline - Date.now() - TAIL_MS
+    const fixes = await Promise.all(fixable.map(f => repairTake(f.g, f.why, left)))
+    fixes.forEach((fix, i) => {
+      const was = fixable[i].g
+      if (!fix) { trace.push(`fact repair: none -- "${was.question.slice(0, 60)}"`); return }
+      trace.push(`fact repair TRUE: "${fix.g.question.slice(0, 120)}"`)
+      // In place: the score, depth and slot maps are keyed by this object.
+      was.question = fix.g.question
+      was.outside = fix.g.outside
+      dropped.delete(was)
+      if (fix.check.source) sources.set(was, fix.check.source)
+    })
+  }
   // Unchecked spares past the head are left out rather than shipped on trust.
   const rest = ranked.slice(head.length).filter(g => !g.outside)
   return { ranked: [...head.filter(g => !dropped.has(g)), ...rest], sources }

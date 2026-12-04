@@ -360,6 +360,20 @@ export function checkCandidate(
       invented = unsupportedSpecifics(text, sources())
     }
   }
+  // A name, number or date from the world that the draft forgot to copy
+  // into "outside" (Dec 2026, measured: "Charlie Gordon" from a book on their
+  // list, a runner's 160-180 strides, killed the takes most likely to land).
+  // Not waved through: the sentences that carry them join the claim the web
+  // check reads (fact-check.ts), so they ship only if the web backs them.
+  let outside = c.outside
+  if (invented.length > 0 && outside) {
+    const said = splitIntoSentences(text).filter(x => invented.some(w => x.toLowerCase().includes(w.toLowerCase())))
+    const widened = `${outside} ${said.join(' ')}`.trim()
+    if (said.length > 0 && unsupportedSpecifics(text, [...rows.map(evidenceText), widened]).length === 0) {
+      outside = widened
+      invented = []
+    }
+  }
   if (invented.length > 0) {
     return { ok: false, reason: `names something its evidence doesn't: ${invented.join(', ')}` }
   }
@@ -396,7 +410,7 @@ export function checkCandidate(
     if (c.form && endsOnAChoice(text)) return { ok: false, reason: 'ends on an either/or' }
   }
 
-  return { ok: true, grounded: { ...c, question: text, rows } }
+  return { ok: true, grounded: { ...c, question: text, rows, outside } }
 }
 
 /** One candidate's scores from the judge call (mull-prompts.ts). */
@@ -409,6 +423,10 @@ export interface JudgeScore {
   /** Says more than the notes show: a feeling, a motive, a cause nobody
    *  gave, or a plan read back. Absent reads as not overreaching. */
   overreach?: boolean
+  /** Would it stop them on the pavement: something vast and true they
+   *  didn't know, that changes how their own thing looks (Dec 2026).
+   *  Absent on older judges: then it doesn't count either way. */
+  awe?: number
   verdict: 'ship' | 'kill'
   reason: string
   /** The judge's own read of whether the take puts the live project next
@@ -423,13 +441,15 @@ export interface JudgeScore {
  * is marked down hard, not removed.
  */
 export function judgePercent(s: JudgeScore): number {
-  const mean = (s.revelation + s.truth + s.specific + s.answerable) / 4
+  const parts = [s.revelation, s.truth, s.specific, s.answerable, ...(s.awe != null ? [s.awe] : [])]
+  const mean = parts.reduce((a, b) => a + b, 0) / parts.length
   return Math.max(0, Math.min(100, Math.round(mean * 10 * (s.overreach ? 0.5 : 1))))
 }
 
-/** Revelation counts double: it is the only thing this channel is for. */
+/** Revelation counts double: it is the only thing this channel is for.
+ *  Awe counts double too (owner, Dec 2026: "make it truly awe inspiring"). */
 export function judgeRank(s: JudgeScore): number {
-  return 2 * s.revelation + s.truth + s.specific + s.answerable - (s.overreach ? 40 : 0)
+  return 2 * s.revelation + 2 * (s.awe ?? 0) + s.truth + s.specific + s.answerable - (s.overreach ? 40 : 0)
 }
 
 /**
@@ -535,10 +555,16 @@ export function parseJudgeScores(raw: unknown, count: number): Map<number, Judge
     out.set(n, {
       n, revelation, truth, specific, answerable,
       overreach: s.overreach === true,
+      ...(num(s?.awe) !== null ? { awe: num(s?.awe)! } : {}),
       verdict: s.verdict === 'ship' ? 'ship' : 'kill',
       reason: typeof s.reason === 'string' ? s.reason : '',
       crosses: s.crosses === true,
     })
   }
   return out
+}
+
+/** Sentences, split on . ! ? followed by space. */
+function splitIntoSentences(text: string): string[] {
+  return text.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean)
 }

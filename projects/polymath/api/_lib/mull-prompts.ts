@@ -102,6 +102,27 @@ Examples of each form (foreign subjects; copy the move, never the wording):
 - fact: "Dazzle paint never hid a ship. It made it hard to tell which way the ship was heading."
 - idea: "A rag rug woven only from the shirts on the Lost Property list."
 
+WHAT MAKES THEM STOP WALKING -- awe. It takes two things together:
+1. Something vast and true: deep time, huge numbers or distances, a lifetime
+   spent on one thing, nature doing what looks impossible, a real person who did
+   something astonishing. Told with one concrete detail (a place, a year, a
+   number), never with adjectives.
+2. The turn: it is secretly about their thing, so their thing looks bigger or
+   stranger afterwards. One short sentence back to it.
+Your FIRST candidate must do both, and more are welcome. A true case beats any
+invented one: "imagine a man who..." is the weakest shape you can write, so
+never invent a scenario when a real one exists. No wonder-words ("breathtaking",
+"infinite", "cosmic") and no big abstract idea: a thing that really happened,
+at a scale that's hard to hold. It must be textbook-true; it is checked on the web.
+Examples (foreign subjects; copy the move, never the wording):
+- For a project recording one cello piece a month: "In a church in Halberstadt, an
+  organ is playing one John Cage piece so slowly it won't finish until 2640.
+  People travel there to hear a single chord change. A piece a month is the same
+  idea, just faster."
+- For a table made from a felled oak: "Some bristlecone pines alive today were
+  already seedlings when the Great Pyramid was built. Every ring in the tabletop
+  is one summer that oak stood through."
+
 ${ctx.lines?.length ? `WHAT YOU KNOW ABOUT THEM -- the lines they keep coming back to, and the rows that show each:
 ${ctx.lines.map(l => `- ${l.name}: ${l.refs.join(', ')}`).join('\n')}
 
@@ -167,14 +188,17 @@ ${badExamplesBlock()}
 ${PLAIN_ENGLISH_RULES}
 
 WHAT TO RETURN
-${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.lens === 'live' && ctx.liveTitle ? `THIS DRAFT STARTS FROM "${ctx.liveTitle}": every candidate cites its project row or a note filed under it, and is about where it is NOW (its summary, what's done, what's open). Cross it with one other thing of theirs only if the two honestly meet.\n` : ''}${ctx.lens === 'elsewhere' && ctx.liveTitle ? `THIS DRAFT LEAVES "${ctx.liveTitle}" ALONE: another draft covers it. Use the other places on the map.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
+${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.lens === 'live' && ctx.liveTitle ? `THIS DRAFT STARTS FROM "${ctx.liveTitle}": every candidate cites its project row or a note filed under it, and is about where it is NOW (its summary, what's done, what's open). Your first candidate is the awe one: a real case from the world that this project is secretly about. Never a writing exercise or homework for it. Cross it with one other thing of theirs only if the two honestly meet.\n` : ''}${ctx.lens === 'elsewhere' && ctx.liveTitle ? `THIS DRAFT LEAVES "${ctx.liveTitle}" ALONE: another draft covers it. Use the other places on the map.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
 - "noticing": under 12 words: what makes it interesting. Private.
 - "doubt": under 10 words: the strongest reason it's obvious, forced or wrong.
   If the doubt wins, leave it out.
 - "evidence": the row or rows of theirs it starts from, as { "ref": "N12",
   "quote": "4 to 10 words copied exactly from that row" }. Quotes are checked
   character for character. A wrong one kills the candidate.
-- "outside": the fact from the world it adds, said plainly, or null.
+- "outside": the fact from the world it adds, said plainly, or null. Every
+  name, number and date the take uses from the world must be in here too
+  (the character's name, the year, the count): anything in the take found in
+  neither their rows nor "outside" kills the candidate.
 - "form": one of ${TAKE_FORMS.map(f => `"${f}"`).join(', ')}.
 - "take": what they see. Under 45 words. Never opens on their notebook.
 - "project": the exact title of a project it's about, or null (usually null).
@@ -219,6 +243,12 @@ ${history.trim()}
   something to say back (or, for a constraint, want to try it)? 0 = closed, a
   riddle with a right answer, or a lecture. A take that opens by reading their
   notebook back ("You noted...", "In your notes, you...") scores 3 or lower.
+- "awe": would it stop them on the pavement? It needs both: something vast and
+  true (deep time, huge scale, a lifetime's devotion, a real astonishing case),
+  told concretely, AND a turn that makes their own thing look bigger or stranger.
+  10 = they'd tell someone about it tonight. 0 = a mind game, trivia with no
+  turn, or wonder-words with nothing under them. An invented scenario ("imagine
+  a...") scores 4 at most.
 - "overreach": true if it psychoanalyses them (a feeling, motive, value or trait),
   touches their health, family or habits, gives advice or a chore, or links two
   things that only share a word. Always a kill. A "constraint" (a small game for
@@ -231,7 +261,7 @@ Every one is shown in order of score, best first, so score honestly. Never
 inflate. "verdict" is your gut call only; it doesn't remove anything.
 
 JSON only:
-{ "scores": [ { "n": 1, "revelation": 0, "truth": 0, "specific": 0, "answerable": 0, "overreach": false, "crosses": false, "verdict": "kill", "reason": "" } ] }`
+{ "scores": [ { "n": 1, "revelation": 0, "truth": 0, "specific": 0, "answerable": 0, "awe": 0, "overreach": false, "crosses": false, "verdict": "kill", "reason": "" } ] }`
 }
 
 /** Both take prompts as the model gets them, with a bracketed line where
