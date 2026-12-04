@@ -22,7 +22,7 @@ import { PLAIN_ENGLISH_RULES } from './plain-english.js'
 import { goodExamplesBlock, badExamplesBlock } from './mull-examples.js'
 import type { CorpusRow } from './mull-corpus.js'
 import type { Grounded } from './mull.js'
-import { TAKE_FORMS, FORM_BRIEFS, type TakeForm } from './take-form.js'
+import { TAKE_FORMS, FORM_BRIEFS } from './take-form.js'
 
 export interface DraftContext {
   corpusText: string
@@ -60,8 +60,6 @@ export interface DraftContext {
   lines?: { name: string; refs: string[] }[]
   /** Two lines this draft must cross, picked in code so parallel drafts differ. */
   linePair?: [string, string]
-  /** The forms this draft writes, in order (take-form.ts): today's lead first. */
-  forms?: TakeForm[]
   /** This week's spotlight idea (spotlight.ts), by its corpus ref. */
   spotlight?: { title: string; ref: string }
 }
@@ -87,11 +85,20 @@ Something only they could be given, because it comes from where two or more of
 their circles meet: their projects (ideas included), their lists (taste), what
 they said lately, what they said long ago.
 
-THE FOUR FORMS -- every candidate is exactly one:
-${TAKE_FORMS.map(f => `- "${f}": ${FORM_BRIEFS[f]}`).join('\n')}
-Examples of each (foreign subjects; copy the move, never the wording):
+THE MAP -- find the material first, then the form. Never the other way round.
+1. FIRST, what it's built from: the strongest thing in their notebook today.
+${ctx.liveTitle ? `   - The project they're making now, "${ctx.liveTitle}": where they got to, what's
+     still open, the part they keep circling. The usual place to start.
+` : ''}   - Two things of theirs said apart that are secretly one idea, or argue.
+   - One thing of theirs plus one true fact from the world that opens it.
+   - Something said long ago, set next to where they are now.
+2. THEN the form that suits that material. Every candidate is exactly one:
+${TAKE_FORMS.map(f => `   - "${f}": ${FORM_BRIEFS[f]}`).join('\n')}
+A form with nothing real behind it is worse than no candidate. A "try this" that
+serves no project of theirs is thrown away unread.
+Examples of each form (foreign subjects; copy the move, never the wording):
 - thought_experiment: "What if every object in your house was replaced, one a day? On which day would it stop being your house?"
-- constraint: "Describe this morning's walk using only sounds."
+- constraint (for a project making an ambient record): "On the walk home, keep only the sounds that could open the record. Count them."
 - fact: "Dazzle paint never hid a ship. It made it hard to tell which way the ship was heading."
 - idea: "A rag rug woven only from the shirts on the Lost Property list."
 
@@ -143,7 +150,7 @@ NEVER
 - Psychoanalysis: what they feel, value, fear or "really" want. Never about their
   health, family, money or habits.
 - Advice or chores: "you should", "you need to", buying things, finishing things.
-  A constraint is a game for the mind on a walk; an idea says what the thing is.
+  A constraint is a game for the mind on a walk, for a project; an idea says what the thing is.
 - Cleverness. No big-concept reframes (Gödel, Kolmogorov, "it's really just...")
   and no debunking what they liked. A plain, surprising, true fact about the thing
   itself beats a clever idea about it: "the stripes aren't for lions; horseflies
@@ -160,7 +167,7 @@ ${badExamplesBlock()}
 ${PLAIN_ENGLISH_RULES}
 
 WHAT TO RETURN
-${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.forms?.length ? `FORMS FOR THIS DRAFT, in this order: ${ctx.forms.map(f => `"${f}"`).join(', ')}. If one honestly can't be done from their notes, use another form.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
+${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.lens === 'live' && ctx.liveTitle ? `THIS DRAFT STARTS FROM "${ctx.liveTitle}": every candidate cites its project row or a note filed under it, and is about where it is NOW (its summary, what's done, what's open). Cross it with one other thing of theirs only if the two honestly meet.\n` : ''}${ctx.lens === 'elsewhere' && ctx.liveTitle ? `THIS DRAFT LEAVES "${ctx.liveTitle}" ALONE: another draft covers it. Use the other places on the map.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
 - "noticing": under 12 words: what makes it interesting. Private.
 - "doubt": under 10 words: the strongest reason it's obvious, forced or wrong.
   If the doubt wins, leave it out.
@@ -215,7 +222,9 @@ ${history.trim()}
 - "overreach": true if it psychoanalyses them (a feeling, motive, value or trait),
   touches their health, family or habits, gives advice or a chore, or links two
   things that only share a word. Always a kill. A "constraint" (a small game for
-  the mind on a walk) and an "idea" (what a project could be) are not advice.
+  the mind on a walk, for one of their projects) and an "idea" (what a project
+  could be) are not advice. A constraint that wouldn't help the project it
+  leans on is a game for its own sake: "specific" 3 or lower.
 Then "verdict": "ship" or "kill", and "reason": under 8 words.
 
 Every one is shown in order of score, best first, so score honestly. Never

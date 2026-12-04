@@ -114,7 +114,7 @@ const yearAgo = {
 const spark = {
   id: 's1', type: 'mull', project_id: null, projects: null,
   text: 'Dazzle paint never hid a ship. It hid which way it was heading. Imagine your book told only by what the narrator gets wrong about direction. Where does chapter 2 start?',
-  form: 'thought_experiment', score: 84, sources: [{ kind: 'note', title: 'Dazzle ships and zebras' }],
+  form: 'thought_experiment', score: 84, sources: [{ kind: 'memory', title: 'Dazzle ships and zebras' }, { kind: 'list_item', title: 'The Rings of Saturn' }],
 }
 
 const lists = [

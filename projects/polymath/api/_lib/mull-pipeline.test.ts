@@ -742,7 +742,7 @@ describe('the prompts Settings shows', () => {
     const p = previewTakePrompts('Leave my dad out of it.')
     expect(p.draft).toContain('Leave my dad out of it.')
     expect(p.draft).toContain('YOUR CORPUS GOES HERE')
-    expect(p.draft).toContain('THE FOUR FORMS')
+    expect(p.draft).toContain('THE MAP')
     expect(p.judge).toContain('revelation')
   })
   it('the idea prompt carries the brief in its slot', async () => {
@@ -752,9 +752,7 @@ describe('the prompts Settings shows', () => {
   })
 })
 
-const { leadFormFor } = await import('./take-form.js')
-
-describe('one thing to carry: four forms and the spotlight', () => {
+describe('one thing to carry: the map, the forms and the spotlight', () => {
   beforeEach(() => { generateText.mockReset() })
 
   const withIdea = () => {
@@ -782,20 +780,34 @@ describe('one thing to carry: four forms and the spotlight', () => {
     expect(trace.join('\n')).toMatch(/reads their notebook back/)
   })
 
-  it("asks each draft for its forms, today's lead first", async () => {
+  it('asks for the material first and the form second, never a form of the day', async () => {
     respond({ draft: [ONE_TAKE], judge: [ship(1)] })
     await bakeMull(fakeSupabase(corpus()).client, 'u1', noEcho)
-    const lead = leadFormFor(new Date())
-    expect(draftPromptSent()).toMatch(new RegExp(`FORMS FOR THIS DRAFT, in this order: "${lead}"`))
-    expect(draftPromptSent()).toMatch(/THE FOUR FORMS/)
+    expect(draftPromptSent()).toMatch(/THE MAP -- find the material first, then the form/)
+    expect(draftPromptSent()).not.toMatch(/FORMS FOR THIS DRAFT/)
   })
 
-  it("today's form goes first when it is close on score", async () => {
-    const lead = leadFormFor(new Date())
-    const other = lead === 'fact' ? 'idea' : 'fact'
-    respond({ draft: [{ ...GREENHOUSE, form: other }, { ...ONE_TAKE, form: lead }], judge: [ship(1, { revelation: 9 }), ship(2, { revelation: 8 })] })
+  it('one parallel draft always starts from the live project', async () => {
+    respond({ draft: [ONE_TAKE], judge: [ship(1)] })
+    const echo = { ...noEcho, live: { id: 'p-book', title: 'The book' } } as any
+    await bakeMull(fakeSupabase(corpus()).client, 'u1', echo, [], false, 30_000)
+    const drafts = generateText.mock.calls.map(c => c[0] as string).filter(p => !p.includes('You are the last check'))
+    expect(drafts.filter(p => /THIS DRAFT STARTS FROM "The book"/.test(p))).toHaveLength(1)
+  })
+
+  it('a "try this" with no project behind it is thrown away', async () => {
+    // Live, Dec 2026: "Walk past the next body of water... gliding". Forced.
+    respond({ draft: [{ ...GREENHOUSE, form: 'constraint', question: 'Walk past the greenhouse without looking at it. Count the steps before you want to solder something.' }, { ...ONE_TAKE, form: 'constraint' }], judge: [ship(1)] })
+    const trace: string[] = []
+    const baked = await generateMull(fakeSupabase(corpus()).client, 'u1', noEcho, trace)
+    expect(trace.join('\n')).toMatch(/"try this" with no project/)
+    expect(baked.map(b => b.text)).toEqual([ONE_TAKE.question])
+  })
+
+  it('the best goes first, whatever its form', async () => {
+    respond({ draft: [{ ...GREENHOUSE, form: 'fact' }, { ...ONE_TAKE, form: 'idea' }], judge: [ship(1, { revelation: 4 }), ship(2, { revelation: 9 })] })
     const baked = await bakeMull(fakeSupabase(corpus()).client, 'u1', noEcho)
-    expect(baked.map(b => b.form)).toEqual([lead, other])
+    expect(baked.map(b => b.form)).toEqual(['idea', 'fact'])
   })
 
   it("tells one draft this week's spotlight idea, by its ref", async () => {

@@ -5,8 +5,9 @@
  * In Y you... Does A, or B?". Live, scored 55%: "You spend weeks researching
  * comfortable shoes... In your dream book notes... Does physical comfort let
  * someone drift into deep sleep, or does it take an active escape?". So the
- * item now comes in one of four forms, rotating day by day, and the opening
- * that read a note back is checked in code, not just asked for.
+ * item now comes in one of four forms, and the opening that read a note
+ * back is checked in code, not just asked for. Which form is the material's
+ * call (see THE MAP below), never the day's.
  */
 
 export const TAKE_FORMS = ['thought_experiment', 'constraint', 'fact', 'idea'] as const
@@ -23,7 +24,7 @@ export const FORM_LABELS: Record<TakeForm, string> = {
 /** What each form is, as the draft is told it. */
 export const FORM_BRIEFS: Record<TakeForm, string> = {
   thought_experiment: 'a "what if" about one of their own things, ending on a question with no right answer',
-  constraint: 'a small exercise for the mind, doable on a walk in a few minutes, with one odd rule',
+  constraint: 'a small exercise for one of their projects, doable on a walk in a few minutes, with one odd rule; only when it would help that project',
   fact: 'one true, well-known fact from the world that opens up one of their things; no question needed',
   idea: 'a project only they would make, from where two or three of their things meet; one sentence of what it is',
 }
@@ -37,48 +38,75 @@ export function readForm(raw: unknown): TakeForm | undefined {
 
 const DAY_MS = 86_400_000
 
-/** Today's lead form: the four in turn, one a day, nothing stored. */
-export function leadFormFor(now: Date): TakeForm {
-  const day = Math.floor(now.getTime() / DAY_MS)
-  return TAKE_FORMS[((day % 4) + 4) % 4]
+/**
+ * THE MAP (Dec 2026). The owner: "feels forced/random". The four forms used
+ * to rotate one a day, so the draft was told "today is a constraint" and then
+ * had to find something to hang one on -- live, "Walk past the next body of
+ * water without looking down. Treat the tarmac as if you were gliding." The
+ * form now comes second. What a take is built FROM is the other axis:
+ *
+ *   live       -- the project they're making now (the default)
+ *   two_of_yours -- two things of theirs said apart, secretly one idea
+ *   the_world  -- one of theirs plus a checked fact from outside
+ *   long_ago   -- something said long ago, read against now
+ *
+ * The material picks the cell, never the calendar. Worked out in code from
+ * the rows a take cites, so nothing the model says about itself is trusted.
+ */
+export const CARRY_SOURCES = ['live', 'two_of_yours', 'the_world', 'long_ago'] as const
+export type CarrySource = (typeof CARRY_SOURCES)[number]
+
+/** Older than this, a note is "long ago". */
+export const LONG_AGO_DAYS = 300
+
+type SourceRow = { kind: string; id: string; projectId?: string | null; at?: string }
+
+export function touchesProject(rows: SourceRow[], projectId: string | null | undefined): boolean {
+  return !!projectId && rows.some(r => (r.kind === 'project' && r.id === projectId) || r.projectId === projectId)
 }
+
+export function sourceOf(
+  rows: SourceRow[], outside: string | null | undefined, liveId: string | null | undefined, now: Date,
+): CarrySource {
+  if (touchesProject(rows, liveId)) return 'live'
+  if (outside && outside.trim()) return 'the_world'
+  const old = rows.some(r => r.at && now.getTime() - new Date(r.at).getTime() > LONG_AGO_DAYS * DAY_MS)
+  return old ? 'long_ago' : 'two_of_yours'
+}
+
+/**
+ * Empty cells stay empty. "Try this" with no project behind it is a game for
+ * its own sake -- the forced one. A constraint has to serve something they
+ * make: a project row, or a note filed under one. Returns why not, or null.
+ */
+export function formMisfits(form: TakeForm | undefined, rows: SourceRow[]): string | null {
+  if (form !== 'constraint') return null
+  // Cited, not just named: a project the draft names but never quotes
+  // isn't what the take was built on.
+  if (rows.some(r => r.kind === 'project' || !!r.projectId)) return null
+  return 'a "try this" with no project of theirs behind it'
+}
+
+/** Rank added to a take about the live project: the default cell. A take
+ *  from elsewhere still leads when it is clearly better. */
+export const LIVE_BONUS = 8
 
 /** What taps have said about each form (prompt_type_scores, keyed by form). */
 export type FormStats = Partial<Record<TakeForm, { shown: number; hits: number }>>
 
-/** A form is only set aside after this many showings with almost nothing back. */
+/** A form is only marked down after this many showings with almost nothing back. */
 export const FORM_MIN_SHOWN = 6
-/** Hit rate under this, after FORM_MIN_SHOWN showings, sets a form aside for the lead. */
+/** Hit rate under this, after FORM_MIN_SHOWN showings, marks a form down. */
 export const FORM_MIN_RATE = 0.1
+/** Rank taken off a take whose form keeps not landing. It can still win. */
+export const COLD_FORM_PENALTY = 8
 
-/**
- * Today's lead form, rotating as before, except a form that has been shown
- * plenty and never landed is skipped for the lead (it is still asked for
- * lower down, so it can win back its place). If every form has been set
- * aside, the plain rotation stands. Pure; the stats are the person's own taps.
- */
-export function chooseLeadForm(now: Date, stats: FormStats = {}): TakeForm {
-  const rotation = leadFormFor(now)
-  const start = TAKE_FORMS.indexOf(rotation)
-  for (let k = 0; k < TAKE_FORMS.length; k++) {
-    const f = TAKE_FORMS[(start + k) % TAKE_FORMS.length]
-    const st = stats[f]
-    if (!st || st.shown < FORM_MIN_SHOWN || st.hits / st.shown >= FORM_MIN_RATE) return f
-  }
-  return rotation
-}
-
-/** The forms each parallel draft is asked for, starting from today's lead,
- *  so every form is asked for and the lead is asked for first. */
-export function formSpread(lead: TakeForm, calls: number, perCall: number): TakeForm[][] {
-  const start = TAKE_FORMS.indexOf(lead)
-  const out: TakeForm[][] = []
-  for (let c = 0; c < calls; c++) {
-    const forms: TakeForm[] = []
-    for (let k = 0; k < perCall; k++) forms.push(TAKE_FORMS[(start + c + k) % 4])
-    out.push(forms)
-  }
-  return out
+/** The person's own taps: a form shown plenty that never landed is marked
+ *  down, not banned, so a strong one can still win its place back. Pure. */
+export function formPenalty(form: TakeForm | undefined, stats: FormStats = {}): number {
+  const st = form ? stats[form] : undefined
+  if (!st || st.shown < FORM_MIN_SHOWN) return 0
+  return st.hits / st.shown < FORM_MIN_RATE ? COLD_FORM_PENALTY : 0
 }
 
 /**
@@ -106,24 +134,21 @@ export function endsOnAChoice(text: string): boolean {
 }
 
 /**
- * Lead with today's form, then vary it. The lead-form take only goes first
- * if it ranks within `tolerance` of whatever was first: rotation never
- * buries a much better one. After that, each next one prefers a form not
- * shown yet, again only within `tolerance` of the best one left.
+ * Best first, always. After that, each next one prefers a form not shown
+ * yet, only within `tolerance` of the best one left, so the bank isn't four
+ * facts in a row. No form is ever pushed to the front by the day.
  */
-export function orderByForm<T>(
-  ranked: T[], formOf: (t: T) => TakeForm | undefined, lead: TakeForm,
-  rankOf: (t: T) => number, tolerance: number,
+export function varyForms<T>(
+  ranked: T[], formOf: (t: T) => TakeForm | undefined, rankOf: (t: T) => number, tolerance: number,
 ): T[] {
   const left = [...ranked]
   const out: T[] = []
   const used = new Set<TakeForm | undefined>()
   while (left.length > 0) {
     const best = Math.max(...left.map(rankOf))
-    const want = (t: T) => rankOf(t) >= best - tolerance
     const pick = out.length === 0
-      ? left.find(t => formOf(t) === lead && rankOf(t) >= rankOf(left[0]) - tolerance) ?? left[0]
-      : left.find(t => want(t) && formOf(t) && !used.has(formOf(t))) ?? left[0]
+      ? left.reduce((a, t) => (rankOf(t) > rankOf(a) ? t : a), left[0])
+      : left.find(t => rankOf(t) >= best - tolerance && formOf(t) && !used.has(formOf(t))) ?? left[0]
     out.push(pick)
     used.add(formOf(pick))
     left.splice(left.indexOf(pick), 1)

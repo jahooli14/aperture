@@ -44,7 +44,7 @@ import { checkFactSafely } from './fact-check.js'
 import { loadPortrait, type Portrait } from './portrait.js'
 import { MODELS } from './models.js'
 import { loadFormStats, loadLandedLines } from './carry-signal.js'
-import { readForm, chooseLeadForm, formSpread, orderByForm, circlesOf, ONE_CIRCLE_PENALTY, type TakeForm } from './take-form.js'
+import { readForm, varyForms, circlesOf, sourceOf, touchesProject, formPenalty, ONE_CIRCLE_PENALTY, LIVE_BONUS, type TakeForm } from './take-form.js'
 import { loadSpotlight, type Spotlight } from './spotlight-load.js'
 
 /**
@@ -453,7 +453,7 @@ export function buildTasteAndIdeaSignals(corpus: Corpus): string {
  *  overrides the corpus for a small slice. */
 export function buildDraftPrompt(
   corpus: Corpus, echo: EchoContext, recentIds: Set<string>, recentTexts: string[],
-  o: { howMany: number; lens?: 'live' | 'elsewhere'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string]; forms?: TakeForm[]; withSpotlight?: boolean },
+  o: { howMany: number; lens?: 'live' | 'elsewhere'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string]; withSpotlight?: boolean },
 ): string {
   const spotRef = o.withSpotlight && echo.spotlight
     ? corpus.rows.find(r => r.kind === 'project' && r.id === echo.spotlight!.id)?.ref
@@ -466,7 +466,6 @@ export function buildDraftPrompt(
   return draftPrompt({
     lines,
     linePair: o.linePair,
-    forms: o.forms,
     spotlight: spotRef && echo.spotlight ? { title: echo.spotlight.title, ref: spotRef } : undefined,
     corpusText: o.corpusText ?? corpus.text,
     howMany: o.howMany,
@@ -634,14 +633,12 @@ export async function generateMull(
   const recentTexts = creative ? [] : echo.recentTexts
 
   const parallel = !reach && deadline - Date.now() >= PARALLEL_DRAFT_MIN_MS
-  // Today's lead form, and the forms each draft is asked for (take-form.ts):
-  // every form is asked for somewhere, the lead one first.
-  const lead = chooseLeadForm(new Date(Date.now()), formStats)
-  const spread = formSpread(lead, PARALLEL_CALLS, parallel ? CANDIDATES_PER_CALL : CANDIDATES_PER_RUN)
+  // The map (take-form.ts): the material picks the form, never the day.
+  // The live project is the default place to start, so one draft always
+  // starts there; the rest cover the other places on the map.
   const promptFor = (call: number, lens?: 'live' | 'elsewhere', seedRef?: string, linePair?: [string, string]) => buildDraftPrompt(corpus, echo, recentIds, recentTexts, {
-    // The first draft written leans one candidate on the spotlight.
-    forms: spread[call % spread.length],
-    withSpotlight: call === 0,
+    // One draft (not the live one, when there is another) leans on the spotlight.
+    withSpotlight: call === (echo.live && parallel ? 1 : 0),
     // Never more, season or not: every extra candidate is output the model
     // has to write inside the ceiling.
     howMany: parallel ? CANDIDATES_PER_CALL : CANDIDATES_PER_RUN,
@@ -650,7 +647,7 @@ export async function generateMull(
     linePair,
   })
   const prompt = promptFor(0, reach ? 'elsewhere' : parallel && echo.live ? 'live' : undefined)
-  trace.push(`draft prompt: ${prompt.length} chars; lead form ${lead}${echo.spotlight ? `; spotlight "${echo.spotlight.title}"` : ''}`)
+  trace.push(`draft prompt: ${prompt.length} chars${echo.live ? `; live "${echo.live.title}"` : ''}${echo.spotlight ? `; spotlight "${echo.spotlight.title}"` : ''}`)
 
   const draftBudget = deadline - Date.now() - MIN_JUDGE_MS - TAIL_MS
   if (draftBudget < 1_000) {
@@ -664,21 +661,26 @@ export async function generateMull(
   // lines (picked in code, like the seeds were); without one, seeds.
   // Every pair has a line that touches a project of theirs: two lines about
   // life alone made "your shoes × your dreams" (measured, judged 26%).
+  // The live draft always runs, pairs or seeds: before Dec 2026, with a
+  // picture of them every draft crossed line pairs and none was aimed at
+  // what they're making, so the card could go days without touching it.
+  const liveDraft = parallel && !!echo.live
   const pairs = parallel ? pickLinePairs(
-    (echo.lines ?? []).map(l => l.name), callsWanted, Math.random,
+    (echo.lines ?? []).map(l => l.name), callsWanted - (liveDraft ? 1 : 0), Math.random,
     new Set((echo.lines ?? []).filter(l => l.touchesProject).map(l => l.name)),
   ) : []
-  const seeds = parallel && pairs.length === 0 ? pickSeeds(corpus, recentIds, callsWanted - (echo.live ? 1 : 0)) : []
+  const seeds = parallel && pairs.length === 0 ? pickSeeds(corpus, recentIds, callsWanted - (liveDraft ? 1 : 0)) : []
+  const offset = liveDraft ? 1 : 0
   const drafted = parallel
-    ? (await Promise.all(pairs.length
-        ? pairs.map((p, i) => draft(promptFor(i, undefined, undefined, p), draftBudget, trace))
-        : [
-            ...(echo.live ? [draft(prompt, draftBudget, trace)] : []),
-            ...seeds.map((r, i) => draft(promptFor(i + (echo.live ? 1 : 0), 'elsewhere', r.ref), draftBudget, trace)),
-          ])).flat()
+    ? (await Promise.all([
+        ...(liveDraft ? [draft(prompt, draftBudget, trace)] : []),
+        ...(pairs.length
+          ? pairs.map((p, i) => draft(promptFor(i + offset, undefined, undefined, p), draftBudget, trace))
+          : seeds.map((r, i) => draft(promptFor(i + offset, 'elsewhere', r.ref), draftBudget, trace))),
+      ])).flat()
     : await draft(prompt, draftBudget, trace)
   if (pairs.length) trace.push(`crossing lines: ${pairs.map(p => `${p[0]} × ${p[1]}`).join('; ')}`)
-  if (parallel) trace.push(`${seeds.length + (echo.live ? 1 : 0)} drafts in parallel (seeds ${seeds.map(r => r.ref).join(', ') || 'none'}): ${drafted.length} candidates between them`)
+  if (parallel) trace.push(`${pairs.length + seeds.length + offset} drafts in parallel (seeds ${seeds.map(r => r.ref).join(', ') || 'none'}): ${drafted.length} candidates between them`)
 
   // Drop a question written twice in one response.
   const seenQuestions = new Set<string>()
@@ -760,7 +762,13 @@ export async function generateMull(
         // At least two circles of theirs (take-form.ts); one alone is shown
         // only when nothing better exists.
         const oneCircle = circlesOf(x.g.rows, new Date(Date.now())).size < 2
-        const rank = judgeRank(x.s) + bonus(d) - (oneCircle ? ONE_CIRCLE_PENALTY : 0)
+        // The map's default cell is the live project; a form their own taps
+        // say keeps missing is marked down (take-form.ts).
+        // Not stacked on the crossing bonus: a take elsewhere that is
+        // clearly better (by CROSSING_BONUS) still leads.
+        const onLive = d === 0 && touchesProject(x.g.rows, liveId)
+        const rank = judgeRank(x.s) + bonus(d) + (onLive ? LIVE_BONUS : 0)
+          - (oneCircle ? ONE_CIRCLE_PENALTY : 0) - formPenalty(x.g.form, formStats)
         ranks.set(x.g, rank)
         percents.set(x.g, judgePercent(x.s))
         return { ...x, rank }
@@ -809,9 +817,11 @@ export async function generateMull(
   } else if (!echo.season) {
     trace.push('season: no live project found, so nothing is aimed at')
   }
-  // Today's form leads, then the forms vary -- never over quality.
-  ranked = orderByForm(ranked, g => g.form, lead, g => ranks.get(g) ?? 0, CROSSING_BONUS)
-  trace.push(`forms: ${ranked.map(g => g.form ?? '?').join(' > ') || 'none'} (lead ${lead})`)
+  // Best first, then the forms vary -- never over quality. Skipped when a
+  // season has ordered them: the season's order already holds quality.
+  if (!seasonOn) ranked = varyForms(ranked, g => g.form, g => ranks.get(g) ?? 0, CROSSING_BONUS)
+  const now = new Date(Date.now())
+  trace.push(`map: ${ranked.map(g => `${sourceOf(g.rows, g.outside, liveId, now)}/${g.form ?? '?'}`).join(' > ') || 'none'}`)
   if (liveId) {
     const n = (d: number) => ranked.filter(g => (depths.get(g) ?? 0) >= d).length
     trace.push(`crossing: ${n(1)} of ${ranked.length} shipped candidates cross "${echo.season?.main?.title ?? echo.live?.title}" (${n(2)} with a note and a list item)`)

@@ -17,6 +17,7 @@ import { X } from 'lucide-react'
 import { useBreadcrumbHint } from '../../lib/breadcrumbs'
 import { VoiceInput } from '../VoiceInput'
 import { freshNoteLabel } from '../../lib/freshNote'
+import { carryFromLine } from '../../lib/carryFrom'
 import { haptic } from '../../utils/haptics'
 import { api } from '../../lib/apiClient'
 import { splitSentences } from '../../lib/takeText'
@@ -400,6 +401,7 @@ export function StandingQuestion() {
   const link = (spark.sources ?? []).find(x => x.kind === 'link' && x.url)
   const hasVennCollision = origin.length >= 2 || (!!projectTitle && origin.some(s => s.title !== projectTitle))
   const freshNote = freshNoteLabel(spark.sources)
+  const fromLine = carryFromLine(origin, projectTitle)
   const rawFormLabel = spark.form ? FORM_LABELS[spark.form] : undefined
   const formLabel = rawFormLabel && rawFormLabel.length <= 16 ? rawFormLabel : undefined
 
@@ -474,6 +476,10 @@ export function StandingQuestion() {
         ))}
       </p>
 
+      {/* Why this one: what it was built from (carryFrom.ts) */}
+      {fromLine && (
+        <p className="text-[13px] leading-snug mt-2 text-[#343a63]">{fromLine}</p>
+      )}
       {freshNote && (
         <p className="text-[13px] mt-1.5 text-[#1d2243]">{freshNote}</p>
       )}

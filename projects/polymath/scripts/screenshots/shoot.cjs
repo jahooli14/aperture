@@ -36,7 +36,7 @@ const PAGES = {
   'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-sleeves', 'project-done': '/projects/p-zine', thoughts: '/memories', 'notes-made': '/memories?tab=made', 'notes-year': '/memories?tab=year', reading: '/reading', lists: '/lists',
   settings: '/settings', search: '/search', you: '/you', 'nav-sheet': '/', 'taste-find': '/lists',
   ...Object.fromEntries(Object.keys(OVERLAYS).map(k => [k, OVERLAYS[k].url])),
-  onboarding: '/onboarding', 'onboarding-2': '/onboarding', 'carry-full': '/', 'login': '/login', 'login-code': '/login',
+  onboarding: '/onboarding', 'onboarding-2': '/onboarding', 'carry-full': '/', 'carry-card': '/', 'login': '/login', 'login-code': '/login',
 }
 
 function fakeSession() {
@@ -76,6 +76,7 @@ async function main() {
       })
       await c.route('**/api/**', route => {
         const u = new URL(route.request().url())
+        u.searchParams.delete('_t') // cache-buster, never part of the fixture key
         const key = u.pathname.replace(/^\/api\//, '') + u.search
         const hit = routes[key] ?? routes[u.pathname.replace(/^\/api\//, '')]
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(hit ?? {}) })
@@ -92,6 +93,7 @@ async function main() {
       await page.goto(BASE + url, { waitUntil: 'networkidle' }).catch(() => {})
       await page.waitForTimeout(3400)
       if (name === 'onboarding-2') { await page.click('text=Skip for now'); await page.waitForTimeout(300) }
+      if (name === 'carry-card' || name === 'carry-full') { const b = page.getByRole('button', { name: /something to think about/i }).first(); if (await b.count()) { await b.click(); await page.waitForTimeout(900) } }
       if (name === 'carry-full') { await page.click('[aria-label="Read it full screen"]'); await page.waitForTimeout(400) }
       if (name === 'login-code') {
         await page.fill('input[name=email]', 'test@example.com')

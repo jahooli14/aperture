@@ -16,7 +16,7 @@
 
 import { findVoiceViolations } from './plain-english.js'
 import { evidenceText, type Corpus, type CorpusRow } from './mull-corpus.js'
-import { readsANoteBack, endsOnAChoice, type TakeForm } from './take-form.js'
+import { readsANoteBack, endsOnAChoice, formMisfits, type TakeForm } from './take-form.js'
 export { isGraveyarded } from './project-state.js'
 
 /** Two or three sentences to carry around, not an essay. The evidence is
@@ -368,6 +368,10 @@ export function checkCandidate(
   // owner asked to never see again. Always on, "get more creative" too.
   const readBack = readsANoteBack(text)
   if (readBack) return { ok: false, reason: `reads their notebook back: ${readBack}` }
+  // An empty cell of the map stays empty (take-form.ts): a "try this" must
+  // serve something they make. Always on, "get more creative" too.
+  const misfit = formMisfits(c.form, rows)
+  if (misfit) return { ok: false, reason: misfit }
 
   const voice = findVoiceViolations(text)
   if (voice.length > 0) return { ok: false, reason: voice[0] }

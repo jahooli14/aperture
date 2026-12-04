@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { TAKE_FORMS, readForm, leadFormFor, formSpread, readsANoteBack, endsOnAChoice, orderByForm, circlesOf, type TakeForm } from './take-form.js'
+import { readForm, readsANoteBack, endsOnAChoice, varyForms, circlesOf, sourceOf, formMisfits, formPenalty, COLD_FORM_PENALTY, type TakeForm } from './take-form.js'
 
 const DAY = 86_400_000
 
@@ -16,28 +16,44 @@ describe('readForm', () => {
   })
 })
 
-describe('leadFormFor', () => {
-  it('rotates through all four, one a day', () => {
-    const start = Date.UTC(2026, 10, 28)
-    const four = [0, 1, 2, 3].map(i => leadFormFor(new Date(start + i * DAY)))
-    expect(new Set(four).size).toBe(4)
-    expect(leadFormFor(new Date(start + 4 * DAY))).toBe(four[0])
+describe('sourceOf: what a take is built from', () => {
+  const now = new Date(Date.UTC(2026, 11, 4))
+  const ago = (d: number) => new Date(now.getTime() - d * DAY).toISOString()
+  it('the live project wins, by its row or a note filed under it', () => {
+    expect(sourceOf([{ kind: 'project', id: 'p1' }, { kind: 'memory', id: 'm1', at: ago(2) }], 'a fact', 'p1', now)).toBe('live')
+    expect(sourceOf([{ kind: 'memory', id: 'm1', projectId: 'p1', at: ago(2) }], null, 'p1', now)).toBe('live')
   })
-  it('is the same all day', () => {
-    const d = Date.UTC(2026, 10, 28)
-    expect(leadFormFor(new Date(d + 1000))).toBe(leadFormFor(new Date(d + DAY - 1000)))
+  it('then a fact from outside, then the long-ago, then two of theirs', () => {
+    expect(sourceOf([{ kind: 'memory', id: 'm1', at: ago(2) }], 'Beck dropped the distances.', 'p1', now)).toBe('the_world')
+    expect(sourceOf([{ kind: 'memory', id: 'm1', at: ago(400) }, { kind: 'list_item', id: 'l1' }], null, 'p1', now)).toBe('long_ago')
+    expect(sourceOf([{ kind: 'memory', id: 'm1', at: ago(20) }, { kind: 'list_item', id: 'l1' }], null, null, now)).toBe('two_of_yours')
   })
 })
 
-describe('formSpread', () => {
-  it('asks for the lead first, and for every form somewhere', () => {
-    const s = formSpread('fact', 4, 2)
-    expect(s[0][0]).toBe('fact')
-    expect(new Set(s.flat())).toEqual(new Set(TAKE_FORMS))
-    expect(s.every(c => c.length === 2 && c[0] !== c[1])).toBe(true)
+describe('formMisfits: empty cells stay empty', () => {
+  it('a "try this" with no project behind it is the forced one', () => {
+    // Live, Dec 2026: "Walk past the next body of water without breaking stride..."
+    expect(formMisfits('constraint', [{ kind: 'memory', id: 'm1' }, { kind: 'list_item', id: 'l1' }])).toMatch(/no project/)
   })
-  it('one draft of four gets all four, lead first', () => {
-    expect(formSpread('idea', 4, 4)[0]).toEqual(['idea', 'thought_experiment', 'constraint', 'fact'])
+  it('a "try this" for a project, cited or filed, stands', () => {
+    expect(formMisfits('constraint', [{ kind: 'project', id: 'p1' }])).toBeNull()
+    expect(formMisfits('constraint', [{ kind: 'memory', id: 'm1', projectId: 'p1' }])).toBeNull()
+  })
+  it('the other forms need no project', () => {
+    for (const f of ['fact', 'idea', 'thought_experiment'] as TakeForm[]) {
+      expect(formMisfits(f, [{ kind: 'memory', id: 'm1' }])).toBeNull()
+    }
+  })
+})
+
+describe('formPenalty', () => {
+  it('marks down a form shown plenty that never landed', () => {
+    expect(formPenalty('constraint', { constraint: { shown: 8, hits: 0 } })).toBe(COLD_FORM_PENALTY)
+  })
+  it('leaves a form not shown enough to judge, or one that lands', () => {
+    expect(formPenalty('constraint', { constraint: { shown: 3, hits: 0 } })).toBe(0)
+    expect(formPenalty('fact', { fact: { shown: 10, hits: 4 } })).toBe(0)
+    expect(formPenalty(undefined, {})).toBe(0)
   })
 })
 
@@ -73,24 +89,21 @@ describe('endsOnAChoice', () => {
   })
 })
 
-describe('orderByForm', () => {
+describe('varyForms', () => {
   type T = { id: string; form?: TakeForm; rank: number }
-  const order = (ts: T[], lead: TakeForm) => orderByForm(ts, t => t.form, lead, t => t.rank, 12).map(t => t.id)
+  const order = (ts: T[]) => varyForms(ts, t => t.form, t => t.rank, 12).map(t => t.id)
 
-  it("puts today's form first when it is close to the best", () => {
-    expect(order([{ id: 'a', form: 'fact', rank: 40 }, { id: 'b', form: 'idea', rank: 32 }], 'idea')).toEqual(['b', 'a'])
-  })
-  it('never buries a much better one for the rotation', () => {
-    expect(order([{ id: 'a', form: 'fact', rank: 40 }, { id: 'b', form: 'idea', rank: 20 }], 'idea')).toEqual(['a', 'b'])
+  it('the best always goes first, whatever its form', () => {
+    expect(order([{ id: 'a', form: 'fact', rank: 32 }, { id: 'b', form: 'constraint', rank: 40 }])).toEqual(['b', 'a'])
   })
   it('varies the form after the first, within reach of the best left', () => {
     const ts: T[] = [
       { id: 'a', form: 'fact', rank: 40 }, { id: 'b', form: 'fact', rank: 38 }, { id: 'c', form: 'constraint', rank: 35 },
     ]
-    expect(order(ts, 'fact')).toEqual(['a', 'c', 'b'])
+    expect(order(ts)).toEqual(['a', 'c', 'b'])
   })
-  it('keeps the order of takes with no form', () => {
-    expect(order([{ id: 'a', rank: 1 }, { id: 'b', rank: 9 }], 'fact')).toEqual(['a', 'b'])
+  it('never lifts a much worse one just for variety', () => {
+    expect(order([{ id: 'a', form: 'fact', rank: 40 }, { id: 'b', form: 'fact', rank: 38 }, { id: 'c', form: 'idea', rank: 10 }])).toEqual(['a', 'b', 'c'])
   })
 })
 
