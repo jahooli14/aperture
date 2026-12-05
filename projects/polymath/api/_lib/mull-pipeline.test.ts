@@ -19,7 +19,7 @@ vi.mock('./gemini-chat.js', () => ({ generateText: (...a: unknown[]) => generate
 const checkFactSafely = vi.fn(async (_claim: string) => ({ verdict: 'true', source: { title: 'Glenn Gould', url: 'https://en.wikipedia.org/wiki/Glenn_Gould' } }))
 vi.mock('./fact-check.js', () => ({ checkFactSafely: (c: string) => checkFactSafely(c) }))
 
-const { bakeMull, generateMull, loadEchoContext } = await import('./mull-generator.js')
+const { bakeMull, generateMull, loadEchoContext, checkOutsideFacts } = await import('./mull-generator.js')
 
 const DAY = 86_400_000
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString()
@@ -321,17 +321,24 @@ describe('the mull channel, end to end', () => {
       expect(draftPromptSent()).not.toMatch(/THE CROSSING/)
     })
 
-    it('a take that crosses the live project beats a sharper one that stays inside', async () => {
+    it('a take that crosses the live project beats an equal one that stays inside', async () => {
       // GREENHOUSE (dad + a list item) never touches the book; ONE_TAKE puts
       // a recording note next to a chapter of the book. The judge scores the
-      // greenhouse higher, and the crossing still goes first.
-      respond({ draft: [GREENHOUSE, ONE_TAKE], judge: [ship(1, { revelation: 10 }), ship(2, { revelation: 7 })] })
+      // same, and the crossing goes first.
+      respond({ draft: [GREENHOUSE, ONE_TAKE], judge: [ship(1, { revelation: 7 }), ship(2, { revelation: 7 })] })
       const trace: string[] = []
       const baked = await bakeMull(fakeSupabase(withLiveBook()).client, 'u1', undefined, trace)
       expect(baked.map(b => b.text)).toEqual([ONE_TAKE.question, GREENHOUSE.question])
       expect(baked[0].project_id).toBe('p-book')
       expect(trace.join('\n')).toMatch(/CROSSES/)
       expect(trace.join('\n')).toMatch(/crossing: 1 of 2 shipped candidates cross "The book"/)
+    })
+
+    it('a clearly sharper take that stays inside beats a crossing', async () => {
+      // Dec 2026: a 58% take on the book led over a 68% zebra fact.
+      respond({ draft: [GREENHOUSE, ONE_TAKE], judge: [ship(1, { revelation: 10 }), ship(2, { revelation: 7 })] })
+      const baked = await bakeMull(fakeSupabase(withLiveBook()).client, 'u1')
+      expect(baked[0].text).toBe(GREENHOUSE.question)
     })
 
     it('the trifecta -- the project, a note about something else, a list item -- goes first', async () => {
@@ -827,5 +834,26 @@ describe('one thing to carry: the map, the forms and the spotlight', () => {
     respond({ draft: [sameCircle, GREENHOUSE], judge: [ship(1, { revelation: 9 }), ship(2, { revelation: 8 })] })
     const baked = await bakeMull(fakeSupabase(data).client, 'u1', noEcho)
     expect(baked[0].text).toBe(GREENHOUSE.question)
+  })
+})
+
+describe('checkOutsideFacts', () => {
+  it('with no time to check, holds back every take that rests on an outside fact', async () => {
+    const fact = { question: 'Dazzle paint broke up a ship.', outside: 'Dazzle paint was used in 1917.', rows: [] } as never
+    const own = { question: 'The greenhouse is the only tidy room.', rows: [] } as never
+    const trace: string[] = []
+    const out = await checkOutsideFacts([fact, own], 2, Date.now() + 1_000, trace)
+    expect(out.ranked).toEqual([own])
+    expect(trace.join('\n')).toMatch(/held back/)
+  })
+  it('does not spend a rewrite on a take the judge would kill', async () => {
+    generateText.mockClear()
+    checkFactSafely.mockResolvedValueOnce({ verdict: 'false', why: 'It was 1934.' } as never)
+    const g = { question: 'In 1933 the BBC built a floating room.', outside: 'The BBC built a floating room in 1933.', rows: [] } as never
+    const trace: string[] = []
+    const out = await checkOutsideFacts([g], 1, Date.now() + 30_000, trace, () => false)
+    expect(out.ranked).toEqual([])
+    expect(generateText).not.toHaveBeenCalled()
+    expect(trace.join('\n')).not.toMatch(/fact repair/)
   })
 })

@@ -96,6 +96,14 @@ export function formMisfits(form: TakeForm | undefined, _rows: SourceRow[]): str
  *  from elsewhere still leads when it is clearly better. */
 export const LIVE_BONUS = 8
 
+/**
+ * The most that where a take is from (live, crossing, trifecta) can add.
+ * A tie-breaker, not a head start: measured (Dec 2026), the full bonus let
+ * a 58% take on the book lead over a 68% zebra fact. Four rank points is
+ * about a 5-point gap in the card's percentage.
+ */
+export const MAX_LIFT = 4
+
 /** What taps have said about each form (prompt_type_scores, keyed by form). */
 export type FormStats = Partial<Record<TakeForm, { shown: number; hits: number }>>
 

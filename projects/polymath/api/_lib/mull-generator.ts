@@ -45,7 +45,7 @@ import { repairTake } from './fact-repair.js'
 import { loadPortrait, type Portrait } from './portrait.js'
 import { MODELS } from './models.js'
 import { loadFormStats, loadLandedLines } from './carry-signal.js'
-import { readForm, varyForms, circlesOf, sourceOf, touchesProject, formPenalty, ONE_CIRCLE_PENALTY, LIVE_BONUS, type TakeForm } from './take-form.js'
+import { readForm, varyForms, circlesOf, sourceOf, touchesProject, formPenalty, ONE_CIRCLE_PENALTY, LIVE_BONUS, MAX_LIFT, type TakeForm } from './take-form.js'
 import { loadSpotlight, type Spotlight } from './spotlight-load.js'
 
 /**
@@ -93,8 +93,9 @@ export const TOTAL_BUDGET_MS = 10_000
 /** "Ask me something else" with an empty bank. Kept below PARALLEL_DRAFT_MIN_MS
  *  so a live press runs ONE fast draft call (~6-9s) instead of waiting on the
  *  slowest of four parallel drafts + eight-candidate judge + four fact checks.
- *  Background topup-bank refills the bank right after. */
-export const LIVE_BUDGET_MS = 14_000
+ *  Background topup-bank refills the bank right after. 17s leaves the fact
+ *  check room: at 14s it was skipped or aborted on two taps in two (Dec 2026). */
+export const LIVE_BUDGET_MS = 17_000
 /** The nightly bake and the cron retire-and-rebake have nobody waiting on
  *  them, so they get room to finish: the draft is the slow part and a bigger
  *  corpus plus a season made it miss ten seconds. The reroll button keeps
@@ -751,6 +752,8 @@ export async function generateMull(
   const depths = new Map<Grounded, 0 | 1 | 2>()
   const ranks = new Map<Grounded, number>()
   const percents = new Map<Grounded, number>()
+  // The judge never blocks, but a take it would kill isn't worth a rewrite.
+  const killed = new Set<Grounded>()
   // The judge's own read ("crosses") can lift a 0 to a 1 -- and only for a
   // take about the main project, never past it. Only the cited rows can
   // prove the trifecta.
@@ -788,11 +791,12 @@ export async function generateMull(
         // Where it's from only breaks ties among takes the judge would ship.
         // Measured (Dec 2026): a killed take on the book (awe 3) led over a
         // shipped one, on bonuses alone. The judge still never blocks.
-        const lift = x.s.verdict === 'ship' && !rested ? bonus(d) + (onLive ? LIVE_BONUS : 0) : 0
+        const lift = x.s.verdict === 'ship' && !rested ? Math.min(MAX_LIFT, Math.round((bonus(d) + (onLive ? LIVE_BONUS : 0)) / 5)) : 0
         const rank = judgeRank(x.s) + lift
           - (oneCircle ? ONE_CIRCLE_PENALTY : 0) - formPenalty(x.g.form, formStats)
         ranks.set(x.g, rank)
         percents.set(x.g, judgePercent(x.s))
+        if (x.s.verdict !== 'ship') killed.add(x.g)
         return { ...x, rank }
       })
       .sort((a, b) => b.rank - a.rank)
@@ -851,7 +855,7 @@ export async function generateMull(
 
   // Four slots (main, two others, wild) need four takes; otherwise three.
   const perRun = parallel || (seasonOn && alsoIds.length > 1) ? QUESTIONS_PER_RUN + 1 : QUESTIONS_PER_RUN
-  const checked = await checkOutsideFacts(ranked, perRun, deadline, trace)
+  const checked = await checkOutsideFacts(ranked, perRun, deadline, trace, g => !killed.has(g))
   ranked = checked.ranked
   const baked: BakedSpark[] = []
   for (const g of ranked) {
@@ -880,7 +884,8 @@ export async function generateMull(
   return baked
 }
 
-/** Below this there is no time for a search, so facts ship unchecked. */
+/** Below this there is no time for a search, so takes resting on an
+ *  outside fact are left out: only a checked fact ships. */
 const MIN_CHECK_MS = 3_000
 
 /**
@@ -890,6 +895,7 @@ const MIN_CHECK_MS = 3_000
  */
 export async function checkOutsideFacts(
   ranked: Grounded[], want: number, deadline: number, trace: MullTrace,
+  worthRepair: (g: Grounded) => boolean = () => true,
 ): Promise<{ ranked: Grounded[]; sources: Map<Grounded, { title: string; url: string }> }> {
   const sources = new Map<Grounded, { title: string; url: string }>()
   const budget = deadline - Date.now() - TAIL_MS
@@ -897,8 +903,8 @@ export async function checkOutsideFacts(
   const head = ranked.slice(0, want + 2)
   if (!head.some(g => g.outside)) return { ranked, sources }
   if (budget < MIN_CHECK_MS) {
-    trace.push(`fact check skipped: ${budget}ms left`)
-    return { ranked, sources }
+    trace.push(`fact check skipped: ${budget}ms left -- takes with an outside fact held back`)
+    return { ranked: ranked.filter(g => !g.outside), sources }
   }
   const verdicts = await Promise.all(head.map(g => g.outside ? checkFactSafely(g.outside, budget) : Promise.resolve(null)))
   const dropped = new Set<Grounded>()
@@ -911,7 +917,7 @@ export async function checkOutsideFacts(
       dropped.add(g)
       // A "false" names what is true; an "unsure" doesn't, so only a false
       // near the top is worth a rewrite (fact-repair.ts).
-      if (v.verdict === 'false' && v.why && i < want) fixable.push({ g, why: v.why })
+      if (v.verdict === 'false' && v.why && i < want && worthRepair(g)) fixable.push({ g, why: v.why })
     } else if (v.source) sources.set(g, v.source)
   })
   if (fixable.length > 0) {
