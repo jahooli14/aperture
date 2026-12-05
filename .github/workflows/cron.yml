@@ -65,7 +65,9 @@ jobs:
           # Previously used ${{ secrets.VERCEL_DOMAIN }} but that secret was
           # the cause of repeated "curl DNS failure" incidents (see commit
           # a00c314). Hardcoding removes an invisible failure mode.
-          BASE:     https://aper-ture.vercel.app
+          # Dec 2026: aper-ture.vercel.app now 307s to this domain, and curl
+          # doesn't follow a redirect on POST, so every endpoint failed.
+          BASE:     https://bytheseus.vercel.app
           TOKEN:    ${{ secrets.IDEA_ENGINE_SECRET }}
           SCHEDULE: ${{ github.event.schedule }}
           FORCE:    ${{ github.event.inputs.force }}
