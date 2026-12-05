@@ -1,5 +1,41 @@
 # Next session
 
+## Autopilot
+
+No asks for the owner right now.
+
+### Big bet: finish small things (started 2026-12-05)
+
+**Why.** The live project (Going Analogue) is months from done. Nothing has been finished since 7 Sept (the seventh Zebra Crossing mix); three more were marked done on 28 Nov but were last touched in May. Nineteen projects sit on the build list with nothing filed against them in 30 days. The app's effort has gone into takes (things to think about), and the season's "small finishes" only work once a season is set, which it never has been. A finished small thing every week or two is the cheapest way to more finished things, and it gives energy back to the book.
+
+**How we'll know.** Build-list projects (or list rows like one t-shirt) finished per 30 days. Baseline: 0. Target: 3+ in the 30 days after the card ships. Second number: build-list projects with a note or Update in 30 days (baseline 0 of 19).
+
+**Slices**
+1. ✅ `FinishNextCard` on Home: one finishable thing picked in code (`src/lib/finishNext.ts`), next step or next row, "Finished it" / "Not this one". (2026-12-05)
+2. Next: aim the move at the finish. A one-off's move today is a first step ("block in the red background"); for the finish card it should be the step that gets it done in one sitting, sized to an evening, from their notes. A `finish` lens in `next-move.ts`, run on the real build list and read before shipping.
+3. Saturday push offers the finish-next pick when no season is set (`weekend-nudge.ts`, today it needs a season for small finishes).
+4. Record finishes properly: `completed_at` doesn't exist, so finishing is only visible as `status = completed` + `updated_at`. Add a `finished_at` in metadata on finish (server-owned) so the scoreboard is exact, and show the finished thing on the shelf with a photo prompt.
+5. Tidy the build list: offer to move long-dead one-offs (no touch in 6+ months) back to ideas, so the pick is from things still wanted.
+
+### Scoreboard (read-only SQL, single user)
+
+| | 2026-12-05 |
+|---|---|
+| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) |
+| Ideas (dormant) | 18 |
+| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) |
+| Finished, ever | 4 |
+| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) |
+| Build-list projects with a note, last 30 days | 0 of 19 |
+| Notes captured, last 7 / 30 days | 2 / 7 |
+| Takes shown / answered, last 14 days | 30 / 7 |
+| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) |
+
+Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
+
+### Log (last 15)
+- 2026-12-05: First run. Chose the bet (finish small things). Shipped slice 1: "Finish next" card on Home. On the owner's data it picks Painting for Mike, then QR code in painting, Smashed glass colours, then the next row of a list project. Oscar's toy is skipped (waiting on wood).
+
 Done (Oct 2026 simplification): two-sided home card, move say-box replaces Guide, onboarding→first move/question, clutter and dead pages/jobs removed. See CLAUDE.md "What changed in the Oct 2026 simplification".
 
 ## Still open

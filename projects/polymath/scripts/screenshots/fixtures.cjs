@@ -48,6 +48,16 @@ const projects = [
     metadata: { stage: 'build', waiting: 'the wood to arrive', shape: 'quick', tags: ['woodwork'], photos: [swatch('#6a8a4a', '#d9c27a')], next_move: { text: 'Cut the base to 30cm.\nDone when the base is cut.', kind: 'move', at: daysAgo(10) } },
   },
   {
+    id: 'p-mike', user_id: 'u1', title: 'Painting for Mike', type: 'creative', status: 'active', state: 'mull',
+    description: 'Deep red, orange, blue. Prompt: headspace / escapism / relaxation.', created_at: daysAgo(7), updated_at: daysAgo(7), last_active: daysAgo(7),
+    metadata: { stage: 'build', shape: 'quick', tags: ['painting'], next_move: { text: 'Block in the deep red background on the small canvas. Done when the whole canvas is covered.', kind: 'move', at: daysAgo(7) } },
+  },
+  {
+    id: 'p-shirts', user_id: 'u1', title: 'Custom t-shirts', type: 'creative', status: 'active', state: 'mull',
+    description: 'Logo t-shirts made for friends.', created_at: daysAgo(300), updated_at: daysAgo(80), last_active: daysAgo(80),
+    metadata: { stage: 'build', shape: 'big', tags: ['print'], parts: [{ id: 's1', label: 'Plane trails t-shirt for Ollie', done: true }, { id: 's2', label: 'Boat logo t-shirt for Paddy', done: false }, { id: 's3', label: 'Surfer t-shirt for Callum', done: false }] },
+  },
+  {
     id: 'p-mixes', user_id: 'u1', title: 'DJ mixes', type: 'creative', status: 'active', state: 'mull',
     description: 'One mix a month.', created_at: daysAgo(400), updated_at: now, last_active: daysAgo(25),
     metadata: { stage: 'build', up_next: true, shape: 'keep', tags: ['music'], themes: [{ text: 'Start from one record I love', at: daysAgo(30) }, { text: 'Keep the transitions slow', at: daysAgo(30) }], cycle: { unit: 'mix', done: 4, history: [] } },

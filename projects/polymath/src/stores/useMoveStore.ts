@@ -27,7 +27,7 @@ export function readStoredMove(metadata: unknown): SessionMove | null {
 }
 
 /** Keep the cached project in step, so the card shows the new move at once. */
-function patchCachedMove(projectId: string, move: SessionMove) {
+export function patchCachedMove(projectId: string, move: SessionMove) {
   const store = useProjectStore.getState()
   const project = store.allProjects.find(p => p.id === projectId)
   if (!project) return

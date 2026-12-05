@@ -1,0 +1,149 @@
+/**
+ * Finish next — one small thing on the build list that could be called
+ * finished in a sitting or a weekend (src/lib/finishNext.ts picks it).
+ *
+ * The live project above it is the long haul; this is the thing to finish
+ * on a free evening. One-offs show their next move (written on first view
+ * if there isn't one) or, before it lands, their own finish line. A list
+ * project (five t-shirts) shows its next unticked row, and "Finished it"
+ * ticks that row; the last row finishes the project.
+ *
+ * Two ways out: "Finished it", or "Not this one" (rests it for two weeks).
+ * No count, no streak, no date.
+ */
+
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Check } from 'lucide-react'
+import { useFocusProjectId, useProjectStore } from '../../stores/useProjectStore'
+import { readStoredMove, patchCachedMove, type SessionMove } from '../../stores/useMoveStore'
+import { useProjectPastel } from '../../hooks/useProjectPastel'
+import { api } from '../../lib/apiClient'
+import { splitDoneWhen } from '../../lib/moveText'
+import { finishLine, pickFinishNext, readSkips, saveSkip, type Skips } from '../../lib/finishNext'
+import { haptic } from '../../utils/haptics'
+import { useToast } from '../ui/toast'
+
+export function FinishNextCard() {
+  const projects = useProjectStore(s => s.allProjects)
+  const updateProject = useProjectStore(s => s.updateProject)
+  const navigate = useNavigate()
+  const { addToast } = useToast()
+  const [skips, setSkips] = useState<Skips>(() => readSkips())
+  const [saving, setSaving] = useState(false)
+
+  // Never the project already on the card above (the live one, or one put
+  // there with a mini card's arrow).
+  const focusId = useFocusProjectId()
+  const target = useMemo(
+    () => pickFinishNext((projects ?? []).filter(p => p.id !== focusId), skips),
+    [projects, skips, focusId],
+  )
+  const project = target?.project
+  const part = target?.part ?? null
+  const move = project && !part ? readStoredMove(project.metadata) : null
+  const pastel = useProjectPastel({ title: project?.title ?? '' }, null)
+
+  // A one-off with no move yet gets one written once; it's then stored on
+  // the project, so this runs once per project, not per visit.
+  const needsMove = Boolean(project && !part && !move)
+  const projectId = project?.id
+  useEffect(() => {
+    if (!needsMove || !projectId) return
+    let live = true
+    api.post('utilities?resource=move', { project_id: projectId, action: 'get' }, { timeout: 25_000 })
+      .then((d: { move?: SessionMove }) => { if (live && d?.move?.text) patchCachedMove(projectId, d.move) })
+      .catch(() => { /* the finish line stands in */ })
+    return () => { live = false }
+  }, [needsMove, projectId])
+
+  if (!project) return null
+
+  const heading = part ? part.label : project.title
+  const step = move && move.kind === 'move' ? splitDoneWhen(move.text) : null
+  const line = part ? project.title : step ? step.move : move?.text ?? finishLine(project)
+
+  const finish = async () => {
+    setSaving(true)
+    haptic.light()
+    try {
+      if (part) {
+        await api.post('utilities?resource=project-parts', { project_id: project.id, action: 'tick', id: part.id, done: true }, { timeout: 20_000 })
+        if (part.last) await updateProject(project.id, { status: 'completed' })
+        await useProjectStore.getState().fetchProjects()
+      } else {
+        await updateProject(project.id, { status: 'completed' })
+      }
+      addToast({
+        title: 'Done.',
+        description: part && !part.last ? `Ticked off on ${project.title}.` : `${project.title} is on your shelf.`,
+        variant: 'success',
+      })
+    } catch {
+      addToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="my-2">
+      <h2 className="section-header" style={{ margin: '0 0 10px' }}>finish <span>next</span></h2>
+      <div
+        className="on-pastel rounded-[16px] border-[1.5px] border-[#11152a] overflow-hidden"
+        style={{ background: pastel.bg, boxShadow: '3px 3px 0 #11152a' }}
+      >
+        <button
+          type="button"
+          onClick={() => navigate(`/projects/${project.id}`)}
+          className="w-full text-left p-4 pb-3 flex items-start justify-between gap-3"
+          aria-label={`Open ${project.title}`}
+        >
+          <div className="min-w-0 flex-1">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mb-1">
+              {part ? 'next one to make' : 'could be done this week'}
+            </span>
+            <span className="font-display text-[22px] leading-tight block text-[#11152a]" style={{ fontWeight: 600 }}>
+              {heading}
+            </span>
+            {step && (
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mt-3">next step</span>
+            )}
+            {line && (
+              <span className={`block text-[15px] leading-snug ${step ? 'mt-0.5' : 'mt-1.5'} line-clamp-3 text-[#1d2243]`}>{line}</span>
+            )}
+            {step?.doneWhen && (
+              <span className="block text-[13px] leading-snug mt-1 text-[#343a63]">{step.doneWhen}</span>
+            )}
+          </div>
+          <span
+            aria-hidden="true"
+            className="w-8 h-8 rounded-full border-[1.5px] border-[#11152a] bg-white/55 flex items-center justify-center text-[14px] font-bold text-[#11152a] shrink-0 mt-1"
+          >
+            →
+          </span>
+        </button>
+        <div className="px-4 pb-4 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => { void finish() }}
+            disabled={saving}
+            className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full text-[15px] font-semibold disabled:opacity-60"
+            style={{ background: '#11152a', color: '#fdfaf3' }}
+          >
+            <Check className="h-4 w-4" />
+            {saving ? 'Saving…' : 'Finished it'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSkips(saveSkip(project.id))}
+            disabled={saving}
+            className="min-h-[44px] px-2 text-[13px] font-medium text-[#343a63] disabled:opacity-60"
+          >
+            Not this one
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}

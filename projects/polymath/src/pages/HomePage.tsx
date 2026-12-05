@@ -7,6 +7,8 @@
  *      its lines or its one next move, and Update.
  *   2. The attention slot (AttentionSlot): the monthly mirror, once a month.
  *      Silent otherwise.
+ *   2b. Finish next (FinishNextCard): one small build-list thing that could
+ *      be called finished this week, with "Finished it" on the card.
  *   3. Everything else (EverythingElseMini): one swipeable row of the other
  *      projects you're keeping warm, an arrow to put one on the card, ending in
  *      "Suggest a project".
@@ -28,6 +30,7 @@ import { EverythingElseMini } from '../components/home/EverythingElseMini'
 import { isOnboardingSkipped } from '../lib/breadcrumbs'
 import { clearSampleStudio } from '../lib/sampleStudio'
 import { SpotlightCard } from '../components/home/SpotlightCard'
+import { FinishNextCard } from '../components/home/FinishNextCard'
 import { ThoughtOfTheDay } from '../components/home/ThoughtOfTheDay'
 import { YearAgo } from '../components/home/YearAgo'
 import { AttentionSlot } from '../components/session/AttentionSlot'
@@ -217,6 +220,8 @@ export function HomePage() {
               <motion.div {...stackTransition(2)}>
                 <AttentionSlot />
               </motion.div>
+
+              <FinishNextCard />
 
               <SpotlightCard />
 

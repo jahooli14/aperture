@@ -11,7 +11,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { useRecentNonPriorityProjects, useUpNextMiniProjects } from '../../stores/useProjectStore'
+import { useFocusProjectId, useProjectStore, useRecentNonPriorityProjects, useUpNextMiniProjects } from '../../stores/useProjectStore'
+import { pickFinishNext, readSkips } from '../../lib/finishNext'
 import { ProjectMiniCard } from './ProjectMiniCard'
 import { ProjectIdeasHome } from './ProjectIdeasHome'
 import { buildListMeta, mayNag, projectStage } from '../../lib/projectStage'
@@ -40,8 +41,12 @@ export function EverythingElseMini({
    *  it is the menu the whole stack exists to avoid. */
   onExpandedChange?: (expanded: boolean) => void
 } = {}) {
-  const recent = useRecentNonPriorityProjects(2).filter(p => projectStage(p) !== 'idea')
-  const upNext = useUpNextMiniProjects().filter(p => projectStage(p) !== 'idea').slice(0, 2)
+  // The one on the "Finish next" card above isn't shown twice.
+  const all = useProjectStore(s => s.allProjects)
+  const focusId = useFocusProjectId()
+  const finishing = pickFinishNext((all ?? []).filter(p => p.id !== focusId), readSkips())?.project.id
+  const recent = useRecentNonPriorityProjects(3).filter(p => projectStage(p) !== 'idea' && p.id !== finishing).slice(0, 2)
+  const upNext = useUpNextMiniProjects().filter(p => projectStage(p) !== 'idea' && p.id !== finishing).slice(0, 2)
   // "Suggest a project" was three taps down — behind the answer card's
   // "or steer it", then "browse the full deck" — which is a long way to
   // bury the harness's most distinctive move. It belongs at the end of
