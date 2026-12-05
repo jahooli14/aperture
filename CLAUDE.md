@@ -615,6 +615,11 @@ Conventional commits. PR metadata is short.
   can be verified. Commit freely, locally, as often as you like. Batch the
   commits and ask before pushing. `~/.claude/stop-hook-git-check.sh` asks for
   a push whenever commits are unpushed — it predates this rule and loses to it.
+- **Exception: the Polymath autopilot** (owner's call, Dec 2026: "It should
+  push straight to main"). The scheduled run that wakes every 4 hours may push
+  its one commit straight to `main`, only after type-check, tests and build
+  pass, and only for `projects/polymath/` and `NEXT_SESSION.md`. It logs each
+  run at the top of `NEXT_SESSION.md` under "Autopilot log".
 - Only open a PR when explicitly asked.
 - Run `npm run build` in the project folder before opening a PR.
 - A PreToolUse hook (`.claude/hooks/check-pr-title.sh`) blocks PR titles that are multi-line or > 70 chars.
