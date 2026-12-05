@@ -618,8 +618,10 @@ Conventional commits. PR metadata is short.
 - **Exception: the Polymath autopilot** (owner's call, Dec 2026: "It should
   push straight to main"). The scheduled run that wakes every 4 hours may push
   its one commit straight to `main`, only after type-check, tests and build
-  pass, and only for `projects/polymath/` and `NEXT_SESSION.md`. It logs each
-  run at the top of `NEXT_SESSION.md` under "Autopilot log".
+  pass, and only for `projects/polymath/`, `NEXT_SESSION.md` and the
+  Polymath sections of this file. It works on one big bet at a time, sliced
+  across runs, and keeps the bet, a North Star scoreboard (projects started,
+  worked on, finished) and a log in the Autopilot section of `NEXT_SESSION.md`.
 - Only open a PR when explicitly asked.
 - Run `npm run build` in the project folder before opening a PR.
 - A PreToolUse hook (`.claude/hooks/check-pr-title.sh`) blocks PR titles that are multi-line or > 70 chars.
