@@ -795,12 +795,12 @@ describe('one thing to carry: the map, the forms and the spotlight', () => {
     expect(drafts.filter(p => /THIS DRAFT STARTS FROM "The book"/.test(p))).toHaveLength(1)
   })
 
-  it('a "try this" with no project behind it is thrown away', async () => {
+  it('a "try this" is thrown away, the form is retired', async () => {
     // Live, Dec 2026: "Walk past the next body of water... gliding". Forced.
-    respond({ draft: [{ ...GREENHOUSE, form: 'constraint', question: 'Walk past the greenhouse without looking at it. Count the steps before you want to solder something.' }, { ...ONE_TAKE, form: 'constraint' }], judge: [ship(1)] })
+    respond({ draft: [{ ...GREENHOUSE, form: 'constraint', question: 'Walk past the greenhouse without looking at it. Count the steps before you want to solder something.' }, { ...ONE_TAKE, form: 'thought_experiment' }], judge: [ship(1)] })
     const trace: string[] = []
     const baked = await generateMull(fakeSupabase(corpus()).client, 'u1', noEcho, trace)
-    expect(trace.join('\n')).toMatch(/"try this" with no project/)
+    expect(trace.join('\n')).toMatch(/"try this": retired/)
     expect(baked.map(b => b.text)).toEqual([ONE_TAKE.question])
   })
 

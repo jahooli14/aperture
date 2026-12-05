@@ -365,11 +365,16 @@ export function checkCandidate(
   // list, a runner's 160-180 strides, killed the takes most likely to land).
   // Not waved through: the sentences that carry them join the claim the web
   // check reads (fact-check.ts), so they ship only if the web backs them.
+  // Only sentences about the world: one that talks about them ("you",
+  // "your") is about their notes, and an invented detail there is never
+  // sent to the web to be excused. With no "outside" at all, nothing is
+  // widened: the draft never said it was stating a fact from the world.
   let outside = c.outside
   if (invented.length > 0 && outside) {
     const said = splitIntoSentences(text).filter(x => invented.some(w => x.toLowerCase().includes(w.toLowerCase())))
-    const widened = `${outside} ${said.join(' ')}`.trim()
-    if (said.length > 0 && unsupportedSpecifics(text, [...rows.map(evidenceText), widened]).length === 0) {
+    const aboutThem = said.some(x => /\byou(r|rs|'re|'ve)?\b/i.test(x))
+    const widened = aboutThem ? '' : `${outside} ${said.join(' ')}`.trim()
+    if (widened && said.length > 0 && unsupportedSpecifics(text, [...rows.map(evidenceText), widened]).length === 0) {
       outside = widened
       invented = []
     }

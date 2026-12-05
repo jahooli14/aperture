@@ -22,7 +22,7 @@ import { PLAIN_ENGLISH_RULES } from './plain-english.js'
 import { goodExamplesBlock, badExamplesBlock } from './mull-examples.js'
 import type { CorpusRow } from './mull-corpus.js'
 import type { Grounded } from './mull.js'
-import { TAKE_FORMS, FORM_BRIEFS } from './take-form.js'
+import { DRAFT_FORMS, FORM_BRIEFS } from './take-form.js'
 
 export interface DraftContext {
   corpusText: string
@@ -93,12 +93,11 @@ ${ctx.liveTitle ? `   - The project they're making now, "${ctx.liveTitle}": wher
    - One thing of theirs plus one true fact from the world that opens it.
    - Something said long ago, set next to where they are now.
 2. THEN the form that suits that material. Every candidate is exactly one:
-${TAKE_FORMS.map(f => `   - "${f}": ${FORM_BRIEFS[f]}`).join('\n')}
-A form with nothing real behind it is worse than no candidate. A "try this" that
-serves no project of theirs is thrown away unread.
+${DRAFT_FORMS.map(f => `   - "${f}": ${FORM_BRIEFS[f]}`).join('\n')}
+A form with nothing real behind it is worse than no candidate. Never a "try
+this", an exercise or a task: those are thrown away unread.
 Examples of each form (foreign subjects; copy the move, never the wording):
 - thought_experiment: "What if every object in your house was replaced, one a day? On which day would it stop being your house?"
-- constraint (for a project making an ambient record): "On the walk home, keep only the sounds that could open the record. Count them."
 - fact: "Dazzle paint never hid a ship. It made it hard to tell which way the ship was heading."
 - idea: "A rag rug woven only from the shirts on the Lost Property list."
 
@@ -134,14 +133,13 @@ ${ctx.lines.map(l => `- ${l.name}: ${l.refs.join(', ')}`).join('\n')}
   and an old one). The two must really meet, not just share a word.
 - Their projects are as they are NOW (each project row is its current summary).
   Never tell them what their work should say: ask, don't direct.
-- A thought experiment ends on an open question. A constraint is an instruction
-  for the mind, done in minutes, never a chore or a purchase. A fact needs no
+- A thought experiment ends on an open question. A fact needs no
   question. An idea is one sentence saying what the thing is.
 - Never end on a choice of two ("X, or Y?"). Ask which day, how many, what would
   change, where it stops. Either/or takes are thrown away.
-- SEED, THEN QUESTION. For a thought experiment or a constraint, the first
+- SEED, THEN QUESTION. For a thought experiment, the first
   sentence or two set the scene with one concrete thing (a seed to hold in mind),
-  and the LAST sentence alone is the question or the instruction. Never run the
+  and the LAST sentence alone is the question. Never run the
   two together in one sentence, so the seed can be read first and the question
   after.
 - IMAGES MUST BE CONCRETE. Any picture you use is a real object, place or work
@@ -168,10 +166,12 @@ NEVER
   "made it impossible" when it made it harder, "only" when it was mostly,
   "invented to" when nobody knows why. Say it the way an encyclopedia would:
   textbook facts, modest verbs, no absolutes.
+- Legends, "records" and medical marvels that live in old newspapers (the soldier
+  who never slept again, the man who lived on air). They fail the check.
 - Psychoanalysis: what they feel, value, fear or "really" want. Never about their
   health, family, money or habits.
 - Advice or chores: "you should", "you need to", buying things, finishing things.
-  A constraint is a game for the mind on a walk, for a project; an idea says what the thing is.
+  Never an exercise, a game or a "try this"; an idea says what the thing is.
 - Cleverness. No big-concept reframes (Gödel, Kolmogorov, "it's really just...")
   and no debunking what they liked. A plain, surprising, true fact about the thing
   itself beats a clever idea about it: "the stripes aren't for lions; horseflies
@@ -199,7 +199,7 @@ ${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}"
   name, number and date the take uses from the world must be in here too
   (the character's name, the year, the count): anything in the take found in
   neither their rows nor "outside" kills the candidate.
-- "form": one of ${TAKE_FORMS.map(f => `"${f}"`).join(', ')}.
+- "form": one of ${DRAFT_FORMS.map(f => `"${f}"`).join(', ')}.
 - "take": what they see. Under 45 words. Never opens on their notebook.
 - "project": the exact title of a project it's about, or null (usually null).
 
@@ -240,7 +240,7 @@ ${history.trim()}
 - "specific": does it start from something only they said, and go somewhere they
   wouldn't have gone alone? 0 = generic trivia or a thought anyone could have.
 - "answerable": would they still be turning it over at the end of a walk, with
-  something to say back (or, for a constraint, want to try it)? 0 = closed, a
+  something to say back? 0 = closed, a
   riddle with a right answer, or a lecture. A take that opens by reading their
   notebook back ("You noted...", "In your notes, you...") scores 3 or lower.
 - "awe": would it stop them on the pavement? It needs both: something vast and
@@ -251,10 +251,9 @@ ${history.trim()}
   a...") scores 4 at most.
 - "overreach": true if it psychoanalyses them (a feeling, motive, value or trait),
   touches their health, family or habits, gives advice or a chore, or links two
-  things that only share a word. Always a kill. A "constraint" (a small game for
-  the mind on a walk, for one of their projects) and an "idea" (what a project
-  could be) are not advice. A constraint that wouldn't help the project it
-  leans on is a game for its own sake: "specific" 3 or lower.
+  things that only share a word. Always a kill. An "idea" (what a project
+  could be) is not advice. An exercise or "try this" is homework: "answerable"
+  3 or lower.
 Then "verdict": "ship" or "kill", and "reason": under 8 words.
 
 Every one is shown in order of score, best first, so score honestly. Never

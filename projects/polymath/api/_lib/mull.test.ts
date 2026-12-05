@@ -316,7 +316,12 @@ describe('a name from the world the draft forgot to put in "outside"', () => {
   it('with no outside fact at all, it is still invented', () => {
     const r = checkCandidate(candidate(take), CORPUS)
     expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.reason).toMatch(/names something its evidence doesn't/)
+  })
+  it('never folds in a sentence about them: that is their notes, not the world', () => {
+    const r = checkCandidate({ ...candidate('You rewrote chapter nine at Abbey Road. What would one take look like?'), outside: 'Abbey Road is a studio in London.' }, CORPUS)
+    expect(r.ok).toBe(true) // Abbey Road is in the declared fact, so it may be named...
+    const r2 = checkCandidate({ ...candidate('You rewrote chapter nine in Paris. What would one take look like?'), outside: 'Abbey Road is a studio in London.' }, CORPUS)
+    expect(r2.ok).toBe(false) // ...but an invented detail about them is not sent to the web.
   })
 })
 

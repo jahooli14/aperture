@@ -13,6 +13,14 @@
 export const TAKE_FORMS = ['thought_experiment', 'constraint', 'fact', 'idea'] as const
 export type TakeForm = (typeof TAKE_FORMS)[number]
 
+/**
+ * The forms a new take may be written in. "constraint" ("Try this") is
+ * retired (Dec 2026): 11 shown, 0 answered, and the owner called it
+ * forced; tied to a project it came out as homework ("cut the cleverest
+ * piece of exposition from each scene"). Still read, so old ones show.
+ */
+export const DRAFT_FORMS = ['thought_experiment', 'fact', 'idea'] as const satisfies readonly TakeForm[]
+
 /** The small label on the card. */
 export const FORM_LABELS: Record<TakeForm, string> = {
   thought_experiment: 'A thought experiment',
@@ -79,12 +87,9 @@ export function sourceOf(
  * its own sake -- the forced one. A constraint has to serve something they
  * make: a project row, or a note filed under one. Returns why not, or null.
  */
-export function formMisfits(form: TakeForm | undefined, rows: SourceRow[]): string | null {
-  if (form !== 'constraint') return null
-  // Cited, not just named: a project the draft names but never quotes
-  // isn't what the take was built on.
-  if (rows.some(r => r.kind === 'project' || !!r.projectId)) return null
-  return 'a "try this" with no project of theirs behind it'
+export function formMisfits(form: TakeForm | undefined, _rows: SourceRow[]): string | null {
+  if (!form || (DRAFT_FORMS as readonly string[]).includes(form)) return null
+  return 'a "try this": retired, 0 of 11 were answered'
 }
 
 /** Rank added to a take about the live project: the default cell. A take

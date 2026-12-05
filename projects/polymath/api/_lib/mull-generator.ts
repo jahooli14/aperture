@@ -34,7 +34,7 @@ import { readSeason, leadsWithFun, tellsToStartNow, type Season, type SeasonProj
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateText } from './gemini-chat.js'
 import { parseModelJson } from './schemas.js'
-import { echoesRecent, fetchRecentSparkTexts, fetchRecentSparkProjectIds, fetchRecentSparkSubjectIds } from './spark-echo.js'
+import { echoesRecent, fetchRecentSparkTexts, fetchRecentSparkProjectIds, fetchRecentSparkSubjectIds, fetchLastShownProjectId } from './spark-echo.js'
 import { SPARK_CORRECTION_TAG, isAppAuthored, isElicitedAnswer } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
 import { loadCorpus, normaliseTitle, type Corpus, type CorpusRow } from './mull-corpus.js'
@@ -142,6 +142,9 @@ export interface EchoContext {
   recentTexts: string[]
   /** Projects a recent question was already about, by id. */
   recentProjectIds?: Set<string>
+  /** The project of the last take shown (spark-echo.ts); the live one
+   *  gets no head start two takes running. */
+  lastShownProjectId?: string | null
   /** Rows a recent question was built on, by id. */
   recentSubjectIds?: Set<string>
   /** Questions this person actually answered, and what they said back. */
@@ -489,7 +492,7 @@ export function buildDraftPrompt(
 export async function loadEchoContext(
   supabase: SupabaseClient, userId: string,
 ): Promise<EchoContext> {
-  const [recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, season, brief, saidNo, portrait, spotlight] = await Promise.all([
+  const [recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, season, brief, saidNo, portrait, spotlight, lastShownProjectId] = await Promise.all([
     fetchRecentSparkTexts(supabase, userId),
     fetchRecentSparkProjectIds(supabase, userId),
     fetchRecentSparkSubjectIds(supabase, userId),
@@ -501,9 +504,10 @@ export async function loadEchoContext(
     loadSaidNo(supabase, userId),
     loadPortrait(supabase, userId).catch(() => null),
     loadSpotlight(supabase, userId, new Date(), { withCollision: false }),
+    fetchLastShownProjectId(supabase, userId),
   ])
   const lines = portrait ? linesFrom(portrait) : undefined
-  return { recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, brief, saidNo, lines, live: season?.main ?? null, season, spotlight }
+  return { recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, brief, saidNo, lines, live: season?.main ?? null, season, spotlight, lastShownProjectId }
 }
 
 function expiresAt(hours: number): string {
@@ -778,10 +782,13 @@ export async function generateMull(
         // Not stacked on the crossing bonus: a take elsewhere that is
         // clearly better (by CROSSING_BONUS) still leads.
         const onLive = d === 0 && touchesProject(x.g.rows, liveId)
+        // The book leads most days, not every day: no head start (crossing
+        // or live) when the last take shown was already about it.
+        const rested = !!liveId && echo.lastShownProjectId === liveId && touchesProject(x.g.rows, liveId)
         // Where it's from only breaks ties among takes the judge would ship.
         // Measured (Dec 2026): a killed take on the book (awe 3) led over a
         // shipped one, on bonuses alone. The judge still never blocks.
-        const lift = x.s.verdict === 'ship' ? bonus(d) + (onLive ? LIVE_BONUS : 0) : 0
+        const lift = x.s.verdict === 'ship' && !rested ? bonus(d) + (onLive ? LIVE_BONUS : 0) : 0
         const rank = judgeRank(x.s) + lift
           - (oneCircle ? ONE_CIRCLE_PENALTY : 0) - formPenalty(x.g.form, formStats)
         ranks.set(x.g, rank)

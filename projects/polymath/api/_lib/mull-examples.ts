@@ -37,14 +37,6 @@ export const GOOD_EXAMPLES: readonly MullExample[] = [
     question: 'Every string on the cello has been swapped at least once. Keep going: the bridge, the pegs, then the body. Which swap makes next month a different cello?',
   },
   {
-    move: 'constraint -- a small exercise for a walk, with one odd rule',
-    evidence: [
-      { where: 'note, 14 January 2026', text: 'the market is loudest at seven, before the stalls are up' },
-      { where: 'on their "Music" list, rated 5', text: 'Music for Airports' },
-    ],
-    question: 'Next time through the market, keep only the sounds that could sit on Music for Airports. Count them before seven.',
-  },
-  {
     move: 'fact -- one true, well-known fact that opens one of their things up',
     evidence: [
       { where: 'note, 5 April 2024', text: 'a good map is one that leaves things out' },

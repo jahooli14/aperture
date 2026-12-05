@@ -267,3 +267,29 @@ export async function fetchRecentSparkTexts(
     .map((s: any) => s.text)
     .filter((t: unknown): t is string => typeof t === 'string' && t.length > 0)
 }
+
+/**
+ * The project of the last take actually shown, or null. The live project is
+ * the default place a take starts from, but not every day: measured on the
+ * owner's corpus (Dec 2026), with a head start every run the book led 4 of 4
+ * runs, three of them on the same idea. A history it can't read reads as none.
+ */
+export async function fetchLastShownProjectId(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<string | null> {
+  try {
+    const { data, error } = await supabase
+      .from('sparks')
+      .select('project_id, shown_at')
+      .eq('user_id', userId)
+      .eq('type', 'mull')
+      .not('shown_at', 'is', null)
+      .order('shown_at', { ascending: false })
+      .limit(1)
+    if (error || !data?.length) return null
+    return (data[0] as { project_id?: string | null }).project_id ?? null
+  } catch {
+    return null
+  }
+}

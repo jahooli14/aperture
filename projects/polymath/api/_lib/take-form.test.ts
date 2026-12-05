@@ -30,14 +30,12 @@ describe('sourceOf: what a take is built from', () => {
   })
 })
 
-describe('formMisfits: empty cells stay empty', () => {
-  it('a "try this" with no project behind it is the forced one', () => {
-    // Live, Dec 2026: "Walk past the next body of water without breaking stride..."
-    expect(formMisfits('constraint', [{ kind: 'memory', id: 'm1' }, { kind: 'list_item', id: 'l1' }])).toMatch(/no project/)
-  })
-  it('a "try this" for a project, cited or filed, stands', () => {
-    expect(formMisfits('constraint', [{ kind: 'project', id: 'p1' }])).toBeNull()
-    expect(formMisfits('constraint', [{ kind: 'memory', id: 'm1', projectId: 'p1' }])).toBeNull()
+describe('formMisfits', () => {
+  it('a "try this" is retired, project or not', () => {
+    // Live, Dec 2026: "Walk past the next body of water..." (forced), and on
+    // the book it came out as homework. 11 shown, 0 answered.
+    expect(formMisfits('constraint', [{ kind: 'memory', id: 'm1' }])).toMatch(/retired/)
+    expect(formMisfits('constraint', [{ kind: 'project', id: 'p1' }])).toMatch(/retired/)
   })
   it('the other forms need no project', () => {
     for (const f of ['fact', 'idea', 'thought_experiment'] as TakeForm[]) {
