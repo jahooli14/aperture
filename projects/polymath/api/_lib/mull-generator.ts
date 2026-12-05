@@ -454,7 +454,7 @@ export function buildTasteAndIdeaSignals(corpus: Corpus): string {
  *  overrides the corpus for a small slice. */
 export function buildDraftPrompt(
   corpus: Corpus, echo: EchoContext, recentIds: Set<string>, recentTexts: string[],
-  o: { howMany: number; lens?: 'live' | 'elsewhere'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string]; withSpotlight?: boolean },
+  o: { howMany: number; lens?: 'live' | 'elsewhere' | 'awe'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string]; withSpotlight?: boolean },
 ): string {
   const spotRef = o.withSpotlight && echo.spotlight
     ? corpus.rows.find(r => r.kind === 'project' && r.id === echo.spotlight!.id)?.ref
@@ -642,9 +642,9 @@ export async function generateMull(
   // The map (take-form.ts): the material picks the form, never the day.
   // The live project is the default place to start, so one draft always
   // starts there; the rest cover the other places on the map.
-  const promptFor = (call: number, lens?: 'live' | 'elsewhere', seedRef?: string, linePair?: [string, string]) => buildDraftPrompt(corpus, echo, recentIds, recentTexts, {
-    // One draft (not the live one, when there is another) leans on the spotlight.
-    withSpotlight: call === (echo.live && parallel ? 1 : 0),
+  const promptFor = (call: number, lens?: 'live' | 'elsewhere' | 'awe', seedRef?: string, linePair?: [string, string]) => buildDraftPrompt(corpus, echo, recentIds, recentTexts, {
+    // After the live and awe-hunt drafts, so it lands on a pair or seed draft.
+    withSpotlight: call === (parallel ? (echo.live ? 2 : 1) : 0),
     // Never more, season or not: every extra candidate is output the model
     // has to write inside the ceiling.
     howMany: parallel ? CANDIDATES_PER_CALL : CANDIDATES_PER_RUN,
@@ -671,15 +671,20 @@ export async function generateMull(
   // picture of them every draft crossed line pairs and none was aimed at
   // what they're making, so the card could go days without touching it.
   const liveDraft = parallel && !!echo.live
+  // One draft hunts only real cases (Dec 2026): left to mix, some runs had
+  // no real case at all and an invented scene led.
+  const aweDraft = parallel
+  const fixed = (liveDraft ? 1 : 0) + (aweDraft ? 1 : 0)
   const pairs = parallel ? pickLinePairs(
-    (echo.lines ?? []).map(l => l.name), callsWanted - (liveDraft ? 1 : 0), Math.random,
+    (echo.lines ?? []).map(l => l.name), callsWanted - fixed, Math.random,
     new Set((echo.lines ?? []).filter(l => l.touchesProject).map(l => l.name)),
   ) : []
-  const seeds = parallel && pairs.length === 0 ? pickSeeds(corpus, recentIds, callsWanted - (liveDraft ? 1 : 0)) : []
-  const offset = liveDraft ? 1 : 0
+  const seeds = parallel && pairs.length === 0 ? pickSeeds(corpus, recentIds, callsWanted - fixed) : []
+  const offset = fixed
   const drafted = parallel
     ? (await Promise.all([
         ...(liveDraft ? [draft(prompt, draftBudget, trace)] : []),
+        ...(aweDraft ? [draft(promptFor(liveDraft ? 1 : 0, 'awe'), draftBudget, trace)] : []),
         ...(pairs.length
           ? pairs.map((p, i) => draft(promptFor(i + offset, undefined, undefined, p), draftBudget, trace))
           : seeds.map((r, i) => draft(promptFor(i + offset, 'elsewhere', r.ref), draftBudget, trace))),
