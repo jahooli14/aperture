@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, ExternalLink, Image as ImageIcon, Loader2, RotateCcw, RotateCw, Sparkles } from 'lucide-react'
-import { editOutput, listOutputs, removeOutput, rotateOutputImage, type ProjectOutput } from '../../lib/projectOutputs'
+import { editOutput, listOutputs, removeOutput, replaceOutputImage, rotateOutputImage, type ProjectOutput } from '../../lib/projectOutputs'
 import { pieceLabel, pieceName } from '../../lib/projectOutputsOps'
 import { Sheet, PieceFieldsForm } from './Sheet'
 
@@ -39,6 +39,7 @@ export function PieceSheet({
   const [error, setError] = useState<string | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(item.url)
   const refreshedAudioRef = useRef(false)
+  const photoInput = useRef<HTMLInputElement>(null)
   const mountedRef = useRef(true)
   const hasArtwork = (item.kind === 'image' && !!item.url) || (item.kind === 'link' && !!item.link_meta?.image)
 
@@ -97,6 +98,22 @@ export function PieceSheet({
     }
   }
 
+  // A different photo for this piece (owner, Dec 2026: "I want to change the
+  // pic"). Saved at once; the title, words and day stay as they are.
+  const replacePhoto = async (file: File) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const updated = await replaceOutputImage(item.id, file)
+      setRotation(0)
+      onChanged(updated)
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "Couldn't change the photo. Try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const remove = async () => {
     setBusy(true)
     try {
@@ -123,7 +140,7 @@ export function PieceSheet({
               />
             </a>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={busy}
@@ -142,6 +159,18 @@ export function PieceSheet({
             >
               <RotateCw size={13} /> Rotate right
             </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => photoInput.current?.click()}
+              className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40"
+            >
+              <ImageIcon size={13} /> Replace photo
+            </button>
+            <input
+              ref={photoInput} type="file" accept="image/*" className="hidden"
+              onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void replacePhoto(f) }}
+            />
           </div>
         </div>
       )}

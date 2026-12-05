@@ -131,6 +131,23 @@ export async function rotateOutputImage(
   return data.item as ProjectOutput
 }
 
+/** A different photo for the same piece: its title, words and day stay. The old file is removed by the server. */
+export async function replaceOutputImage(id: string, file: File): Promise<ProjectOutput> {
+  const reason = rejectReason(file)
+  if (reason) throw new Error(reason)
+  if (kindOfFile(file) !== 'image') throw new Error('That needs to be a photo.')
+  const upload = await shrinkImage(file)
+  const { path, signedUrl } = await api.post('utilities?resource=outputs', { action: 'upload-url', fileType: upload.type }) as { path: string; signedUrl: string }
+  const put = await fetchWithTimeout(signedUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': upload.type, 'x-upsert': 'false' },
+    body: upload,
+  }, 60_000)
+  if (!put.ok) throw new Error("Couldn't upload that. Try again.")
+  const data = await api.patch(`utilities?resource=outputs&id=${id}`, { path })
+  return data.item as ProjectOutput
+}
+
 export async function removeOutput(id: string): Promise<void> {
   await api.delete(`utilities?resource=outputs&id=${id}`)
 }
