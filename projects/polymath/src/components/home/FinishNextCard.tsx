@@ -8,7 +8,8 @@
  * project (five t-shirts) shows its next unticked row, and "Finished it"
  * ticks that row; the last row finishes the project.
  *
- * Two ways out: "Finished it", or "Not this one" (rests it for two weeks).
+ * Two ways out: "Finished it" ("Did it" on something you keep at, which
+ * logs the step and writes the next), or "Not this one" (rests it two weeks).
  * No count, no streak, no date.
  */
 
@@ -41,6 +42,7 @@ export function FinishNextCard() {
   )
   const project = target?.project
   const part = target?.part ?? null
+  const keepAt = target?.keepAt ?? false
   const move = project && !part ? readStoredMove(project.metadata) : null
   const pastel = useProjectPastel({ title: project?.title ?? '' }, null)
 
@@ -67,6 +69,14 @@ export function FinishNextCard() {
     setSaving(true)
     haptic.light()
     try {
+      if (keepAt) {
+        // Something you keep at never finishes: log this step as done and
+        // let the server write the next one (move-say.ts).
+        const d = await api.post('utilities?resource=move', { project_id: project.id, action: 'say', text: 'Did it.' }, { timeout: 30_000 }) as { move?: SessionMove }
+        if (d?.move?.text) patchCachedMove(project.id, d.move)
+        addToast({ title: 'Logged.', description: d?.move?.text ? `Next on ${project.title}: ${splitDoneWhen(d.move.text).move}` : `Kept on ${project.title}.`, variant: 'success' })
+        return
+      }
       if (part) {
         await api.post('utilities?resource=project-parts', { project_id: project.id, action: 'tick', id: part.id, done: true }, { timeout: 20_000 })
         if (part.last) await updateProject(project.id, { status: 'completed' })
@@ -101,7 +111,7 @@ export function FinishNextCard() {
         >
           <div className="min-w-0 flex-1">
             <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mb-1">
-              {part ? 'next one to make' : 'could be done this week'}
+              {part ? 'next one to make' : keepAt ? 'keep it going' : 'could be done this week'}
             </span>
             <span className="font-display text-[22px] leading-tight block text-[#11152a]" style={{ fontWeight: 600 }}>
               {heading}
@@ -132,7 +142,7 @@ export function FinishNextCard() {
             style={{ background: '#11152a', color: '#fdfaf3' }}
           >
             <Check className="h-4 w-4" />
-            {saving ? 'Saving…' : 'Finished it'}
+            {saving ? 'Saving…' : keepAt ? 'Did it' : 'Finished it'}
           </button>
           <button
             type="button"

@@ -19,7 +19,7 @@ describe('isFinishable', () => {
   it('takes a one-off on the build list', () => {
     expect(isFinishable(proj({ title: 'Painting for Mike' }), NOW)).toBe(true)
   })
-  it('never the live project, an idea, a finished one or something you keep at', () => {
+  it('never the live project, an idea or a finished one', () => {
     expect(isFinishable(proj({ state: 'live' }), NOW)).toBe(false)
     expect(isFinishable(proj({ status: 'dormant' }, { stage: 'idea' }), NOW)).toBe(false)
     expect(isFinishable(proj({ status: 'completed' }), NOW)).toBe(false)
@@ -78,6 +78,27 @@ describe('pickFinishNext', () => {
 
   it('a one-off has no row', () => {
     expect(pickFinishNext([proj()], {}, NOW)?.part).toBeNull()
+  })
+
+  it('what they put in Making now beats a pinned build-list one-off', () => {
+    const pinned = proj({ title: 'Painting for Mike', created_at: daysAgo(5), last_active: daysAgo(5) }, { up_next: true })
+    const mixes = proj({ title: 'Stripes', state: 'on-deck' }, {
+      stage: 'active', shape: 'ongoing', next_move: { text: 'Practice the first transition from your mix 8 outline.', kind: 'move', written_at: daysAgo(1) },
+    })
+    const t = pickFinishNext([pinned, mixes], {}, NOW)
+    expect(t?.project.title).toBe('Stripes')
+    expect(t?.keepAt).toBe(true)
+    expect(t?.part).toBeNull()
+  })
+
+  it('something you keep at only with a step written, never a fork', () => {
+    expect(isFinishable(proj({}, { shape: 'ongoing' }), NOW)).toBe(false)
+    expect(isFinishable(proj({}, { shape: 'ongoing', next_move: { text: 'Pole or wires?', kind: 'fork' } }), NOW)).toBe(false)
+    expect(isFinishable(proj({}, { shape: 'ongoing', next_move: { text: 'Record mix 8.', kind: 'move' } }), NOW)).toBe(true)
+  })
+
+  it('the duck waits for the wood even when it is in Making now', () => {
+    expect(isFinishable(proj({}, { stage: 'active', waiting: 'the wood', next_move: { text: 'Cut the pieces.', kind: 'move' } }), NOW)).toBe(false)
   })
 })
 

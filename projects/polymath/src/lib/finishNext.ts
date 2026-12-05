@@ -8,10 +8,11 @@
  * did this job only once a season was set, and it never was. This picks
  * one without any setup. Pure; tested.
  *
- * Picks from the build list only: never an idea, never the live project,
- * never something you keep at (no finish line), never one that's waiting on
- * something. A big project with things to tick off offers its next unticked
- * row instead (one t-shirt of five, one bio of four): each row is a thing
+ * Picks from "Making now" first (what they chose), then the build list.
+ * Never an idea, never the live project, never one that's waiting on
+ * something (the duck, until the wood comes). Something you keep at offers
+ * its next step, logged with "Did it", never "Finished it". A big project
+ * with things to tick off offers its next unticked row instead (one t-shirt of five, one bio of four): each row is a thing
  * finished on its own, and ticking the last one finishes the project.
  * "Not this one" rests a project for `SKIP_DAYS`.
  */
@@ -37,25 +38,37 @@ function meta(p: Candidate): Record<string, unknown> {
 /** Could this be finished in one go? */
 export function isFinishable(p: Candidate, now = new Date()): boolean {
   if (p.status !== 'active' || p.state === 'live' || p.is_priority) return false
-  if (projectStage(p) !== 'build') return false
+  const stage = projectStage(p)
+  if (stage !== 'build' && stage !== 'active') return false
   if (waitingLine(p) || blockedReason(p, now)) return false
   const shape = projectShape(p)
   if (shape === 'quick') return true
   if (shape === 'big') return readParts(p.metadata).some(x => !x.done)
-  return false
+  // Something you keep at (the DJ mixes) has no finish line, but its next
+  // step does: "mix 8" is a thing to get done. Only once a step is written.
+  return hasMove(p)
+}
+
+function hasMove(p: Candidate): boolean {
+  const m = meta(p).next_move as { text?: unknown; kind?: unknown } | undefined
+  return typeof m?.text === 'string' && m.text.trim().length > 0 && m.kind !== 'fork'
 }
 
 export interface FinishTarget<T> {
   project: T
-  /** The row to tick, for a big project; null for a one-off. */
+  /** The row to tick, for a big project; null otherwise. */
   part: { id: string; label: string; last: boolean } | null
+  /** Something you keep at: the card's button logs its next step as done
+   *  ("Did it") and never finishes the project. */
+  keepAt: boolean
 }
 
 function targetFor<T extends Candidate>(p: T): FinishTarget<T> {
-  const parts = readParts(p.metadata)
-  const open = parts.filter(x => !x.done)
-  if (projectShape(p) !== 'big' || !open.length) return { project: p, part: null }
-  return { project: p, part: { id: open[0].id, label: open[0].label, last: open.length === 1 } }
+  const shape = projectShape(p)
+  const open = readParts(p.metadata).filter(x => !x.done)
+  if (shape === 'ongoing') return { project: p, part: null, keepAt: true }
+  if (shape !== 'big' || !open.length) return { project: p, part: null, keepAt: false }
+  return { project: p, part: { id: open[0].id, label: open[0].label, last: open.length === 1 }, keepAt: false }
 }
 
 function time(s: string | null | undefined): number {
@@ -64,7 +77,7 @@ function time(s: string | null | undefined): number {
 }
 
 /**
- * Higher first. Pinned "up next" leads; then a project that already has a
+ * Higher first. "Making now" leads, then pinned "up next"; then a project that already has a
  * move or a finish line written (it's clear what done is); then whatever was
  * said or touched most recently, since that's where the wanting still is.
  */
@@ -72,11 +85,16 @@ export function finishScore(p: Candidate, now = new Date()): number {
   const m = meta(p)
   let score = 0
   if (isUpNext(p)) score += 100
-  if (m.next_move && typeof (m.next_move as { text?: unknown }).text === 'string') score += 20
+  // They moved it to "Making now" themselves (owner, Dec 2026: "the next
+  // thing is my 8th DJ mix"): their call beats anything worked out here.
+  if (projectStage(p) === 'active') score += 120
+  if (hasMove(p)) score += 20
   if (typeof m.end_goal === 'string' && m.end_goal.trim()) score += 15
   // Rows already ticked: it's under way, and the next one is a known size.
   if (readParts(p.metadata).some(x => x.done)) score += 15
-  const touched = Math.max(time(p.last_active), time(p.created_at))
+  // A move rewritten lately counts as touched: it was asked for, or said to.
+  const moveAt = (m.next_move as { written_at?: string } | undefined)?.written_at
+  const touched = Math.max(time(p.last_active), time(p.created_at), time(moveAt))
   const days = touched ? (now.getTime() - touched) / DAY : 365
   score += Math.max(0, 30 - days) // up to 30 for something from this month
   return score

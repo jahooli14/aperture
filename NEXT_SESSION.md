@@ -2,7 +2,9 @@
 
 ## Autopilot
 
-No asks for the owner right now.
+**Ask:** this scheduled task has no GitHub write access to jahooli14/aperture, so runs can't push. Add the repo to the task (claude.ai/code/routines → task → Edit → Repository), with the Claude GitHub App installed on it.
+
+**Owner's priorities (told 2026-12-05):** Going Analogue is the long-term one; the next thing is the 8th DJ mix (Zebra Crossing — Stripes); then the wooden duck for Oscar once the wood arrives. Anything the autopilot picks should follow this.
 
 ### Big bet: finish small things (started 2026-12-05)
 
@@ -11,7 +13,7 @@ No asks for the owner right now.
 **How we'll know.** Build-list projects (or list rows like one t-shirt) finished per 30 days. Baseline: 0. Target: 3+ in the 30 days after the card ships. Second number: build-list projects with a note or Update in 30 days (baseline 0 of 19).
 
 **Slices**
-1. ✅ `FinishNextCard` on Home: one finishable thing picked in code (`src/lib/finishNext.ts`), next step or next row, "Finished it" / "Not this one". (2026-12-05)
+1. ✅ `FinishNextCard` on Home: one finishable thing picked in code (`src/lib/finishNext.ts`), Making now first; next step or next row; "Finished it" / "Did it" / "Not this one". (2026-12-05, not yet on main: push blocked)
 2. Next: aim the move at the finish. A one-off's move today is a first step ("block in the red background"); for the finish card it should be the step that gets it done in one sitting, sized to an evening, from their notes. A `finish` lens in `next-move.ts`, run on the real build list and read before shipping.
 3. Saturday push offers the finish-next pick when no season is set (`weekend-nudge.ts`, today it needs a season for small finishes).
 4. Record finishes properly: `completed_at` doesn't exist, so finishing is only visible as `status = completed` + `updated_at`. Add a `finished_at` in metadata on finish (server-owned) so the scoreboard is exact, and show the finished thing on the shelf with a photo prompt.
@@ -34,7 +36,7 @@ No asks for the owner right now.
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
-- 2026-12-05: First run. Chose the bet (finish small things). Shipped slice 1: "Finish next" card on Home. On the owner's data it picks Painting for Mike, then QR code in painting, Smashed glass colours, then the next row of a list project. Oscar's toy is skipped (waiting on wood).
+- 2026-12-05: First run. Chose the bet (finish small things). Shipped slice 1: "Finish next" card on Home. After the owner said mix 8 is next, "Making now" ranks first and something you keep at offers its step with "Did it": on their data it now picks Stripes (mix 8), then Abstract Art, then Painting for Mike. Oscar's duck waits for the wood. Push blocked: the routine has no write access to the repo (ask at top).
 
 Done (Oct 2026 simplification): two-sided home card, move say-box replaces Guide, onboarding→first move/question, clutter and dead pages/jobs removed. See CLAUDE.md "What changed in the Oct 2026 simplification".
 
