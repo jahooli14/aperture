@@ -53,7 +53,7 @@ export type Photo =
 
 export type Entry =
   | { kind: 'note'; key: string; at: string; note: SpaceNote }
-  | { kind: 'link'; key: string; at: string; link: SpaceLink; words: string }
+  | { kind: 'link'; key: string; at: string; link: SpaceLink; words: string; noteId: string }
 
 /** Every photo on the project, note photos and made pieces together, newest first. */
 export function photosOf(data: SpaceData): Photo[] {
@@ -78,7 +78,7 @@ export function entriesOf(data: SpaceData): Entry[] {
     const linkNote = note.links.length === 1 && note.text.length <= 280
     if (note.text && !linkNote) out.push({ kind: 'note', key: note.id, at: note.at, note })
     note.links.forEach((link, i) => out.push({
-      kind: 'link', key: `${note.id}:link:${i}`, at: note.at, link, words: linkNote ? note.text : '',
+      kind: 'link', key: `${note.id}:link:${i}`, at: note.at, link, words: linkNote ? note.text : '', noteId: note.id,
     }))
   }
   return out.sort((a, b) => b.at.localeCompare(a.at))
@@ -90,4 +90,24 @@ export function shortDate(iso: string, now = new Date()): string {
   if (Number.isNaN(d.getTime())) return ''
   const sameYear = d.getFullYear() === now.getFullYear()
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+
+/**
+ * The body to save when a note's words are edited on the project page. The
+ * page shows the words with links taken out, so the links are put back on
+ * their own lines; a photo with no words keeps the photo-only marker.
+ */
+export function editedBody(note: Pick<SpaceNote, 'images' | 'links'>, words: string): string {
+  const text = words.trim()
+  const links = note.links.map(l => l.url)
+  const body = [text, ...links].filter(Boolean).join('\n')
+  if (body) return body
+  return note.images.length ? PHOTO_ONLY_BODY : ''
+}
+
+/** What's left after one photo is taken off a note: null when nothing would be. */
+export function withoutPhoto(note: Pick<SpaceNote, 'text' | 'images' | 'links'>, url: string): { images: string[]; body: string } | null {
+  const images = note.images.filter(u => u !== url)
+  const body = editedBody({ images, links: note.links }, note.text)
+  return body ? { images, body } : null
 }

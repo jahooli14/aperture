@@ -168,6 +168,14 @@ const routes = {
   memories: { memories },
   'utilities?resource=today': { spark },
   'utilities?resource=mirror&span=year&tz=0': { year: yearFixture() },
+  'memories?q=petrol&semantic=true&no_answer=true': {
+    query: 'petrol', semantic: true, answer: null, total: 2,
+    results: [
+      { type: 'project', id: 'p-book', title: 'Petrol stations book', description: 'A coffee table book of scenic petrol stations.', score: 71, created_at: daysAgo(40) },
+      { type: 'memory', id: 'm1', title: 'Graham in Bosnia', body: 'The petrol station under the bell tower.', score: 64, created_at: daysAgo(2) },
+    ],
+    breakdown: { memories: 1, projects: 1, articles: 0, suggestions: 0 },
+  },
   'projects?resource=material&id=p-house': houseMaterial,
   'projects?resource=material&id=p-zine': zineMaterial,
   // A project page asks for its one project by id.

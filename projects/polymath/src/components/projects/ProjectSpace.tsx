@@ -13,14 +13,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Link2, Mic, PenLine, Plus } from 'lucide-react'
 import { loadSpace } from '../../lib/projectSpace'
-import { entriesOf, photosOf, shortDate, stageOf, type Entry, type Photo, type SpaceData, type SpaceNote } from '../../lib/projectSpaceOps'
-import type { ProjectOutput } from '../../lib/projectOutputsOps'
+import { entriesOf, photosOf, shortDate, stageOf, type Entry, type SpaceData, type SpaceNote } from '../../lib/projectSpaceOps'
 import { MadeTile } from '../made/MadeTile'
 import { AddMadeSheet } from '../made/AddMadeSheet'
 import { PieceSheet } from '../made/PieceSheet'
 import { unitOf } from '../made/MadeShelf'
 import { SpaceAddSheet, type AddMode } from './SpaceAddSheet'
-import { SpacePhotoView } from './SpacePhotoView'
+import { SpaceNoteSheet } from './SpaceNoteSheet'
 import { ProjectNotes } from './ProjectNotes'
 import type { Project } from '../../types'
 
@@ -38,7 +37,8 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState<AddMode | null>(null)
   const [files, setFiles] = useState<File[]>([])
-  const [viewing, setViewing] = useState<Extract<Photo, { kind: 'note' }> | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const editing = editingId ? data.notes.find(n => n.id === editingId) ?? null : null
   const [pieceId, setPieceId] = useState<string | null>(null)
   const piece = pieceId ? data.made.find(m => m.id === pieceId) ?? null : null
   const [allPhotos, setAllPhotos] = useState(false)
@@ -110,7 +110,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
           {shownPhotos.map(p => p.kind === 'made' ? (
             <MadeTile key={p.key} item={p.item} showNumber={data.made.length > 1} onOpen={() => setPieceId(p.item.id)} />
           ) : (
-            <button key={p.key} onClick={() => setViewing(p)} className="relative aspect-square rounded-xl overflow-hidden" style={{ background: 'var(--glass-surface)' }} aria-label={p.note.text || `Photo from ${shortDate(p.at)}`}>
+            <button key={p.key} onClick={() => setEditingId(p.note.id)} className="relative aspect-square rounded-xl overflow-hidden" style={{ background: 'var(--glass-surface)' }} aria-label={p.note.text || `Photo from ${shortDate(p.at)}`}>
               <img src={p.url} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
             </button>
           ))}
@@ -124,7 +124,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
 
       {shownEntries.length > 0 && (
         <div className="space-y-2">
-          {shownEntries.map(e => <EntryCard key={e.key} entry={e} />)}
+          {shownEntries.map(e => <EntryCard key={e.key} entry={e} onEdit={() => setEditingId(e.kind === 'note' ? e.note.id : e.noteId)} />)}
         </div>
       )}
       {entries.length > shownEntries.length && (
@@ -144,7 +144,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
       {addingMade && data.made_available && (
         <AddMadeSheet projectId={project.id} projectTitle={project.title} unit={unit} onClose={() => onAddingMadeChange?.(false)} onAdded={reload} />
       )}
-      {viewing && <SpacePhotoView url={viewing.url} words={viewing.note.text} at={viewing.at} onClose={() => setViewing(null)} />}
+      {editing && <SpaceNoteSheet note={editing} projectTitle={project.title} onChanged={reload} onClose={() => setEditingId(null)} />}
       {piece && (
         <PieceSheet item={piece} total={data.made.length} onChanged={reload} onRemoved={reload} onClose={() => setPieceId(null)} />
       )}
@@ -152,35 +152,41 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
   )
 }
 
-function EntryCard({ entry }: { entry: Entry }) {
-  const [open, setOpen] = useState(false)
+function EntryCard({ entry, onEdit }: { entry: Entry; onEdit: () => void }) {
   if (entry.kind === 'link') {
     const { link, words } = entry
     let path = ''
     try { const u = new URL(link.url); path = u.pathname === '/' ? '' : u.pathname } catch { /* none */ }
     return (
-      <a href={link.url} target="_blank" rel="noopener noreferrer" className="glass-card-subtle block p-4 space-y-1.5">
-        <p className="eyebrow">{shortDate(entry.at)}</p>
-        {words && <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-primary)' }}>{words}</p>}
-        <div className="flex items-start gap-2">
-          <Link2 size={14} className="mt-0.5 flex-shrink-0" style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
-          <div className="min-w-0">
-            <p className="text-[13px] font-medium truncate" style={{ color: 'var(--brand-text-primary)' }}>{link.title || `${link.domain}${path}`}</p>
-            <p className="text-[13px] truncate" style={{ color: 'var(--brand-text-muted)' }}>{link.domain}</p>
-          </div>
+      <div className="glass-card-subtle p-4 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="eyebrow">{shortDate(entry.at)}</p>
+          <button type="button" onClick={onEdit} className="text-[13px] min-h-[44px] -my-3 px-2 -mr-2" style={{ color: 'var(--brand-text-muted)' }}>
+            Edit
+          </button>
         </div>
-      </a>
+        <a href={link.url} target="_blank" rel="noopener noreferrer" className="block space-y-1.5">
+          {words && <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-primary)' }}>{words}</p>}
+          <div className="flex items-start gap-2">
+            <Link2 size={14} className="mt-0.5 flex-shrink-0" style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium truncate" style={{ color: 'var(--brand-text-primary)' }}>{link.title || `${link.domain}${path}`}</p>
+              <p className="text-[13px] truncate" style={{ color: 'var(--brand-text-muted)' }}>{link.domain}</p>
+            </div>
+          </div>
+        </a>
+      </div>
     )
   }
   const { note } = entry
   return (
-    <button onClick={() => setOpen(o => !o)} className="glass-card-subtle w-full text-left p-4 space-y-1.5" aria-expanded={open}>
+    <button onClick={onEdit} className="glass-card-subtle w-full text-left p-4 space-y-1.5" aria-label={`Edit note from ${shortDate(entry.at)}`}>
       <p className="eyebrow flex items-center gap-1.5">
         {shortDate(entry.at)}
         {note.voice && <Mic size={11} aria-label="said out loud" />}
         {note.images.length > 0 && <Camera size={11} aria-label="with a photo" />}
       </p>
-      <p className={`text-[15px] leading-relaxed whitespace-pre-line ${open ? '' : 'line-clamp-5'}`} style={{ color: 'var(--brand-text-primary)' }}>
+      <p className="text-[15px] leading-relaxed whitespace-pre-line line-clamp-5" style={{ color: 'var(--brand-text-primary)' }}>
         {note.text}
       </p>
     </button>

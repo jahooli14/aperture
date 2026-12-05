@@ -231,7 +231,10 @@ async function route(req: VercelRequest, res: VercelResponse) {
     if (req.method === 'GET' && q) {
       const context = req.query.context as string | undefined
       const semantic = req.query.semantic === 'true'
-      return await handleSearch(q as string, supabase, userId, res, context, semantic)
+      // The search page asks for results and the answer to a question
+      // separately, so results never wait on the answer's model call.
+      const withAnswer = req.query.no_answer !== 'true'
+      return await handleSearch(q as string, supabase, userId, res, context, semantic, withAnswer)
     }
 
     // GET: Memory prompts
@@ -1523,7 +1526,21 @@ async function handleSimilarSearch(memoryId: string, supabase: any, userId: stri
  * Universal search handler (merged from search.ts)
  * Searches across memories, projects, and articles
  */
-async function handleSearch(query: string, supabase: any, userId: string, res: VercelResponse, context?: string, semantic?: boolean) {
+// Query embeddings, kept per warm instance: typing "petrol", then "petrol
+// st", then back again asks for the same vector more than once.
+const queryEmbeddings = new Map<string, number[]>()
+async function queryEmbedding(text: string): Promise<number[]> {
+  const key = text.toLowerCase().trim()
+  const hit = queryEmbeddings.get(key)
+  if (hit) return hit
+  // One attempt: a slow retry costs more than falling back to text search.
+  const v = await generateEmbedding(text, 1)
+  if (queryEmbeddings.size >= 200) queryEmbeddings.delete(queryEmbeddings.keys().next().value as string)
+  queryEmbeddings.set(key, v)
+  return v
+}
+
+async function handleSearch(query: string, supabase: any, userId: string, res: VercelResponse, context?: string, semantic?: boolean, withAnswer = true) {
   try {
     if (!query || typeof query !== 'string') {
       return res.status(400).json({ error: 'Query parameter "q" is required' })
@@ -1546,7 +1563,7 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
     } else if (semantic) {
       try {
         // A search box is a query, not a document (gemini-embeddings.ts).
-        embedding = await generateEmbedding(query, 3)
+        embedding = await queryEmbedding(query)
       } catch (e) {
         console.error('[handleSearch] Failed to generate embedding for semantic search:', e)
       }
@@ -1622,7 +1639,7 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
       // plainly matches a title/body — fall through to the text search
       // below instead of returning that dead end.
       if (allResults.length > 0) {
-        const answer = await maybeAnswerQuestion(searchTerm, allResults, supabase, userId)
+        const answer = withAnswer ? await maybeAnswerQuestion(searchTerm, allResults, supabase, userId) : null
         return res.status(200).json({
           query: searchTerm,
           semantic: true,
@@ -1653,7 +1670,7 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
       ...articlesResults
     ].sort((a, b) => b.score - a.score)
 
-    const answer = await maybeAnswerQuestion(searchTerm, allResults, supabase, userId)
+    const answer = withAnswer ? await maybeAnswerQuestion(searchTerm, allResults, supabase, userId) : null
     return res.status(200).json({
       query: searchTerm,
       semantic: false,

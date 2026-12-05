@@ -36,6 +36,7 @@
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-05 (evening, owner asked): project-page photos and notes can be edited and deleted (a stray photo on the petrol stations book couldn't be removed); search shows local matches at once, 300ms typing wait, answer no longer blocks results. Not yet: opening `/search?q=…` from a link shows no results (old bug, seen in shots).
 - 2026-12-05: First run. Chose the bet (finish small things). Shipped slice 1: "Finish next" card on Home. After the owner said mix 8 is next, "Making now" ranks first and something you keep at offers its step with "Did it": on their data it now picks Stripes (mix 8), then Abstract Art, then Painting for Mike. Oscar's duck waits for the wood. Push blocked: the routine has no write access to the repo (ask at top).
 
 Done (Oct 2026 simplification): two-sided home card, move say-box replaces Guide, onboarding→first move/question, clutter and dead pages/jobs removed. See CLAUDE.md "What changed in the Oct 2026 simplification".

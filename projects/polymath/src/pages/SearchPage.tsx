@@ -40,6 +40,12 @@ interface SearchResponse {
 }
 
 // Helper function for offline search
+/** Same rule as the server's isQuestionQuery (api/memories.ts). */
+function isQuestion(q: string): boolean {
+  const t = q.trim()
+  return t.endsWith('?') || /^(why|what|how|when|where|who|which|do i|did i|have i|am i|should i)\b/i.test(t)
+}
+
 async function searchOffline(searchQuery: string): Promise<SearchResponse> {
   const lowerCaseQuery = searchQuery.toLowerCase()
   const now = new Date().toISOString()
@@ -137,6 +143,8 @@ export function SearchPage() {
   const [searchFocused, setSearchFocused] = useState(false)
   const [showVoiceSearch, setShowVoiceSearch] = useState(false)
   const debounceRef = useRef<NodeJS.Timeout | null>(null)
+  // A question's answer can land before or after its results.
+  const answerRef = useRef<{ req: number; text: string } | null>(null)
   // Monotonic search id — only the most recent query's results may land, so a
   // slow earlier search can't overwrite a faster later one.
   const searchReqRef = useRef(0)
@@ -235,24 +243,39 @@ export function SearchPage() {
         setResults(offlineResults)
         haptic.light()
       } else {
+        // What's already on the phone shows at once; the server's fuller,
+        // meaning-based results replace it when they land.
+        let serverDone = false
+        searchOffline(searchQuery)
+          .then(local => { if (!isStale() && !serverDone && local.total > 0) setResults(local) })
+          .catch(() => { /* the server answer still comes */ })
+        // A question's answer is its own request, so results never wait on it.
+        const url = `/api/memories?q=${encodeURIComponent(searchQuery)}&semantic=true`
+        if (isQuestion(searchQuery)) {
+          fetchWithTimeout(url)
+            .then(r => (r.ok ? r.json() : null))
+            .then((full: SearchResponse | null) => {
+              if (isStale() || !full?.answer) return
+              answerRef.current = { req: myReq, text: full.answer }
+              setResults(prev => (prev ? { ...prev, answer: full.answer } : full))
+            })
+            .catch(() => { /* results stand without an answer */ })
+        }
         try {
-          const response = await fetchWithTimeout(`/api/memories?q=${encodeURIComponent(searchQuery)}&semantic=true`)
+          const response = await fetchWithTimeout(`${url}&no_answer=true`)
           if (!response.ok) {
             throw new Error('Online search failed')
           }
 
           const data: SearchResponse = await response.json()
+          serverDone = true
           if (isStale()) return
-          setResults(data)
+          setResults({ ...data, answer: answerRef.current?.req === myReq ? answerRef.current.text : null })
           haptic.light()
         } catch (onlineError) {
+          serverDone = true
           console.error('[SearchPage] Online search failed, falling back to offline:', onlineError)
           if (isStale()) return
-          addToast({
-            title: 'Online search failed',
-            description: 'Falling back to offline results.',
-            variant: 'default'
-          })
           const offlineResults = await searchOffline(searchQuery)
           if (isStale()) return
           setResults(offlineResults)
@@ -280,7 +303,7 @@ export function SearchPage() {
     }
   }
 
-  // Debounced live search  fires 600ms after the user stops typing
+  // Debounced live search: fires 300ms after the user stops typing
   const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
     setQuery(val)
@@ -290,7 +313,7 @@ export function SearchPage() {
         debounceRef.current = null
         setSearchParams({ q: val.trim() })
         performSearch(val.trim())
-      }, 600)
+      }, 300)
     } else if (!val.trim()) {
       setResults(null)
     }

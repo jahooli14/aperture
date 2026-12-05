@@ -78,3 +78,17 @@ export async function addLink(projectId: string, rawUrl: string, words: string):
   try { domain = new URL(link).hostname.replace(/^www\./, '') } catch { /* keep it blank */ }
   return asSpaceNote(m, [{ url: link, domain, ...(title ? { title } : {}) }])
 }
+
+/** Saves only what changed (words, photos); tags and filing are left alone. */
+export async function editSpaceNote(id: string, change: { body: string; image_urls?: string[] }): Promise<void> {
+  const res = await fetch(`/api/memories?id=${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(change),
+  })
+  if (!res.ok) throw new Error(`edit failed (${res.status})`)
+}
+
+export async function deleteSpaceNote(id: string): Promise<void> {
+  await useMemoryStore.getState().deleteMemory(id)
+}

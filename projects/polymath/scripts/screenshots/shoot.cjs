@@ -29,6 +29,8 @@ const OVERLAYS = {
   'ov-edit-project': { url: '/projects/p-book', go: async p => { await p.click('[aria-label="More options"]'); await p.click('text=Edit details'); await p.waitForTimeout(900) } },
   'ov-reader-settings': { url: '/settings', go: async p => { await p.click('text=Reader type, size and spacing'); await p.waitForTimeout(700) } },
   'finish-next-skip': { url: '/', go: async p => { await p.getByRole('button', { name: /^not this one$/i }).click(); await p.waitForTimeout(600) } },
+  'ov-space-note': { url: '/projects/p-house', go: async p => { await p.getByRole('button', { name: /stairs creak/i }).first().click(); await p.waitForTimeout(900) } },
+  'search-results': { url: '/search', go: async p => { await p.locator('input[type=search], input').first().fill('petrol'); await p.waitForTimeout(1500) } },
   'ov-toast': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: 'Saved', description: 'Kept on Going Analogue.', variant: 'success', duration: 0 })); await p.waitForTimeout(600) } },
   'ov-toast-error': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive', duration: 0 })); await p.waitForTimeout(600) } },
 }

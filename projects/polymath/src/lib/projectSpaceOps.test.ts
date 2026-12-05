@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { stageOf, materialLeads, photosOf, entriesOf, shortDate, type SpaceData, type SpaceNote } from './projectSpaceOps'
+import { stageOf, materialLeads, photosOf, entriesOf, shortDate, editedBody, withoutPhoto, PHOTO_ONLY_BODY, type SpaceData, type SpaceNote } from './projectSpaceOps'
 import type { ProjectOutput } from './projectOutputsOps'
 
 const note = (over: Partial<SpaceNote>): SpaceNote => ({ id: 'n', text: '', at: '2026-11-01T10:00:00Z', images: [], links: [], voice: false, ...over })
@@ -59,4 +59,24 @@ describe('entriesOf', () => {
 describe('shortDate', () => {
   it('drops the year for this year', () => expect(shortDate('2026-11-12T10:00:00Z', new Date('2026-11-28'))).toBe('12 Nov'))
   it('keeps it for another', () => expect(shortDate('2024-03-02T10:00:00Z', new Date('2026-11-28'))).toBe('2 Mar 2024'))
+})
+
+describe('editing a note on the project page', () => {
+  const link = { url: 'https://example.com/a', domain: 'example.com' }
+  it('keeps the links when the words change', () => {
+    expect(editedBody({ images: [], links: [link] }, ' Good read ')).toBe('Good read\nhttps://example.com/a')
+  })
+  it('a photo with its words cleared keeps the photo-only marker', () => {
+    expect(editedBody({ images: ['u1'], links: [] }, '  ')).toBe(PHOTO_ONLY_BODY)
+  })
+  it('nothing left is an empty body (the sheet deletes instead)', () => {
+    expect(editedBody({ images: [], links: [] }, '')).toBe('')
+  })
+  it('taking one photo off keeps the rest, and the words', () => {
+    expect(withoutPhoto({ text: 'Graham in Bosnia', images: ['a', 'b'], links: [] }, 'a')).toEqual({ images: ['b'], body: 'Graham in Bosnia' })
+    expect(withoutPhoto({ text: 'Graham in Bosnia', images: ['a'], links: [] }, 'a')).toEqual({ images: [], body: 'Graham in Bosnia' })
+  })
+  it('taking the only photo off a wordless note leaves nothing: delete it', () => {
+    expect(withoutPhoto({ text: '', images: ['a'], links: [] }, 'a')).toBeNull()
+  })
 })
