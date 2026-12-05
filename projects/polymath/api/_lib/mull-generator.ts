@@ -656,6 +656,7 @@ export async function generateMull(
     lens,
     seedRef,
     linePair,
+    ownFallback: !parallel,
   })
   const prompt = promptFor(0, reach ? 'elsewhere' : parallel && echo.live ? 'live' : undefined)
   trace.push(`draft prompt: ${prompt.length} chars${echo.live ? `; live "${echo.live.title}"` : ''}${echo.spotlight ? `; spotlight "${echo.spotlight.title}"` : ''}`)
