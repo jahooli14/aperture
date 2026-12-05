@@ -1,3 +1,4 @@
+import { narrowResults, FLOOR as SEARCH_FLOOR } from './_lib/search-narrow.js'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { waitUntil } from '@vercel/functions'
 import { userSaid } from './_lib/corpus-provenance.js'
@@ -1573,23 +1574,30 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
     if (semantic && embedding) {
       const embeddingStr = `[${embedding.join(',')}]`
 
+      // The words they typed, looked up alongside the meaning search
+      // (search-narrow.ts decides what shows).
+      const wordSearch = Promise.all([
+        searchMemories(searchTerm, supabase, userId),
+        searchProjects(searchTerm, supabase, userId),
+        searchArticles(searchTerm, supabase, userId),
+      ])
       const [memoriesRpc, projectsRpc, articlesRpc] = await Promise.all([
         supabase.rpc('match_memories', {
           query_embedding: embeddingStr,
           filter_user_id: userId || null,
-          match_threshold: 0.3,
+          match_threshold: SEARCH_FLOOR,
           match_count: 20
         }),
         supabase.rpc('match_projects', {
           query_embedding: embeddingStr,
           filter_user_id: userId || null,
-          match_threshold: 0.3,
+          match_threshold: SEARCH_FLOOR,
           match_count: 20
         }),
         supabase.rpc('match_reading', {
           query_embedding: embeddingStr,
           filter_user_id: userId || null,
-          match_threshold: 0.3,
+          match_threshold: SEARCH_FLOOR,
           match_count: 20
         })
       ])
@@ -1630,15 +1638,20 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
         created_at: a.created_at || '',
       }))
 
-      const allResults = [...memoriesResults, ...projectsResults, ...articlesResults]
-        .sort((a, b) => b.score - a.score)
+      const [wordMemories, wordProjects, wordArticles] = await wordSearch
+      const allResults = narrowResults(
+        [...wordMemories, ...wordProjects, ...wordArticles],
+        [...memoriesResults, ...projectsResults, ...articlesResults],
+      )
+      const count = (t: string) => allResults.filter(r => r.type === t).length
 
       // Only trust the vector-only result set when it actually found
       // something. An RPC error, or a corpus where nothing has an
       // embedding yet, would otherwise report "0 results" for a query that
       // plainly matches a title/body — fall through to the text search
       // below instead of returning that dead end.
-      if (allResults.length > 0) {
+      const rpcFailed = Boolean(memoriesRpc.error || projectsRpc.error || articlesRpc.error)
+      if (allResults.length > 0 || !rpcFailed) {
         const answer = withAnswer ? await maybeAnswerQuestion(searchTerm, allResults, supabase, userId) : null
         return res.status(200).json({
           query: searchTerm,
@@ -1647,9 +1660,9 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
           total: allResults.length,
           results: allResults,
           breakdown: {
-            memories: memoriesResults.length,
-            projects: projectsResults.length,
-            articles: articlesResults.length,
+            memories: count('memory'),
+            projects: count('project'),
+            articles: count('article'),
             suggestions: 0
           }
         })
@@ -1761,7 +1774,7 @@ async function searchMemories(query: string, supabase: any, userId: string, embe
   try {
     const { data, error } = await supabase
       .from('memories')
-      .select('*')
+      .select(embedding ? '*' : 'id, title, body, created_at, entities, tags')
       .eq('user_id', userId)
       .or(`title.ilike.%${query}%,body.ilike.%${query}%`)
       .limit(20)
@@ -1813,7 +1826,7 @@ async function searchProjects(query: string, supabase: any, userId: string, embe
   try {
     const { data, error } = await supabase
       .from('projects')
-      .select('*')
+      .select(embedding ? '*' : 'id, title, description, created_at, tags')
       .eq('user_id', userId)
       .or(`title.ilike.%${query}%,description.ilike.%${query}%`)
       .limit(20)
@@ -1864,7 +1877,7 @@ async function searchArticles(query: string, supabase: any, userId: string, embe
   try {
     const { data, error } = await supabase
       .from('reading_queue')
-      .select('*')
+      .select(embedding ? '*' : 'id, title, excerpt, url, created_at, tags')
       .eq('user_id', userId)
       // Also the body: an article you remember a phrase from is unfindable
       // if only the title and the excerpt are searched.
