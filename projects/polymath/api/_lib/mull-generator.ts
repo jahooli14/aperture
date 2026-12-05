@@ -458,7 +458,7 @@ export function buildTasteAndIdeaSignals(corpus: Corpus): string {
  *  overrides the corpus for a small slice. */
 export function buildDraftPrompt(
   corpus: Corpus, echo: EchoContext, recentIds: Set<string>, recentTexts: string[],
-  o: { howMany: number; lens?: 'live' | 'elsewhere' | 'awe'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string]; withSpotlight?: boolean },
+  o: { howMany: number; lens?: 'live' | 'elsewhere' | 'awe'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string]; withSpotlight?: boolean; ownFallback?: boolean },
 ): string {
   const spotRef = o.withSpotlight && echo.spotlight
     ? corpus.rows.find(r => r.kind === 'project' && r.id === echo.spotlight!.id)?.ref
@@ -471,6 +471,7 @@ export function buildDraftPrompt(
   return draftPrompt({
     lines,
     linePair: o.linePair,
+    ownFallback: o.ownFallback,
     spotlight: spotRef && echo.spotlight ? { title: echo.spotlight.title, ref: spotRef } : undefined,
     corpusText: o.corpusText ?? corpus.text,
     howMany: o.howMany,
