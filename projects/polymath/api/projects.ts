@@ -17,6 +17,7 @@ import { identifyRottingProjects, generateZebraReport, buryProject, resurrectPro
 import { updateItemConnections } from './_lib/connection-logic.js'
 import { backfillProjectTags } from './_lib/project-tags.js'
 import { isGraveyarded } from './_lib/project-state.js'
+import { stampFinished } from './_lib/finished-at.js'
 import { preserveServerOwned } from './_lib/server-owned-metadata.js'
 import { setProjectStage } from './_lib/project-stage.js'
 import { withErrorLog } from './_lib/error-log.js'
@@ -1168,6 +1169,11 @@ Return JSON only:
       if (updates.metadata && typeof updates.metadata === 'object') {
         updates.metadata = preserveServerOwned(updates.metadata, existingProject.metadata)
       }
+
+      // When it was finished, exactly (finished-at.ts): stamped on the way
+      // into completed, dropped if reopened.
+      const stamped = stampFinished(updates.metadata ?? existingProject.metadata, existingProject.status, updates.status)
+      if (stamped) updates.metadata = stamped
 
       const { data, error } = await supabase
         .from('projects')

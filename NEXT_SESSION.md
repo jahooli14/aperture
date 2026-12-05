@@ -2,8 +2,6 @@
 
 ## Autopilot
 
-**Ask:** this scheduled task has no GitHub write access to jahooli14/aperture, so runs can't push. Add the repo to the task (claude.ai/code/routines → task → Edit → Repository), with the Claude GitHub App installed on it.
-
 **Owner's priorities (told 2026-12-05):** Going Analogue is the long-term one; the next thing is the 8th DJ mix (Zebra Crossing — Stripes); then the wooden duck for Oscar once the wood arrives. Anything the autopilot picks should follow this.
 
 ### Big bet: finish small things (started 2026-12-05)
@@ -13,29 +11,30 @@
 **How we'll know.** Build-list projects (or list rows like one t-shirt) finished per 30 days. Baseline: 0. Target: 3+ in the 30 days after the card ships. Second number: build-list projects with a note or Update in 30 days (baseline 0 of 19).
 
 **Slices**
-1. ✅ `FinishNextCard` on Home: one finishable thing picked in code (`src/lib/finishNext.ts`), Making now first; next step or next row; "Finished it" / "Did it" / "Not this one". (2026-12-05, not yet on main: push blocked)
+1. ✅ `FinishNextCard` on Home: one finishable thing picked in code (`src/lib/finishNext.ts`), Making now first; next step or next row; "Finished it" / "Did it" / "Not this one". (2026-12-05, on main)
 2. Next: aim the move at the finish. A one-off's move today is a first step ("block in the red background"); for the finish card it should be the step that gets it done in one sitting, sized to an evening, from their notes. A `finish` lens in `next-move.ts`, run on the real build list and read before shipping.
-3. Saturday push offers the finish-next pick when no season is set (`weekend-nudge.ts`, today it needs a season for small finishes).
-4. Record finishes properly: `completed_at` doesn't exist, so finishing is only visible as `status = completed` + `updated_at`. Add a `finished_at` in metadata on finish (server-owned) so the scoreboard is exact, and show the finished thing on the shelf with a photo prompt.
+3. (Low value until the owner turns on the Saturday pick-up: no `weekend_nudge_settings` rows.) Saturday push offers the finish-next pick when no season is set (`weekend-nudge.ts`, today it needs a season for small finishes).
+4. ✅ Record finishes properly: `metadata.finished_at`, stamped on the way into completed (PATCH + stage route), dropped on reopen, server-owned. (2026-12-05 late) Scoreboard: count `metadata->>'finished_at'` in the last 30 days.
 5. Tidy the build list: offer to move long-dead one-offs (no touch in 6+ months) back to ideas, so the pick is from things still wanted.
 
 ### Scoreboard (read-only SQL, single user)
 
-| | 2026-12-05 |
-|---|---|
-| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) |
-| Ideas (dormant) | 18 |
-| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) |
-| Finished, ever | 4 |
-| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) |
-| Build-list projects with a note, last 30 days | 0 of 19 |
-| Notes captured, last 7 / 30 days | 2 / 7 |
-| Takes shown / answered, last 14 days | 30 / 7 |
-| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) |
+| | 2026-12-05 | 12-05 late |
+|---|---|---|
+| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) |
+| Ideas (dormant) | 18 | 18 |
+| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 |
+| Finished, ever | 4 | 4 |
+| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — |
+| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 |
+| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 |
+| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 |
+| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — |
 
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-05 (late): Slice 4. Finishes now carry an exact `finished_at`. Scoreboard flat (0 finished in 30 days; Stripes is the card's pick). Saturday pick-up is off, so slice 3 waits. Next: slice 2 (a move sized to finish in one sitting), run on the real build list first.
 - 2026-12-05 (owner asked): Making now holds several projects; On Today is the one on the home card. Making a project active no longer evicts the novel to the build list. Build list always open on the Projects tab.
 - 2026-12-05 (owner asked): a piece you made can have its photo replaced ("Replace photo" in the piece sheet).
 - 2026-12-05 (owner asked): search narrowed. Word matches first, meaning only when close (0.6+); "scenic" ~40 → 1. The old 0.3 floor matched all 127 rows.

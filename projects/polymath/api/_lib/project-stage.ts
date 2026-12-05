@@ -20,6 +20,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { readStage, type Stage } from './project-state.js'
+import { stampFinished } from './finished-at.js'
 
 export interface StageRowUpdate {
   status: 'dormant' | 'active' | 'completed'
@@ -67,7 +68,7 @@ export async function setProjectStage(
   if (!projectId || !stage) return { status: 400, body: { error: 'project_id and stage (idea, build, active or done) required' } }
 
   const { data: current, error: readErr } = await supabase
-    .from('projects').select('id, metadata').eq('id', projectId).eq('user_id', userId).maybeSingle()
+    .from('projects').select('id, status, metadata').eq('id', projectId).eq('user_id', userId).maybeSingle()
   if (readErr) return { status: 500, body: { error: readErr.message } }
   if (!current) return { status: 404, body: { error: 'Project not found' } }
 
@@ -82,6 +83,7 @@ export async function setProjectStage(
   }
 
   const update = stageRowUpdate(stage, current.metadata, liveElsewhere)
+  update.metadata = stampFinished(update.metadata, current.status, update.status) ?? update.metadata
   let { data, error } = await supabase.from('projects').update(update)
     .eq('id', projectId).eq('user_id', userId).select().single()
   if (error && error.code === '42703' && 'up_next_position' in update) {
