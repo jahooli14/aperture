@@ -20,8 +20,9 @@ describe('projectStage', () => {
   it('lets finishing and going live by older routes win over what is stored', () => {
     expect(projectStage(p({ status: 'completed', metadata: { stage: 'build' } }))).toBe('done')
     expect(projectStage(p({ state: 'live', metadata: { stage: 'build' } }))).toBe('active')
-    // Another project went live: this one is back on the build list.
-    expect(projectStage(p({ state: 'on-deck', metadata: { stage: 'active' } }))).toBe('build')
+    // Another project is on Today: this one is still Making now.
+    expect(projectStage(p({ state: 'on-deck', metadata: { stage: 'active' } }))).toBe('active')
+    expect(projectStage(p({ state: 'mull', metadata: { stage: 'active' } }))).toBe('active')
   })
   it('falls back for unsorted projects so every one lands somewhere', () => {
     expect(projectStage(p({ state: 'live' }))).toBe('active')

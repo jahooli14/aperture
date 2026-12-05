@@ -36,6 +36,7 @@
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-05 (owner asked): Making now holds several projects; On Today is the one on the home card. Making a project active no longer evicts the novel to the build list. Build list always open on the Projects tab.
 - 2026-12-05 (owner asked): a piece you made can have its photo replaced ("Replace photo" in the piece sheet).
 - 2026-12-05 (owner asked): search narrowed. Word matches first, meaning only when close (0.6+); "scenic" ~40 → 1. The old 0.3 floor matched all 127 rows.
 - 2026-12-05 (evening, owner asked): project-page photos and notes can be edited and deleted (a stray photo on the petrol stations book couldn't be removed); search shows local matches at once, 300ms typing wait, answer no longer blocks results. Not yet: opening `/search?q=…` from a link shows no results (old bug, seen in shots).

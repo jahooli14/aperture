@@ -33,15 +33,16 @@ export function storedStage(metadata: unknown): Stage | null {
 /**
  * Finishing ("Finished it") and going live are also set by older routes that
  * don't touch `metadata.stage`, so those two win over what's stored: a
- * finished project is done, the live one is active, and a stored "active"
- * that something else has since replaced as live is back on the build list.
+ * finished project is done and the live one is active. A stored "active"
+ * stays active when another project is on Today: several things can be
+ * Making now (Dec 2026); only one is on Today.
  */
 export function projectStage(p: StageInput): Stage {
   if (p.status === 'completed') return 'done'
   if (p.state === 'live') return 'active'
   const stored = storedStage(p.metadata)
   if (p.status === 'active' && isOngoing(p) && stored !== 'idea' && stored !== 'build') return 'active'
-  if (stored === 'active') return 'build'
+  if (stored === 'active') return p.status === 'active' ? 'active' : 'build'
   if (stored) return stored
   if (p.status === 'abandoned' || p.status === 'graveyard' || p.status === 'archived' || p.state === 'harvested') return 'idea'
   return 'build'

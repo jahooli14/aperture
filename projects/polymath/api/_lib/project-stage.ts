@@ -7,8 +7,10 @@
  * status and state (the home card, drift-decay, the corpus) agrees:
  *   idea   -> dormant, mull       (never nagged, never decays)
  *   build  -> active, mull        (quiet, ready to pick up)
- *   active -> active, live        (same gesture as declare-live: the previous
- *                                  live project goes back to the build list)
+ *   active -> active; live only if nothing else is on Today. Several
+ *             projects can be Making now (owner, Dec 2026: "I've lost Going
+ *             Analogue": making the mix active had evicted the novel to the
+ *             build list). Which one is on Today is declare-live's job.
  *   done   -> completed, harvested
  *
  * `stage` is a server-owned metadata key (server-owned-metadata.ts), so a
@@ -28,7 +30,7 @@ export interface StageRowUpdate {
 }
 
 /** The row update for moving a project to `stage`. Pure. */
-export function stageRowUpdate(stage: Stage, metadata: unknown): StageRowUpdate {
+export function stageRowUpdate(stage: Stage, metadata: unknown, liveElsewhere = false): StageRowUpdate {
   const base = (metadata && typeof metadata === 'object' ? metadata : {}) as Record<string, unknown>
   const next: Record<string, unknown> = { ...base, stage }
   // "Up next" only means something on the build list.
@@ -36,15 +38,11 @@ export function stageRowUpdate(stage: Stage, metadata: unknown): StageRowUpdate 
   switch (stage) {
     case 'idea': return { status: 'dormant', state: 'mull', is_priority: false, metadata: next }
     case 'build': return { status: 'active', state: 'mull', is_priority: false, metadata: next }
-    case 'active': return { status: 'active', state: 'live', is_priority: true, metadata: next, up_next_position: null }
+    case 'active': return liveElsewhere
+      ? { status: 'active', state: 'mull', is_priority: false, metadata: next, up_next_position: null }
+      : { status: 'active', state: 'live', is_priority: true, metadata: next, up_next_position: null }
     case 'done': return { status: 'completed', state: 'harvested', is_priority: false, metadata: next }
   }
-}
-
-/** What the previous live project becomes when another one goes active. Pure. */
-export function demotedMetadata(metadata: unknown): Record<string, unknown> {
-  const base = (metadata && typeof metadata === 'object' ? metadata : {}) as Record<string, unknown>
-  return readStage(base) === 'active' ? { ...base, stage: 'build' } : base
 }
 
 /** Ideas and finished projects never get a next move written for them. Pure. */
@@ -73,22 +71,17 @@ export async function setProjectStage(
   if (readErr) return { status: 500, body: { error: readErr.message } }
   if (!current) return { status: 404, body: { error: 'Project not found' } }
 
+  // Making now never evicts anything. It only takes Today if Today is empty.
+  let liveElsewhere = false
   if (stage === 'active') {
-    // One live project at a time: the previous one goes back to the build
-    // list, the same demotion declare-live does.
     const { data: others, error: othersErr } = await supabase
-      .from('projects').select('id, metadata')
-      .eq('user_id', userId).neq('id', projectId).or('is_priority.eq.true,state.eq.live')
+      .from('projects').select('id')
+      .eq('user_id', userId).neq('id', projectId).or('is_priority.eq.true,state.eq.live').limit(1)
     if (othersErr) return { status: 500, body: { error: othersErr.message } }
-    for (const o of others ?? []) {
-      const { error } = await supabase.from('projects')
-        .update({ is_priority: false, state: 'on-deck', metadata: demotedMetadata(o.metadata) })
-        .eq('id', o.id).eq('user_id', userId)
-      if (error) return { status: 500, body: { error: error.message } }
-    }
+    liveElsewhere = (others ?? []).length > 0
   }
 
-  const update = stageRowUpdate(stage, current.metadata)
+  const update = stageRowUpdate(stage, current.metadata, liveElsewhere)
   let { data, error } = await supabase.from('projects').update(update)
     .eq('id', projectId).eq('user_id', userId).select().single()
   if (error && error.code === '42703' && 'up_next_position' in update) {

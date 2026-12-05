@@ -15,14 +15,15 @@ import { useMemoryStore } from '../../stores/useMemoryStore'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 import { api } from '../../lib/apiClient'
-import { groupByStage, ideaLine, noteProjectId, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
+import { groupByStage, ideaLine, noteProjectId, projectStage, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
 import { nextPart } from '../../lib/projectShape'
 import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
 import { CardStack } from '../ui/CardStack'
 import { useToast } from '../ui/toast'
 import { GraveyardSection } from './GraveyardSection'
-import { applyStageLocally, isBuildUpNext } from './StagePicker'
+import { isBuildUpNext, putOnTodayLocally } from './StagePicker'
+import { useMoveStore } from '../../stores/useMoveStore'
 
 export type ProjectStageFilter = 'all' | 'active' | 'build' | 'idea' | 'done'
 
@@ -163,7 +164,8 @@ function MediumRisographMotif({ medium, label, compact = false }: { medium: Medi
   )
 }
 
-function ActiveCard({ project, thumb }: { project: Project; thumb: Thumb }) {
+function ActiveCard({ project, thumb, onPutOnToday }: { project: Project; thumb: Thumb; onPutOnToday: (id: string) => void }) {
+  const onToday = project.state === 'live' || !!project.is_priority
   const cover = useProjectCover(project, thumb)
   const upNext = nextPart(project.metadata)
   const line = ideaLine(project)
@@ -181,7 +183,7 @@ function ActiveCard({ project, thumb }: { project: Project; thumb: Thumb }) {
             className="text-[11px] font-medium uppercase tracking-[0.12em]"
             style={{ fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)', color: 'rgba(17, 21, 42, 0.72)' }}
           >
-            Making now
+            {onToday ? 'On Today' : 'Making now'}
           </span>
           <span
             className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
@@ -197,6 +199,16 @@ function ActiveCard({ project, thumb }: { project: Project; thumb: Thumb }) {
         ) : line ? (
           <p className="text-[14px] mt-1.5 line-clamp-2">{line}</p>
         ) : null}
+        {!onToday && (
+          <button
+            type="button"
+            onClick={e => { e.preventDefault(); e.stopPropagation(); onPutOnToday(project.id) }}
+            className="mt-3 inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-full text-[13px] font-semibold"
+            style={{ background: 'rgba(255, 255, 255, 0.5)', color: 'var(--ink)', border: '1.5px solid var(--ink)', boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.28)' }}
+          >
+            Put on Today
+          </button>
+        )}
       </div>
     </Pastel>
   )
@@ -550,21 +562,25 @@ export function StagedProjects({
     const photos = p.metadata?.photos
     return thumbs.get(p.id) ?? (Array.isArray(photos) && typeof photos[0] === 'string' ? photos[0] : null)
   }
+  // Puts it in Making now AND on Today (the big home card). Whatever was on
+  // Today stays in Making now: nothing is ever dropped to the build list.
   const handlePutOnToday = async (projectId: string) => {
     const before = useProjectStore.getState()
     const prevAll = before.allProjects
     const prevProjects = before.projects
-    const hasLockedPriority = prevAll.some(p => p.is_priority)
+    const target = prevAll.find(p => p.id === projectId)
     useProjectStore.setState({
-      allProjects: applyStageLocally(prevAll, projectId, 'active'),
-      projects: applyStageLocally(prevProjects, projectId, 'active'),
+      allProjects: putOnTodayLocally(prevAll, projectId),
+      projects: putOnTodayLocally(prevProjects, projectId),
     })
-    if (!hasLockedPriority) {
-      useHomeAnswerStore.getState().setOverride(projectId)
-    }
+    // Today shows the live project; a stale "show this instead" would hide it.
+    useHomeAnswerStore.getState().clearOverride()
     navigate('/')
     try {
-      await api.post('projects?resource=stage', { project_id: projectId, stage: 'active' })
+      if (!target || projectStage(target) !== 'active') {
+        await api.post('projects?resource=stage', { project_id: projectId, stage: 'active' })
+      }
+      await useMoveStore.getState().declareLive(projectId)
       void useProjectStore.getState().fetchProjects()
     } catch {
       useProjectStore.setState({ allProjects: prevAll, projects: prevProjects })
@@ -682,7 +698,6 @@ export function StagedProjects({
     </div>
   )
 
-  const buildSummary = groups.build.slice(0, 3).map(p => p.title).join(', ')
   const ideasSummary = groups.idea.slice(0, 3).map(p => p.title).join(', ')
   const doneCount = groups.done.length + graveyard.length
   const doneSummary = [...groups.done, ...graveyard].slice(0, 3).map(p => p.title).join(', ')
@@ -690,35 +705,20 @@ export function StagedProjects({
   return (
     <div className="space-y-7 pb-24">
       {(stageFilter === 'all' || stageFilter === 'active') && groups.active.length > 0 && (
-        <Section id="stage-active" title="Making now">
-          <div className="space-y-3">{groups.active.map(p => <ActiveCard key={p.id} project={p} thumb={thumbFor(p)} />)}</div>
+        <Section id="stage-active" title="Making now" note={groups.active.length > 1 ? 'Everything you’re making. One is on Today, the big card on your home page.' : undefined}>
+          <div className="space-y-3">{groups.active.map(p => <ActiveCard key={p.id} project={p} thumb={thumbFor(p)} onPutOnToday={id => { void handlePutOnToday(id) }} />)}</div>
         </Section>
       )}
 
       {stageFilter === 'all' ? (
         <>
+          {/* The build list is always open, never a closed stack: a project
+              in Later is still a project they mean to make (owner, Dec 2026:
+              "I've lost petrol stations on the project list"). */}
           {groups.build.length > 0 && (
-            <section id="stage-build" className="scroll-mt-20">
-              <CardStack
-                eyebrow="Project stack"
-                title="Build list"
-                subtitle={buildSummary}
-                count={groups.build.length}
-                accent="mint"
-                preview={
-                  upNext.length > 0 ? (
-                    <span
-                      className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                      style={{ background: 'rgba(17, 21, 42, 0.12)', color: 'var(--ink)' }}
-                    >
-                      {upNext.length} up next
-                    </span>
-                  ) : undefined
-                }
-              >
-                {renderBuildContent()}
-              </CardStack>
-            </section>
+            <Section id="stage-build" title="Build list" note="Up next first, then later. Tap one to open it.">
+              {renderBuildContent()}
+            </Section>
           )}
 
           {groups.idea.length > 0 && (

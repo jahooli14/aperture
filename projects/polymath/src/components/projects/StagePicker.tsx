@@ -26,27 +26,37 @@ export function isBuildUpNext(p: Pick<Project, 'metadata' | 'up_next_position'>)
   return isUpNext(p) || p.up_next_position != null
 }
 
-/** The same move, applied locally so the page answers the tap at once. */
+/** The same move, applied locally so the page answers the tap at once.
+ *  Same rule as the server (api/_lib/project-stage.ts): Making now never
+ *  evicts anything, and only takes Today when nothing else is on it. */
 export function applyStageLocally(projects: Project[], id: string, stage: Stage): Project[] {
+  const liveElsewhere = projects.some(p => p.id !== id && (p.state === 'live' || p.is_priority))
+  const onToday = stage === 'active' && !liveElsewhere
   const write = stageWrite(stage)
   return projects.map(p => {
+    if (p.id !== id) return p
+    const metadata: Record<string, unknown> = { ...(p.metadata ?? {}), stage }
+    if (stage !== 'build') delete metadata.up_next
+    return {
+      ...p,
+      ...write,
+      ...(stage === 'active' && !onToday ? { state: 'mull' as const } : {}),
+      is_priority: onToday,
+      ...(stage !== 'build' ? { up_next_position: null } : {}),
+      metadata: metadata as Project['metadata'],
+    }
+  })
+}
+
+/** Puts a project on Today (the big home card): the one on it now stays
+ *  Making now, just not on Today. Applied locally first. */
+export function putOnTodayLocally(projects: Project[], id: string): Project[] {
+  return projects.map(p => {
     if (p.id === id) {
-      const metadata: Record<string, unknown> = { ...(p.metadata ?? {}), stage }
-      if (stage !== 'build') delete metadata.up_next
-      return {
-        ...p,
-        ...write,
-        is_priority: stage === 'active',
-        ...(stage !== 'build' ? { up_next_position: null } : {}),
-        metadata: metadata as Project['metadata'],
-      }
+      return { ...p, status: 'active', state: 'live', is_priority: true, up_next_position: null,
+        metadata: { ...(p.metadata ?? {}), stage: 'active' } as Project['metadata'] }
     }
-    if (stage === 'active' && (p.state === 'live' || p.is_priority)) {
-      const meta = (p.metadata ?? {}) as Record<string, unknown>
-      const nextMeta = meta.stage === 'active' ? { ...meta, stage: 'build' } : meta
-      return { ...p, state: 'on-deck', is_priority: false, metadata: nextMeta as Project['metadata'] }
-    }
-    return p
+    return p.state === 'live' || p.is_priority ? { ...p, state: 'on-deck', is_priority: false } : p
   })
 }
 

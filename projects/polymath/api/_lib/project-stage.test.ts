@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { stageRowUpdate, demotedMetadata, parseStage, mayHaveMove } from './project-stage.js'
+import { stageRowUpdate, parseStage, mayHaveMove } from './project-stage.js'
 import { preserveServerOwned } from './server-owned-metadata.js'
 
 describe('stageRowUpdate', () => {
@@ -17,18 +17,13 @@ describe('stageRowUpdate', () => {
     expect(u).toMatchObject({ status: 'active', state: 'live', is_priority: true, up_next_position: null })
     expect(u.metadata.up_next).toBeUndefined()
   })
+  it('joins Making now without taking Today when another project is on it', () => {
+    const u = stageRowUpdate('active', { stage: 'build' }, true)
+    expect(u).toMatchObject({ status: 'active', state: 'mull', is_priority: false, up_next_position: null })
+    expect(u.metadata.stage).toBe('active')
+  })
   it('finishes a done project', () => {
     expect(stageRowUpdate('done', {})).toMatchObject({ status: 'completed', state: 'harvested', is_priority: false })
-  })
-})
-
-describe('demotedMetadata', () => {
-  it('puts the old active project back on the build list', () => {
-    expect(demotedMetadata({ stage: 'active', x: 1 })).toEqual({ stage: 'build', x: 1 })
-  })
-  it('leaves an unsorted or other-stage project alone', () => {
-    expect(demotedMetadata({ x: 1 })).toEqual({ x: 1 })
-    expect(demotedMetadata({ stage: 'idea' })).toEqual({ stage: 'idea' })
   })
 })
 
