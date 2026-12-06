@@ -159,6 +159,7 @@ const made = [
 
 const routes = {
   'utilities?resource=outputs': { items: made },
+  'push?resource=weekend': { available: true, enabled: false },
   'lists?scope=items&resource=active-items&limit=3': activeItems,
   reading: { articles: [...savedArticles, ...goodArticles] },
   'reading?resonance=good&limit=200': { articles: goodArticles },

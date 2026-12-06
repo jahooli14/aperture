@@ -26,7 +26,23 @@ export const ADMIN_VERBS = [
 
 export function isAdminItem(text: string): boolean {
   const t = text.trim().toLowerCase().replace(/^[-*\d.\s)]+/, '')
-  return ADMIN_VERBS.some(v => t.startsWith(v + ' ') || t === v)
+  if (!ADMIN_VERBS.some(v => t.startsWith(v + ' ') || t === v)) return false
+  return !setsUpThenMakes(t)
+}
+
+/**
+ * "Set up the GoPro and record the pour" is a real stretch of work: the
+ * setting up is a physical prelude to making. Forgiven only for "set up",
+ * and only when a later clause starts with a verb that isn't admin too
+ * ("set up a folder and list the files" stays admin). Measured: this was
+ * the one finish move of ten the gate threw away (QR code in painting).
+ */
+function setsUpThenMakes(t: string): boolean {
+  if (!t.startsWith('set up ')) return false
+  const m = t.match(/,?\s+(?:and|then)\s+(?:then\s+)?([a-z]+(?:\s+[a-z]+)?)/)
+  if (!m) return false
+  const next = m[1] + ' '
+  return !ADMIN_VERBS.some(v => next.startsWith(v + ' '))
 }
 
 /**

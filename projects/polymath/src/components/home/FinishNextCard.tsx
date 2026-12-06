@@ -27,6 +27,7 @@ import { finishLine, pickFinishNext, readSkips, saveSkip, wantsFinishMove, type 
 import { pieceUnit, nextPieceLabel } from '../../lib/pieceUnit'
 import { listOutputs } from '../../lib/projectOutputs'
 import { AddMadeSheet } from '../made/AddMadeSheet'
+import { SaturdayOffer } from './SaturdayOffer'
 import { haptic } from '../../utils/haptics'
 import { useToast } from '../ui/toast'
 
@@ -206,6 +207,7 @@ export function FinishNextCard() {
           </button>
         </div>
       </div>
+      <SaturdayOffer />
       {addingPiece && unit && (
         <AddMadeSheet
           projectId={project.id}
