@@ -94,6 +94,10 @@ export const BAD_EXAMPLES: readonly BadExample[] = [
     question: 'You finish some things and drop others. I think you care about balance.',
     why: 'A platitude about who they are. Nobody could disagree with it, so there is nothing to think about.',
   },
+  {
+    question: 'A woman spends forty years tuning one cello. If the last string she fits is the one she started with, which year did she actually finish?',
+    why: 'Showing off: an invented character and a riddle. Say the real thing plainly or leave it out.',
+  },
 ]
 
 export function goodExamplesBlock(): string {

@@ -28,7 +28,7 @@ import { CarryFullScreen } from './CarryFullScreen'
 import { setCarrying } from './CarryExtras'
 
 const FORM_LABELS: Record<string, string> = {
-  thought_experiment: 'A thought experiment',
+  thought_experiment: 'A question',
   constraint: 'Try this',
   fact: 'A fact',
   idea: "An idea only you'd make",

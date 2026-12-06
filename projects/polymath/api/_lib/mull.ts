@@ -321,6 +321,24 @@ export function rowNaming(missing: string[], cited: CorpusRow[], corpus: Corpus)
  * null with the rows its evidence resolved to. Logged by name, so a
  * channel that keeps going quiet can be diagnosed rather than guessed at.
  */
+/**
+ * An invented scene dressed as a thought: "Imagine...", "What if...", or a
+ * made-up character set going ("A man spends years researching the softest
+ * soles..."). Live, the owner (6 Dec 2026): "overly forced, trying to be
+ * clever... make them clever, but said plainly". A real case is fine: the
+ * character check only runs when no fact from the world is named. Pure.
+ */
+export function showsOff(text: string, outside?: string | null): string | null {
+  const t = text.trim()
+  const asked = /\b(imagine|picture (?:this|a|an|yourself)|what if)\b/i.exec(t)
+  if (asked) return `"${asked[0]}"`
+  if (!outside?.trim()) {
+    const made = /^(?:a|an|one)\s+(?:[a-z-]+\s+){0,2}(?:man|woman|person|boy|girl|child|stranger|keeper|someone|traveller|traveler|figure)\b[^.?]*\b(?:spends|who|wakes|walks|lives|decides|finds|builds)\b/i.exec(t)
+    if (made) return 'a made-up character'
+  }
+  return null
+}
+
 export function checkCandidate(
   c: Candidate, corpus: Corpus, loose = false,
 ): { ok: true; grounded: Grounded } | { ok: false; reason: string } {
@@ -394,6 +412,9 @@ export function checkCandidate(
 
   const voice = findVoiceViolations(text)
   if (voice.length > 0) return { ok: false, reason: voice[0] }
+  // Showing off (owner, Dec 2026: "clever, but said plainly"). Always on.
+  const show = showsOff(text, outside)
+  if (show) return { ok: false, reason: `shows off instead of saying it plainly: ${show}` }
   const mind = MIND_READING.find(re => re.test(text))
   if (mind) return { ok: false, reason: `reads a feeling or motive nobody gave: ${mind.source}` }
   const inner = readsAnInnerState(text, rows.map(r => r.text))
@@ -432,6 +453,11 @@ export interface JudgeScore {
    *  didn't know, that changes how their own thing looks (Dec 2026).
    *  Absent on older judges: then it doesn't count either way. */
   awe?: number
+  /** Said plainly: read once, aloud, and got (owner, Dec 2026: "the most
+   *  clever thing is to be able to say things plainly"). 10 = how a sharp
+   *  friend would say it; 0 = a puzzle, an invented character, set-up or
+   *  poetic phrasing. Absent on older judges: doesn't count either way. */
+  plain?: number
   verdict: 'ship' | 'kill'
   reason: string
   /** The judge's own read of whether the take puts the live project next
@@ -446,15 +472,17 @@ export interface JudgeScore {
  * is marked down hard, not removed.
  */
 export function judgePercent(s: JudgeScore): number {
-  const parts = [s.revelation, s.truth, s.specific, s.answerable, ...(s.awe != null ? [s.awe] : [])]
+  const parts = [s.revelation, s.truth, s.specific, s.answerable, ...(s.awe != null ? [s.awe] : []), ...(s.plain != null ? [s.plain] : [])]
   const mean = parts.reduce((a, b) => a + b, 0) / parts.length
   return Math.max(0, Math.min(100, Math.round(mean * 10 * (s.overreach ? 0.5 : 1))))
 }
 
 /** Revelation counts double: it is the only thing this channel is for.
- *  Awe counts double too (owner, Dec 2026: "make it truly awe inspiring"). */
+ *  Awe counts double too (owner, Dec 2026: "make it truly awe inspiring"),
+ *  and so does saying it plainly (owner, the next day: clever, "but said
+ *  plainly"), so a showing-off take can't win on awe alone. */
 export function judgeRank(s: JudgeScore): number {
-  return 2 * s.revelation + 2 * (s.awe ?? 0) + s.truth + s.specific + s.answerable - (s.overreach ? 40 : 0)
+  return 2 * s.revelation + 2 * (s.awe ?? 0) + 2 * (s.plain ?? 0) + s.truth + s.specific + s.answerable - (s.overreach ? 40 : 0)
 }
 
 /**
@@ -561,6 +589,7 @@ export function parseJudgeScores(raw: unknown, count: number): Map<number, Judge
       n, revelation, truth, specific, answerable,
       overreach: s.overreach === true,
       ...(num(s?.awe) !== null ? { awe: num(s?.awe)! } : {}),
+      ...(num(s?.plain) !== null ? { plain: num(s?.plain)! } : {}),
       verdict: s.verdict === 'ship' ? 'ship' : 'kill',
       reason: typeof s.reason === 'string' ? s.reason : '',
       crosses: s.crosses === true,

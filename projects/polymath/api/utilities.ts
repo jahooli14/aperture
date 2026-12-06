@@ -50,6 +50,7 @@ import { findOutside, handleOutsideFind } from './_lib/outside-find.js'
 import { handleThemes, handleUpToSpeed } from './_lib/project-catchup-routes.js'
 import { handleSeason } from './_lib/season-routes.js'
 import { withErrorLog } from './_lib/error-log.js'
+import { servable } from './_lib/spark-servable.js'
 
 /** Bearer-token cron auth, duplicated per-file to match this codebase's
  *  existing convention (projects.ts and idea-engine.ts each keep their own
@@ -1586,19 +1587,19 @@ async function retireAndRebake(
   }
   let bankedRows: any[] | null = null
   {
-    let withScore = await bankQuery('id, score, expires_at', true)
+    let withScore = await bankQuery('id, score, expires_at, created_at, form', true)
     if (withScore.error?.code === '42703') {
-      withScore = await bankQuery('id, score, expires_at', false)
+      withScore = await bankQuery('id, score, expires_at, created_at, form', false)
     }
     if (!withScore.error) {
-      bankedRows = ((withScore.data ?? []) as any[]).sort((a, b) =>
+      bankedRows = ((withScore.data ?? []) as any[]).filter(r => servable(r)).sort((a, b) =>
         (b.score ?? -1) - (a.score ?? -1) || new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
     } else {
-      let plain = await bankQuery('id, expires_at', true)
+      let plain = await bankQuery('id, expires_at, created_at', true)
       if (plain.error?.code === '42703') {
-        plain = await bankQuery('id, expires_at', false)
+        plain = await bankQuery('id, expires_at, created_at', false)
       }
-      bankedRows = ((plain.data ?? []) as any[]).sort((a, b) =>
+      bankedRows = ((plain.data ?? []) as any[]).filter(r => servable(r)).sort((a, b) =>
         new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
     }
   }
@@ -1953,9 +1954,11 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
       // Soonest to expire first. A banked question is written with a
       // longer life precisely so it sorts behind the standing one, which
       // means the queue needs no created_at juggling to stay in order.
-      return q.order('expires_at', { ascending: true }).limit(1)
+      // A few, so an old one still waiting is stepped over rather than
+      // shown (spark-servable.ts).
+      return q.order('expires_at', { ascending: true }).limit(12)
     }
-    const BASE_COLS = 'id, type, text, project_id, shown_at, answered_at, expires_at, subject_id, subject_kind, projects(title)'
+    const BASE_COLS = 'id, type, text, project_id, shown_at, answered_at, expires_at, created_at, subject_id, subject_kind, projects(title)'
     // `stake` (20260916_spark_stake.sql) rides along so a "yes" can offer to
     // keep it in mind. Each optional column is dropped, in turn, if it
     // isn't there yet.
@@ -1976,7 +1979,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: error.message })
     }
 
-    const spark = data?.[0] ?? null
+    const spark = (data ?? []).find(s => servable(s)) ?? null
     if (spark && !spark.shown_at) {
       // Mark shown on first read, not on bake -- shown_at is "the user
       // actually saw this," which the mirror/attention-budget logic and

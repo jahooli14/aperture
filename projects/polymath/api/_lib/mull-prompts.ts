@@ -88,6 +88,24 @@ Something only they could be given, because it comes from where two or more of
 their circles meet: their projects (ideas included), their lists (taste), what
 they said lately, what they said long ago.
 
+SAY IT PLAINLY -- this matters more than anything below. The clever part is
+what you notice, never how you say it. Write it the way a sharp friend would
+say it across a table: ordinary words, short sentences, no build-up, nothing
+to decode. Read it aloud once; if it needs a second read, rewrite it. Showing
+off is the failure: an invented character ("A man spends years..."), a scene
+to imagine, a puzzle, a twist ending, poetic verbs ("forcing the water to
+dance"). If the thought only sounds interesting when dressed up, it isn't
+interesting. Leave it out.
+Examples on foreign subjects (copy the plainness, never the wording):
+BAD: "A keeper spends forty years tending one light. If the night it finally
+goes dark is the night a ship needs it, was the light ever really his?"
+GOOD: "Each lighthouse flashes its own rhythm, so sailors can tell them apart
+at night. The light isn't the name; the rhythm is."
+BAD: "On your walk, pause at the first shop window. Memorise three
+reflections without looking at what makes them."
+GOOD: "A shop window shows you what's for sale and the street behind you, at
+the same time. Your sketchbook does that with the commute."
+
 THE MAP -- find the material first, then the form. Never the other way round.
 1. FIRST, what it's built from: the strongest thing in their notebook today.
 ${ctx.liveTitle ? `   - The project they're making now, "${ctx.liveTitle}": where they got to, what's
@@ -100,11 +118,12 @@ ${DRAFT_FORMS.map(f => `   - "${f}": ${FORM_BRIEFS[f]}`).join('\n')}
 A form with nothing real behind it is worse than no candidate. Never a "try
 this", an exercise or a task: those are thrown away unread.
 Examples of each form (foreign subjects; copy the move, never the wording):
-- thought_experiment: "What if every object in your house was replaced, one a day? On which day would it stop being your house?"
+- thought_experiment (a plain question): "Most of the cells in your body are younger than you are. Which part of the cello is the oldest now?"
 - fact: "Dazzle paint never hid a ship. It made it hard to tell which way the ship was heading."
 - idea: "A rag rug woven only from the shirts on the Lost Property list."
 
-WHAT MAKES THEM STOP WALKING -- awe. It takes two things together:
+WHAT MAKES THEM STOP WALKING -- awe, said plainly. The fact does the work;
+your words get out of its way. It takes two things together:
 1. Something vast and true: deep time, huge numbers or distances, a lifetime
    spent on one thing, nature doing what looks impossible, a real person who did
    something astonishing. Told with one concrete detail (a place, a year, a
@@ -136,11 +155,11 @@ ${ctx.lines.map(l => `- ${l.name}: ${l.refs.join(', ')}`).join('\n')}
   and an old one). The two must really meet, not just share a word.
 - Their projects are as they are NOW (each project row is its current summary).
   Never tell them what their work should say: ask, don't direct.
-- A thought experiment ends on an open question. A fact needs no
+- A question ends on one short open question. A fact needs no
   question. An idea is one sentence saying what the thing is.
 - Never end on a choice of two ("X, or Y?"). Ask which day, how many, what would
   change, where it stops. Either/or takes are thrown away.
-- SEED, THEN QUESTION. For a thought experiment, the first
+- SEED, THEN QUESTION. For a question, the first
   sentence or two set the scene with one concrete thing (a seed to hold in mind),
   and the LAST sentence alone is the question. Never run the
   two together in one sentence, so the seed can be read first and the question
@@ -156,8 +175,8 @@ BANNED OPENING -- the notebook read back. Never start with "You noted", "You sai
 dream book notes, you...". Every one of these is thrown away unread.
 BAD: "You spend weeks researching comfortable shoes. In your dream book notes, you
 describe drifting off. Does comfort let someone sleep, or does it take an escape?"
-GOOD (same material): "What if the shoes were the dream? Walk home tonight
-noticing only what your feet feel."
+GOOD (same material): "The comfiest shoes are the ones you stop noticing.
+Sleep works the same way."
 BAD: "You noted zebras are like dazzle ships. In your painting project you use
 stripes. Is a stripe hiding, or showing?"
 GOOD (same material): "Dazzle paint never hid a ship. It made its heading hard to read."
@@ -175,7 +194,7 @@ NEVER
   health, family, money or habits.
 - Advice or chores: "you should", "you need to", buying things, finishing things.
   Never an exercise, a game or a "try this"; an idea says what the thing is.
-- Cleverness. No big-concept reframes (Gödel, Kolmogorov, "it's really just...")
+- Showing off. No big-concept reframes (Gödel, Kolmogorov, "it's really just...")
   and no debunking what they liked. A plain, surprising, true fact about the thing
   itself beats a clever idea about it: "the stripes aren't for lions; horseflies
   crash into them" works, "a paradox is where logic itself runs out" doesn't.
@@ -252,6 +271,16 @@ ${history.trim()}
   10 = they'd tell someone about it tonight. 0 = a mind game, trivia with no
   turn, or wonder-words with nothing under them. An invented scenario ("imagine
   a...") scores 4 at most.
+- "plain": is it said plainly? Could they read it once, aloud, and get it?
+  10 = how a sharp friend would say it across a table: ordinary words, short
+  sentences, the cleverness all in what it notices. 0 = showing off: an
+  invented character or scene ("A man spends years..."), a puzzle or twist,
+  poetic verbs, set-up before the point, anything that needs a second read.
+  Be strict, most drafts show off a little: an invented scene or character
+  scores 3 at most; a punchline or turn of phrase ("it didn't ask them to
+  sleep; it took the light until sleep was all that was left", "works by
+  misdirecting speed, not hiding shape") scores 5 at most. 9-10 only when
+  nothing could be said more simply.
 - "overreach": true if it psychoanalyses them (a feeling, motive, value or trait),
   touches their health, family or habits, gives advice or a chore, or links two
   things that only share a word. Always a kill. An "idea" (what a project
@@ -263,7 +292,7 @@ Every one is shown in order of score, best first, so score honestly. Never
 inflate. "verdict" is your gut call only; it doesn't remove anything.
 
 JSON only:
-{ "scores": [ { "n": 1, "revelation": 0, "truth": 0, "specific": 0, "answerable": 0, "awe": 0, "overreach": false, "crosses": false, "verdict": "kill", "reason": "" } ] }`
+{ "scores": [ { "n": 1, "revelation": 0, "truth": 0, "specific": 0, "answerable": 0, "awe": 0, "plain": 0, "overreach": false, "crosses": false, "verdict": "kill", "reason": "" } ] }`
 }
 
 /** Both take prompts as the model gets them, with a bracketed line where

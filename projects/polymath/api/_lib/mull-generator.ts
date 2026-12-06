@@ -770,7 +770,7 @@ export async function generateMull(
     grounded.forEach((g, i) => {
       const s = scores.get(i + 1)
       trace.push(s
-        ? `judge ${s.verdict.toUpperCase()} r${s.revelation} t${s.truth} s${s.specific} a${s.answerable}${s.awe != null ? ` awe${s.awe}` : ''}${s.overreach ? ' OVERREACH' : ''}${mark(depthOf(g, s))}: ${s.reason} -- ${label(g)}`
+        ? `judge ${s.verdict.toUpperCase()} r${s.revelation} t${s.truth} s${s.specific} a${s.answerable}${s.awe != null ? ` awe${s.awe}` : ''}${s.plain != null ? ` plain${s.plain}` : ''}${s.overreach ? ' OVERREACH' : ''}${mark(depthOf(g, s))}: ${s.reason} -- ${label(g)}`
         : `judge: no score -- ${label(g)}`)
     })
     ranked = grounded

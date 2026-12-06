@@ -23,7 +23,7 @@ export const DRAFT_FORMS = ['thought_experiment', 'fact', 'idea'] as const satis
 
 /** The small label on the card. */
 export const FORM_LABELS: Record<TakeForm, string> = {
-  thought_experiment: 'A thought experiment',
+  thought_experiment: 'A question',
   constraint: 'Try this',
   fact: 'A fact',
   idea: "An idea only you'd make",
@@ -31,7 +31,7 @@ export const FORM_LABELS: Record<TakeForm, string> = {
 
 /** What each form is, as the draft is told it. */
 export const FORM_BRIEFS: Record<TakeForm, string> = {
-  thought_experiment: 'a "what if" that starts from something real (a true case, place or work) and one of their things, ending on a question with no right answer',
+  thought_experiment: 'a plain question: one real thing (a true case, or something of theirs), then one short question about their thing that has no right answer. No "imagine", no "what if a man...", no invented scene',
   constraint: 'a small exercise for one of their projects, doable on a walk in a few minutes, with one odd rule; only when it would help that project',
   fact: 'one true, astonishing fact from the world, told concretely, that turns out to be about one of their things; no question needed',
   idea: 'a project only they would make, from where two or three of their things meet; one sentence of what it is',
