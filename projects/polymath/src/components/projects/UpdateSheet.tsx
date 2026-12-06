@@ -25,6 +25,7 @@ import { useKeyboardInset } from '../../hooks/useKeyboardInset'
 import { ThemeList } from './ProjectThemes'
 import { splitDoneWhen } from '../../lib/moveText'
 import { readThemes, type ProjectTheme } from '../../lib/projectThemes'
+import { projectShape } from '../../lib/projectShape'
 import type { Project } from '../../types'
 
 interface Result {
@@ -46,6 +47,13 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
   const stored = readStoredMove(project.metadata)
   const fork = stored?.kind === 'fork' ? stored.text : null
   const repeating = !!(project.metadata as { cycle?: unknown } | undefined)?.cycle
+  const shape = projectShape(project)
+  const updateHint =
+    shape === 'big'
+      ? 'One sentence is enough — where you stopped and what’s next. Parts tick off automatically.'
+      : shape === 'ongoing'
+      ? 'What you practised, or a piece you finished — one sentence is enough.'
+      : 'One sentence on where you got to.'
 
   // An unsent update survives closing the sheet, so a spoken thought is never lost.
   const draftKey = `update-draft:${project.id}`
@@ -159,6 +167,11 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
           <div className="min-w-0">
             <p className="eyebrow truncate">{project.title}</p>
             <p className="page-hero-sm text-2xl mt-1">{result ? 'Saved' : fork ? fork : 'Where did you get to?'}</p>
+            {!result && !fork && (
+              <p className="text-[13px] mt-1 leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
+                {updateHint}
+              </p>
+            )}
           </div>
           <button onClick={onClose} aria-label="Close" className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center" style={{ color: 'var(--brand-text-muted)' }}><X size={18} /></button>
         </div>

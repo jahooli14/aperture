@@ -23,6 +23,7 @@ import { CardStack } from '../ui/CardStack'
 import { useToast } from '../ui/toast'
 import { GraveyardSection } from './GraveyardSection'
 import { isBuildUpNext, putOnTodayLocally } from './StagePicker'
+import { ProjectIdeasHome } from '../home/ProjectIdeasHome'
 import { useMoveStore } from '../../stores/useMoveStore'
 
 export type ProjectStageFilter = 'all' | 'active' | 'build' | 'idea' | 'done'
@@ -682,8 +683,15 @@ export function StagedProjects({
   )
 
   const renderIdeasContent = () => (
-    <div className="grid grid-cols-2 gap-2.5 items-start">
-      {groups.idea.map(p => <IdeaBlock key={p.id} project={p} thumb={thumbFor(p)} />)}
+    <div className="space-y-4">
+      {groups.idea.length > 0 && (
+        <div className="grid grid-cols-2 gap-2.5 items-start">
+          {groups.idea.map(p => <IdeaBlock key={p.id} project={p} thumb={thumbFor(p)} />)}
+        </div>
+      )}
+      <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
+        <ProjectIdeasHome />
+      </div>
     </div>
   )
 
@@ -765,7 +773,7 @@ export function StagedProjects({
             </Section>
           )}
 
-          {stageFilter === 'idea' && groups.idea.length > 0 && (
+          {stageFilter === 'idea' && (
             <Section id="stage-idea" title="Ideas · building blocks" note="Never nagged. They feed what you think about.">
               {renderIdeasContent()}
             </Section>

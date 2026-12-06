@@ -12,6 +12,7 @@ import { useProjectIdeasStore, type ProjectIdea } from '../stores/useProjectIdea
 export async function createProjectFromIdea(
   idea: ProjectIdea,
   createProject: (data: Partial<Project>) => Promise<Project>,
+  options?: { asIdea?: boolean },
 ): Promise<Project> {
   // For Read mode lead the description with the pattern — that's the line
   // worth keeping as the project's own reminder of why it's the right one.
@@ -22,6 +23,27 @@ export async function createProjectFromIdea(
     idea.pitch,
     idea.next_step ? `First move: ${idea.next_step}` : null,
   ].filter(Boolean).join('\n\n')
+
+  if (options?.asIdea) {
+    const created = await createProject({
+      title: idea.title,
+      description,
+      status: 'dormant',
+      metadata: {
+        stage: 'idea',
+        is_shaped: false,
+        from_idea: idea.id,
+        ...(idea.mode === 'hour' ? { scope: 'hour' } : {}),
+      },
+    })
+    try {
+      await api.post('utilities?resource=project-ideas-feedback', { id: idea.id, status: 'built' })
+    } catch {
+      // Non-fatal: the idea is saved; the queue reconciles on next load.
+    }
+    useProjectIdeasStore.getState().removeIdea(idea.id)
+    return created
+  }
 
   // No `type` set — the generator doesn't know a project's domain (tech,
   // art, music...), and guessing wrong (this used to hardcode 'Creative')

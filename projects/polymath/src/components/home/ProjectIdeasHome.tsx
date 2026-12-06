@@ -263,20 +263,28 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
   // the top of the projects section — new projects sort by last_active),
   // is marked 'built' server-side so it leaves the pending queue and is
   // never suggested again, and drops out of the local deck.
-  const saveIdea = useCallback(async (idea: ProjectIdea) => {
+  const saveIdea = useCallback(async (idea: ProjectIdea, asIdea = false) => {
     if (pendingFeedback === idea.id) return
     setPendingFeedback(idea.id)
     haptic.medium()
     try {
-      await createProjectFromIdea(idea, createProject)
+      await createProjectFromIdea(idea, createProject, { asIdea })
       setActiveIndex(0)
       setExpanded(false)
       setShowEvidence(false)
-      addToast({
-        title: 'Saved to projects',
-        description: `"${idea.title}" is at the top of your projects.`,
-        variant: 'success',
-      })
+      addToast(
+        asIdea
+          ? {
+              title: 'Kept as an idea',
+              description: `"${idea.title}" is in Ideas — no pressure.`,
+              variant: 'success',
+            }
+          : {
+              title: 'Saved to projects',
+              description: `"${idea.title}" is at the top of your projects.`,
+              variant: 'success',
+            },
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save this idea')
     } finally {
@@ -795,17 +803,31 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
 
                   <button
                     type="button"
-                    onClick={() => saveIdea(active)}
+                    onClick={() => saveIdea(active, true)}
+                    disabled={pendingFeedback === active.id}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12px] font-medium tracking-wide transition-all disabled:opacity-60"
+                    style={{
+                      color: 'var(--brand-text-primary)',
+                      border: `1px solid rgba(${accent}, 0.35)`,
+                    }}
+                    title="Keep in Ideas as a building block — no pressure"
+                  >
+                    <span>keep as idea</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => saveIdea(active, false)}
                     disabled={pendingFeedback === active.id}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-bold tracking-wide transition-all disabled:opacity-60"
                     style={{
                       color: 'var(--brand-bg)',
                       background: `rgb(${accent})`,
                     }}
-                    title="Save to projects"
+                    title="Start as an active project"
                   >
                     <BookmarkPlus className="h-3.5 w-3.5" />
-                    <span>{pendingFeedback === active.id ? 'saving…' : 'save'}</span>
+                    <span>{pendingFeedback === active.id ? 'saving…' : 'start'}</span>
                   </button>
                 </div>
 

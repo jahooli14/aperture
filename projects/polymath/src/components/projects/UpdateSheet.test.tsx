@@ -103,3 +103,16 @@ describe('UpdateSheet on a project waiting for its first move', () => {
     expect(screen.getByText('Save answer')).toBeTruthy()
   })
 })
+
+describe('UpdateSheet hints by project shape', () => {
+  it('invites a one-sentence breadcrumb for big projects and practice/output for ongoing ones', () => {
+    const big = { id: 'b1', title: 'Going Analogue', metadata: { shape: 'big' } } as unknown as Project
+    const { unmount } = render(<UpdateSheet project={big} onClose={() => {}} />)
+    expect(screen.getByText(/where you stopped and what’s next/i)).toBeTruthy()
+    unmount()
+
+    const ongoing = { id: 'o1', title: 'DJing', metadata: { shape: 'ongoing' } } as unknown as Project
+    render(<UpdateSheet project={ongoing} onClose={() => {}} />)
+    expect(screen.getByText(/What you practised, or a piece you finished/i)).toBeTruthy()
+  })
+})

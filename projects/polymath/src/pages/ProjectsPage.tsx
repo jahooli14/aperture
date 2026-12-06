@@ -77,7 +77,7 @@ function ProjectsPageInner() {
     { id: 'all', label: 'All', show: true },
     { id: 'active', label: 'Making now', show: counts.active.length > 0 },
     { id: 'build', label: 'Build list', show: counts.build.length > 0 },
-    { id: 'idea', label: 'Ideas', show: counts.idea.length > 0 },
+    { id: 'idea', label: 'Ideas', show: true },
     { id: 'done', label: 'Done', show: counts.done.length > 0 || graveyard.length > 0 },
   ]
 

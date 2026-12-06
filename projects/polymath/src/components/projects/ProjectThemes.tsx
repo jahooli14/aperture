@@ -14,12 +14,15 @@ import { VoiceInput } from '../VoiceInput'
 import { api } from '../../lib/apiClient'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { MAX_THEMES, readThemes, type ProjectTheme } from '../../lib/projectThemes'
+import { projectShape } from '../../lib/projectShape'
 import { ThemesUpdatedNote, useRefreshThemes } from './ThemesFollowNotes'
 import type { Project } from '../../types'
 
 /** `quiet`: another card on the page already has the lit action, so this one steps back. */
 export function ProjectThemes({ project, onGo, quiet }: { project: Project; onGo?: () => void; quiet?: boolean }) {
   const themes = readThemes(project.metadata)
+  const ongoing = projectShape(project) === 'ongoing'
+  const heading = ongoing ? 'Practising' : 'Threads'
   useRefreshThemes(project)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<string[]>([])
@@ -91,16 +94,18 @@ export function ProjectThemes({ project, onGo, quiet }: { project: Project; onGo
   if (editing) {
     return (
       <div className="glass-card p-5 space-y-3">
-        <p className="eyebrow">Threads</p>
+        <p className="eyebrow">{heading}</p>
         <p className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
-          Two or three things to hold onto while you work on this. Say them or type them. They follow your notes, and you can change them any time.
+          {ongoing
+            ? 'Two or three things you’re practising right now — like "clean transitions" or "looser skies". They follow your notes.'
+            : 'Two or three things to hold onto while you work on this. Say them or type them. They follow your notes, and you can change them any time.'}
         </p>
         {draft.map((value, i) => (
           <input
             key={i}
             value={value}
             onChange={e => setDraft(d => d.map((v, j) => (j === i ? e.target.value : v)))}
-            placeholder={i === 0 ? 'Every chapter in the new voice' : ''}
+            placeholder={i === 0 ? (ongoing ? 'Clean transitions out of breaks' : 'Every chapter in the new voice') : ''}
             aria-label={`Theme ${i + 1}`}
             maxLength={100}
             className="field w-full px-3 py-2.5 text-[15px]"
@@ -137,9 +142,11 @@ export function ProjectThemes({ project, onGo, quiet }: { project: Project; onGo
   if (themes.length === 0) {
     return (
       <div className="glass-card-subtle p-5 space-y-2">
-        <p className="eyebrow">Threads</p>
+        <p className="eyebrow">{heading}</p>
         <p className="text-[15px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
-          Two or three things to hold onto while you work on this. A few words each, like "keep it simple".
+          {ongoing
+            ? 'Two or three things you’re practising right now — like "clean transitions" or "looser skies".'
+            : 'Two or three things to hold onto while you work on this. A few words each, like "keep it simple".'}
         </p>
         {note && <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{note}</p>}
         <div className="flex flex-col gap-2 pt-1">
@@ -174,7 +181,7 @@ export function ProjectThemes({ project, onGo, quiet }: { project: Project; onGo
   return (
     <div className="glass-card p-5 space-y-4">
       <div className="flex items-center justify-between">
-        <p className="eyebrow">Threads</p>
+        <p className="eyebrow">{heading}</p>
         <button
           onClick={() => open(themes.map(t => t.text))}
           className="text-[13px] py-1 px-2 -mr-2"

@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, Link2, Mic, PenLine, Plus } from 'lucide-react'
 import { loadSpace } from '../../lib/projectSpace'
 import { entriesOf, photosOf, shortDate, stageOf, type Entry, type SpaceData, type SpaceNote } from '../../lib/projectSpaceOps'
+import { projectShape } from '../../lib/projectShape'
 import { MadeTile } from '../made/MadeTile'
 import { AddMadeSheet } from '../made/AddMadeSheet'
 import { PieceSheet } from '../made/PieceSheet'
@@ -48,6 +49,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
   const [editorBelow, setEditorBelow] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
   const unit = unitOf(project)
+  const ongoing = projectShape(project) === 'ongoing'
 
   useEffect(() => {
     let cancelled = false
@@ -91,7 +93,12 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
         <button className="quiet-pill min-h-[40px]" onClick={() => setAdding('note')}><PenLine size={13} /> Note</button>
         {/* An idea has nothing made yet: don't offer it. */}
         {data.made_available && stageOf(project) !== 'idea' && (
-          <button className="quiet-pill min-h-[40px]" onClick={() => onAddingMadeChange?.(true)}><Plus size={13} /> {unit ? `A ${unit} you made` : 'Something you made'}</button>
+          <button className="quiet-pill min-h-[40px]" onClick={() => onAddingMadeChange?.(true)}>
+            <Plus size={13} />{' '}
+            {ongoing
+              ? (unit ? `Finished ${unit}` : 'Finished piece')
+              : (unit ? `A ${unit} you made` : 'Something you made')}
+          </button>
         )}
         <input
           ref={photoInput} type="file" accept="image/*" multiple className="hidden"

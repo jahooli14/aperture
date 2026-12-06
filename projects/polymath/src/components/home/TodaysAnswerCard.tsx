@@ -160,7 +160,7 @@ export function TodaysAnswerCard() {
   // floor the briefing uses to decide an exit note is worth planning from
   // (MIN_USEFUL_EXIT_NOTE in api/_lib/session-briefing.ts — repeated
   // rather than imported, since shipped src/ never reaches into api/_lib).
-  const MIN_USEFUL_CLOSEOUT = 25
+  const MIN_USEFUL_CLOSEOUT = 15
   const closeout = focusProject.last_closeout_text?.trim() || null
   const reEntry = closeout && closeout.length >= MIN_USEFUL_CLOSEOUT ? closeout : null
 
@@ -208,6 +208,18 @@ export function TodaysAnswerCard() {
     ? `Last touched ${formattedLastTouched}`
     : null
 
+  // A quiet big project (2+ weeks away) feels like it needs a 2-hour block;
+  // name a 30-min way back in so it's easy to start cold without guilt.
+  const isWritingProject = /\b(book|novel|novella|writ|chapter|story|essay|analogue|manuscript)\b/i.test(
+    `${focusProject.title} ${focusProject.description ?? ''} ${Array.isArray(focusProject.metadata?.tags) ? focusProject.metadata.tags.join(' ') : ''}`,
+  )
+  const shortReEntry =
+    shape === 'big' && mayNag(focusProject) && dormancyDays >= 14
+      ? isWritingProject
+        ? '30 mins is enough — re-read the last couple of pages and add a few rough lines.'
+        : '30 mins is enough — open where you left off and do one rough pass.'
+      : null
+
   // What the project half says under its title: your Keep in mind lines
   // while you're on it, else the move, a fork, or where you left off. All
   // plain text on the card itself -- no panel inside a panel.
@@ -217,17 +229,20 @@ export function TodaysAnswerCard() {
     <>
       <p className={label} style={muted}>up next</p>
       <p className="type-lead">{upNext}</p>
-      {reEntry && <p className="text-[13px] mt-2 line-clamp-1" style={muted}>You stopped with “{reEntry}”</p>}
+      {shortReEntry && <p className="text-[13px] mt-1.5 leading-snug text-[#343a63]">{shortReEntry}</p>}
+      {reEntry && <p className="text-[13px] mt-2 line-clamp-3 leading-snug text-[#343a63]">You stopped with “{reEntry}”</p>}
     </>
   ) : steering ? (
     <>
       {upNext && (
         <>
           <p className={label} style={muted}>up next</p>
-          <p className="type-lead mb-3">{upNext}</p>
+          <p className="type-lead mb-1.5">{upNext}</p>
+          {shortReEntry && <p className="text-[13px] mb-3 leading-snug text-[#343a63]">{shortReEntry}</p>}
+          {!shortReEntry && <div className="mb-1.5" />}
         </>
       )}
-      <p className={label} style={muted}>threads</p>
+      <p className={label} style={muted}>{shape === 'ongoing' ? 'practising' : 'threads'}</p>
       <ThemeList themes={themes} onPastel />
       <ThemesUpdatedNote project={focusProject} />
     </>
@@ -236,7 +251,8 @@ export function TodaysAnswerCard() {
       <p className={label} style={muted}>next move</p>
       <p className="type-lead">{nextMove.move}</p>
       {nextMove.doneWhen && <p className="text-[13px] mt-1" style={muted}>{nextMove.doneWhen}</p>}
-      {reEntry && <p className="text-[13px] mt-2 line-clamp-1" style={muted}>You stopped with “{reEntry}”</p>}
+      {shortReEntry && <p className="text-[13px] mt-1.5 leading-snug text-[#343a63]">{shortReEntry}</p>}
+      {reEntry && <p className="text-[13px] mt-2 line-clamp-3 leading-snug text-[#343a63]">You stopped with “{reEntry}”</p>}
     </>
   ) : fork ? (
     <>
@@ -247,7 +263,10 @@ export function TodaysAnswerCard() {
     <>
       <p className={label} style={muted}>where you left off</p>
       <p className="type-lead line-clamp-3">“{reEntry}”</p>
+      {shortReEntry && <p className="text-[13px] mt-2 leading-snug text-[#343a63]">{shortReEntry}</p>}
     </>
+  ) : shortReEntry ? (
+    <p className="text-[14px] leading-snug text-[#343a63]">{shortReEntry}</p>
   ) : null
 
   // "Where you left off" sits beside Update when the lines lead; in the move
