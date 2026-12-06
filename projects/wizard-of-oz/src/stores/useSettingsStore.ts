@@ -287,12 +287,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       console.log('Looking for invite code:', cleanCode);
 
       // Prefer the server-side RPC so invite codes don't require broad SELECT RLS
-      const { error: rpcError } = await supabase.rpc(
+      const { data, error: rpcError } = await supabase.rpc(
         'join_album_by_code' as never,
         { p_code: cleanCode } as never
       );
 
       if (!rpcError) {
+        if (data && typeof data === 'object' && 'success' in data && !(data as { success: boolean }).success) {
+          throw new Error((data as { error?: string }).error || 'Invalid invite code');
+        }
         logger.info('Successfully joined account via RPC', {}, 'SettingsStore');
         return;
       }

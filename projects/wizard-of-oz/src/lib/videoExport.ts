@@ -147,7 +147,8 @@ function wrapTextLines(
   maxWidth: number,
   maxLines: number
 ): string[] {
-  const words = text.trim().split(/\s+/);
+  const collapsed = text.trim().replace(/\s+/g, ' ');
+  const words = collapsed.split(' ');
   if (words.length === 0 || !words[0]) return [];
 
   const lines: string[] = [];
@@ -169,7 +170,7 @@ function wrapTextLines(
 
   // Ellipsize last line if text was truncated
   const joined = lines.join(' ');
-  if (joined.length < text.trim().length && lines.length > 0) {
+  if (joined.length < collapsed.length && lines.length > 0) {
     let last = lines[lines.length - 1];
     while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) {
       last = last.slice(0, -1).trimEnd();
@@ -568,40 +569,54 @@ export async function exportGrowthVideo(
     }
   };
 
-  // Paint initial frame before starting recorder so frame 0 is never blank
-  renderAtTime(0);
-  recorder.start(200);
-  onProgress?.(20, 'Rendering movie...');
+  let blob: Blob;
+  try {
+    // Paint initial frame before starting recorder so frame 0 is never blank
+    renderAtTime(0);
+    recorder.start(200);
+    onProgress?.(20, 'Rendering movie...');
 
-  // 3. Drive frame loop in real time
-  await new Promise<void>((resolve) => {
-    const startTime = performance.now();
-    let lastReportedPct = 20;
+    // 3. Drive frame loop in real time
+    await new Promise<void>((resolve) => {
+      const startTime = performance.now();
+      let lastReportedPct = 20;
 
-    const tick = (now: number) => {
-      const elapsed = now - startTime;
-      renderAtTime(Math.min(elapsed, totalDurationMs));
+      const tick = (now: number) => {
+        const elapsed = now - startTime;
+        renderAtTime(Math.min(elapsed, totalDurationMs));
 
-      const pct = Math.min(95, Math.round(20 + (elapsed / totalDurationMs) * 75));
-      if (pct > lastReportedPct) {
-        lastReportedPct = pct;
-        onProgress?.(pct, 'Rendering movie...');
+        const pct = Math.min(95, Math.round(20 + (elapsed / totalDurationMs) * 75));
+        if (pct > lastReportedPct) {
+          lastReportedPct = pct;
+          onProgress?.(pct, 'Rendering movie...');
+        }
+
+        if (elapsed < totalDurationMs) {
+          requestAnimationFrame(tick);
+        } else {
+          resolve();
+        }
+      };
+
+      requestAnimationFrame(tick);
+    });
+
+    onProgress?.(97, 'Finalizing video...');
+    if (recorder.state !== 'inactive') {
+      recorder.stop();
+    }
+    blob = await stopPromise;
+  } finally {
+    if (recorder.state !== 'inactive') {
+      try {
+        recorder.stop();
+      } catch {
+        // Ignore if already stopped or errored
       }
+    }
+    stream.getTracks().forEach((t) => t.stop());
+  }
 
-      if (elapsed < totalDurationMs) {
-        requestAnimationFrame(tick);
-      } else {
-        resolve();
-      }
-    };
-
-    requestAnimationFrame(tick);
-  });
-
-  onProgress?.(97, 'Finalizing video...');
-  recorder.stop();
-  const blob = await stopPromise;
-  stream.getTracks().forEach((track) => track.stop());
   onProgress?.(100, 'Ready');
 
   return { blob, mimeType, extension };

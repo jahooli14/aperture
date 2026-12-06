@@ -57,6 +57,7 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
   const [fixingCorners, setFixingCorners] = useState(false);
   const [fixProgress, setFixProgress] = useState<{ done: number; total: number } | null>(null);
   const [fixResult, setFixResult] = useState<{ aligned: number; skipped: number; failed: number } | null>(null);
+  const [fixError, setFixError] = useState<string | null>(null);
 
   const realignableCount = useMemo(() => {
     return photos.reduce((n, p) => {
@@ -69,15 +70,28 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
   const handleFixCorners = async () => {
     setFixingCorners(true);
     setFixResult(null);
+    setFixError(null);
     setFixProgress({ done: 0, total: realignableCount });
     try {
       const result = await reAlignAllStoredPhotos((done, total) => setFixProgress({ done, total }));
       setFixResult({ aligned: result.aligned, skipped: result.skipped, failed: result.failed });
+    } catch (err) {
+      setFixError(err instanceof Error ? err.message : 'Failed to re-align photos. Please try again.');
     } finally {
       setFixingCorners(false);
       setFixProgress(null);
     }
   };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   useEffect(() => {
     const savedPrivacyMode = localStorage.getItem(PRIVACY_MODE_KEY) === 'true';
@@ -342,10 +356,15 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
   };
 
   const inputClassName =
-    'w-full px-3.5 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl text-ink-900 placeholder:text-ink-400 focus:bg-white focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-200 transition-all text-sm';
+    'w-full px-3.5 py-2.5 border border-linen-200 bg-linen-50/50 rounded-xl text-ink-900 placeholder:text-ink-400 focus:bg-white focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-200 transition-all text-base';
 
   return (
-    <div className="fixed inset-0 z-50 bg-ink-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="privacy-settings-title"
+      className="fixed inset-0 z-50 bg-ink-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -359,7 +378,7 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
               <div className="w-10 h-10 bg-sage-50 border border-sage-200/80 rounded-full flex items-center justify-center">
                 <Shield className="w-5 h-5 text-sage-600" />
               </div>
-              <h2 className="font-serif text-xl font-semibold text-ink-900 tracking-tight">
+              <h2 id="privacy-settings-title" className="font-serif text-xl font-semibold text-ink-900 tracking-tight">
                 Privacy &amp; Settings
               </h2>
             </div>
@@ -971,6 +990,9 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
                       {fixResult.skipped > 0 ? `, ${fixResult.skipped} skipped` : ''}
                       {fixResult.failed > 0 ? `, ${fixResult.failed} failed` : ''}.
                     </p>
+                  )}
+                  {fixError && (
+                    <p className="text-xs text-red-600 mb-2">{fixError}</p>
                   )}
                   <button
                     type="button"

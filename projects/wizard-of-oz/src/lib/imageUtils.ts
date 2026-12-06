@@ -395,14 +395,33 @@ function drawBlurredBackdrop(
   const drawX = (width - drawW) / 2;
   const drawY = (height - drawH) / 2;
 
+  const supportsFilter = typeof ctx.filter === 'string';
   ctx.save();
   try {
-    ctx.filter = 'blur(32px) brightness(0.92)';
-    ctx.drawImage(bitmap, drawX, drawY, drawW, drawH);
-  } catch {
-    ctx.filter = 'none';
-    ctx.globalAlpha = 0.25;
-    ctx.drawImage(bitmap, drawX, drawY, drawW, drawH);
+    if (supportsFilter) {
+      ctx.filter = 'blur(32px) brightness(0.92)';
+      ctx.drawImage(bitmap, drawX, drawY, drawW, drawH);
+    } else {
+      const tinyW = 40;
+      const tinyH = 50;
+      const tinyCanvas = document.createElement('canvas');
+      tinyCanvas.width = tinyW;
+      tinyCanvas.height = tinyH;
+      const tinyCtx = tinyCanvas.getContext('2d');
+      if (tinyCtx) {
+        const tinyScale = Math.max(tinyW / bitmap.width, tinyH / bitmap.height) * 1.15;
+        const tw = bitmap.width * tinyScale;
+        const th = bitmap.height * tinyScale;
+        const tx = (tinyW - tw) / 2;
+        const ty = (tinyH - th) / 2;
+        tinyCtx.drawImage(bitmap, tx, ty, tw, th);
+
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(tinyCanvas, 0, 0, width, height);
+      }
+    }
   } finally {
     ctx.restore();
   }
@@ -415,13 +434,13 @@ function drawBlurredBackdrop(
  *
  * @param file - The image file to align
  * @param eyeCoords - Detected eye coordinates
- * @param zoomLevel - Y position (0-1) where eyes should be placed (default 0.40 for backward compatibility)
+ * @param zoomLevel - Y position (0-1) where eyes should be placed (default CONSISTENT_EYE_Y)
  * @returns Promise resolving to aligned image file and transformation details
  */
 export async function alignPhoto(
   file: File,
   eyeCoords: EyeCoordinates,
-  zoomLevel: number = 0.40
+  zoomLevel: number = CONSISTENT_EYE_Y
 ): Promise<AlignmentResult> {
   try {
     // Matches compressImage + EyeDetector: EXIF rotation is applied before we touch

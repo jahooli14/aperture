@@ -192,13 +192,9 @@ export function PhotoOverlay({ photos, isOpen, onClose }: PhotoOverlayProps) {
 
     if (isPlaying && scale === 1 && isOpen && !isExporting && sortedPhotos.length > 1) {
       playIntervalRef.current = setInterval(() => {
-        setCurrentIndex((prevIndex) => {
-          if (prevIndex >= sortedPhotos.length - 1) {
-            setIsPlaying(false);
-            return prevIndex;
-          }
-          return prevIndex + 1;
-        });
+        setCurrentIndex((prevIndex) =>
+          prevIndex >= sortedPhotos.length - 1 ? prevIndex : prevIndex + 1
+        );
       }, activePreset.intervalMs);
     }
 
@@ -209,6 +205,13 @@ export function PhotoOverlay({ photos, isOpen, onClose }: PhotoOverlayProps) {
       }
     };
   }, [isPlaying, scale, isOpen, isExporting, sortedPhotos.length, activePreset.intervalMs]);
+
+  // Stop playback when reaching the final photo
+  useEffect(() => {
+    if (isPlaying && sortedPhotos.length > 0 && currentIndex >= sortedPhotos.length - 1) {
+      setIsPlaying(false);
+    }
+  }, [isPlaying, currentIndex, sortedPhotos.length]);
 
   // Pause when zooming
   useEffect(() => {
@@ -315,7 +318,7 @@ export function PhotoOverlay({ photos, isOpen, onClose }: PhotoOverlayProps) {
         if (scale > 1) {
           setScale(1);
           setPosition({ x: 0, y: 0 });
-        } else {
+        } else if (!isExporting) {
           onClose();
         }
         return;
@@ -337,7 +340,7 @@ export function PhotoOverlay({ photos, isOpen, onClose }: PhotoOverlayProps) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, sortedPhotos.length, onClose, scale, togglePlayback]);
+  }, [isOpen, sortedPhotos.length, onClose, scale, togglePlayback, isExporting]);
 
   // Export Growth Movie
   const handleSaveMovie = async () => {
@@ -493,7 +496,8 @@ export function PhotoOverlay({ photos, isOpen, onClose }: PhotoOverlayProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-xl border border-white/15 transition-all min-w-[40px] min-h-[40px] flex items-center justify-center"
+                disabled={isExporting}
+                className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-xl border border-white/15 transition-all disabled:opacity-40 disabled:cursor-not-allowed min-w-[40px] min-h-[40px] flex items-center justify-center"
                 aria-label="Close Growth Movie Studio"
               >
                 <X className="w-5 h-5 text-linen-50" />

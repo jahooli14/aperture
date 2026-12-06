@@ -3,7 +3,7 @@ import { motion, AnimatePresence, PanInfo } from 'framer-motion';
 import { X, Calendar, Image, Trash2, Eye, EyeOff, Baby, MessageSquare, Edit2, Check, MapPin, Target, ExternalLink } from 'lucide-react';
 import type { Database } from '../types/database';
 import { calculateAge, formatAge } from '../lib/ageUtils';
-import { calculateZoomLevel } from '../lib/imageUtils';
+import { calculateZoomLevel, CONSISTENT_EYE_Y } from '../lib/imageUtils';
 import { getPhotoDisplayUrl, isPhotoAligned } from '../lib/photoUtils';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { usePhotoStore } from '../stores/usePhotoStore';
@@ -565,7 +565,7 @@ export function PhotoBottomSheet({ photo: photoProp, isOpen, onClose, onDelete }
                       if (prev && typeof prev.zoom_level === 'number') {
                         return prev.zoom_level;
                       }
-                      return 0.4;
+                      return CONSISTENT_EYE_Y;
                     })()}
                     onConfirm={handleAdjustConfirm}
                     onCancel={closeAdjust}

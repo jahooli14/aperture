@@ -27,8 +27,26 @@ function ImageWithRetry({ src, alt, className, privacyMode }: ImageWithRetryProp
   const [retryCount, setRetryCount] = useState(0);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const MAX_RETRIES = 3;
   const RETRY_DELAYS = [1000, 2000, 4000];
+
+  useEffect(() => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    setRetryCount(0);
+    setIsLoaded(false);
+    setHasError(false);
+
+    return () => {
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, [src]);
 
   // Generate a unique key to force image reload on retry
   const imageSrc = retryCount > 0 ? `${src}${src.includes('?') ? '&' : '?'}_retry=${retryCount}` : src;
@@ -36,7 +54,11 @@ function ImageWithRetry({ src, alt, className, privacyMode }: ImageWithRetryProp
   const handleError = useCallback(() => {
     if (retryCount < MAX_RETRIES) {
       logger.warn('Image load failed, retrying', { src, attempt: retryCount + 1 }, 'ImageWithRetry');
-      setTimeout(() => {
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+      }
+      retryTimerRef.current = setTimeout(() => {
+        retryTimerRef.current = null;
         setRetryCount(prev => prev + 1);
       }, RETRY_DELAYS[retryCount]);
     } else {
@@ -515,6 +537,7 @@ export function PhotoGallery({ showToast, onComparePair }: PhotoGalleryProps = {
               key={photo.id}
               role="button"
               tabIndex={0}
+              aria-label={`View photo from ${formatShortDate(photo.upload_date)}`}
               onClick={(e) => handlePhotoClick(photo, e)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {

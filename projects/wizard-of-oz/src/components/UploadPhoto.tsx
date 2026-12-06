@@ -64,6 +64,7 @@ export function UploadPhoto({
   const [qualityWarnings, setQualityWarnings] = useState<string[]>([]);
   const [imageDims, setImageDims] = useState<{ width: number; height: number } | null>(null);
   const [showAdjust, setShowAdjust] = useState(false);
+  const [detectionDone, setDetectionDone] = useState(false);
   const [batchState, setBatchState] = useState<BatchImportState | null>(null);
 
   const hasAlignedRef = useRef(false);
@@ -106,6 +107,11 @@ export function UploadPhoto({
     return () => clearDetectionTimeout();
   }, [clearDetectionTimeout]);
 
+  // Reset detectionDone whenever selectedFile changes
+  useEffect(() => {
+    setDetectionDone(false);
+  }, [selectedFile]);
+
   // Consume initialDate passed from CalendarView when tapping a missed day
   useEffect(() => {
     if (initialDate) {
@@ -119,7 +125,7 @@ export function UploadPhoto({
 
   const computeZoomForDate = useCallback(
     (dateStr: string): number => {
-      if (!settings?.baby_birthdate) return 0.40;
+      if (!settings?.baby_birthdate) return calculateZoomLevel(0);
       const photoDate = new Date(dateStr + 'T00:00:00');
       const birthDate = new Date(settings.baby_birthdate + 'T00:00:00');
       const ageInMonths = Math.floor(
@@ -155,6 +161,7 @@ export function UploadPhoto({
     setShowNoteInput(false);
     setImageDims(null);
     setShowAdjust(false);
+    setDetectionDone(false);
     setQualityWarnings([]);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -289,8 +296,9 @@ export function UploadPhoto({
     }
   };
 
-  const handleEyeDetection = async (coords: EyeCoordinates | null) => {
+  const handleEyeDetection = useCallback(async (coords: EyeCoordinates | null) => {
     clearDetectionTimeout();
+    setDetectionDone(true);
     setEyeCoords(coords);
     setDetectingEyes(false);
     setQualityWarnings([]);
@@ -357,10 +365,11 @@ export function UploadPhoto({
         hasAlignedRef.current = false;
       }
     }
-  };
+  }, [clearDetectionTimeout, computeZoomForDate, displayDate, getEyeHistoryStats, imageDims, selectedFile]);
 
-  const handleDetectionError = (err: Error) => {
+  const handleDetectionError = useCallback((err: Error) => {
     clearDetectionTimeout();
+    setDetectionDone(true);
     logger.error('Eye detection error', { error: err.message }, 'UploadPhoto');
     setDetectingEyes(false);
     setAlignedFile(null);
@@ -369,9 +378,10 @@ export function UploadPhoto({
     if (imageDims) {
       setShowAdjust(true);
     }
-  };
+  }, [clearDetectionTimeout, imageDims]);
 
   const handleManualAdjust = async (placed: EyeAdjustCoords) => {
+    setDetectionDone(true);
     if (!imageDims) {
       setShowAdjust(false);
       return;
@@ -864,7 +874,7 @@ export function UploadPhoto({
       ) : (
         <div>
           {/* Run eye detection on selected file */}
-          {selectedFile && !showAdjust && (
+          {selectedFile && !showAdjust && !detectionDone && (
             <EyeDetector
               imageFile={selectedFile}
               onDetection={handleEyeDetection}

@@ -418,8 +418,13 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
 
       if (!user) throw new Error('Not authenticated');
 
-      // Update the photo's metadata with the new note and emoji
+      // Update the photo's metadata with the new note and emoji, preserving existing fields (e.g. zoom_level)
+      const existing = get().photos.find((p) => p.id === photoId);
+      const prevMeta = (existing?.metadata && typeof existing.metadata === 'object')
+        ? (existing.metadata as Record<string, unknown>)
+        : {};
       const metadata = {
+        ...prevMeta,
         note: note.trim() || null,
         emoji: emoji || '💬'
       };
@@ -442,7 +447,7 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
       const currentPhotos = get().photos;
       const updatedPhotos = currentPhotos.map(photo =>
         photo.id === photoId
-          ? { ...photo, metadata }
+          ? { ...photo, metadata: metadata as Photo['metadata'] }
           : photo
       );
       set({ photos: updatedPhotos });
@@ -620,7 +625,7 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
 
     // Compute zoom level from photo date + optional birthdate. Fall back to
     // the previously stored zoom if we can't derive a fresh one.
-    let zoomLevel = 0.40;
+    let zoomLevel = calculateZoomLevel(0);
     if (birthdate) {
       const photoDate = new Date(photo.upload_date);
       const birth = new Date(birthdate);
@@ -904,14 +909,16 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
         // reference a different image and re-aligning would put the eyes in
         // the wrong place. Allow 1px for EXIF/decoder rounding.
         const probeBitmap = await createImageBitmap(sourceFile, { imageOrientation: 'from-image' });
-        const widthOk = Math.abs(probeBitmap.width - photo.eye_coordinates.imageWidth) <= 1;
-        const heightOk = Math.abs(probeBitmap.height - photo.eye_coordinates.imageHeight) <= 1;
+        const probeW = probeBitmap.width;
+        const probeH = probeBitmap.height;
+        const widthOk = Math.abs(probeW - photo.eye_coordinates.imageWidth) <= 1;
+        const heightOk = Math.abs(probeH - photo.eye_coordinates.imageHeight) <= 1;
         probeBitmap.close();
         if (!widthOk || !heightOk) {
           logger.warn('White-corner fix: dimension mismatch, skipping', {
             photoId: photo.id,
-            fetchedWidth: probeBitmap.width,
-            fetchedHeight: probeBitmap.height,
+            fetchedWidth: probeW,
+            fetchedHeight: probeH,
             storedWidth: photo.eye_coordinates.imageWidth,
             storedHeight: photo.eye_coordinates.imageHeight,
           }, 'PhotoStore');
@@ -985,6 +992,7 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
     if (!user) throw new Error('Not authenticated');
 
     const candidates = get().photos.filter((p) => {
+      if (p.user_id !== user.id) return false;
       if (!p.eye_coordinates || !p.original_url) return false;
       if (p.aligned_url && p.original_url === p.aligned_url) return false;
       return true;

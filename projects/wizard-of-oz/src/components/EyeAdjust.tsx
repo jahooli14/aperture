@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, X, RotateCcw } from 'lucide-react';
 import { useGesture } from '@use-gesture/react';
+import { CONSISTENT_EYE_Y } from '../lib/imageUtils';
 
 export interface EyeAdjustCoords {
   leftEye: { x: number; y: number };
@@ -23,7 +24,7 @@ interface EyeAdjustProps {
   /**
    * Zoom level (0-1): the vertical fraction within the target frame where the
    * eyes should land. Controls marker Y position and the initial alignment.
-   * Defaults to 0.4 (newborn tight crop).
+   * Defaults to CONSISTENT_EYE_Y (0.38).
    */
   zoomLevel?: number;
   onConfirm: (coords: EyeAdjustCoords) => void;
@@ -132,7 +133,7 @@ export function EyeAdjust({
   imageWidth,
   imageHeight,
   initial,
-  zoomLevel = 0.4,
+  zoomLevel = CONSISTENT_EYE_Y,
   onConfirm,
   onCancel,
   title = 'Drag the photo to align the eyes with the green dots',
