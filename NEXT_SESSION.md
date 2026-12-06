@@ -1,6 +1,9 @@
 # Next session
 
-## Autopilot
+## Latest pushed changes (2026-12-06 — Gemini session)
+- **Practice vs output, Ideas, 30-min re-entry:** ongoing projects label Threads as **Practising** and outputs as **Finished mix / Finished piece**; **Suggest a project** is surfaced inside Projects → Ideas with a zero-pressure **keep as idea** option (`createProjectFromIdea(..., { asIdea: true })`); Home shows 3 lines of your last breadcrumb (15-char floor) + a calm 30-min re-entry line for big projects quiet 2+ weeks; Update sheet adds shape-specific one-sentence hints.
+- **Consolidation & dead-code cleanup (−7,493 lines):** removed duplicate `YearAgo` from Home; reconnected `<CarryExtras />` in `StandingQuestion.tsx`; routed Snap & Talk (`VoiceFAB`) through `FloatingNav` for toasts/offline/project filing; removed redundant `Pin Priority` and dead completion modals from `ProjectDetailPage`; tucked onboarding walkthrough controls into `SettingsPage` → `fix things`; fixed `/search?q=` mount search (noted in log below), Monthly Postcard `updated_at` put-downs, and Portrait `shifts` cache guard; deleted 31 verified-unused files plus dead `'fix'` list type, `morningEnabled`, `reshapeDormantProjects`, and `joints` refs.
+- **Good next consolidation candidates (for Claude app):** merge `/you` (`WhatItKnowsPage` + `YearLedger`) into `Notes → Your year` (`YourYearView`) so there is one "Your year" heatmap; fold `/reading` + `/favourites` into `Taste` (`/lists`); collapse `SettingsPage` prompt editors into one disclosure.
 
 **Ask (2026-12-06):** turn on **Settings → Saturday pick-up**. From this Saturday it pushes one thing to finish with its move (on your data: "Zebra Crossing — Stripes: Practice the first transition from your mix 8 outline."). It's the only way the finish pick reaches you when the app isn't open, and it's off (no rows in `weekend_nudge_settings`).
 
@@ -58,12 +61,7 @@ Done (Oct 2026 simplification): two-sided home card, move say-box replaces Guide
 - Rotate the Gemini and Supabase service keys pasted in chat.
 - Untested live: onboarding conversation prompts, `startThingsMoving`, `loadFocus` question bias.
 - Not built: contextual "push past your first answer" follow-up; Thought of the day rotating by originality.
-- Undecided: merge bedtime prompt into the daily question; Reading tabs 6→3; settings admin buttons.
-- `ProjectIdeasHome` kept as the one on-demand "suggest a project".
-
-## Left from the Oct 2026 code review (low risk, not fixed)
-- `joints` is still a corpus table in `embeddings-maintenance.ts`, `embedding-coverage.ts` and `scripts/rebuild-embeddings.ts`; nothing reads it now.
-- Dead: `reshapeDormantProjects` (project-maintenance.ts), `morningEnabled` fields in `useNotificationSettings`, `AutoSuggestionContext` (calls a handler that doesn't exist), the `'fix'` list type, `BUTTON_AUDIT.md`, and comments naming deleted files.
+- Undecided: Reading tabs 6→3; settings admin buttons.
 - `openVoiceCapture` is ignored while any dialog is open (FAB hidden).
 - `say` is a read-modify-write on project metadata; two fast taps can double-write (the UI disables the button while sending).
 - Small tap targets (~12px text buttons) on Home and the project page.
