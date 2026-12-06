@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pickFinishNext, isFinishable, finishLine, SKIP_DAYS } from './finishNext'
+import { pickFinishNext, isFinishable, finishLine, wantsFinishMove, SKIP_DAYS } from './finishNext'
 
 const NOW = new Date('2026-12-05T12:00:00Z')
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString()
@@ -107,5 +107,20 @@ describe('finishLine', () => {
     expect(finishLine(proj({ description: 'Deep red' }, { end_goal: 'On Mike’s wall' }))).toBe('On Mike’s wall')
     expect(finishLine(proj({ description: 'Deep red, orange, blue.' }))).toBe('Deep red, orange, blue.')
     expect(finishLine(proj())).toBeNull()
+  })
+})
+
+describe('wantsFinishMove', () => {
+  it('asks when there is no move, or only one the app wrote alone', () => {
+    expect(wantsFinishMove(null)).toBe(true)
+    expect(wantsFinishMove({ kind: 'move', from: 'start' })).toBe(true)
+    expect(wantsFinishMove({ kind: 'move', from: 'fallback' })).toBe(true)
+    expect(wantsFinishMove({ kind: 'fork', from: 'start' })).toBe(true)
+  })
+  it('keeps a move from their own words, or one already aimed at the finish', () => {
+    expect(wantsFinishMove({ kind: 'move', from: 'closeout' })).toBe(false)
+    expect(wantsFinishMove({ kind: 'move', from: 'reshape' })).toBe(false)
+    expect(wantsFinishMove({ kind: 'move', from: 'user' })).toBe(false)
+    expect(wantsFinishMove({ kind: 'move', from: 'finish' })).toBe(false)
   })
 })

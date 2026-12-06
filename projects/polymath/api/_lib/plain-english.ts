@@ -166,6 +166,22 @@ GOOD: "Loop bars 9-12 and program a kick under the vocal. Done when it loops wit
       (only if the notes mention bars 9-12 and the vocal -- never invent them)`
 
 /**
+ * The finish move: shown on Home's "Finish next" card, where the point is
+ * to call a small thing finished on a free evening. A five-minute first
+ * step there just restarts it; this is the stretch that ends it.
+ */
+export const FINISH_MOVE_RULES = `This move FINISHES it, or gets as close as one sitting can.
+- One sitting: an evening, a couple of hours. Not a first step, not a warm-up.
+- Say the whole stretch that ends it: the painting painted, the shirt printed, the song bounced, the thing posted or given.
+- "Done when ..." is the finished thing they could point at: it's on the wall, it's in the post, the file plays start to end. Never "until you're happy with it".
+- If one sitting truly can't finish it, the move is the biggest real chunk that can, and "done when" names it.
+- Only what the evidence supports. Never invent a recipient, a size, a material or a deadline.
+- Keep the whole line under 140 characters.
+BAD:  "Block in the red background. Done when the red is down." -- a first step; it's still unfinished tonight.
+GOOD: "Paint Mike's canvas in deep red, orange and blue in one go. Done when it's drying against the wall."
+      (only if the notes say deep red, orange and blue -- never invent them)`
+
+/**
  * Shared turn-taking rules for back-and-forth chat prompts (the project
  * Guide, shaping conversations, session-brief openers). Every conversational
  * prompt was re-deriving its own slightly different version of these —

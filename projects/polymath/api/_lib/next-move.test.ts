@@ -131,3 +131,28 @@ describe('fallbackMove', () => {
     expect(fallbackMove({ ...base, heading: [] }).text).toContain('look at the last thing you made')
   })
 })
+
+describe('aim: finish', () => {
+  const fresh: MoveInput = { ...base, stage: 'new', note: null, did: [], lastMove: null, heading: [], aim: 'finish' }
+  it('asks for the stretch that ends it, never a fork', () => {
+    const prompt = buildMovePrompt(fresh, buildEvidence(fresh))
+    expect(prompt).toContain('FINISHES it')
+    expect(prompt).not.toContain('IF NOTHING IS DECIDED YET')
+    expect(prompt).not.toContain('Under ten minutes')
+  })
+  it('reads a fork answer as no move', () => {
+    const ev = buildEvidence(fresh)
+    expect(parseMove({ kind: 'fork', question: 'The kick or the vocal chop?' }, fresh, ev, 'finish').move).toBeNull()
+  })
+  it('keeps a grounded finish move', () => {
+    const ev = buildEvidence(fresh)
+    const r = parseMove({ kind: 'move', move: 'Finish the track for Graham around the vocal chop and bounce it', done_when: 'the bounce plays start to end' }, fresh, ev, 'finish')
+    expect(r.move?.text).toBe('Finish the track for Graham around the vocal chop and bounce it. Done when the bounce plays start to end.')
+    expect(r.move?.from).toBe('finish')
+  })
+  it('a normal new project still gets a small first move and may fork', () => {
+    const prompt = buildMovePrompt({ ...fresh, aim: undefined }, buildEvidence(fresh))
+    expect(prompt).toContain('Under ten minutes')
+    expect(prompt).toContain('IF NOTHING IS DECIDED YET')
+  })
+})

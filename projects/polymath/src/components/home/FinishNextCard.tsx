@@ -23,12 +23,16 @@ import { readStoredMove, patchCachedMove, type SessionMove } from '../../stores/
 import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { api } from '../../lib/apiClient'
 import { splitDoneWhen } from '../../lib/moveText'
-import { finishLine, pickFinishNext, readSkips, saveSkip, type Skips } from '../../lib/finishNext'
+import { finishLine, pickFinishNext, readSkips, saveSkip, wantsFinishMove, type Skips } from '../../lib/finishNext'
 import { pieceUnit, nextPieceLabel } from '../../lib/pieceUnit'
 import { listOutputs } from '../../lib/projectOutputs'
 import { AddMadeSheet } from '../made/AddMadeSheet'
 import { haptic } from '../../utils/haptics'
 import { useToast } from '../ui/toast'
+
+// Projects already asked for a finish move this app session: a failed
+// write leaves the old move, so without this every Home open would ask again.
+const askedForFinish = new Set<string>()
 
 export function FinishNextCard() {
   const projects = useProjectStore(s => s.allProjects)
@@ -53,15 +57,17 @@ export function FinishNextCard() {
   const move = project && !part ? readStoredMove(project.metadata) : null
   const pastel = useProjectPastel({ title: project?.title ?? '' }, null)
 
-  // A one-off with no move yet gets one written once; it's then stored on
-  // the project, so this runs once per project, not per visit.
-  const needsMove = Boolean(project && !part && !move)
+  // A one-off gets a move that finishes it in a sitting, written once and
+  // stored on the project (from: 'finish'), so this runs once per project.
+  // A move from their own words is never replaced.
+  const needsMove = Boolean(project && !part && !keepAt && wantsFinishMove(move))
   const projectId = project?.id
   useEffect(() => {
-    if (!needsMove || !projectId) return
+    if (!needsMove || !projectId || askedForFinish.has(projectId)) return
+    askedForFinish.add(projectId)
     let live = true
-    api.post('utilities?resource=move', { project_id: projectId, action: 'get' }, { timeout: 25_000 })
-      .then((d: { move?: SessionMove }) => { if (live && d?.move?.text) patchCachedMove(projectId, d.move) })
+    api.post('utilities?resource=move', { project_id: projectId, action: 'get', aim: 'finish' }, { timeout: 25_000 })
+      .then((d: { move?: SessionMove }) => { if (live && d?.move?.text && d.move.from === 'finish') patchCachedMove(projectId, d.move) })
       .catch(() => { /* the finish line stands in */ })
     return () => { live = false }
   }, [needsMove, projectId])
@@ -95,8 +101,11 @@ export function FinishNextCard() {
   }
 
   const heading = part ? part.label : project.title
-  const step = move && move.kind === 'move' ? splitDoneWhen(move.text) : null
-  const line = part ? project.title : step ? step.move : move?.text ?? finishLine(project)
+  // An app-written first step ("squeeze out the paint") is the wrong thing
+  // on a finish card: until the finish move lands, show the finish line.
+  const shown = move && (!needsMove || !finishLine(project)) ? move : null
+  const step = shown && shown.kind === 'move' ? splitDoneWhen(shown.text) : null
+  const line = part ? project.title : step ? step.move : shown?.text ?? finishLine(project)
 
   const finish = async () => {
     setSaving(true)
@@ -150,10 +159,10 @@ export function FinishNextCard() {
               {heading}
             </span>
             {step && (
-              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mt-3">next step</span>
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mt-3">{shown?.from === 'finish' ? 'to finish it' : 'next step'}</span>
             )}
             {line && (
-              <span className={`block text-[15px] leading-snug ${step ? 'mt-0.5' : 'mt-1.5'} line-clamp-3 text-[#1d2243]`}>{line}</span>
+              <span className={`block text-[15px] leading-snug ${step ? 'mt-0.5' : 'mt-1.5'} line-clamp-4 text-[#1d2243]`}>{line}</span>
             )}
             {step?.doneWhen && (
               <span className="block text-[13px] leading-snug mt-1 text-[#343a63]">{step.doneWhen}</span>

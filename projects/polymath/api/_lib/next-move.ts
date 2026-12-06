@@ -6,25 +6,17 @@
  * current one. A list written up front is out of date by item two, so the
  * app keeps ONE move per project (metadata.next_move) and rewrites it from
  * the freshest thing there is: the note you left when you stopped ("stopped
- * halfway through verse two, the hiss is bugging me"). Hemingway's trick --
- * stop knowing where you'll pick up -- done for you.
- *
- * So the next session starts instantly: the move is already on the card,
- * made from your own words. No planning call at the moment you have least
- * patience, no list to read.
+ * halfway through verse two, the hiss is bugging me").
  *
  * Three shapes of project, three openings:
  *   - new       -- nothing done yet. If the notes hold a real fork ("the
  *                  pole or the wires?"), ask it; the answer writes the
- *                  first move. A decision beats a step when nothing's
- *                  decided.
+ *                  first move.
  *   - going     -- the move comes out of the last note.
- *   - returning -- a month or more away. Meet the work again first: play,
- *                  read or look at the last thing that exists.
+ *   - returning -- a month or more away: meet the last thing made again.
  *
- * Rejections stick (metadata.move_feedback): "too big" three times means
- * the next move is written smaller, and a move already turned down isn't
- * offered again.
+ * Rejections stick (metadata.move_feedback). aim 'finish' (Home's "Finish
+ * next" card) writes the stretch that ends it instead of a first step.
  *
  * Pure except `writeNextMove`. Grounded like every other generated line:
  * nothing named that the evidence doesn't name.
@@ -32,7 +24,7 @@
 
 import { generateText } from './gemini-chat.js'
 import { MODELS } from './models.js'
-import { PLAIN_ENGLISH_RULES, CLEAR_STEP_RULES, CREATIVE_MOVE_RULES, FIRST_MOVE_RULES } from './plain-english.js'
+import { PLAIN_ENGLISH_RULES, CLEAR_STEP_RULES, CREATIVE_MOVE_RULES, FIRST_MOVE_RULES, FINISH_MOVE_RULES } from './plain-english.js'
 import { evidenceHaystack, hasOnlyKnownSpecifics } from './session-grounding.js'
 import { isAdminItem, stripDoneWhen } from './session-items.js'
 import { stripCitationTagsDeep } from './citation-tags.js'
@@ -41,7 +33,7 @@ export const RETURNING_AFTER_DAYS = 28
 export const FEEDBACK_LIMIT = 12
 
 export type MoveStage = 'new' | 'going' | 'returning'
-export type MoveFrom = 'closeout' | 'start' | 'reshape' | 'answer' | 'user' | 'fallback'
+export type MoveFrom = 'closeout' | 'start' | 'reshape' | 'answer' | 'user' | 'fallback' | 'finish'
 export type FeedbackReason = 'too_big' | 'wrong_thing'
 
 export interface NextMove {
@@ -84,6 +76,8 @@ export interface MoveInput {
   said: string | null
   /** Asked while a fork is open, so this is its answer. */
   answering: string | null
+  /** 'finish': for the "Finish next" card, a move that ends it in a sitting. */
+  aim?: 'finish'
 }
 
 // ── Stage ──────────────────────────────────────────────────────────────
@@ -154,9 +148,15 @@ export function buildEvidence(input: MoveInput): Ev[] {
   return ev
 }
 
+/** A fork is a first-move tool; a finish move never asks one. */
+const forkAllowed = (input: MoveInput) => input.stage === 'new' && !input.said && !input.answering && input.aim !== 'finish'
+
 export function buildMovePrompt(input: MoveInput, evidence: Ev[]): string {
-  const canFork = input.stage === 'new' && !input.said && !input.answering
-  const situation = input.answering
+  const canFork = forkAllowed(input)
+  const finishing = input.aim === 'finish'
+  const situation = finishing
+    ? 'They want to call this finished on a free evening. Write the move that finishes it, from wherever the notes say it has got to.'
+    : input.answering
     ? `They were asked "${input.answering}" and answered (see "what they just said"). Write the first move from that answer.`
     : input.said
       ? 'They looked at the move on screen and said what was off with it (see "what they just said"). Write a different move that answers that.'
@@ -197,7 +197,7 @@ ${CLEAR_STEP_RULES}
 
 ${CREATIVE_MOVE_RULES}
 
-${FIRST_MOVE_RULES}
+${finishing ? FINISH_MOVE_RULES : FIRST_MOVE_RULES}
 
 Respond with JSON only:
 {
@@ -239,8 +239,7 @@ export function parseMove(raw: unknown, input: MoveInput, evidence: Ev[], from: 
     if (reason && known(reason)) finish = { reached: f.reached, reason }
   }
 
-  const canFork = input.stage === 'new' && !input.said && !input.answering
-  if (obj.kind === 'fork' && canFork) {
+  if (obj.kind === 'fork' && forkAllowed(input)) {
     const q = clean(obj.question, 140)
     if (q && q.endsWith('?') && known(q)) {
       return { move: { text: q, kind: 'fork', from, written_at: now.toISOString() }, finish, rejected: null }
@@ -248,7 +247,7 @@ export function parseMove(raw: unknown, input: MoveInput, evidence: Ev[], from: 
     return { move: null, finish, rejected: 'fork: unusable question' }
   }
 
-  const move = clean(obj.move, 140)?.replace(/[.]*$/, '.')
+  const move = clean(obj.move, input.aim === 'finish' ? 170 : 140)?.replace(/[.]*$/, '.')
   if (!move) return { move: null, finish, rejected: 'no move' }
   if (isAdminItem(move)) return { move: null, finish, rejected: `admin: ${move}` }
   if (!known(move)) return { move: null, finish, rejected: `invented: ${move}` }

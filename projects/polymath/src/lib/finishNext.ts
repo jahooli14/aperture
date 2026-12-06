@@ -140,3 +140,14 @@ export function saveSkip(id: string, now = Date.now()): Skips {
   try { localStorage.setItem(SKIP_KEY, JSON.stringify(next)) } catch { /* private window: rests for this visit only */ }
   return next
 }
+
+/**
+ * Should the card ask for a move that finishes it? Yes when there's none,
+ * or the one there was written by the app with nothing from them (the
+ * nightly 'start', a fallback, an unanswered fork). A move from their own
+ * words, or one already aimed at the finish, stays.
+ */
+export function wantsFinishMove(move: { kind: string; from?: string } | null): boolean {
+  if (!move) return true
+  return move.kind === 'fork' || move.from === 'start' || move.from === 'fallback'
+}

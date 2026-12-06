@@ -1211,7 +1211,7 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
   //   set      -- they wrote the move themselves
   if (resource === 'move') {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
-    const { project_id, action = 'get', reason, text, keep } = req.body || {}
+    const { project_id, action = 'get', reason, text, keep, aim } = req.body || {}
     if (!project_id) return res.status(400).json({ error: 'project_id required' })
     const said = typeof text === 'string' && text.trim() ? text.trim() : null
 
@@ -1234,7 +1234,13 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       if (fragErr) console.warn('[utilities/move] could not keep the answer as a note:', fragErr.message)
     }
 
-    if (action === 'get' && ctx.current) return res.status(200).json({ move: ctx.current })
+    // aim 'finish' (Home's "Finish next" card): a move that ends it in a
+    // sitting. Only replaces a move the app wrote with nothing from them
+    // (a nightly 'start', a fallback, an unanswered fork); their own words win.
+    const finishing = action === 'get' && aim === 'finish'
+    if (finishing) ctx.input.aim = 'finish'
+    const appWritten = ctx.current && (ctx.current.kind === 'fork' || ctx.current.from === 'start' || ctx.current.from === 'fallback')
+    if (action === 'get' && ctx.current && !(finishing && appWritten)) return res.status(200).json({ move: ctx.current })
 
     let feedback = ctx.input.feedback
     let loggedDone: string | null = null
@@ -1270,8 +1276,12 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       ctx.input.answering = ctx.current?.kind === 'fork' ? ctx.current.text : null
     }
 
-    const from = action === 'get' ? 'start' : action === 'answer' ? 'answer' : 'reshape'
+    const from = finishing ? 'finish' : action === 'get' ? 'start' : action === 'answer' ? 'answer' : 'reshape'
     const { move } = await writeNextMove(ctx.input, from)
+    // A finish move that didn't pass the gates falls back to "look at the
+    // last thing you made", which is a first step, not a finish. Keep what
+    // was there; the card shows the project's own finish line instead.
+    if (finishing && move.from === 'fallback') return res.status(200).json({ move: ctx.current })
     await saveMove(supabase, userId, project_id, move, action === 'feedback' ? feedback : undefined)
     return res.status(200).json({ move, ...(loggedDone ? { logged: loggedDone } : {}), ...(projectDone ? { project_done: true } : {}) })
   }
