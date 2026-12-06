@@ -1,6 +1,8 @@
 import { typesetInline } from '../lib/typeset'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { clearDraft, readDraft, saveDraft } from '../lib/outbox'
+import type { StoryCallback } from '../lib/callbacks'
+import { CallbackShelf } from './CallbackShelf'
 
 /**
  * Writing the next line.
@@ -18,6 +20,9 @@ export function Composer({
   waitingOn,
   previousLine,
   queuedBody,
+  callbacks = [],
+  onJumpToLine,
+  onOpenIndex,
   onSubmit,
 }: {
   storyId: string
@@ -26,11 +31,15 @@ export function Composer({
   previousLine: { body: string; display_name: string } | null
   /** A line that failed to send and is waiting for the connection to return. */
   queuedBody?: string | null
+  callbacks?: StoryCallback[]
+  onJumpToLine?: (position: number) => void
+  onOpenIndex?: () => void
   onSubmit: (body: string, chapterTitle?: string) => Promise<void>
 }) {
   const [body, setBody] = useState(() => readDraft(storyId))
   const [chapterTitle, setChapterTitle] = useState('')
   const [newChapter, setNewChapter] = useState(false)
+  const [showCallbacks, setShowCallbacks] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
 
@@ -81,6 +90,14 @@ export function Composer({
         </p>
       )}
 
+      {showCallbacks && canWrite && callbacks.length > 0 && onJumpToLine && (
+        <CallbackShelf
+          callbacks={callbacks}
+          onJumpToLine={onJumpToLine}
+          onOpenIndex={onOpenIndex}
+        />
+      )}
+
       {previousLine && !newChapter && (
         <p
           className="prose-story mb-2 line-clamp-1 border-l-2 pl-3 text-[0.9rem] italic"
@@ -114,14 +131,25 @@ export function Composer({
 
       <div className="mt-2 flex items-center justify-between gap-3">
         {canWrite ? (
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
-            <input
-              type="checkbox"
-              checked={newChapter}
-              onChange={(event) => setNewChapter(event.target.checked)}
-            />
-            New chapter
-          </label>
+          <div className="flex items-center gap-3">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
+              <input
+                type="checkbox"
+                checked={newChapter}
+                onChange={(event) => setNewChapter(event.target.checked)}
+              />
+              New chapter
+            </label>
+            {callbacks.length > 0 && onJumpToLine && (
+              <button
+                type="button"
+                onClick={() => setShowCallbacks((v) => !v)}
+                className="text-xs font-medium text-muted hover:text-ink"
+              >
+                {showCallbacks ? 'Hide callbacks' : `Callbacks (${callbacks.length})`}
+              </button>
+            )}
+          </div>
         ) : (
           <span className="text-xs text-muted">
             {waitingOn ? (

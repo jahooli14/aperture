@@ -3,7 +3,9 @@ import { formatFullDoorDate, type CalendarDay, type MonthThemeConfig } from '../
 import { authorColour, timeAgo } from '../lib/format'
 import { clearDraft, readDraft, saveDraft } from '../lib/outbox'
 import { typeset, typesetInline } from '../lib/typeset'
+import type { StoryCallback } from '../lib/callbacks'
 import type { Line, Member } from '../lib/types'
+import { CallbackShelf } from './CallbackShelf'
 import { SeasonMotif } from './SeasonMotif'
 
 type StagePhase = 'sealed' | 'unsealing' | 'opening' | 'open' | 'sent'
@@ -40,10 +42,12 @@ export function DoorStage({
   canWrite,
   waitingOn,
   precedingLines,
+  callbacks,
   onUnseal,
   onSubmitLine,
   onMark,
   onJumpToThread,
+  onOpenIndex,
   onClose,
 }: {
   storyId: string
@@ -55,10 +59,12 @@ export function DoorStage({
   waitingOn: string | null
   /** Up to 2 lines immediately preceding this door, for effortless continuity. */
   precedingLines: Line[]
+  callbacks: StoryCallback[]
   onUnseal: (lineIds: string[]) => void
   onSubmitLine: (body: string, chapterTitle?: string) => Promise<void>
   onMark: (line: Line) => void
   onJumpToThread: (position: number) => void
+  onOpenIndex: () => void
   onClose: () => void
 }) {
   // Capture whether this door opened with a wax seal so the break + mote burst
@@ -74,6 +80,7 @@ export function DoorStage({
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
+  const [addedToOpenDoor, setAddedToOpenDoor] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const orderByUser = new Map(members.map((m) => [m.user_id, m.turn_order]))
@@ -135,6 +142,7 @@ export function DoorStage({
     if (!draft || !canWrite || sending) return
 
     const draftChapter = newChapter ? chapterTitle.trim() || undefined : undefined
+    const alreadyHadTodayLines = day.state === 'today' && day.lines.length > 0
     setSending(true)
     setError(null)
     try {
@@ -143,6 +151,7 @@ export function DoorStage({
       setChapterTitle('')
       setNewChapter(false)
       clearDraft(storyId)
+      setAddedToOpenDoor(alreadyHadTodayLines)
       setSentTo(otherWriter?.display_name ?? 'your friend')
       setPhase('sent')
     } catch (e) {
@@ -155,7 +164,11 @@ export function DoorStage({
   const words = body.trim() ? body.trim().split(/\s+/).length : 0
   const showComposer = phase === 'open' && canWrite && (day.state === 'today' || day.hasUnread || day.lines.length > 0)
   const fullDate = formatFullDoorDate(day.dateKey)
-  const todayDayNum = new Date().getDate()
+  const todayDate = new Date()
+  const todayDayNum = todayDate.getDate()
+  const tomorrowDate = new Date(todayDate)
+  tomorrowDate.setDate(todayDate.getDate() + 1)
+  const tomorrowDayNum = tomorrowDate.getDate()
 
   return (
     <div
@@ -202,10 +215,14 @@ export function DoorStage({
                   </div>
                 </div>
                 <p className="display mt-5 text-xl font-semibold">
-                  Sealed &amp; sent to {sentTo}
+                  {addedToOpenDoor
+                    ? `Added to Door ${todayDayNum} & sent to ${sentTo}`
+                    : `Sealed & sent to ${sentTo}`}
                 </p>
                 <p className="mt-1.5 max-w-xs text-sm text-muted">
-                  Door {todayDayNum} is waiting for them to open. They&apos;ll get a nudge right now.
+                  {addedToOpenDoor
+                    ? `Today's streak is covered — come back tomorrow for Door ${tomorrowDayNum} to keep it going.`
+                    : `Door ${todayDayNum} is covered for today's streak. Door ${tomorrowDayNum} unlocks tomorrow.`}
                 </p>
                 <button type="button" onClick={onClose} className="btn-primary mt-6">
                   Back to doors
@@ -320,6 +337,20 @@ export function DoorStage({
 
                 {showComposer && (
                   <form onSubmit={submit} className="mt-5 border-t border-rule pt-4">
+                    <CallbackShelf
+                      callbacks={callbacks}
+                      onJumpToLine={onJumpToThread}
+                      onOpenIndex={onOpenIndex}
+                    />
+
+                    {day.state === 'today' && day.lines.length > 0 && (
+                      <p className="mb-2.5 rounded-lg border border-rule bg-sunk/70 px-3 py-2 text-xs text-muted">
+                        Door {day.day} already has {day.lines.length}{' '}
+                        {day.lines.length === 1 ? 'line' : 'lines'} today. Sending another adds to today&apos;s
+                        door — Door {tomorrowDayNum} opens tomorrow and still needs a line for the streak.
+                      </p>
+                    )}
+
                     <p className="label mb-2">
                       {day.lines.length > 0 ? 'Send your bit back' : "Write today's bit"}
                     </p>

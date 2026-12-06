@@ -17,7 +17,8 @@ import {
 } from '../lib/calendar'
 import { authorColour, timeAgo } from '../lib/format'
 import { typesetInline } from '../lib/typeset'
-import type { Line, Member } from '../lib/types'
+import type { StoryCallback } from '../lib/callbacks'
+import type { Line, Member, Streak } from '../lib/types'
 import { DoorStage } from './DoorStage'
 import { SeasonMotif } from './SeasonMotif'
 import { SeasonScene } from './SeasonScene'
@@ -36,6 +37,8 @@ export function CalendarView({
   unsealedLineIds,
   canWrite,
   waitingOn,
+  streak,
+  callbacks,
   storyMonths,
   monthsStorageReady,
   initialOpenToday,
@@ -45,6 +48,7 @@ export function CalendarView({
   onMark,
   onSaveMonth,
   onJumpToThread,
+  onOpenIndex,
 }: {
   storyId: string
   lines: Line[]
@@ -54,6 +58,8 @@ export function CalendarView({
   unsealedLineIds: ReadonlySet<string>
   canWrite: boolean
   waitingOn: string | null
+  streak: Streak
+  callbacks: StoryCallback[]
   storyMonths: StoryMonth[]
   monthsStorageReady: boolean
   /** True when arriving from a notification deep-link (?open=today). */
@@ -64,6 +70,7 @@ export function CalendarView({
   onMark: (line: Line) => void
   onSaveMonth: (input: { month_key: string; title: string | null; theme: SeasonThemeId | null }) => Promise<void>
   onJumpToThread: (position: number) => void
+  onOpenIndex: () => void
 }) {
   const todayKey = toLocalDateKey(new Date())
   const currentMonthKey = todayKey.slice(0, 7)
@@ -259,6 +266,14 @@ export function CalendarView({
               )}
               <span className="mx-1.5 opacity-50">·</span>
               <span className="tabular-nums">{progress.label}</span>
+              {streak.current > 0 && (
+                <>
+                  <span className="mx-1.5 opacity-50">·</span>
+                  <span className="tabular-nums font-medium">
+                    {streak.current}d streak {streak.activeToday ? '✓ today covered' : '· needs a line today'}
+                  </span>
+                </>
+              )}
             </p>
           </div>
 
@@ -409,14 +424,31 @@ export function CalendarView({
             className="mb-4 flex w-full items-center justify-between gap-3 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-left transition-colors hover:bg-white/15"
           >
             <div>
-              <p className="text-sm font-semibold">
-                Your turn — Door {todayDay.day} is ready
-              </p>
-              <p className="text-xs opacity-80">
-                Open today&apos;s door to continue the story and seal it across
-              </p>
+              {todayDay.lines.length > 0 ? (
+                <>
+                  <p className="text-sm font-semibold">
+                    Door {todayDay.day} is already open ({todayDay.lines.length}{' '}
+                    {todayDay.lines.length === 1 ? 'line' : 'lines'} today)
+                  </p>
+                  <p className="text-xs opacity-80">
+                    Add another bit to today&apos;s door — extra lines today won&apos;t cover tomorrow&apos;s door
+                    for the streak.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold">
+                    Your turn — Door {todayDay.day} is ready
+                  </p>
+                  <p className="text-xs opacity-80">
+                    Open today&apos;s door to continue the story and seal it across
+                  </p>
+                </>
+              )}
             </div>
-            <span className="shrink-0 text-xs font-semibold uppercase tracking-wider">Write →</span>
+            <span className="shrink-0 text-xs font-semibold uppercase tracking-wider">
+              {todayDay.lines.length > 0 ? 'Add →' : 'Write →'}
+            </span>
           </button>
         ) : null}
 
@@ -510,12 +542,17 @@ export function CalendarView({
           canWrite={canWrite}
           waitingOn={waitingOn}
           precedingLines={activePreceding}
+          callbacks={callbacks}
           onUnseal={onUnseal}
           onSubmitLine={onSubmitLine}
           onMark={onMark}
           onJumpToThread={(pos) => {
             setActiveDayKey(null)
             onJumpToThread(pos)
+          }}
+          onOpenIndex={() => {
+            setActiveDayKey(null)
+            onOpenIndex()
           }}
           onClose={() => setActiveDayKey(null)}
         />

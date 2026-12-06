@@ -12,9 +12,10 @@ import { IndexSheet } from '../components/IndexSheet'
 import { StoryToolbar, type StoryViewMode } from '../components/StoryToolbar'
 import { TurnActions } from '../components/TurnActions'
 import { persistUnsealedIds, readUnsealedIds, type SeasonThemeId, type StoryMonth } from '../lib/calendar'
+import { buildCallbacks } from '../lib/callbacks'
 import { queueLine } from '../lib/outbox'
 import { useOutbox, useReadPosition, useTimezoneSync } from '../lib/story-hooks'
-import type { IndexEntry, Line, StoryDetail } from '../lib/types'
+import type { IndexEntry, Line, StoryDetail, StoryIndexResponse } from '../lib/types'
 
 const VIEW_MODE_KEY = 'relay:view-mode-v2'
 type Sheet = 'none' | 'writers' | 'stats' | 'index'
@@ -34,7 +35,7 @@ export default function StoryPage() {
   const [sheet, setSheet] = useState<Sheet>('none')
   const [landedOn, setLandedOn] = useState<number | null>(null)
   const [search, setSearch] = useState('')
-  const [indexNames, setIndexNames] = useState<IndexEntry[]>([])
+  const [storyIndex, setStoryIndex] = useState<StoryIndexResponse | null>(null)
   const [openTodayDoor, setOpenTodayDoor] = useState(() => searchParams.get('open') === 'today')
   const [mode, setMode] = useState<StoryViewMode>(() => {
     const requested = searchParams.get('view')
@@ -62,15 +63,30 @@ export default function StoryPage() {
     void load()
   }, [load])
 
-  // Names the index already knows, so they can be tapped in the prose without
-  // opening the sheet. Absent index or no key: nothing changes.
+  // Names and loose threads the index already knows, so they can be tapped in
+  // prose or surfaced as writing callbacks without leaving the page.
   useEffect(() => {
     if (!id) return
     api
       .getIndex(id)
-      .then(({ index }) => setIndexNames(index ? [...index.people, ...index.places] : []))
-      .catch(() => setIndexNames([]))
+      .then(setStoryIndex)
+      .catch(() => setStoryIndex(null))
   }, [id])
+
+  const indexNames: IndexEntry[] = useMemo(
+    () => (storyIndex?.index ? [...storyIndex.index.people, ...storyIndex.index.places] : []),
+    [storyIndex]
+  )
+
+  const callbacks = useMemo(
+    () =>
+      buildCallbacks({
+        index: storyIndex?.index,
+        quietAfter: storyIndex?.quiet_after,
+        lines,
+      }),
+    [storyIndex, lines]
+  )
 
   // Custom monthly titles & seasonal overrides for the Doors calendar.
   useEffect(() => {
@@ -356,6 +372,8 @@ export default function StoryPage() {
             unsealedLineIds={unsealedIds}
             canWrite={can_write}
             waitingOn={waitingOn}
+            streak={stats.streak}
+            callbacks={callbacks}
             storyMonths={storyMonths}
             monthsStorageReady={monthsStorageReady}
             initialOpenToday={openTodayDoor}
@@ -365,6 +383,7 @@ export default function StoryPage() {
             onMark={mark}
             onSaveMonth={handleSaveMonth}
             onJumpToThread={jumpToLine}
+            onOpenIndex={() => setSheet('index')}
           />
         ) : (
           <LineList
@@ -393,6 +412,9 @@ export default function StoryPage() {
               waitingOn={waitingOn}
               queuedBody={queued}
               previousLine={lastLine ? { body: lastLine.body, display_name: lastLine.display_name } : null}
+              callbacks={callbacks}
+              onJumpToLine={jumpToLine}
+              onOpenIndex={() => setSheet('index')}
               onSubmit={addLine}
             />
           )}
