@@ -272,6 +272,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const moves = await ensureMovesForUser(supabase, userId)
           results.tasks.next_moves = { success: true, ...moves }
           console.log(`[cron/jobs/daily] Wrote ${moves.written}/${moves.considered} next move(s)`)
+          // After the start pass, so a finish move wins on the same night.
+          const { ensureFinishMoves } = await import('../_lib/finish-moves.js')
+          const finishes = await ensureFinishMoves(supabase, userId)
+          results.tasks.finish_moves = { success: true, ...finishes }
+          console.log(`[cron/jobs/daily] Wrote ${finishes.written}/${finishes.considered} finish move(s)`)
         } catch (error) {
           console.error('[cron/jobs/daily] Next moves failed:', error)
           results.tasks.next_moves = {
