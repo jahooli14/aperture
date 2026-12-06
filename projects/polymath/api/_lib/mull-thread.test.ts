@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { readStep, readSteps, threadPrompt } from './mull-thread.js'
+import {
+  readStep,
+  readSteps,
+  threadPrompt,
+  buildProjectSeedLine,
+  mergeProjectNotesIntoContext,
+} from './mull-thread.js'
 
 describe('the thread', () => {
   it('carries every step and what they said back', () => {
@@ -26,5 +32,54 @@ describe('the thread', () => {
     expect(readSteps({ steps: [{ take: ok, outside: 'x' }, { take: '' }, { take: ok + ' Again here.', outside: 'y' }] })).toHaveLength(2)
     expect(readSteps({ take: ok, outside: 'x' })).toHaveLength(1)
     expect(readSteps(null)).toEqual([])
+  })
+
+  it('builds a project seed line preferring metadata.summary.text over description and appending focusNote', () => {
+    expect(
+      buildProjectSeedLine({
+        title: 'Going Analogue',
+        description: 'Fallback description',
+        metadata: { summary: { text: 'Tactile music ritual without screens.' } },
+        focusNote: 'vinyl sleeves',
+      }),
+    ).toBe('Going Analogue — Tactile music ritual without screens. — vinyl sleeves')
+
+    expect(
+      buildProjectSeedLine({
+        title: 'Going Analogue',
+        description: 'Fallback description',
+        metadata: {},
+      }),
+    ).toBe('Going Analogue — Fallback description')
+
+    expect(
+      buildProjectSeedLine({
+        title: 'Going Analogue',
+        description: 'going analogue',
+      }),
+    ).toBe('Going Analogue')
+  })
+
+  it('merges up to 5 project notes into thread context and feeds them into threadPrompt', () => {
+    const base = {
+      portrait: '- Curious about tactile craft',
+      corpusAnchors: '- [P1] "DJing": Mixing records on two turntables',
+      tasteSignals: '- [L1] Boards of Canada (5★)',
+    }
+    const notes = Array.from({ length: 7 }, (_, i) => ({
+      title: `Note ${i + 1}`,
+      body: `Body ${i + 1}`,
+    }))
+    const merged = mergeProjectNotesIntoContext(base, 'Going Analogue', notes)
+    expect(merged.corpusAnchors).toContain('[PN1] (Going Analogue) "Note 1": Body 1')
+    expect(merged.corpusAnchors).toContain('[PN5] (Going Analogue) "Note 5": Body 5')
+    expect(merged.corpusAnchors).not.toContain('[PN6]')
+    expect(merged.corpusAnchors).toContain('[P1] "DJing"')
+
+    const prompt = threadPrompt([buildProjectSeedLine({ title: 'Going Analogue' })], undefined, undefined, merged)
+    expect(prompt).toContain('<corpus_anchors>')
+    expect(prompt).toContain('Going Analogue')
+    expect(prompt).toContain('[P1] "DJing"')
+    expect(prompt).toContain('Boards of Canada (5★)')
   })
 })

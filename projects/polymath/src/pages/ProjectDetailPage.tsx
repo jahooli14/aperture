@@ -23,12 +23,14 @@ import { ProjectBrief } from '../components/projects/ProjectBrief'
 import { WhatItIs } from '../components/projects/WhatItIs'
 import { ProjectParts } from '../components/projects/ProjectParts'
 import { ProjectSpace } from '../components/projects/ProjectSpace'
+import { PullThreadCard } from '../components/projects/PullThreadCard'
 import { stageOf, materialLeads, photosOf } from '../lib/projectSpaceOps'
 import { ProjectThemes } from '../components/projects/ProjectThemes'
 import { UpdateSheet } from '../components/projects/UpdateSheet'
 import { ProjectUpdates, useProjectUpdates } from '../components/projects/ProjectUpdates'
 import { isActivelyWorked, readThemes } from '../lib/projectThemes'
 import { projectShape, shapeMetadata, SHAPES } from '../lib/projectShape'
+import { projectRhythm, RHYTHMS } from '../lib/projectRhythm'
 import { Button } from '../components/ui/button'
 import { useToast } from '../components/ui/toast'
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
@@ -308,6 +310,10 @@ export function ProjectDetailPage() {
   // and "Finished it"; a big project leads with what it is now and the
   // things to tick off; something you keep at leads with its threads.
   const shape = projectShape(project)
+  const rhythm = projectRhythm(project)
+  const hasIdeaSummary = Boolean(
+    (project.metadata as { summary?: { text?: unknown } } | null | undefined)?.summary?.text,
+  )
   const steering = project.status !== 'completed' && !isGraveyard(project.status)
     && readThemes(project.metadata).length > 0 && isActivelyWorked(project)
     && shape !== 'quick'
@@ -636,38 +642,78 @@ export function ProjectDetailPage() {
             {buried && <span className="quiet-pill">In the graveyard</span>}
           </div>
           {!buried && project.status !== 'completed' && (
-            <div className="flex flex-wrap items-center gap-1.5 mt-2.5" role="group" aria-label="Project type">
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] mr-1" style={{ color: 'var(--mut)' }}>
-                Type:
-              </span>
-              {SHAPES.map(s => {
-                const active = shape === s.id
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className="quiet-pill transition-colors"
-                    data-on={active ? 'true' : 'false'}
-                    title={s.hint}
-                    aria-pressed={active}
-                    onClick={() => {
-                      if (!active) {
-                        void useProjectStore.getState().updateProject(project.id, {
-                          metadata: { ...(project.metadata ?? {}), ...shapeMetadata(s.id) },
-                        })
-                      }
-                    }}
-                  >
-                    {s.label}
-                  </button>
-                )
-              })}
-            </div>
+            <>
+              <div className="flex flex-wrap items-center gap-1.5 mt-2.5" role="group" aria-label="Project type">
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] mr-1" style={{ color: 'var(--mut)' }}>
+                  Type:
+                </span>
+                {SHAPES.map(s => {
+                  const active = shape === s.id
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="quiet-pill transition-colors"
+                      data-on={active ? 'true' : 'false'}
+                      title={s.hint}
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (!active) {
+                          void useProjectStore.getState().updateProject(project.id, {
+                            metadata: { ...(project.metadata ?? {}), ...shapeMetadata(s.id) },
+                          })
+                        }
+                      }}
+                    >
+                      {s.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 mt-2" role="group" aria-label="Project pace">
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] mr-1" style={{ color: 'var(--mut)' }}>
+                  Pace:
+                </span>
+                {RHYTHMS.map(r => {
+                  const active = rhythm === r.id
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      className="quiet-pill transition-colors"
+                      data-on={active ? 'true' : 'false'}
+                      title={r.hint}
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (!active) {
+                          void useProjectStore.getState().updateProject(project.id, {
+                            metadata: { ...(project.metadata ?? {}), rhythm: r.id },
+                          })
+                        }
+                      }}
+                    >
+                      {r.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </>
           )}
         </div>
 
-        {!isActive && project.description?.trim() && (
-          <p className="text-[15px] leading-relaxed mb-4" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
+        {!isActive && (
+          isIdea && hasIdeaSummary ? (
+            <div className="mb-4">
+              <WhatItIs project={project} />
+            </div>
+          ) : project.description?.trim() ? (
+            <p className="text-[15px] leading-relaxed mb-4" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
+          ) : null
+        )}
+        {!isActive && !buried && project.status !== 'completed' && (
+          <div className="mb-5">
+            <PullThreadCard project={project} />
+          </div>
         )}
         {ownFirst && <div className="mb-6">{space}</div>}
 
@@ -729,6 +775,10 @@ export function ProjectDetailPage() {
               <div className="h1-parts-wrap">
                 <ProjectParts project={project} />
               </div>
+            )}
+
+            {isActive && !buried && project.status !== 'completed' && (
+              <PullThreadCard project={project} />
             )}
 
             {/* Their notes, photos, links and what they made (ProjectSpace). */}

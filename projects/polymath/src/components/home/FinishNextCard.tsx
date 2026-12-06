@@ -24,6 +24,7 @@ import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { api } from '../../lib/apiClient'
 import { splitDoneWhen } from '../../lib/moveText'
 import { finishLine, pickFinishNext, readSkips, saveSkip, wantsFinishMove, type Skips } from '../../lib/finishNext'
+import { projectRhythm, rhythmMeta } from '../../lib/projectRhythm'
 import { pieceUnit, nextPieceLabel } from '../../lib/pieceUnit'
 import { listOutputs } from '../../lib/projectOutputs'
 import { AddMadeSheet } from '../made/AddMadeSheet'
@@ -164,6 +165,7 @@ export function FinishNextCard({
           <div className="min-w-0 flex-1">
             <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mb-1">
               {part ? 'next one to make' : keepAt ? (pieceLabel ? `up next: ${pieceLabel}` : 'keep it going') : 'could be done this week'}
+              {` · ${rhythmMeta(projectRhythm(project)).short}`}
             </span>
             <span className="font-display text-[22px] leading-tight block text-[#11152a]" style={{ fontWeight: 600 }}>
               {heading}

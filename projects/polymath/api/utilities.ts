@@ -2081,12 +2081,25 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
   // The next step of the take on the card, from the steps before it and
   // what they said back (mull-thread.ts). Fact-checked like a nightly take.
   if (resource === 'spark-further') {
-    if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
     const userId = await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
-    const { spark_id, answer } = req.body || {}
-    if (typeof spark_id !== 'string' || !spark_id) return res.status(400).json({ error: 'spark_id required' })
+    if (req.method === 'GET') {
+      const projectId = req.query.project_id
+      if (typeof projectId !== 'string' || !projectId) return res.status(400).json({ error: 'project_id required' })
+      const { getLatestProjectThread } = await import('./_lib/mull-thread.js')
+      const out = await getLatestProjectThread(supabase, userId, projectId)
+      return out.ok ? res.status(200).json({ spark: out.spark }) : res.status(out.status).json({ error: out.error })
+    }
+    if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST required' })
+    const { spark_id, project_id, answer } = req.body || {}
     if (answer !== undefined && typeof answer !== 'string') return res.status(400).json({ error: 'answer must be text' })
+    if (typeof project_id === 'string' && project_id && !spark_id) {
+      const { startProjectThread } = await import('./_lib/mull-thread.js')
+      const out = await startProjectThread(supabase, userId, project_id, answer)
+      if (out.ok) return res.status(200).json({ spark: out.spark })
+      return out.slow ? res.status(200).json({ spark: null, slow: true }) : res.status(out.status).json({ error: out.error })
+    }
+    if (typeof spark_id !== 'string' || !spark_id) return res.status(400).json({ error: 'spark_id or project_id required' })
     const { goFurther } = await import('./_lib/mull-thread.js')
     const out = await goFurther(supabase, userId, spark_id, answer)
     if (out.ok) return res.status(200).json({ spark: out.spark })

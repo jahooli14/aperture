@@ -20,7 +20,10 @@ import { haptic } from '../../utils/haptics'
 import { api } from '../../lib/apiClient'
 import { splitSentences } from '../../lib/takeText'
 import { useProjectStore } from '../../stores/useProjectStore'
+import { useMemoryStore } from '../../stores/useMemoryStore'
 import { MAX_THEMES, readThemes } from '../../lib/projectThemes'
+import { newIdeaInput, projectStage } from '../../lib/projectStage'
+import type { Project } from '../../types'
 import { WalkEpisode } from './WalkEpisode'
 import { CarryFullScreen } from './CarryFullScreen'
 import { CarryExtras, readCarrying, setCarrying } from './CarryExtras'
@@ -95,7 +98,14 @@ export function StandingQuestion() {
     }
   })
   const [kept, setKept] = useState<'idle' | 'saving' | 'kept' | 'failed'>('idle')
-  const keptProject = useProjectStore(st => st.allProjects.find(p => p.id === spark?.project_id))
+  const [foldOpen, setFoldOpen] = useState(false)
+  const [creatingIdea, setCreatingIdea] = useState(false)
+  const [newIdeaTitle, setNewIdeaTitle] = useState('')
+  const [folding, setFolding] = useState(false)
+  const [foldedInto, setFoldedInto] = useState<string | null>(null)
+  const [foldError, setFoldError] = useState<string | null>(null)
+  const allProjects = useProjectStore(st => st.allProjects) ?? []
+  const keptProject = allProjects.find(p => p.id === spark?.project_id)
 
   useEffect(() => {
     setMoreOpen(!!spark && readCarrying() === spark.id)
@@ -223,6 +233,12 @@ export function StandingQuestion() {
     setKept('idle')
     setReceipt(null)
     setSubmitting(false)
+    setFoldOpen(false)
+    setCreatingIdea(false)
+    setNewIdeaTitle('')
+    setFolding(false)
+    setFoldedInto(null)
+    setFoldError(null)
   }
 
   const further = async (answer?: string) => {
@@ -353,6 +369,147 @@ export function StandingQuestion() {
     }
   }
 
+  const stageRank = (p: Project): number => {
+    const stage = projectStage(p)
+    if (stage === 'active') return 0
+    if (stage === 'build') return 1
+    if (stage === 'idea') return 2
+    return 3
+  }
+
+  const foldTargets = allProjects
+    .filter(p => p.status !== 'completed' && p.status !== 'graveyard' && p.status !== 'archived' && p.status !== 'abandoned')
+    .sort((a, b) => stageRank(a) - stageRank(b))
+    .slice(0, 6)
+
+  const buildThreadBody = () => {
+    const parts: string[] = []
+    if (spark.earlier?.length) {
+      parts.push(...spark.earlier.map(line => line.trim()).filter(Boolean))
+    }
+    if (spark.text?.trim()) {
+      parts.push(spark.text.trim())
+    }
+    const reply = (lastAnswer || text).trim()
+    if (reply) {
+      parts.push(`Reply: ${reply}`)
+    }
+    return parts.join('\n\n')
+  }
+
+  const foldIntoProject = async (target: Project) => {
+    if (folding) return
+    setFolding(true)
+    setFoldError(null)
+    try {
+      const body = buildThreadBody()
+      await useMemoryStore.getState().createMemory({
+        body,
+        source_reference: { type: 'project', id: target.id },
+      })
+      haptic.success()
+      setFoldedInto(target.title)
+      setFoldOpen(false)
+      setCreatingIdea(false)
+    } catch {
+      haptic.error()
+      setFoldError("Couldn't fold that in. Try again.")
+    } finally {
+      setFolding(false)
+    }
+  }
+
+  const foldIntoNewIdea = async () => {
+    const title = newIdeaTitle.trim()
+    if (!title || folding) return
+    setFolding(true)
+    setFoldError(null)
+    try {
+      const body = buildThreadBody()
+      const created = await useProjectStore.getState().createProject(newIdeaInput(title, body))
+      haptic.success()
+      setFoldedInto(created?.title || title)
+      setNewIdeaTitle('')
+      setCreatingIdea(false)
+      setFoldOpen(false)
+    } catch {
+      haptic.error()
+      setFoldError("Couldn't create that idea. Try again.")
+    } finally {
+      setFolding(false)
+    }
+  }
+
+  const foldPicker = foldOpen ? (
+    <div className="mt-2.5 p-3 rounded-xl bg-white/60 border-[1.5px] border-[#11152a]/25 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#343a63]">
+          Fold into an idea or project
+        </p>
+        <button
+          type="button"
+          className="text-[11px] font-medium text-[#343a63] hover:text-[#11152a]"
+          onClick={() => { setFoldOpen(false); setCreatingIdea(false); setFoldError(null) }}
+        >
+          Close
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {foldTargets.map(target => (
+          <button
+            key={target.id}
+            type="button"
+            disabled={folding}
+            onClick={() => { haptic.light(); void foldIntoProject(target) }}
+            className="min-h-[34px] px-3 py-1 rounded-full text-[12px] font-semibold bg-white/85 text-[#11152a] border border-[#11152a]/30 hover:border-[#11152a] transition-colors disabled:opacity-45"
+          >
+            {target.title}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={folding}
+          onClick={() => { haptic.light(); setCreatingIdea(v => !v); setFoldError(null) }}
+          className="min-h-[34px] px-3 py-1 rounded-full text-[12px] font-semibold bg-[#11152a] text-[#f6e3a0] border border-[#11152a] hover:opacity-90 transition-opacity disabled:opacity-45"
+        >
+          + New idea
+        </button>
+      </div>
+      {creatingIdea && (
+        <form
+          className="flex items-center gap-2 pt-1"
+          onSubmit={(e) => { e.preventDefault(); void foldIntoNewIdea() }}
+        >
+          <input
+            type="text"
+            value={newIdeaTitle}
+            onChange={e => setNewIdeaTitle(e.target.value)}
+            placeholder="Name this idea…"
+            disabled={folding}
+            autoFocus
+            className="field flex-1 min-w-0 px-3 py-1.5 text-[13px] rounded-lg bg-white text-[#11152a] border border-[#11152a]/30"
+          />
+          <button
+            type="submit"
+            disabled={folding || !newIdeaTitle.trim()}
+            className="min-h-[34px] px-3 py-1 rounded-lg text-[12px] font-bold bg-[#11152a] text-[#f6e3a0] disabled:opacity-45 shrink-0"
+          >
+            {folding ? 'Saving…' : 'Create'}
+          </button>
+        </form>
+      )}
+      {foldError && (
+        <p className="text-[12px] text-[#1d2243]">{foldError}</p>
+      )}
+    </div>
+  ) : null
+
+  const foldReceipt = foldedInto ? (
+    <p className="text-[12px] font-semibold text-[#1d2243] mt-2" role="status">
+      Folded into {foldedInto}
+    </p>
+  ) : null
+
   if (receipt) {
     return reveal(
       <div className="riso-ticket on-pastel rounded-[16px] p-4 sm:p-5 border-[1.5px] border-[#11152a]" style={ticketSurfaceStyle}>
@@ -373,25 +530,38 @@ export function StandingQuestion() {
           </button>
         ) : null}
         <div className="mt-3">
-          <button
-            className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] inline-flex items-center gap-2 disabled:opacity-75"
-            disabled={furthering}
-            onClick={() => { void further(lastAnswer || undefined) }}
-          >
-            {furthering && (
-              <span className="inline-flex items-center gap-1" aria-hidden="true">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '0ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '140ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '280ms' }} />
-              </span>
-            )}
-            <span>{furthering ? 'following the thread…' : lastAnswer ? 'go further from what you said' : 'go further'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] inline-flex items-center gap-2 disabled:opacity-75"
+              disabled={furthering}
+              onClick={() => { void further(lastAnswer || undefined) }}
+            >
+              {furthering && (
+                <span className="inline-flex items-center gap-1" aria-hidden="true">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '140ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '280ms' }} />
+                </span>
+              )}
+              <span>{furthering ? 'following the thread…' : lastAnswer ? 'go further from what you said' : 'go further'}</span>
+            </button>
+            <button
+              type="button"
+              aria-expanded={foldOpen}
+              className="min-h-[42px] px-3.5 py-2 rounded-full text-[13px] font-semibold bg-white/65 text-[#11152a] border-[1.5px] border-[#11152a]/40 hover:border-[#11152a] transition-colors disabled:opacity-45"
+              disabled={furthering || folding}
+              onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
+            >
+              Fold into an idea
+            </button>
+          </div>
           {furthering && (
             <div className="mt-2.5 flex items-center gap-2 text-[12px] font-medium text-[#1d2243] animate-pulse" role="status">
               <span>Pulling a real fact & checking sources…</span>
             </div>
           )}
+          {foldPicker}
+          {foldReceipt}
         </div>
         {note && <p className="text-[13px] mt-2 text-[#1d2243]">{note}</p>}
       </div>
@@ -566,26 +736,54 @@ export function StandingQuestion() {
             </div>
           ) : null}
 
-          {moreOpen && !followUp && (
-            <div className="pt-2 border-t border-[#11152a]/15 space-y-1">
+          {(spark.earlier?.length ?? 0) > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <button
                 type="button"
-                className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 inline-flex items-center gap-1.5"
-                disabled={rerolling || furthering}
-                onClick={() => { haptic.light(); void reroll() }}
+                aria-expanded={foldOpen}
+                disabled={furthering || rerolling || folding}
+                className="min-h-[36px] px-3.5 py-1 rounded-full text-[12px] font-semibold bg-white/70 text-[#11152a] border-[1.5px] border-[#11152a]/40 hover:border-[#11152a] transition-colors disabled:opacity-45"
+                onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
               >
-                {rerolling && (
-                  <span className="inline-flex items-center gap-1" aria-hidden="true">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '140ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '280ms' }} />
-                  </span>
-                )}
-                <span>{rerolling ? 'finding another…' : 'something else'}</span>
+                Fold into an idea
               </button>
+            </div>
+          )}
+
+          {moreOpen && !followUp && (
+            <div className="pt-2 border-t border-[#11152a]/15 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 inline-flex items-center gap-1.5"
+                  disabled={rerolling || furthering}
+                  onClick={() => { haptic.light(); void reroll() }}
+                >
+                  {rerolling && (
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '0ms' }} />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '140ms' }} />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '280ms' }} />
+                    </span>
+                  )}
+                  <span>{rerolling ? 'finding another…' : 'something else'}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={foldOpen}
+                  className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 inline-flex items-center gap-1.5"
+                  disabled={rerolling || furthering || folding}
+                  onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
+                >
+                  Fold into an idea
+                </button>
+              </div>
               <CarryExtras sparkId={spark.id} carrying={readCarrying() === spark.id} />
             </div>
           )}
+
+          {foldPicker}
+          {foldReceipt}
         </div>
       )}
 

@@ -20,6 +20,7 @@
 import type { Project } from '../types'
 import { projectStage, isUpNext, waitingLine } from './projectStage'
 import { projectShape, readParts } from './projectShape'
+import { projectRhythm } from './projectRhythm'
 import { blockedReason } from './season'
 
 export const SKIP_DAYS = 14
@@ -41,6 +42,7 @@ export function isFinishable(p: Candidate, now = new Date()): boolean {
   const stage = projectStage(p)
   if (stage !== 'build' && stage !== 'active') return false
   if (waitingLine(p) || blockedReason(p, now)) return false
+  if (projectRhythm(p) === 'slow_burn') return false
   const shape = projectShape(p)
   if (shape === 'quick') return true
   if (shape === 'big') return readParts(p.metadata).some(x => !x.done)

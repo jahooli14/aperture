@@ -33,6 +33,7 @@ import { splitDoneWhen } from '../../lib/moveText'
 import { haptic } from '../../utils/haptics'
 import { isActivelyWorked, readThemes } from '../../lib/projectThemes'
 import { projectShape, nextPart } from '../../lib/projectShape'
+import { projectRhythm, rhythmMeta } from '../../lib/projectRhythm'
 import { mayNag } from '../../lib/projectStage'
 import { seasonLine } from '../../lib/season'
 import { ThemeList } from '../projects/ProjectThemes'
@@ -198,10 +199,11 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   // only atmosphere and sits far softer.
   // Only the live project can "go quiet": something from the build list put
   // on the card here is never nagged (src/lib/projectStage.ts).
+  const rhythm = projectRhythm(focusProject)
   const formattedLastTouched = lastTouched
     ? new Date(lastTouched).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
     : null
-  const dormancyLabel = !mayNag(focusProject) ? null
+  const dormancyLabel = !mayNag(focusProject) || rhythm === 'slow_burn' ? null
     : dormancyDays >= 28
     ? 'Pick back up'
     : dormancyDays >= 7 && formattedLastTouched
@@ -209,12 +211,17 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
     : null
 
   // A quiet big project (2+ weeks away) feels like it needs a 2-hour block;
-  // name a 30-min way back in so it's easy to start cold without guilt.
+  // name a 30-min way back in for dip-in work, or be honest when it really
+  // needs a 1h+ setup window. Slow-burn projects are never nagged.
   const isWritingProject = /\b(book|novel|novella|writ|chapter|story|essay|analogue|manuscript)\b/i.test(
     `${focusProject.title} ${focusProject.description ?? ''} ${Array.isArray(focusProject.metadata?.tags) ? focusProject.metadata.tags.join(' ') : ''}`,
   )
   const shortReEntry =
-    shape === 'big' && mayNag(focusProject) && dormancyDays >= 14
+    rhythm === 'slow_burn'
+      ? null
+      : rhythm === 'timebox' && mayNag(focusProject) && dormancyDays >= 14
+      ? 'Needs a proper 1h+ window — clear the setup once, then go.'
+      : shape === 'big' && mayNag(focusProject) && dormancyDays >= 14
       ? isWritingProject
         ? '30 mins is enough — re-read the last couple of pages and add a few rough lines.'
         : '30 mins is enough — open where you left off and do one rough pass.'
@@ -362,6 +369,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
               </div>
               <p className="font-mono text-[11px] mt-1 mb-3.5 text-[#343a63]">
                 {formatRelativeTime(focusProject.last_active || focusProject.updated_at)}
+                {` · ${rhythmMeta(rhythm).short}`}
                 {seasonLine(focusProject) ? ` · ${seasonLine(focusProject)}` : ''}
               </p>
 

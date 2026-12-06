@@ -180,6 +180,53 @@ export type FurtherResult =
   | { ok: true; spark: Record<string, unknown> }
   | { ok: false; status: number; error: string; slow?: boolean }
 
+export type LatestProjectThreadResult =
+  | { ok: true; spark: Record<string, unknown> | null }
+  | { ok: false; status: number; error: string }
+
+export interface ProjectSeedInput {
+  title: string
+  description?: string | null
+  metadata?: Record<string, unknown> | null
+  focusNote?: string | null
+}
+
+/** Pure: combine a project's title, summary/description, and optional focus note into a seed line. */
+export function buildProjectSeedLine(input: ProjectSeedInput): string {
+  const title = input.title.trim()
+  const metaSummary = (input.metadata?.summary as { text?: unknown } | null | undefined)?.text
+  const rawSummary = typeof metaSummary === 'string' && metaSummary.trim()
+    ? metaSummary.trim()
+    : (typeof input.description === 'string' ? input.description.trim() : '')
+  const summary = rawSummary && rawSummary.toLowerCase() !== title.toLowerCase()
+    ? rawSummary.slice(0, 240)
+    : ''
+  const focus = typeof input.focusNote === 'string' && input.focusNote.trim()
+    ? input.focusNote.trim().slice(0, 160)
+    : ''
+  return [title, summary, focus].filter(Boolean).join(' — ')
+}
+
+/** Pure: prepend up to 5 recent notes filed under this project into the thread context anchors. */
+export function mergeProjectNotesIntoContext(
+  context: ThreadPromptContext,
+  projectTitle: string,
+  notes: { title?: string | null; body?: string | null }[],
+): ThreadPromptContext {
+  const projectLines = notes
+    .slice(0, 5)
+    .map((m, i) => {
+      const title = typeof m.title === 'string' && m.title.trim() ? `"${m.title.trim()}": ` : ''
+      const body = typeof m.body === 'string' ? m.body.trim().slice(0, 140) : ''
+      const text = `${title}${body}`.trim()
+      return text ? `- [PN${i + 1}] (${projectTitle}) ${text}` : ''
+    })
+    .filter(Boolean)
+  if (projectLines.length === 0) return context
+  const combined = [projectLines.join('\n'), context.corpusAnchors].filter(Boolean).join('\n')
+  return { ...context, corpusAnchors: combined }
+}
+
 /**
  * Lightweight context fetch for "Go further" (~150ms instead of full loadCorpus).
  * Fetches only the tiny slice that buildThreadContext actually uses.
@@ -238,22 +285,14 @@ async function loadFastThreadContext(
   return { portrait: portraitText, corpusAnchors, tasteSignals }
 }
 
-export async function goFurther(
-  supabase: SupabaseClient, userId: string, sparkId: string, answer?: string, trace: string[] = [],
-): Promise<FurtherResult> {
-  const deadline = Date.now() + BUDGET_MS
-  const { data, error } = await supabase.from('sparks')
-    .select('id, text, project_id, subject_id, subject_kind, sources, answered_at')
-    .eq('user_id', userId).eq('id', sparkId).limit(1)
-  if (error) return { ok: false, status: 500, error: error.message }
-  const spark = (data as SparkRow[] | null)?.[0]
-  if (!spark) return { ok: false, status: 404, error: 'take not found' }
-
-  const [chain, threadContext] = await Promise.all([
-    loadChain(supabase, userId, spark),
-    loadFastThreadContext(supabase, userId),
-  ])
-
+/** Single Google-Search-grounded generation call shared by goFurther and startProjectThread. */
+async function generateGroundedStep(
+  chain: string[],
+  answer: string | undefined,
+  threadContext: ThreadPromptContext,
+  deadline: number,
+  trace: string[],
+): Promise<{ step: { take: string; outside: string }; link?: { title: string; url: string } } | null> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   let step: { take: string; outside: string } | null = null
   let link: { title: string; url: string } | undefined
@@ -294,7 +333,158 @@ export async function goFurther(
       continue
     }
   }
-  if (!step) return { ok: false, status: 200, error: 'nothing held up', slow: true }
+  return step ? { step, link } : null
+}
+
+/** Look up the latest thread spark (initial project_thread or a continuation) for a project. */
+export async function getLatestProjectThread(
+  supabase: SupabaseClient,
+  userId: string,
+  projectId: string,
+): Promise<LatestProjectThreadResult> {
+  const select = 'id, type, text, project_id, subject_id, subject_kind, shown_at, answered_at, expires_at, sources, projects(title)'
+  const selectBare = 'id, type, text, project_id, subject_id, subject_kind, shown_at, answered_at, expires_at, projects(title)'
+  let res: { data: unknown; error: { code?: string; message: string } | null } = await supabase
+    .from('sparks')
+    .select(select)
+    .eq('user_id', userId)
+    .eq('project_id', projectId)
+    .in('subject_kind', ['project_thread', 'thread'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (res.error && (res.error.code === '42703' || res.error.code === 'PGRST204')) {
+    res = await supabase
+      .from('sparks')
+      .select(selectBare)
+      .eq('user_id', userId)
+      .eq('project_id', projectId)
+      .in('subject_kind', ['project_thread', 'thread'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+  }
+  if (res.error) return { ok: false, status: 500, error: res.error.message }
+  const row = (res.data as (SparkRow & Record<string, unknown>)[] | null)?.[0] ?? null
+  if (!row) return { ok: true, spark: null }
+  const chain = await loadChain(supabase, userId, row)
+  const earlier = chain.slice(0, -1)
+  return { ok: true, spark: { ...row, earlier } }
+}
+
+/** Start a fresh thread directly on any project or idea, cross-pollinated with the rest of their corpus. */
+export async function startProjectThread(
+  supabase: SupabaseClient,
+  userId: string,
+  projectId: string,
+  focusNote?: string,
+  trace: string[] = [],
+): Promise<FurtherResult> {
+  const deadline = Date.now() + BUDGET_MS
+  const memoriesQuery = () => supabase.from('memories').select('id, title, body, created_at').eq('user_id', userId)
+  const [projectRes, pinnedRes, linkedRes, triagedRes, fastContext] = await Promise.all([
+    supabase
+      .from('projects')
+      .select('id, title, description, metadata')
+      .eq('id', projectId)
+      .eq('user_id', userId)
+      .maybeSingle(),
+    memoriesQuery()
+      .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
+      .order('created_at', { ascending: false })
+      .limit(5),
+    memoriesQuery()
+      .filter('source_reference->>type', 'eq', 'project')
+      .filter('source_reference->>id', 'eq', projectId)
+      .order('created_at', { ascending: false })
+      .limit(5),
+    memoriesQuery()
+      .filter('triage->>project_id', 'eq', projectId)
+      .order('created_at', { ascending: false })
+      .limit(5),
+    loadFastThreadContext(supabase, userId),
+  ])
+
+  if (projectRes.error) return { ok: false, status: 500, error: projectRes.error.message }
+  const project = projectRes.data as {
+    id: string
+    title: string
+    description: string | null
+    metadata: Record<string, unknown> | null
+  } | null
+  if (!project) return { ok: false, status: 404, error: 'project not found' }
+
+  // Dedupe up to 5 most recent notes filed under this project.
+  const seen = new Set<string>()
+  const projectNotes = [
+    ...(pinnedRes.data ?? []),
+    ...(linkedRes.data ?? []),
+    ...(triagedRes.data ?? []),
+  ]
+    .filter((m: any) => {
+      if (!m?.id || seen.has(m.id)) return false
+      seen.add(m.id)
+      return true
+    })
+    .sort((a: any, b: any) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
+    .slice(0, 5)
+
+  const seedLine = buildProjectSeedLine({
+    title: project.title,
+    description: project.description,
+    metadata: project.metadata,
+    focusNote,
+  })
+  const chain = [seedLine]
+  const threadContext = mergeProjectNotesIntoContext(fastContext, project.title, projectNotes)
+
+  const generated = await generateGroundedStep(chain, undefined, threadContext, deadline, trace)
+  if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
+  const { step, link } = generated
+
+  const now = new Date()
+  const row: Record<string, unknown> = {
+    user_id: userId,
+    type: 'mull',
+    text: step.take,
+    project_id: project.id,
+    subject_id: project.id,
+    subject_kind: 'project_thread',
+    sources: [
+      { kind: 'project', title: project.title },
+      ...(link ? [{ kind: 'link', ...link }] : []),
+    ],
+    shown_at: now.toISOString(),
+    expires_at: new Date(now.getTime() + SHELF_LIFE_HOURS * 3600_000).toISOString(),
+  }
+  const select = 'id, type, text, project_id, shown_at, answered_at, expires_at, sources, projects(title)'
+  let ins = await supabase.from('sparks').insert(row).select(select)
+  if (ins.error && (ins.error.code === '42703' || ins.error.code === 'PGRST204')) {
+    const { sources: _s, ...bare } = row
+    ins = await supabase.from('sparks').insert(bare).select(select.replace(', sources', ''))
+  }
+  if (ins.error) return { ok: false, status: 500, error: ins.error.message }
+
+  return { ok: true, spark: { ...(ins.data as Record<string, unknown>[])[0], earlier: [seedLine] } }
+}
+
+export async function goFurther(
+  supabase: SupabaseClient, userId: string, sparkId: string, answer?: string, trace: string[] = [],
+): Promise<FurtherResult> {
+  const deadline = Date.now() + BUDGET_MS
+  const { data, error } = await supabase.from('sparks')
+    .select('id, text, project_id, subject_id, subject_kind, sources, answered_at')
+    .eq('user_id', userId).eq('id', sparkId).limit(1)
+  if (error) return { ok: false, status: 500, error: error.message }
+  const spark = (data as SparkRow[] | null)?.[0]
+  if (!spark) return { ok: false, status: 404, error: 'take not found' }
+
+  const [chain, threadContext] = await Promise.all([
+    loadChain(supabase, userId, spark),
+    loadFastThreadContext(supabase, userId),
+  ])
+
+  const generated = await generateGroundedStep(chain, answer, threadContext, deadline, trace)
+  if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
+  const { step, link } = generated
 
   // The origin stays with every step, so "from" still says where it started.
   const origin = (spark.sources ?? []).filter(x => x.kind !== 'link')

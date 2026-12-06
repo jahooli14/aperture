@@ -21,6 +21,7 @@ function stored(metadata: unknown): Summary | null {
 export function WhatItIs({ project }: { project: { id: string; description?: string | null; metadata?: unknown } }) {
   const [summary, setSummary] = useState<Summary | null>(() => stored(project.metadata))
   const [open, setOpen] = useState(false)
+  const [showOriginal, setShowOriginal] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
@@ -29,6 +30,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
   // Quietly bring it up to date with the notes. The server leaves yours alone.
   useEffect(() => {
     let cancelled = false
+    setShowOriginal(false)
     api.get(`utilities?resource=project-summary&project_id=${encodeURIComponent(project.id)}`, { timeout: 30_000 })
       .then((d: unknown) => {
         const s = (d as { summary?: Summary | null }).summary
@@ -38,7 +40,14 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
     return () => { cancelled = true }
   }, [project.id])
 
-  const text = summary?.text || project.description?.trim() || ''
+  const original = project.description?.trim() || ''
+  const evolved = Boolean(
+    summary?.text &&
+    original &&
+    original.toLowerCase() !== summary.text.trim().toLowerCase() &&
+    !summary.text.toLowerCase().includes(original.toLowerCase().slice(0, 40))
+  )
+  const text = summary?.text || original
 
   const save = async () => {
     setSaving(true)
@@ -117,6 +126,28 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
           )}
         </button>
       ) : null}
+      {evolved && (
+        <div className="mt-1.5">
+          <button
+            type="button"
+            aria-expanded={showOriginal}
+            onClick={() => setShowOriginal(v => !v)}
+            className="text-[12px] font-medium transition-opacity hover:opacity-80"
+            style={{ color: 'var(--brand-text-muted)' }}
+          >
+            {showOriginal ? 'Hide original ▴' : 'How it started ▾'}
+          </button>
+          {showOriginal && (
+            <div
+              className="border-l-2 border-[#11152a]/30 pl-3 mt-2 text-[13px] italic"
+              style={{ color: 'var(--brand-text-secondary)' }}
+            >
+              <p className="eyebrow not-italic mb-0.5">STARTED AS</p>
+              <p className="leading-relaxed">{original}</p>
+            </div>
+          )}
+        </div>
+      )}
       <div className={text ? 'mt-2' : ''}>
         <button
           type="button"
