@@ -16,6 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { isGraveyarded, readStage } from './project-state.js'
 import { UP_TO_SPEED_AFTER_DAYS } from './up-to-speed.js'
 import { inSeason, isBlocked, isoDay, readSeasonTag, type SeasonTag } from './season.js'
+import { pickWeekendFinish, weekendFinishMessage } from './weekend-finish.js'
 
 /** Local hour from which Saturday's push may go. The cron runs every 2h,
  *  so it lands at the first run on or after this. */
@@ -173,11 +174,15 @@ export async function runWeekendNudges(
     }
     const list = (projects ?? []) as NudgeProject[]
     // A small thing from this season comes first: finishing one gives
-    // energy for the big one. Otherwise the usual pick-up.
+    // energy for the big one. With no season, the thing to finish next
+    // with its move. Otherwise the usual pick-up.
     const small = pickSmallFinish(list, s.last_project_id ?? null, now)
+    const finish = small ? null : pickWeekendFinish(list, s.last_project_id ?? null, now)
     const pick = small
       ? { project: small.project, days: 0 }
-      : pickWeekendProject(list, s.last_project_id ?? null, now)
+      : finish
+        ? { project: finish.project, days: 0 }
+        : pickWeekendProject(list, s.last_project_id ?? null, now)
     // Nothing waiting is a fine answer: stamp the day so we don't re-check
     // every two hours, and send nothing.
     if (!pick) {
@@ -192,7 +197,9 @@ export async function runWeekendNudges(
       console.error('[weekend-nudge] subscriptions failed:', subErr.message)
       continue
     }
-    const msg = small ? smallFinishMessage(small.project.title, small.size) : nudgeMessage(pick.project.title, pick.days, pick.project.metadata)
+    const msg = small ? smallFinishMessage(small.project.title, small.size)
+      : finish ? weekendFinishMessage(finish.project.title, finish.move)
+      : nudgeMessage(pick.project.title, pick.days, pick.project.metadata)
     const payload = JSON.stringify({ ...msg, url: `/projects/${pick.project.id}` })
     for (const sub of subs ?? []) {
       try {

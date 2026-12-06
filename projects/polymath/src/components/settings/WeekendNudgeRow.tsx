@@ -43,7 +43,7 @@ export function WeekendNudgeRow() {
         <div>
           <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>Saturday pick-up</p>
           <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>
-            One push on Saturday morning naming a project that's been waiting, and where you got to
+            One push on Saturday morning: one thing you could finish, and the next move on it
           </p>
         </div>
         <button

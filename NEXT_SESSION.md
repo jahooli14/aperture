@@ -2,6 +2,8 @@
 
 ## Autopilot
 
+**Ask (2026-12-06):** turn on **Settings → Saturday pick-up**. From this Saturday it pushes one thing to finish with its move (on your data: "Zebra Crossing — Stripes: Practice the first transition from your mix 8 outline."). It's the only way the finish pick reaches you when the app isn't open, and it's off (no rows in `weekend_nudge_settings`).
+
 **Owner's priorities (told 2026-12-05):** Going Analogue is the long-term one; the next thing is the 8th DJ mix (Zebra Crossing — Stripes); then the wooden duck for Oscar once the wood arrives. Anything the autopilot picks should follow this.
 
 ### Big bet: finish small things (started 2026-12-05)
@@ -14,28 +16,29 @@
 1. ✅ `FinishNextCard` on Home: one finishable thing picked in code (`src/lib/finishNext.ts`), Making now first; next step or next row; "Finished it" / "Did it" / "Not this one". (2026-12-05, on main)
 1b. ✅ A piece is a finish. Stripes (mix 8) is the card's pick but "Did it" only logged steps, so recording mix 8 could never count. The card now says "up next: Mix 8" and offers "Made mix 8" (add the link, it's on the shelf, the move moves to mix 9). Scoreboard counts pieces made. (2026-12-06)
 2. ✅ Aim the move at the finish: `aim: 'finish'` writes the stretch that ends it in a sitting. Run on 10 real build-list projects: before "Squeeze out deep red, orange and blue onto your palette", after "Paint Mike's piece in deep red, orange and blue in one sitting"; coaster "Pour the paint onto the coaster with the stencil" (was "sketch the insignia"). 9 of 10 passed the gates; QR code's ("Set up the GoPro and record…") trips the admin gate on "set up", so the card keeps its finish line. (2026-12-06)
-3. (Low value until the owner turns on the Saturday pick-up: no `weekend_nudge_settings` rows.) Saturday push offers the finish-next pick when no season is set (`weekend-nudge.ts`, today it needs a season for small finishes).
+3. ✅ Saturday push offers one thing to finish, with its move, when no season is set (`weekend-finish.ts`). Only fires once the owner turns the toggle on (ask at top). (2026-12-06 eve)
 4. ✅ Record finishes properly: `metadata.finished_at`, stamped on the way into completed (PATCH + stage route), dropped on reopen, server-owned. (2026-12-05 late) Scoreboard: count `metadata->>'finished_at'` in the last 30 days.
 5. Tidy the build list: offer to move long-dead one-offs (no touch in 6+ months) back to ideas, so the pick is from things still wanted.
 
 ### Scoreboard (read-only SQL, single user)
 
-| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm |
-|---|---|---|---|---|
-| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same |
-| Ideas (dormant) | 18 | 18 | 18 | 18 |
-| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 |
-| Finished, ever | 4 | 4 | 4 | 4 |
-| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same |
-| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) |
-| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 |
-| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 |
-| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 |
-| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 |
+| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm | 12-06 eve |
+|---|---|---|---|---|---|
+| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same | same |
+| Ideas (dormant) | 18 | 18 | 18 | 18 | same |
+| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 | 0 |
+| Finished, ever | 4 | 4 | 4 | 4 | 4 |
+| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same | same |
+| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) | same |
+| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 | 3 / 8 |
+| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 |
+| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 | 37 |
+| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 | 2 / 3 |
 
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-06 (eve): Slice 3. With no season, the Saturday push now names one thing to finish and quotes its move (on real data: Stripes, then Abstract Art). The toggle is off, so it waits on the owner (ask at top). Scoreboard flat: no app use since 5 Dec evening. Noticed: screenshots show a cream "paper" theme and a bottom dock, while CLAUDE.md still says ink navy and no tab bar; worth reconciling. Next: slice 5 (tidy long-dead build-list one-offs).
 - 2026-12-06 (pm): Slice 2. The finish card's move now finishes the thing in a sitting instead of a five-minute first step; read on 10 real projects before shipping. Scoreboard flat (0 finished in 30 days; the card still picks Stripes first). Next: slice 5 (tidy long-dead one-offs off the build list), or slice 3 once the Saturday pick-up is on.
 - 2026-12-06: Slice 1b. A finished mix now counts: the finish card says "up next: Mix 8" and has "Made mix 8" (adds the piece, moves the move on). Scoreboard flat; new row for pieces made (2 in 30 days). Also fixed a duplicate import that failed lint. Next: slice 2.
 - 2026-12-05 (late): Slice 4. Finishes now carry an exact `finished_at`. Scoreboard flat (0 finished in 30 days; Stripes is the card's pick). Saturday pick-up is off, so slice 3 waits. Next: slice 2 (a move sized to finish in one sitting), run on the real build list first.

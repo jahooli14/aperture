@@ -1,0 +1,61 @@
+/**
+ * The Saturday push's "finish something" pick, for when no season is set.
+ *
+ * Why (Dec 2026, autopilot): the season's small finishes only work once a
+ * season is set, and it never was, so the push could only ever say "this has
+ * been waiting". Home's finish-next card (src/lib/finishNext.ts) picks one
+ * thing to finish, but only when the app is opened. This puts the same kind
+ * of pick on their phone on a Saturday, with the move that gets it done.
+ *
+ * Narrower than the card on purpose: it only names a project that already
+ * has a move written (the push quotes it), so it never says "go do
+ * something" with nothing to do. Making now first (their own call), then
+ * pinned up next, then the freshest move. Pure; tested.
+ */
+
+import { isGraveyarded, readStage } from './project-state.js'
+import type { NudgeProject } from './weekend-nudge.js'
+
+/** A move older than this was written for a different moment. */
+export const MOVE_FRESH_DAYS = 60
+
+interface Move { text?: unknown; kind?: unknown; written_at?: unknown }
+
+function moveOf(p: NudgeProject): { text: string; at: number } | null {
+  const m = (p.metadata as { next_move?: Move } | null | undefined)?.next_move
+  if (!m || typeof m.text !== 'string' || !m.text.trim() || m.kind === 'fork') return null
+  const at = typeof m.written_at === 'string' ? new Date(m.written_at).getTime() : NaN
+  return { text: m.text.trim(), at: Number.isFinite(at) ? at : 0 }
+}
+
+/** "Sand the top. Done when the top looks level." → "Sand the top." */
+export function moveLine(text: string): string {
+  const cut = text.split(/\s*Done when\b/i)[0].trim()
+  return cut || text.trim()
+}
+
+export function pickWeekendFinish(
+  projects: NudgeProject[],
+  lastPickedId: string | null,
+  now = new Date(),
+): { project: NudgeProject; move: string } | null {
+  const found: { project: NudgeProject; move: string; rank: number; at: number }[] = []
+  for (const p of projects) {
+    if (p.status !== 'active' || isGraveyarded(p) || p.state === 'live' || p.is_priority || p.id === lastPickedId) continue
+    const stage = readStage(p.metadata)
+    if (stage !== 'active' && stage !== 'build') continue
+    // Waiting on something (the duck, until the wood comes).
+    const waiting = (p.metadata as { waiting?: unknown } | null)?.waiting
+    if (typeof waiting === 'string' && waiting.trim()) continue
+    const move = moveOf(p)
+    if (!move || now.getTime() - move.at > MOVE_FRESH_DAYS * 86_400_000) continue
+    const upNext = (p.metadata as { up_next?: unknown } | null)?.up_next === true
+    found.push({ project: p, move: moveLine(move.text), rank: stage === 'active' ? 2 : upNext ? 1 : 0, at: move.at })
+  }
+  found.sort((a, b) => b.rank - a.rank || b.at - a.at)
+  return found[0] ? { project: found[0].project, move: found[0].move } : null
+}
+
+export function weekendFinishMessage(title: string, move: string): { title: string; body: string } {
+  return { title, body: move }
+}
