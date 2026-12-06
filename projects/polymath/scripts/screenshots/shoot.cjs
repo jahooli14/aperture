@@ -29,6 +29,7 @@ const OVERLAYS = {
   'ov-edit-project': { url: '/projects/p-book', go: async p => { await p.click('[aria-label="More options"]'); await p.click('text=Edit details'); await p.waitForTimeout(900) } },
   'ov-reader-settings': { url: '/settings', go: async p => { await p.click('text=Reader type, size and spacing'); await p.waitForTimeout(700) } },
   'finish-next-skip': { url: '/', go: async p => { await p.getByRole('button', { name: /^not this one$/i }).click(); await p.waitForTimeout(600) } },
+  'ov-made-piece': { url: '/', go: async p => { await p.getByRole('button', { name: /^made mix/i }).click(); await p.waitForTimeout(800) } },
   'ov-space-note': { url: '/projects/p-house', go: async p => { await p.getByRole('button', { name: /stairs creak/i }).first().click(); await p.waitForTimeout(900) } },
   'search-results': { url: '/search', go: async p => { await p.locator('input[type=search], input').first().fill('petrol'); await p.waitForTimeout(1500) } },
   'ov-piece': { url: '/projects/p-zine', go: async p => { await p.locator('.grid.grid-cols-3 button').first().click(); await p.waitForTimeout(900) } },

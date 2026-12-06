@@ -15,14 +15,14 @@ import { useToast } from '../ui/toast'
 import { AddMadeSheet } from './AddMadeSheet'
 import { PieceSheet } from './PieceSheet'
 import { MadeTile } from './MadeTile'
+import { pieceUnit } from '../../lib/pieceUnit'
 import type { Project } from '../../types'
 
 const SHOWN = 9
 
 /** What one piece of this project is called, if it repeats ("painting", "mix"). */
 export function unitOf(project: Project): string | undefined {
-  const unit = (project.metadata as { cycle?: { unit?: unknown } } | undefined)?.cycle?.unit
-  return typeof unit === 'string' && unit.trim() ? unit.trim().toLowerCase() : undefined
+  return pieceUnit(project.metadata)
 }
 
 function applyOrder(items: ProjectOutput[], order: string[] | undefined): ProjectOutput[] {

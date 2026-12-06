@@ -10,6 +10,8 @@
  *
  * Two ways out: "Finished it" ("Did it" on something you keep at, which
  * logs the step and writes the next), or "Not this one" (rests it two weeks).
+ * Something you keep at that makes pieces (the mixes) also gets "Made mix 8":
+ * the piece goes on the shelf, which is the finish that project has.
  * No count, no streak, no date.
  */
 
@@ -22,6 +24,9 @@ import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { api } from '../../lib/apiClient'
 import { splitDoneWhen } from '../../lib/moveText'
 import { finishLine, pickFinishNext, readSkips, saveSkip, type Skips } from '../../lib/finishNext'
+import { pieceUnit, nextPieceLabel } from '../../lib/pieceUnit'
+import { listOutputs } from '../../lib/projectOutputs'
+import { AddMadeSheet } from '../made/AddMadeSheet'
 import { haptic } from '../../utils/haptics'
 import { useToast } from '../ui/toast'
 
@@ -32,6 +37,8 @@ export function FinishNextCard() {
   const { addToast } = useToast()
   const [skips, setSkips] = useState<Skips>(() => readSkips())
   const [saving, setSaving] = useState(false)
+  const [onShelf, setOnShelf] = useState<number | null>(null)
+  const [addingPiece, setAddingPiece] = useState(false)
 
   // Never the project already on the card above (the live one, or one put
   // there with a mini card's arrow).
@@ -59,7 +66,33 @@ export function FinishNextCard() {
     return () => { live = false }
   }, [needsMove, projectId])
 
+  // Something you keep at that makes pieces: count the shelf so the card
+  // can say which one is next ("Mix 8"). No count, no number shown.
+  const unit = keepAt && project ? pieceUnit(project.metadata) : undefined
+  useEffect(() => {
+    setOnShelf(null)
+    if (!unit || !projectId) return
+    let live = true
+    listOutputs(projectId)
+      .then(({ items, available }) => { if (live && available) setOnShelf(items.filter(i => i.project_id === projectId).length) })
+      .catch(() => { /* the button just says "Made a mix" */ })
+    return () => { live = false }
+  }, [unit, projectId])
+
   if (!project) return null
+  const pieceLabel = unit ? nextPieceLabel(unit, onShelf, project.metadata) : null
+  const pieceName = pieceLabel ? pieceLabel.toLowerCase() : unit ? `a ${unit}` : ''
+
+  // The piece is on the shelf: that's this round finished. The move moves on
+  // to the next one; the app's own words are never kept as a note (keep: false).
+  const pieceAdded = (count: number) => {
+    if (!count) return
+    setOnShelf(n => (n ?? 0) + count)
+    addToast({ title: `${pieceLabel ?? 'It'} is on the shelf.`, description: `Kept on ${project.title}.`, variant: 'success' })
+    api.post('utilities?resource=move', { project_id: project.id, action: 'say', text: `Made ${pieceName} and it is finished. On to the next one.`, keep: false }, { timeout: 30_000 })
+      .then((d: { move?: SessionMove }) => { if (d?.move?.text) patchCachedMove(project.id, d.move) })
+      .catch(() => { /* the old move stays until the next Update */ })
+  }
 
   const heading = part ? part.label : project.title
   const step = move && move.kind === 'move' ? splitDoneWhen(move.text) : null
@@ -111,7 +144,7 @@ export function FinishNextCard() {
         >
           <div className="min-w-0 flex-1">
             <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mb-1">
-              {part ? 'next one to make' : keepAt ? 'keep it going' : 'could be done this week'}
+              {part ? 'next one to make' : keepAt ? (pieceLabel ? `up next: ${pieceLabel}` : 'keep it going') : 'could be done this week'}
             </span>
             <span className="font-display text-[22px] leading-tight block text-[#11152a]" style={{ fontWeight: 600 }}>
               {heading}
@@ -133,7 +166,7 @@ export function FinishNextCard() {
             →
           </span>
         </button>
-        <div className="px-4 pb-4 flex items-center gap-3">
+        <div className="px-4 pb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
           <button
             type="button"
             onClick={() => { void finish() }}
@@ -144,6 +177,16 @@ export function FinishNextCard() {
             <Check className="h-4 w-4" />
             {saving ? 'Saving…' : keepAt ? 'Did it' : 'Finished it'}
           </button>
+          {unit && (
+            <button
+              type="button"
+              onClick={() => setAddingPiece(true)}
+              disabled={saving}
+              className="min-h-[44px] px-4 rounded-full text-[15px] font-semibold border-[1.5px] border-[#11152a] text-[#11152a] disabled:opacity-60"
+            >
+              Made {pieceName}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSkips(saveSkip(project.id))}
@@ -154,6 +197,15 @@ export function FinishNextCard() {
           </button>
         </div>
       </div>
+      {addingPiece && unit && (
+        <AddMadeSheet
+          projectId={project.id}
+          projectTitle={project.title}
+          unit={unit}
+          onAdded={items => pieceAdded(items.length)}
+          onClose={() => setAddingPiece(false)}
+        />
+      )}
     </section>
   )
 }

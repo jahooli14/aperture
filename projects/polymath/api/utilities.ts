@@ -1211,7 +1211,7 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
   //   set      -- they wrote the move themselves
   if (resource === 'move') {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
-    const { project_id, action = 'get', reason, text } = req.body || {}
+    const { project_id, action = 'get', reason, text, keep } = req.body || {}
     if (!project_id) return res.status(400).json({ error: 'project_id required' })
     const said = typeof text === 'string' && text.trim() ? text.trim() : null
 
@@ -1255,7 +1255,9 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       // note, the same way an answer to a fork is kept.
       // "Done" and "did it" are an acknowledgement, not material: they would
       // pile up as dated captures on the project's timeline.
-      const worthKeeping = !plainlyDone(said) && said.trim().split(/\s+/).length >= 4
+      // `keep: false` is a tap the app put into words ("Made mix 8."), not
+      // something they said: it moves the move on but is never a note.
+      const worthKeeping = keep !== false && !plainlyDone(said) && said.trim().split(/\s+/).length >= 4
       const { error: sayErr } = worthKeeping
         ? await supabase.from('fragments').insert({
             user_id: userId, project_id, text: said.slice(0, 2000), role: 'material',
