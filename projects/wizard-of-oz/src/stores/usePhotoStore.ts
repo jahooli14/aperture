@@ -91,6 +91,9 @@ interface PhotoState {
   fixWhiteCornerPhotos: (
     onProgress?: (done: number, total: number) => void
   ) => Promise<{ processed: number; aligned: number; skipped: number; failed: number }>;
+  reAlignAllStoredPhotos: (
+    onProgress?: (done: number, total: number) => void
+  ) => Promise<{ processed: number; aligned: number; skipped: number; failed: number }>;
 }
 
 export const usePhotoStore = create<PhotoState>((set, get) => ({
@@ -974,6 +977,109 @@ export const usePhotoStore = create<PhotoState>((set, get) => ({
 
     if (aligned > 0) await get().fetchPhotos();
     logger.info('White-corner fix complete', { processed: total, aligned, skipped, failed }, 'PhotoStore');
+    return { processed: total, aligned, skipped, failed };
+  },
+
+  reAlignAllStoredPhotos: async (onProgress) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error('Not authenticated');
+
+    const candidates = get().photos.filter((p) => {
+      if (!p.eye_coordinates || !p.original_url) return false;
+      if (p.aligned_url && p.original_url === p.aligned_url) return false;
+      return true;
+    });
+
+    const total = candidates.length;
+    let aligned = 0;
+    let skipped = 0;
+    let failed = 0;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const photo = candidates[i];
+      try {
+        const sourceUrl = photo.signed_original_url || photo.original_url;
+        if (!sourceUrl || !photo.eye_coordinates) {
+          failed++;
+          continue;
+        }
+
+        const response = await fetch(sourceUrl);
+        if (!response.ok) {
+          failed++;
+          continue;
+        }
+        const blob = await response.blob();
+        const sourceFile = new File([blob], `${photo.id}-source.jpg`, {
+          type: blob.type || 'image/jpeg',
+        });
+
+        const probeBitmap = await createImageBitmap(sourceFile, { imageOrientation: 'from-image' });
+        const widthOk = Math.abs(probeBitmap.width - photo.eye_coordinates.imageWidth) <= 1;
+        const heightOk = Math.abs(probeBitmap.height - photo.eye_coordinates.imageHeight) <= 1;
+        probeBitmap.close();
+        if (!widthOk || !heightOk) {
+          skipped++;
+          continue;
+        }
+
+        const zoomLevel = calculateZoomLevel(0);
+        const result = await alignPhoto(sourceFile, photo.eye_coordinates, zoomLevel);
+
+        const fileName = `${user.id}/${Date.now()}-realigned.jpg`;
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from('originals')
+          .upload(fileName, result.alignedImage, {
+            contentType: result.alignedImage.type || 'image/jpeg',
+            upsert: false,
+          });
+        if (uploadError) {
+          failed++;
+          continue;
+        }
+
+        const { data: { publicUrl } } = supabase.storage
+          .from('originals')
+          .getPublicUrl(uploadData.path);
+
+        const prevMeta = (photo.metadata && typeof photo.metadata === 'object')
+          ? (photo.metadata as Record<string, unknown>)
+          : {};
+
+        const { data: updatedRows, error: updateError } = await supabase
+          .from('photos')
+          .update({
+            aligned_url: publicUrl,
+            alignment_transform: result.transform,
+            metadata: { ...prevMeta, zoom_level: zoomLevel },
+          } as never)
+          .eq('id', photo.id)
+          .select();
+
+        if (updateError || !updatedRows || updatedRows.length === 0) {
+          failed++;
+          continue;
+        }
+
+        const oldPath = photo.aligned_url?.split('/storage/v1/object/public/originals/')[1];
+        if (oldPath && photo.aligned_url !== photo.original_url && oldPath.startsWith(`${user.id}/`)) {
+          void supabase.storage.from('originals').remove([oldPath]);
+        }
+
+        aligned++;
+      } catch (err) {
+        logger.error('Re-align all failed for photo', {
+          photoId: photo.id,
+          error: err instanceof Error ? err.message : String(err),
+        }, 'PhotoStore');
+        failed++;
+      } finally {
+        onProgress?.(i + 1, total);
+      }
+    }
+
+    if (aligned > 0) await get().fetchPhotos();
+    logger.info('Re-align all complete', { processed: total, aligned, skipped, failed }, 'PhotoStore');
     return { processed: total, aligned, skipped, failed };
   },
 }));

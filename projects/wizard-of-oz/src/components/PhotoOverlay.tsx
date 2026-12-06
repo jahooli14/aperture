@@ -559,7 +559,7 @@ export function PhotoOverlay({ photos, isOpen, onClose }: PhotoOverlayProps) {
 
               <div
                 ref={imageRef}
-                className="relative aspect-[4/5] max-h-[72vh] h-full w-auto max-w-[min(calc(72vh*0.8),calc(100vw-2rem))] touch-none select-none rounded-3xl overflow-hidden bg-[#1A1714] ring-1 ring-white/10 shadow-[0_24px_64px_rgba(0,0,0,0.65)]"
+                className="relative w-[min(calc(72vh*0.8),calc(100vw-2rem))] aspect-[4/5] touch-none select-none rounded-3xl overflow-hidden bg-[#1A1714] ring-1 ring-white/10 shadow-[0_24px_64px_rgba(0,0,0,0.65)]"
                 onDoubleClick={handleDoubleTap}
               >
                 {/* Zoom hint */}

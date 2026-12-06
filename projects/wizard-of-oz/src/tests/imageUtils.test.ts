@@ -32,28 +32,9 @@ function fakeAlignment(
 }
 
 describe('calculateZoomLevel', () => {
-  it('uses tight crop (0.40) for newborns and clamps at 0 months', () => {
-    expect(calculateZoomLevel(0)).toBeCloseTo(0.4, 5);
-    expect(calculateZoomLevel(-5)).toBeCloseTo(0.4, 5);
-  });
-
-  it('uses wide crop (0.20) at and beyond 36 months', () => {
-    expect(calculateZoomLevel(36)).toBeCloseTo(0.2, 5);
-    expect(calculateZoomLevel(48)).toBeCloseTo(0.2, 5);
-  });
-
-  it('is strictly decreasing across the interpolated range', () => {
-    const samples = [1, 3, 6, 12, 18, 24, 30, 35].map((m) => calculateZoomLevel(m));
-    for (let i = 1; i < samples.length; i++) {
-      expect(samples[i]).toBeLessThan(samples[i - 1]);
-    }
-  });
-
-  it('stays within the declared range for all positive ages', () => {
-    for (const m of [1, 5, 15, 25, 35]) {
-      const z = calculateZoomLevel(m);
-      expect(z).toBeGreaterThanOrEqual(0.2);
-      expect(z).toBeLessThanOrEqual(0.4);
+  it('returns consistent eye Y (0.38) across all ages so photos stack eye-to-eye', () => {
+    for (const m of [-5, 0, 1, 6, 12, 24, 36, 48]) {
+      expect(calculateZoomLevel(m)).toBeCloseTo(0.38, 5);
     }
   });
 });

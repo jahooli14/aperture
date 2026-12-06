@@ -28,7 +28,6 @@ export interface AlignmentResult {
 
 const SUPPORTED_IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const HEIC_EXT_RE = /\.(heic|heif)$/i;
-const MAX_PADDED_CANVAS_PIXELS = 14_000_000;
 
 function isHeicFile(file: File): boolean {
   return (
@@ -210,32 +209,15 @@ export function validateImageFile(file: File): { isValid: boolean; error?: strin
 const TARGET_WIDTH = 1080;
 const TARGET_HEIGHT = 1350;
 
+export const CONSISTENT_EYE_Y = 0.38;
+
 /**
- * Calculate appropriate zoom level (eye Y position) based on baby's age
- * Uses smooth, gradual transitions to avoid jarring jumps in timelapse
- * Zoom evolves as baby grows to show more context and environment
- *
- * @param ageInMonths - Baby's age in months at time of photo
- * @returns Y position as fraction (0-1) where eyes should be positioned
+ * Target vertical eye position (0-1).
+ * Kept consistent across all ages so every photo in Comparison and Watch
+ * Their Growth stacks eye-to-eye without vertical drift.
  */
-export function calculateZoomLevel(ageInMonths: number): number {
-  // Start: 0.40 (tight crop for newborns)
-  // End: 0.20 (wide crop for 3+ years)
-  // Smooth logarithmic curve for gradual zoom out
-
-  const START_ZOOM = 0.40;
-  const END_ZOOM = 0.20;
-  const MAX_AGE = 36; // 3 years
-
-  if (ageInMonths <= 0) return START_ZOOM;
-  if (ageInMonths >= MAX_AGE) return END_ZOOM;
-
-  // Use logarithmic interpolation for smooth, natural transition
-  // More rapid change early (newborn phase) then gradual
-  const t = ageInMonths / MAX_AGE;
-  const logT = Math.log(1 + t * 9) / Math.log(10); // log scale 1-10
-
-  return START_ZOOM - (START_ZOOM - END_ZOOM) * logT;
+export function calculateZoomLevel(_ageInMonths: number): number {
+  return CONSISTENT_EYE_Y;
 }
 
 /**
@@ -394,87 +376,36 @@ export function hasWhiteCorners(
 }
 
 /**
- * Edge-clamp pad the source bitmap so the affine transform in alignPhoto can
- * sample past the original bounds without revealing white in the corners.
- *
- * Each edge stretches the outermost row/column of source pixels (1px thick)
- * outward to fill the pad strip. Unlike mirror reflection, this can't duplicate
- * recognizable content like a face that's near the source edge — the source
- * strip has no spatial variation to repeat, just the edge colour smearing
- * outward.
- *
- * Returns the original bitmap unchanged when no padding is needed.
+ * Paints a soft, blurred cover-fitted backdrop of `bitmap` onto the 1080x1350
+ * target canvas so any corners/margins outside the aligned source rectangle
+ * blend naturally instead of showing white triangles or stretched 1px stripes.
  */
-async function padBitmapWithEdgeClamp(
+function drawBlurredBackdrop(
+  ctx: CanvasRenderingContext2D,
   bitmap: ImageBitmap,
-  pad: { padLeft: number; padRight: number; padTop: number; padBottom: number }
-): Promise<{ paddedBitmap: ImageBitmap; padLeft: number; padTop: number; downscale: number }> {
-  const { padLeft, padRight, padTop, padBottom } = pad;
-  if (!padLeft && !padRight && !padTop && !padBottom) {
-    return { paddedBitmap: bitmap, padLeft: 0, padTop: 0, downscale: 1 };
-  }
+  width: number,
+  height: number
+): void {
+  ctx.fillStyle = '#FAF7F2';
+  ctx.fillRect(0, 0, width, height);
 
-  const fullW = bitmap.width + padLeft + padRight;
-  const fullH = bitmap.height + padTop + padBottom;
-  const fullArea = fullW * fullH;
+  const coverScale = Math.max(width / bitmap.width, height / bitmap.height) * 1.15;
+  const drawW = bitmap.width * coverScale;
+  const drawH = bitmap.height * coverScale;
+  const drawX = (width - drawW) / 2;
+  const drawY = (height - drawH) / 2;
 
-  // Guard against exceeding iOS Safari's ~16.7MP canvas allocation limit by
-  // proportionally scaling down the bitmap and padding when area > 14MP.
-  const downscale =
-    fullArea > MAX_PADDED_CANVAS_PIXELS
-      ? Math.sqrt(MAX_PADDED_CANVAS_PIXELS / fullArea) * 0.999
-      : 1;
-
-  const sBitmapW = Math.max(1, Math.round(bitmap.width * downscale));
-  const sBitmapH = Math.max(1, Math.round(bitmap.height * downscale));
-  const sPadLeft = Math.round(padLeft * downscale);
-  const sPadRight = Math.round(padRight * downscale);
-  const sPadTop = Math.round(padTop * downscale);
-  const sPadBottom = Math.round(padBottom * downscale);
-
-  const canvas = document.createElement('canvas');
-  canvas.width = sBitmapW + sPadLeft + sPadRight;
-  canvas.height = sBitmapH + sPadTop + sPadBottom;
-  const ctx = canvas.getContext('2d')!;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-
-  ctx.drawImage(bitmap, sPadLeft, sPadTop, sBitmapW, sBitmapH);
-
-  if (sPadTop > 0) {
-    ctx.drawImage(bitmap, 0, 0, bitmap.width, 1,
-                  sPadLeft, 0, sBitmapW, sPadTop);
+  ctx.save();
+  try {
+    ctx.filter = 'blur(32px) brightness(0.92)';
+    ctx.drawImage(bitmap, drawX, drawY, drawW, drawH);
+  } catch {
+    ctx.filter = 'none';
+    ctx.globalAlpha = 0.25;
+    ctx.drawImage(bitmap, drawX, drawY, drawW, drawH);
+  } finally {
+    ctx.restore();
   }
-  if (sPadBottom > 0) {
-    ctx.drawImage(bitmap, 0, bitmap.height - 1, bitmap.width, 1,
-                  sPadLeft, sPadTop + sBitmapH, sBitmapW, sPadBottom);
-  }
-  if (sPadLeft > 0) {
-    ctx.drawImage(bitmap, 0, 0, 1, bitmap.height,
-                  0, sPadTop, sPadLeft, sBitmapH);
-  }
-  if (sPadRight > 0) {
-    ctx.drawImage(bitmap, bitmap.width - 1, 0, 1, bitmap.height,
-                  sPadLeft + sBitmapW, sPadTop, sPadRight, sBitmapH);
-  }
-  if (sPadTop > 0 && sPadLeft > 0) {
-    ctx.drawImage(bitmap, 0, 0, 1, 1, 0, 0, sPadLeft, sPadTop);
-  }
-  if (sPadTop > 0 && sPadRight > 0) {
-    ctx.drawImage(bitmap, bitmap.width - 1, 0, 1, 1,
-                  sPadLeft + sBitmapW, 0, sPadRight, sPadTop);
-  }
-  if (sPadBottom > 0 && sPadLeft > 0) {
-    ctx.drawImage(bitmap, 0, bitmap.height - 1, 1, 1,
-                  0, sPadTop + sBitmapH, sPadLeft, sPadBottom);
-  }
-  if (sPadBottom > 0 && sPadRight > 0) {
-    ctx.drawImage(bitmap, bitmap.width - 1, bitmap.height - 1, 1, 1,
-                  sPadLeft + sBitmapW, sPadTop + sBitmapH, sPadRight, sPadBottom);
-  }
-
-  const paddedBitmap = await createImageBitmap(canvas);
-  return { paddedBitmap, padLeft: sPadLeft, padTop: sPadTop, downscale };
 }
 
 /**
@@ -526,31 +457,24 @@ export async function alignPhoto(
     const targetCenterX = (targetPositions.leftEye.x + targetPositions.rightEye.x) / 2;
     const targetCenterY = (targetPositions.leftEye.y + targetPositions.rightEye.y) / 2;
 
-    // Edge-clamp pad the source so canvas pixels falling outside the source
-    // rectangle pick up smeared edge colour rather than white. White fill stays
-    // as a final backstop for the pathological case.
+    // If any corner falls outside the source bounds, paint a soft blurred
+    // backdrop instead of 1px pixel-streaking or white triangles.
     const pad = computeAlignmentPadding(
       bitmap.width, bitmap.height, sourceCenterX, sourceCenterY, angle, scale, zoomLevel
     );
-    const { paddedBitmap, padLeft, padTop, downscale } = await padBitmapWithEdgeClamp(bitmap, pad);
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (pad.padLeft || pad.padRight || pad.padTop || pad.padBottom) {
+      drawBlurredBackdrop(ctx, bitmap, canvas.width, canvas.height);
+    } else {
+      ctx.fillStyle = '#FAF7F2';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
 
     ctx.save();
     ctx.translate(targetCenterX, targetCenterY);
     ctx.rotate(-angle);
-    const effectiveScale = scale / downscale;
-    ctx.scale(effectiveScale, effectiveScale);
-    // Eye midpoint in the padded bitmap is shifted by (padLeft, padTop) and
-    // scaled by `downscale`; compensate so the eyes still land at targetCenter.
-    ctx.drawImage(
-      paddedBitmap,
-      -(sourceCenterX * downscale + padLeft),
-      -(sourceCenterY * downscale + padTop)
-    );
+    ctx.scale(scale, scale);
+    ctx.drawImage(bitmap, -sourceCenterX, -sourceCenterY);
     ctx.restore();
-    if (paddedBitmap !== bitmap) paddedBitmap.close();
     bitmap.close();
 
     return new Promise((resolve, reject) => {

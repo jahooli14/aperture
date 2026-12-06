@@ -3,7 +3,6 @@ import { motion } from 'framer-motion';
 import { Shield, Lock, Eye, EyeOff, Download, ChevronRight, AlertCircle, Baby, Bell, BellRing, Users, Copy, RefreshCw, Wand2, LogOut, X } from 'lucide-react';
 import { usePhotoStore } from '../stores/usePhotoStore';
 import { useAuthStore } from '../stores/useAuthStore';
-import { hasWhiteCorners } from '../lib/imageUtils';
 import { getTodayLocalDateString } from '../lib/dateUtils';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { subscribeToPushNotifications, unsubscribeFromPushNotifications, getPushSubscriptionStatus, isPushNotificationSupported } from '../lib/notifications';
@@ -18,7 +17,7 @@ const PASSCODE_KEY = 'wizard-passcode';
 
 export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps) {
   const { user } = useAuthStore();
-  const { photos, fetchPhotos, fixWhiteCornerPhotos } = usePhotoStore();
+  const { photos, fetchPhotos, reAlignAllStoredPhotos } = usePhotoStore();
   const {
     settings,
     updateBabyProfile,
@@ -59,24 +58,20 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
   const [fixProgress, setFixProgress] = useState<{ done: number; total: number } | null>(null);
   const [fixResult, setFixResult] = useState<{ aligned: number; skipped: number; failed: number } | null>(null);
 
-  const whiteCornerCount = useMemo(() => {
+  const realignableCount = useMemo(() => {
     return photos.reduce((n, p) => {
-      if (!p.alignment_transform || !p.eye_coordinates || !p.aligned_url) return n;
-      // Match the same legacy filter used by the fix routine: photos where the
-      // original was never stored separately can't be cleanly re-rendered.
-      if (p.original_url && p.original_url === p.aligned_url) return n;
-      const meta = p.metadata as Record<string, unknown> | null;
-      const zoomLevel = (meta && typeof meta.zoom_level === 'number') ? meta.zoom_level : 0.40;
-      return hasWhiteCorners(p.alignment_transform, p.eye_coordinates, zoomLevel) ? n + 1 : n;
+      if (!p.eye_coordinates || !p.original_url) return n;
+      if (p.aligned_url && p.original_url === p.aligned_url) return n;
+      return n + 1;
     }, 0);
   }, [photos]);
 
   const handleFixCorners = async () => {
     setFixingCorners(true);
     setFixResult(null);
-    setFixProgress({ done: 0, total: whiteCornerCount });
+    setFixProgress({ done: 0, total: realignableCount });
     try {
-      const result = await fixWhiteCornerPhotos((done, total) => setFixProgress({ done, total }));
+      const result = await reAlignAllStoredPhotos((done, total) => setFixProgress({ done, total }));
       setFixResult({ aligned: result.aligned, skipped: result.skipped, failed: result.failed });
     } finally {
       setFixingCorners(false);
@@ -951,8 +946,8 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
             </div>
           </div>
 
-          {/* Fix old photos with white edges */}
-          {whiteCornerCount > 0 && (
+          {/* Re-align all photos to consistent eye height & soft blurred edges */}
+          {realignableCount > 0 && (
             <div className="bg-white rounded-3xl border border-linen-200/80 shadow-card p-5 sm:p-6">
               <div className="flex items-start gap-3.5">
                 <div className="w-10 h-10 bg-primary-50 border border-primary-200/70 rounded-full flex items-center justify-center flex-shrink-0">
@@ -960,10 +955,10 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
                 </div>
                 <div className="flex-1">
                   <h3 className="font-serif text-lg font-semibold text-ink-900 mb-1">
-                    Fix white edges
+                    Re-align All Photos
                   </h3>
                   <p className="text-sm text-ink-500 mb-3 leading-relaxed">
-                    {whiteCornerCount} photo{whiteCornerCount === 1 ? '' : 's'} {whiteCornerCount === 1 ? 'has' : 'have'} white triangles in the corners from earlier alignments. Re-render with mirrored edges. Pupils stay in the same place.
+                    Lock all {realignableCount} photo{realignableCount === 1 ? '' : 's'} to the exact same eye height and replace any stretched or white edges with a soft blurred backdrop.
                   </p>
                   {fixProgress && (
                     <p className="text-sm text-ink-500 mb-2 tabular-nums">
@@ -972,9 +967,9 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
                   )}
                   {fixResult && (
                     <p className="text-sm text-sage-700 mb-2 tabular-nums">
-                      Fixed {fixResult.aligned}
-                      {fixResult.skipped > 0 ? `, ${fixResult.skipped} skipped (no untouched original)` : ''}
-                      {fixResult.failed > 0 ? `, ${fixResult.failed} failed (check console)` : ''}.
+                      Re-aligned {fixResult.aligned}
+                      {fixResult.skipped > 0 ? `, ${fixResult.skipped} skipped` : ''}
+                      {fixResult.failed > 0 ? `, ${fixResult.failed} failed` : ''}.
                     </p>
                   )}
                   <button
@@ -983,7 +978,7 @@ export function PrivacySettings({ onClose, onJoinSuccess }: PrivacySettingsProps
                     disabled={fixingCorners}
                     className="text-sm text-primary-600 hover:text-primary-700 font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                   >
-                    <span>{fixingCorners ? 'Working…' : `Fix ${whiteCornerCount} photo${whiteCornerCount === 1 ? '' : 's'}`}</span>
+                    <span>{fixingCorners ? 'Re-aligning…' : `Re-align ${realignableCount} photo${realignableCount === 1 ? '' : 's'}`}</span>
                     {!fixingCorners && <ChevronRight className="w-4 h-4" />}
                   </button>
                 </div>
