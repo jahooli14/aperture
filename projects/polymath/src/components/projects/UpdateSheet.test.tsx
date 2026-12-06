@@ -20,20 +20,20 @@ describe('UpdateSheet', () => {
     try { localStorage.removeItem('update-draft:p1') } catch { /* */ }
     const onClose = vi.fn()
     const first = render(<UpdateSheet project={project} onClose={onClose} />)
-    fireEvent.change(screen.getByPlaceholderText(/Trimmed chapter two/), { target: { value: 'Half a thought' } })
+    fireEvent.change(screen.getByPlaceholderText(/slow blend/), { target: { value: 'Half a thought' } })
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).not.toHaveBeenCalled()
     first.unmount()
     render(<UpdateSheet project={project} onClose={() => {}} />)
-    expect((screen.getByPlaceholderText(/Trimmed chapter two/) as HTMLTextAreaElement).value).toBe('Half a thought')
+    expect((screen.getByPlaceholderText(/slow blend/) as HTMLTextAreaElement).value).toBe('Half a thought')
     try { localStorage.removeItem('update-draft:p1') } catch { /* */ }
   })
 
-  it('asks where you got to and saves what you say to this project', async () => {
+  it('asks how it went and saves what you say to this project', async () => {
     post.mockResolvedValue({ themes: [{ text: 'Do the full trim', at: 'x' }], changed: false })
     render(<UpdateSheet project={project} onClose={() => {}} />)
-    expect(screen.getByText('Where did you get to?')).toBeTruthy()
-    fireEvent.change(screen.getByPlaceholderText(/Trimmed chapter two/), { target: { value: 'Pasted the comments into Claude' } })
+    expect(screen.getByText('How did it go?')).toBeTruthy()
+    fireEvent.change(screen.getByPlaceholderText(/slow blend/), { target: { value: 'Pasted the comments into Claude' } })
     fireEvent.click(screen.getByText('Save update'))
     await waitFor(() => expect(post).toHaveBeenCalledWith(
       'utilities?resource=project-update', { project_id: 'p1', text: 'Pasted the comments into Claude' }, expect.anything(),
@@ -45,7 +45,7 @@ describe('UpdateSheet', () => {
     post.mockResolvedValueOnce({ themes: [{ text: 'The voice is close now', at: 'x' }], changed: true, previous: ['Do the full trim'] })
     post.mockResolvedValueOnce({})
     render(<UpdateSheet project={project} onClose={() => {}} />)
-    fireEvent.change(screen.getByPlaceholderText(/Trimmed chapter two/), { target: { value: 'Voice is close now' } })
+    fireEvent.change(screen.getByPlaceholderText(/slow blend/), { target: { value: 'Voice is close now' } })
     fireEvent.click(screen.getByText('Save update'))
     expect(await screen.findByText('The voice is close now')).toBeTruthy()
     fireEvent.click(screen.getByText('Undo that'))
@@ -56,7 +56,7 @@ describe('UpdateSheet', () => {
   it('keeps what you wrote when saving fails', async () => {
     post.mockRejectedValue(new Error('no'))
     render(<UpdateSheet project={project} onClose={() => {}} />)
-    const box = screen.getByPlaceholderText(/Trimmed chapter two/) as HTMLTextAreaElement
+    const box = screen.getByPlaceholderText(/slow blend/) as HTMLTextAreaElement
     fireEvent.change(box, { target: { value: 'Some words' } })
     fireEvent.click(screen.getByText('Save update'))
     expect(await screen.findByText(/What you wrote is still here/)).toBeTruthy()
@@ -105,14 +105,15 @@ describe('UpdateSheet on a project waiting for its first move', () => {
 })
 
 describe('UpdateSheet hints by project shape', () => {
-  it('invites a one-sentence breadcrumb for big projects and practice/output for ongoing ones', () => {
+  it('invites loose session thoughts for big projects and practice/output for ongoing ones', () => {
     const big = { id: 'b1', title: 'Going Analogue', metadata: { shape: 'big' } } as unknown as Project
     const { unmount } = render(<UpdateSheet project={big} onClose={() => {}} />)
-    expect(screen.getByText(/where you stopped and what’s next/i)).toBeTruthy()
+    expect(screen.getByText(/what worked, what didn’t, any hunches/i)).toBeTruthy()
+    expect(screen.getByPlaceholderText(/The landlord’s good/)).toBeTruthy()
     unmount()
 
     const ongoing = { id: 'o1', title: 'DJing', metadata: { shape: 'ongoing' } } as unknown as Project
     render(<UpdateSheet project={ongoing} onClose={() => {}} />)
-    expect(screen.getByText(/What you practised, or a piece you finished/i)).toBeTruthy()
+    expect(screen.getByText(/What you practised, a piece you finished/i)).toBeTruthy()
   })
 })

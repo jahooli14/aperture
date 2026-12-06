@@ -48,12 +48,22 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
   const fork = stored?.kind === 'fork' ? stored.text : null
   const repeating = !!(project.metadata as { cycle?: unknown } | undefined)?.cycle
   const shape = projectShape(project)
+  // After a session people dump loose thoughts ("this bit works, the
+  // landlord's good, maybe she leaves earlier"), not a report. The sheet
+  // asks for that and does the sorting; only a quick job is read against
+  // its move, so only it asks where they got to.
   const updateHint =
     shape === 'big'
-      ? 'One sentence is enough — where you stopped and what’s next. Parts tick off automatically.'
+      ? 'Say whatever’s on your mind from the session: what worked, what didn’t, any hunches. It sorts it out.'
       : shape === 'ongoing'
-      ? 'What you practised, or a piece you finished — one sentence is enough.'
+      ? 'What you practised, a piece you finished, or anything that struck you.'
       : 'One sentence on where you got to.'
+  const heading = shape === 'quick' ? 'Where did you get to?' : 'How did it go?'
+  const example = shape === 'big'
+    ? 'This bit works. The landlord’s good. Maybe she leaves earlier.'
+    : shape === 'ongoing'
+    ? 'Tried the slow blend out of the second record. It works.'
+    : 'Trimmed chapter two. Or an idea: open on the pay phone.'
 
   // An unsent update survives closing the sheet, so a spoken thought is never lost.
   const draftKey = `update-draft:${project.id}`
@@ -166,7 +176,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="eyebrow truncate">{project.title}</p>
-            <p className="page-hero-sm text-2xl mt-1">{result ? 'Saved' : fork ? fork : 'Where did you get to?'}</p>
+            <p className="page-hero-sm text-2xl mt-1">{result ? 'Saved' : fork ? fork : heading}</p>
             {!result && !fork && (
               <p className="text-[13px] mt-1 leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
                 {updateHint}
@@ -243,10 +253,10 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
                 onChange={e => setText(e.target.value)}
                 disabled={busy}
                 rows={5}
-                placeholder={fork ? 'Your answer' : 'Trimmed chapter two. Or an idea: open on the pay phone.'}
+                placeholder={fork ? 'Your answer' : example}
                 className="field w-full px-3 py-2.5 pr-12 text-[15px]"
               />
-              <InFieldMic autoStart onTranscript={t => setText(c => (c ? `${c} ${t}` : t))} maxDuration={60} />
+              <InFieldMic autoStart onTranscript={t => setText(c => (c ? `${c} ${t}` : t))} maxDuration={120} />
             </div>
             {error && <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{error}</p>}
             <button

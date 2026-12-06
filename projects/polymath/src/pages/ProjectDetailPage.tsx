@@ -35,7 +35,6 @@ import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { EditProjectDialog } from '../components/projects/EditProjectDialog'
 import { blockedReason } from '../lib/season'
 import { FinishedItButton } from '../components/projects/FinishedItButton'
-import { DailySlotRow } from '../components/projects/DailySlotRow'
 import { StagePicker } from '../components/projects/StagePicker'
 import { projectStage, isUpNext, waitingLine, STAGES } from '../lib/projectStage'
 import { useProjectPastel, projectPhoto } from '../hooks/useProjectPastel'
@@ -681,11 +680,6 @@ export function ProjectDetailPage() {
           ) : (
             <WhatItIs project={project} />
           )}
-          {isActive && shape === 'big' && (
-            <div className="h1-parts-wrap">
-              <ProjectParts project={project} />
-            </div>
-          )}
 
           {sparkedByMemories.length > 0 && (
             <div className="pt-1 space-y-1">
@@ -729,8 +723,13 @@ export function ProjectDetailPage() {
               <ProjectBrief project={project} updates={updates} oneOff={oneOff} hideMove={hideMove} onUpdate={() => setUpdateOpen(true)} />
             )}
 
-            {/* A push before work with where to start (daily-slot.ts). */}
-            {isActive && !buried && <DailySlotRow project={project} />}
+            {/* Coming back after a gap starts from their own last words, so
+                the chapter list sits under the brief, not above it. */}
+            {isActive && shape === 'big' && !buried && (
+              <div className="h1-parts-wrap">
+                <ProjectParts project={project} />
+              </div>
+            )}
 
             {/* Their notes, photos, links and what they made (ProjectSpace). */}
             {!ownFirst && space}

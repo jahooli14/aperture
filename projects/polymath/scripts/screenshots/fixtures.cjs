@@ -60,7 +60,7 @@ const projects = [
   {
     id: 'p-mixes', user_id: 'u1', title: 'DJ mixes', type: 'creative', status: 'active', state: 'mull',
     description: 'One mix a month.', created_at: daysAgo(400), updated_at: now, last_active: daysAgo(25),
-    metadata: { stage: 'active', shape: 'keep', daily_slot: { enabled: true, hour: 7, minute: 30, timezone: 'Europe/London', days: 'weekdays' }, tags: ['music'], themes: [{ text: 'Start from one record I love', at: daysAgo(30) }, { text: 'Keep the transitions slow', at: daysAgo(30) }], cycle: { unit: 'mix', done: 4, history: [] }, next_move: { text: 'Record mix 5 in one take. Done when the file is saved.', kind: 'move', written_at: daysAgo(2) } },
+    metadata: { stage: 'active', shape: 'keep', tags: ['music'], themes: [{ text: 'Start from one record I love', at: daysAgo(30) }, { text: 'Keep the transitions slow', at: daysAgo(30) }], cycle: { unit: 'mix', done: 4, history: [] }, next_move: { text: 'Record mix 5 in one take. Done when the file is saved.', kind: 'move', written_at: daysAgo(2) } },
   },
   {
     id: 'p-sleeves', user_id: 'u1', title: 'Record sleeves from receipts', type: 'creative', status: 'dormant', state: 'mull',
