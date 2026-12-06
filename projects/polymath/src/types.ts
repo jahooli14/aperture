@@ -1009,7 +1009,7 @@ export interface ReadingQueueItem {
 // LISTS PILLAR
 // ============================================================================
 
-export type ListType = 'film' | 'music' | 'tech' | 'book' | 'place' | 'game' | 'software' | 'event' | 'quote' | 'article' | 'generic' | 'fix'
+export type ListType = 'film' | 'music' | 'tech' | 'book' | 'place' | 'game' | 'software' | 'event' | 'quote' | 'article' | 'generic'
 export type ListItemStatus = 'pending' | 'active' | 'completed' | 'abandoned'
 export type ReturnLikelihood = 'likely' | 'maybe' | 'no'
 
@@ -1031,7 +1031,7 @@ export interface ListSettings {
 export const LIST_STATUS_DEFAULTS: Record<ListType, boolean> = {
   film: true, book: true, article: true, music: true, game: true,
   place: true, event: true, software: true, tech: true,
-  quote: false, generic: false, fix: true,
+  quote: false, generic: false,
 }
 
 export function listHasStatus(list: List): boolean {

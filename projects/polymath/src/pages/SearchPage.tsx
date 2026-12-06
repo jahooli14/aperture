@@ -148,6 +148,7 @@ export function SearchPage() {
   // Monotonic search id — only the most recent query's results may land, so a
   // slow earlier search can't overwrite a faster later one.
   const searchReqRef = useRef(0)
+  const lastSearchedRef = useRef<string | null>(null)
 
   // Last few searches, per device, so the empty page isn't blank.
   const [recent, setRecent] = useState<string[]>(() => {
@@ -208,19 +209,21 @@ export function SearchPage() {
     // Skip if this is a similar search
     if (params.get('similar')) return
 
-    const q = searchParams.get('q')
-    if (q && q !== query.trim()) {
+    const q = searchParams.get('q')?.trim() || ''
+    if (q && q !== lastSearchedRef.current) {
       setQuery(q)
       performSearch(q)
-    } else if (!q && query && !debounceRef.current) {
+    } else if (!q && lastSearchedRef.current !== null && !debounceRef.current) {
+      lastSearchedRef.current = null
       setQuery('')
       setResults(null)
     }
   }, [searchParams])
 
   const performSearch = async (searchQuery: string) => {
-    remember(searchQuery)
-    if (!searchQuery || searchQuery.length < 2) {
+    const trimmed = searchQuery.trim()
+    remember(trimmed)
+    if (!trimmed || trimmed.length < 2) {
       addToast({
         title: 'Invalid search',
         description: 'Please enter at least 2 characters',
@@ -228,6 +231,7 @@ export function SearchPage() {
       })
       return
     }
+    lastSearchedRef.current = trimmed
 
     const myReq = ++searchReqRef.current
     setLoading(true)
@@ -315,6 +319,7 @@ export function SearchPage() {
         performSearch(val.trim())
       }, 300)
     } else if (!val.trim()) {
+      lastSearchedRef.current = null
       setResults(null)
     }
   }
@@ -576,6 +581,7 @@ export function SearchPage() {
                         className="quiet-pill min-h-[40px] px-4"
                         onClick={() => {
                           if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null }
+                          lastSearchedRef.current = null
                           setQuery('')
                           setResults(null)
                           setSearchParams({})

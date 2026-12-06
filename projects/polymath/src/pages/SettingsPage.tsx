@@ -539,79 +539,76 @@ export function SettingsPage() {
                 </div>
               </button>
 
+              <p className="eyebrow pt-2" style={{ color: 'var(--mut)' }}>
+                Onboarding &amp; walkthrough
+              </p>
+
+              <button
+                type="button"
+                onClick={() => navigate('/onboarding?preview=1')}
+                className="w-full min-h-[44px] flex items-center gap-4 p-4 rounded-2xl text-left transition-colors"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                }}
+              >
+                <div
+                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{
+                    background: 'var(--butter)',
+                    border: '1.5px solid #11152a',
+                  }}
+                >
+                  <Compass className="w-5 h-5 text-[#11152a]" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="card-title" style={{ color: 'var(--txt)' }}>
+                    Preview welcome flow
+                  </h3>
+                  <p className="text-xs" style={{ color: 'var(--mut)' }}>
+                    Step through what a brand-new user sees without saving anything to your corpus.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  resetAllBreadcrumbs()
+                  useJourneyStore.getState().reset?.()
+                  addToast({
+                    title: 'Walkthrough & hints reset',
+                    description: 'Open Today to see the quick guide and card hints again.',
+                    variant: 'success',
+                  })
+                }}
+                className="w-full min-h-[44px] flex items-center gap-4 p-4 rounded-2xl text-left transition-colors"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                }}
+              >
+                <div
+                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{
+                    background: 'var(--raised-2)',
+                    border: '1.5px solid var(--edge)',
+                  }}
+                >
+                  <RotateCcw className="w-5 h-5" style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
+                </div>
+                <div className="flex-1">
+                  <h3 className="card-title" style={{ color: 'var(--txt)' }}>
+                    Reset starter hints
+                  </h3>
+                  <p className="text-xs" style={{ color: 'var(--mut)' }}>
+                    Bring back the “how this works” strip and inline card breadcrumbs on Today.
+                  </p>
+                </div>
+              </button>
+
             </div>
           )}
-        </section>
-
-        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <h2 className="eyebrow mb-3" style={{ color: 'var(--mut)' }}>
-            Onboarding &amp; walkthrough
-          </h2>
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => navigate('/onboarding?preview=1')}
-              className="w-full min-h-[44px] flex items-center gap-4 p-4 rounded-2xl text-left transition-colors"
-              style={{
-                background: 'var(--raised)',
-                border: '1.5px solid var(--edge-bold)',
-              }}
-            >
-              <div
-                className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{
-                  background: 'var(--butter)',
-                  border: '1.5px solid #11152a',
-                }}
-              >
-                <Compass className="w-5 h-5 text-[#11152a]" />
-              </div>
-              <div className="flex-1">
-                <h3 className="card-title" style={{ color: 'var(--txt)' }}>
-                  Preview welcome flow
-                </h3>
-                <p className="text-xs" style={{ color: 'var(--mut)' }}>
-                  Step through what a brand-new user sees without saving anything to your corpus.
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                resetAllBreadcrumbs()
-                useJourneyStore.getState().reset?.()
-                addToast({
-                  title: 'Walkthrough & hints reset',
-                  description: 'Open Today to see the quick guide and card hints again.',
-                  variant: 'success',
-                })
-              }}
-              className="w-full min-h-[44px] flex items-center gap-4 p-4 rounded-2xl text-left transition-colors"
-              style={{
-                background: 'var(--raised)',
-                border: '1.5px solid var(--edge-bold)',
-              }}
-            >
-              <div
-                className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{
-                  background: 'var(--raised-2)',
-                  border: '1.5px solid var(--edge)',
-                }}
-              >
-                <RotateCcw className="w-5 h-5" style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
-              </div>
-              <div className="flex-1">
-                <h3 className="card-title" style={{ color: 'var(--txt)' }}>
-                  Reset starter hints
-                </h3>
-                <p className="text-xs" style={{ color: 'var(--mut)' }}>
-                  Bring back the “how this works” strip and inline card breadcrumbs on Today.
-                </p>
-              </div>
-            </button>
-          </div>
         </section>
 
         <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">

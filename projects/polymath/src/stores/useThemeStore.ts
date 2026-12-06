@@ -20,14 +20,12 @@ interface ThemeState {
   bgAccentColor: string    // hex, e.g. '#6366f1'
   intensity: ThemeIntensity
   fontSize: FontSize
-  showBugTracker: boolean
 
   setAccentColor: (color: string) => void
   setBgAccentColor: (color: string) => void
   resetThemeColors: () => void
   setIntensity: (intensity: ThemeIntensity) => void
   setFontSize: (size: FontSize) => void
-  setShowBugTracker: (show: boolean) => void
 }
 
 export const useThemeStore = create<ThemeState>()(
@@ -37,7 +35,6 @@ export const useThemeStore = create<ThemeState>()(
       bgAccentColor: DEFAULT_BG_ACCENT_COLOR,
       intensity: 'normal',
       fontSize: 'normal',
-      showBugTracker: false,
 
       setAccentColor: (color) => set({ accentColor: color }),
       setBgAccentColor: (color) => set({ bgAccentColor: color }),
@@ -47,7 +44,6 @@ export const useThemeStore = create<ThemeState>()(
       }),
       setIntensity: (intensity) => set({ intensity }),
       setFontSize: (size) => set({ fontSize: size }),
-      setShowBugTracker: (show) => set({ showBugTracker: show }),
     }),
     {
       name: 'rosette-theme',

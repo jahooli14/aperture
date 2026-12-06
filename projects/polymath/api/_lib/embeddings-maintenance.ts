@@ -5,7 +5,7 @@ import { articleEmbeddingText } from './article-text.js'
 import { summarise, describeCoverage, type TableCoverage, type CoverageRow } from './embedding-coverage.js'
 
 /** Every table whose rows are corpus and therefore need a vector. */
-const CORPUS_TABLES = ['projects', 'memories', 'reading_queue', 'list_items', 'joints'] as const
+const CORPUS_TABLES = ['projects', 'memories', 'reading_queue', 'list_items'] as const
 type CorpusTable = typeof CORPUS_TABLES[number]
 
 const ITEM_TYPE: Record<CorpusTable, ItemType> = {
@@ -13,10 +13,9 @@ const ITEM_TYPE: Record<CorpusTable, ItemType> = {
   memories: 'thought',
   reading_queue: 'article',
   list_items: 'list_item',
-  joints: 'joint',
 }
 
-type ItemType = 'project' | 'thought' | 'article' | 'list_item' | 'joint'
+type ItemType = 'project' | 'thought' | 'article' | 'list_item'
 
 interface MaintenanceStats {
   processed: number
@@ -101,11 +100,6 @@ async function fetchItems(supabase: any, table: string, userId: string, limit: n
   // got enriched (a failed lookup, a title the lookup didn't recognise) was
   // invisible to every search forever, with nothing to retry it.
   if (table === 'list_items') query = query.select('id, content, metadata, embedding, user_id')
-  // A joint is "something you keep saying" -- as much a corpus object as a
-  // note. Without a stored vector joint-miner re-embedded every existing
-  // joint on every run just to deduplicate against them, and nothing could
-  // search for one.
-  if (table === 'joints') query = query.select('id, text, embedding, user_id')
 
   const { data, error } = await query.limit(limit)
 
@@ -133,7 +127,6 @@ async function processItem(supabase: any, type: ItemType, item: any, userId: str
       const meta = item.metadata || {}
       content = `${item.content}. ${meta.subtitle || ''}. ${meta.description || ''}. ${(meta.tags || []).join(', ')}`
     }
-    if (type === 'joint') content = item.text || ''
 
     if (!content.trim()) return
 
@@ -146,7 +139,6 @@ async function processItem(supabase: any, type: ItemType, item: any, userId: str
       'thought': 'memories',
       'article': 'reading_queue',
       'list_item': 'list_items',
-      'joint': 'joints',
     }
     const table = tableMap[type]
 
@@ -176,11 +168,6 @@ async function processItem(supabase: any, type: ItemType, item: any, userId: str
 
     stats.embeddings_created++
     stats.processed++
-
-    // Joints are derived from fragments that are already connected to
-    // everything they touch, so a joint-to-note edge says nothing new — and
-    // `connections.source_type` is a fixed vocabulary.
-    if (type === 'joint') return
 
     // Find connections
     const connections = await findAndCreateConnections(supabase, type, item.id, userId, embedding)

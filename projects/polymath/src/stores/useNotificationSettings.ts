@@ -3,11 +3,6 @@ import { persist } from 'zustand/middleware'
 import { subscribeToVoiceReminder, unsubscribeFromVoiceReminder, updateVoiceReminderSchedule } from '../lib/push'
 
 interface NotificationSettings {
-  // Morning planning reminder
-  morningEnabled: boolean
-  morningHour: number    // default 8
-  morningMinute: number  // default 30
-
   // Daily voice-note reminder — web push, works even when the PWA is closed.
   voiceNoteEnabled: boolean
   voiceNoteHour: number    // default 9
@@ -15,8 +10,6 @@ interface NotificationSettings {
   voiceNoteError: string | null
 
   // Actions
-  updateMorning: (hour: number, minute: number) => void
-  toggleMorning: (enabled: boolean) => void
   updateVoiceNoteTime: (hour: number, minute: number) => void
   toggleVoiceNote: (enabled: boolean) => Promise<void>
 }
@@ -24,17 +17,10 @@ interface NotificationSettings {
 export const useNotificationSettings = create<NotificationSettings>()(
   persist(
     (set, get) => ({
-      morningEnabled: false,
-      morningHour: 8,
-      morningMinute: 30,
-
       voiceNoteEnabled: false,
       voiceNoteHour: 9,
       voiceNoteMinute: 0,
       voiceNoteError: null,
-
-      updateMorning: (hour, minute) => set({ morningHour: hour, morningMinute: minute }),
-      toggleMorning: (enabled) => set({ morningEnabled: enabled }),
 
       updateVoiceNoteTime: (hour, minute) => {
         set({ voiceNoteHour: hour, voiceNoteMinute: minute, voiceNoteError: null })

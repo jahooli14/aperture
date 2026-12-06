@@ -154,10 +154,13 @@ async function route(req: VercelRequest, res: VercelResponse) {
     const end = new Date(Date.UTC(yr, mo, 1))
     const monthLabel = start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
+    const startIso = start.toISOString()
+    const endIso = end.toISOString()
+
     const [memRes, projRes, listRes] = await Promise.all([
-      supabase.from('memories').select('title, body, created_at').eq('user_id', userId).gte('created_at', start.toISOString()).lt('created_at', end.toISOString()).order('created_at', { ascending: false }).limit(30),
-      supabase.from('projects').select('title, status, last_active, last_closeout_text').eq('user_id', userId).gte('last_active', start.toISOString()).lt('last_active', end.toISOString()).limit(15),
-      supabase.from('list_items').select('content, status, metadata, created_at').eq('user_id', userId).gte('created_at', start.toISOString()).lt('created_at', end.toISOString()).limit(25),
+      supabase.from('memories').select('title, body, created_at').eq('user_id', userId).gte('created_at', startIso).lt('created_at', endIso).order('created_at', { ascending: false }).limit(30),
+      supabase.from('projects').select('title, status, last_active, last_closeout_text').eq('user_id', userId).gte('last_active', startIso).lt('last_active', endIso).limit(15),
+      supabase.from('list_items').select('content, status, metadata, created_at, updated_at').eq('user_id', userId).or(`and(created_at.gte.${startIso},created_at.lt.${endIso}),and(updated_at.gte.${startIso},updated_at.lt.${endIso})`).limit(25),
     ])
 
     const mems = (memRes.data ?? []) as any[]

@@ -4,7 +4,7 @@
  */
 
 import React from 'react'
-import { Film, Music, Monitor, Book, MapPin, Gamepad2, Box, Calendar, Quote, FileText, Wrench } from 'lucide-react'
+import { Film, Music, Monitor, Book, MapPin, Gamepad2, Box, Calendar, Quote, FileText } from 'lucide-react'
 import type { ListType } from '../types'
 
 export const ListIcon = ({ type, className, style }: { type: ListType, className?: string, style?: React.CSSProperties }) => {
@@ -19,7 +19,6 @@ export const ListIcon = ({ type, className, style }: { type: ListType, className
         case 'event': return <Calendar className={className} style={style} />
         case 'quote': return <Quote className={className} style={style} />
         case 'article': return <FileText className={className} style={style} />
-        case 'fix': return <Wrench className={className} style={style} />
         default: return <Box className={className} style={style} />
     }
 }
@@ -36,7 +35,6 @@ export const ListColor = (type: ListType) => {
         case 'event':
         case 'software':
         case 'article':
-        case 'fix':
             return 'var(--brand-primary-rgb)'
         default: return '148, 163, 184' // Slate
     }
@@ -54,7 +52,6 @@ export const ListGradient = (type: ListType) => {
         case 'event': return 'from-brand-primary/20 via-brand-primary/10 to-brand-primary/20'
         case 'software': return 'from-brand-primary/20 via-brand-primary/10 to-brand-primary/20'
         case 'article': return 'from-brand-primary/20 via-brand-primary/10 to-brand-primary/20'
-        case 'fix': return 'from-brand-primary/20 via-brand-primary/10 to-brand-primary/20'
         default: return 'from-slate-500/20 via-gray-500/10 to-zinc-500/20'
     }
 }

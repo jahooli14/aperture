@@ -119,14 +119,14 @@ export async function buildPortrait(
 ): Promise<Portrait | null> {
   const trace = opts.trace ?? []
   const previous = await loadPortrait(supabase, userId)
-  if (!opts.force && previous && Date.now() - Date.parse(previous.built_at) < REBUILD_HOURS * 3600_000) {
+  if (!opts.force && previous && Array.isArray(previous.shifts) && Date.now() - Date.parse(previous.built_at) < REBUILD_HOURS * 3600_000) {
     trace.push(`portrait: fresh (${previous.lines.length} lines)`)
     return previous
   }
   try {
     const corpus = await loadCorpus(supabase, userId, [], { withAnswers: true })
     const input_hash = portraitInputHash(corpus.text, opts.corrections ?? '')
-    if (!opts.force && previous && previous.input_hash === input_hash) {
+    if (!opts.force && previous && Array.isArray(previous.shifts) && previous.input_hash === input_hash) {
       // Nothing was captured or answered since the last build: keep the lines,
       // restart the clock so the next caller doesn't reload the corpus either.
       const kept: Portrait = { ...previous, built_at: new Date().toISOString() }

@@ -9,7 +9,6 @@ import { AppHeader } from './components/nav/AppHeader'
 import { isCaptureLaunch, requestCapture } from './lib/launchCapture'
 import { PWAInstallBanner } from './components/PWAInstallBanner'
 import { AuthProvider, useAuthContext } from './contexts/AuthContext'
-import { AutoSuggestionProvider } from './contexts/AutoSuggestionContext'
 import { ScrollToTop } from './components/ScrollToTop'
 import { RouteTitle } from './components/RouteTitle'
 import { AnimatedPage } from './components/AnimatedPage'
@@ -30,9 +29,8 @@ import './styles/design-tokens.css'
 import { lazyRetry } from './lib/lazyRetry'
 
 // Lazy load app-level overlays. These are conditional surfaces (post-action
-// banners, the focus overlay, the context sidebar, the dev console) that aren't
+// banners, the focus overlay, the context sidebar) that aren't
 // needed for first paint — keeping them out of the main chunk speeds up startup.
-const DebugPanel = lazy(lazyRetry(() => import('./components/DebugPanel').then(m => ({ default: m.DebugPanel }))))
 const ExtractionSummary = lazy(lazyRetry(() => import('./components/memories/ExtractionSummary').then(m => ({ default: m.ExtractionSummary }))))
 
 // Lazy load pages with retry logic for chunk loading failures after deployments
@@ -318,8 +316,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
     <AuthProvider>
       <AuthenticatedSync />
-      <AutoSuggestionProvider>
-        <ToastProvider>
+      <ToastProvider>
           <Router future={{
             v7_startTransition: true,
             v7_relativeSplatPath: true,
@@ -376,17 +373,9 @@ export default function App() {
                   </Suspense>
                 </ErrorBoundary>
               </main>
-
-              {/* Debug Panel - Shows console logs on screen */}
-              <ErrorBoundary fallback={null}>
-                <Suspense fallback={null}>
-                  <DebugPanel />
-                </Suspense>
-              </ErrorBoundary>
             </div>
           </Router>
         </ToastProvider>
-      </AutoSuggestionProvider>
     </AuthProvider>
     </MotionConfig>
   )

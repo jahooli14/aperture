@@ -1,7 +1,7 @@
 /**
  * 1-tap Bottom Dock + voice/create capture plumbing.
  * Keeps everything about capturing a thought (voice, create menu, launch-to-record,
- * offline queueing, Drift context, and project auto-linking) while rendering the
+ * offline queueing, and project auto-linking) while rendering the
  * slim Bottom Dock via VoiceFAB.
  */
 
@@ -11,7 +11,6 @@ import { VoiceFAB } from './VoiceFAB'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { useKeyboardVisible } from '../hooks/useKeyboardVisible'
 import { useMemoryStore } from '../stores/useMemoryStore'
-import { useDriftStore, wrapWithDriftContext } from '../stores/useDriftStore'
 import { useOfflineSync } from '../hooks/useOfflineSync'
 import { useModalOpen } from '../hooks/useModalOpen'
 import { useToast } from './ui/toast'
@@ -48,7 +47,7 @@ async function pollMemoryExtraction(memoryId: string) {
 export function FloatingNav() {
   const { isOnline } = useOnlineStatus()
   const isKeyboardVisible = useKeyboardVisible()
-  const { addOptimisticMemory, replaceOptimisticMemory, removeOptimisticMemory } = useMemoryStore()
+  const { addOptimisticMemory, replaceOptimisticMemory, removeOptimisticMemory, createMemory } = useMemoryStore()
   const { addOfflineCapture } = useOfflineSync()
   const { addToast } = useToast()
   const navigate = useNavigate()
@@ -115,14 +114,73 @@ export function FloatingNav() {
     return false
   }
 
-  const handleVoiceTranscript = async (rawText: string) => {
+  const handleVoiceTranscript = async (rawText: string, imageFile?: File) => {
     if (!rawText) return
+    const text = rawText
 
-    // If a Drift session is active, wrap the transcript so the saved
-    // thought lands as a coherent reply to the drift question rather
-    // than a free-floating note.
-    const drift = useDriftStore.getState().active
-    const text = wrapWithDriftContext(rawText, drift)
+    // Detect if we're on a project page
+    const projectMatch = location.pathname.match(/^\/projects\/([^/]+)$/)
+    const projectId = projectMatch ? projectMatch[1] : null
+
+    if (imageFile) {
+      addToast({
+        title: 'Saving thought…',
+        description: 'Uploading photo and tidying.',
+        variant: 'default',
+      })
+      try {
+        const created = await createMemory({
+          body: text,
+          image_files: [imageFile],
+          ...(projectId ? { source_reference: { type: 'project' as const, id: projectId } } : {}),
+        })
+        if (created?.tags?.includes('offline-pending')) {
+          addToast({
+            title: 'Queued for sync',
+            description: 'Will process when back online.',
+            variant: 'default',
+          })
+          return
+        }
+        if (created?.id && !created.id.startsWith('temp_')) {
+          void pollMemoryExtraction(created.id)
+          if (projectId) {
+            try {
+              const connectionResponse = await fetch('/api/connections?action=create-spark', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  source_type: 'project',
+                  source_id: projectId,
+                  target_type: 'thought',
+                  target_id: created.id,
+                  connection_type: 'project_voice_note',
+                  reasoning: 'Voice note captured while viewing this project',
+                }),
+              })
+              if (connectionResponse.ok) {
+                console.log(' Auto-linked to project:', projectId)
+              }
+            } catch (linkError) {
+              console.warn('Failed to auto-link to project:', linkError)
+            }
+          }
+        }
+        addToast({
+          title: projectId ? 'Kept on this project.' : 'Kept.',
+          description: 'Tomorrow’s take can use it.',
+          variant: 'success',
+        })
+      } catch (error) {
+        console.error('Failed to capture photo thought:', error)
+        addToast({
+          title: 'Failed to save',
+          description: 'Couldn\'t save the thought — try again in a moment.',
+          variant: 'destructive',
+        })
+      }
+      return
+    }
 
     // IMMEDIATELY show optimistic memory
     const tempId = addOptimisticMemory(text)
@@ -133,10 +191,6 @@ export function FloatingNav() {
       description: 'Transcribing and tidying.',
       variant: 'default',
     })
-
-    // Detect if we're on a project page
-    const projectMatch = location.pathname.match(/^\/projects\/([^/]+)$/)
-    const projectId = projectMatch ? projectMatch[1] : null
 
     try {
       if (isOnline) {

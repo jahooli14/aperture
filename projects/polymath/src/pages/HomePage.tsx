@@ -32,7 +32,6 @@ import { clearSampleStudio } from '../lib/sampleStudio'
 import { SpotlightCard } from '../components/home/SpotlightCard'
 import { FinishNextCard } from '../components/home/FinishNextCard'
 import { ThoughtOfTheDay } from '../components/home/ThoughtOfTheDay'
-import { YearAgo } from '../components/home/YearAgo'
 import { AttentionSlot } from '../components/session/AttentionSlot'
 import { DeferMount } from '../components/DeferMount'
 import { UnauthHome } from '../components/onboarding/UnauthHome'
@@ -268,9 +267,6 @@ export function HomePage() {
                   <ThoughtOfTheDay />
                 </DeferMount>
               </motion.div>
-              <DeferMount minHeight={0}>
-                <YearAgo />
-              </DeferMount>
             </>
           )}
 

@@ -26,7 +26,7 @@ import { useProjectStore } from '../stores/useProjectStore'
 import { headerFor } from '../lib/navPlaces'
 
 interface VoiceFABProps {
-  onTranscript: (text: string) => void
+  onTranscript: (text: string, imageFile?: File) => void
   maxDuration?: number
   enablePressAndHold?: boolean
   hidden?: boolean
@@ -154,18 +154,9 @@ export function VoiceFAB({
   }, [snapPreviewUrl])
 
   const handleTranscript = (text: string) => {
-    if (snapFile) {
-      const fileToSave = snapFile
-      clearSnap()
-      void import('../stores/useMemoryStore').then(({ useMemoryStore }) =>
-        useMemoryStore.getState().createMemory({
-          body: text,
-          image_files: [fileToSave],
-        })
-      ).catch(() => {})
-    } else {
-      onTranscript(text)
-    }
+    const fileToSave = snapFile ?? undefined
+    if (snapFile) clearSnap()
+    onTranscript(text, fileToSave)
     setIsVoiceOpen(false)
   }
 

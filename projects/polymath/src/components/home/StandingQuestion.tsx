@@ -25,7 +25,7 @@ import { useProjectStore } from '../../stores/useProjectStore'
 import { MAX_THEMES, readThemes } from '../../lib/projectThemes'
 import { WalkEpisode } from './WalkEpisode'
 import { CarryFullScreen } from './CarryFullScreen'
-import { setCarrying } from './CarryExtras'
+import { CarryExtras, readCarrying, setCarrying } from './CarryExtras'
 
 const FORM_LABELS: Record<string, string> = {
   thought_experiment: 'A question',
@@ -583,6 +583,10 @@ export function StandingQuestion() {
             </div>
           )}
         </div>
+      )}
+
+      {!answering && !followUp && (
+        <CarryExtras sparkId={spark.id} carrying={readCarrying() === spark.id} />
       )}
 
       {fullScreen && (

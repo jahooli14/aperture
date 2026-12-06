@@ -26,7 +26,6 @@ import {
 } from 'lucide-react'
 import { celebrate, checkThoughtMilestone, getMilestoneMessage } from '../../utils/celebrations'
 import { handleInputFocus } from '../../utils/keyboard'
-import { useAutoSuggestion } from '../../contexts/AutoSuggestionContext'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useBodyEditor } from '../../hooks/useBodyEditor'
 
@@ -313,7 +312,6 @@ export function CreateMemoryDialog({
   )
   const { createMemory, memories } = useMemoryStore()
   const { addToast } = useToast()
-  const { fetchSuggestions } = useAutoSuggestion()
   const { isOnline } = useOfflineStore()
 
   const {
@@ -446,10 +444,6 @@ export function CreateMemoryDialog({
       }
     }
 
-    const savedTitle = userTitle
-      || (isChecklistMode ? 'Checklist' : body.trim().substring(0, 60))
-      || 'Quick thought'
-
     const previousMemoryCount = memories.length
     const hadPhotos = !!imageFiles
 
@@ -461,12 +455,6 @@ export function CreateMemoryDialog({
     void (async () => {
       try {
         const newMemory = await createMemory(memoryData)
-
-        if (newMemory?.id) {
-          if (!isChecklistMode) {
-            fetchSuggestions('thought', newMemory.id, `${savedTitle} ${body}`)
-          }
-        }
 
         const newCount = previousMemoryCount + 1
         const isMilestone = checkThoughtMilestone(newCount)
@@ -510,7 +498,7 @@ export function CreateMemoryDialog({
     return true
   }, [
     hasContent, formData, body, isChecklistMode, checklistItems, memories.length,
-    selectedFiles, projectId, createMemory, fetchSuggestions, addToast, resetForm,
+    selectedFiles, projectId, createMemory, addToast, resetForm,
   ])
 
   // Auto-save on close. Closing the sheet IS the save action — no button required.

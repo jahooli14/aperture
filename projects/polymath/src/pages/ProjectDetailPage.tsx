@@ -35,8 +35,6 @@ import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { EditProjectDialog } from '../components/projects/EditProjectDialog'
 import { blockedReason } from '../lib/season'
 import { FinishedItButton } from '../components/projects/FinishedItButton'
-import { ProjectCompletionModal } from '../components/projects/ProjectCompletionModal'
-import { CompletionRitual } from '../components/projects/CompletionRitual'
 import { StagePicker } from '../components/projects/StagePicker'
 import { projectStage, isUpNext, waitingLine, STAGES } from '../lib/projectStage'
 import { useProjectPastel, projectPhoto } from '../hooks/useProjectPastel'
@@ -172,8 +170,6 @@ export function ProjectDetailPage() {
   const [showMenu, setShowMenu] = useState(false)
   const [regeneratingCover, setRegeneratingCover] = useState(false)
   const [showEditDialog, setShowEditDialog] = useState(false)
-  const [showCompletionModal, setShowCompletionModal] = useState(false)
-  const [showRetroRitual, setShowRetroRitual] = useState(false)
 
   const { addToast } = useToast()
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
@@ -264,13 +260,8 @@ export function ProjectDetailPage() {
     if (!project) return
     try {
       await updateProject(project.id, { status: newStatus })
-      if (newStatus === 'completed') {
-        setShowCompletionModal(true)
-        setShowRetroRitual(true)
-      } else {
-        const said: Record<string, string> = { dormant: 'Parked. It waits in the drawer.', active: 'Back in play.', abandoned: 'Sent to the graveyard.' }
-        addToast({ title: said[newStatus] ?? 'Saved', variant: 'success' })
-      }
+      const said: Record<string, string> = { dormant: 'Parked. It waits in the drawer.', active: 'Back in play.', abandoned: 'Sent to the graveyard.' }
+      addToast({ title: said[newStatus] ?? 'Saved', variant: 'success' })
     } catch (error) {
       addToast({
         title: 'Failed to update status',
@@ -671,18 +662,6 @@ export function ProjectDetailPage() {
                   </button>
                 )
               })}
-              <button
-                type="button"
-                className="quiet-pill transition-colors ml-1"
-                data-on={project.is_priority ? 'true' : 'false'}
-                aria-pressed={Boolean(project.is_priority)}
-                title="Pin this project to the top of Today"
-                onClick={() => {
-                  void useProjectStore.getState().setPriority(project.id)
-                }}
-              >
-                {project.is_priority ? 'Priority ★' : 'Pin Priority'}
-              </button>
             </div>
           )}
         </div>
@@ -769,20 +748,6 @@ export function ProjectDetailPage() {
 
       {project && (
         <EditProjectDialog project={project} isOpen={showEditDialog} onOpenChange={setShowEditDialog} />
-      )}
-
-      {project && (
-        <ProjectCompletionModal
-          project={project}
-          sparkedByMemories={sparkedByMemories}
-          isOpen={showCompletionModal}
-          onClose={() => setShowCompletionModal(false)}
-        />
-      )}
-
-      {/* Retrospective — three questions, feeds new sparks */}
-      {project && (
-        <CompletionRitual project={project} isOpen={showRetroRitual} onClose={() => setShowRetroRitual(false)} />
       )}
     </div>
   )

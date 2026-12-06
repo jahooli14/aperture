@@ -48,7 +48,6 @@ const TABLES: Table[] = [
       return `${r.content}. ${m.subtitle ?? ''}. ${m.description ?? ''}. ${(m.tags ?? []).join(', ')}`
     },
   },
-  { name: 'joints', select: 'id, text', text: r => r.text ?? '' },
   {
     name: 'reading_queue',
     select: 'id, title, excerpt, content, tags, resonance',
