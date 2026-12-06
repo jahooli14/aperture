@@ -5,9 +5,9 @@ import type { StoryCallback } from '../lib/callbacks'
 const PAGE_SIZE = 3
 
 /**
- * Quiet margin reminders of earlier characters, places, and loose threads from
- * the story index. Tapping a pill peeks at the exact line they last appeared
- * in — making it effortless to loop back without leaving the composer.
+ * Compact writer's margin reminders of earlier characters, places, and loose
+ * threads from the story index. Sits as a single lightweight row until you tap
+ * a pill to peek at the exact line they last appeared in.
  */
 export function CallbackShelf({
   callbacks,
@@ -35,34 +35,11 @@ export function CallbackShelf({
   }
 
   return (
-    <div className="mb-3 rounded-lg border border-rule/80 bg-sunk/55 px-3 py-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-muted">
-          Loop back in · Not seen lately
+    <div className="mb-2.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-0.5 text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-faint">
+          Loop back:
         </span>
-        <div className="flex items-center gap-2">
-          {canCycle && (
-            <button
-              type="button"
-              onClick={cycle}
-              className="text-[0.68rem] font-medium text-muted hover:text-ink"
-            >
-              Others ↻
-            </button>
-          )}
-          {onOpenIndex && (
-            <button
-              type="button"
-              onClick={onOpenIndex}
-              className="text-[0.68rem] font-medium text-muted hover:text-ink"
-            >
-              Index →
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-2 flex flex-wrap gap-1.5">
         {visible.map((item) => {
           const active = selected?.name === item.name
           return (
@@ -71,26 +48,45 @@ export function CallbackShelf({
               type="button"
               aria-expanded={active}
               onClick={() => setSelectedName(active ? null : item.name)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.72rem] transition-colors ${
                 active
                   ? 'border-accent bg-accent/10 font-medium text-ink'
-                  : 'border-rule bg-card text-ink hover:border-ink/35'
+                  : 'border-rule bg-sunk/60 text-ink hover:border-ink/35'
               }`}
             >
               <span>{item.name}</span>
-              <span className="text-[0.64rem] tabular-nums text-faint">{item.ago} ago</span>
+              <span className="text-[0.62rem] tabular-nums text-faint">{item.ago}</span>
             </button>
           )
         })}
+        {canCycle && (
+          <button
+            type="button"
+            onClick={cycle}
+            className="px-1 text-[0.68rem] font-medium text-muted hover:text-ink"
+            title="Show other characters & threads"
+          >
+            ↻
+          </button>
+        )}
+        {onOpenIndex && (
+          <button
+            type="button"
+            onClick={onOpenIndex}
+            className="ml-auto text-[0.68rem] font-medium text-muted hover:text-ink"
+          >
+            Index →
+          </button>
+        )}
       </div>
 
       {selected && (
-        <div className="mt-2.5 border-t border-rule/75 pt-2.5 text-xs">
+        <div className="mt-2 rounded-lg border border-rule/80 bg-sunk/60 px-3 py-2.5 text-xs">
           <div className="flex items-baseline justify-between gap-2">
             <p className="font-semibold text-ink">
               {selected.name}{' '}
               <span className="font-normal text-faint">
-                · {selected.kind} · last at line {selected.lastPosition}
+                · {selected.kind} · {selected.ago} lines ago
               </span>
             </p>
             <button
