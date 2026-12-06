@@ -35,6 +35,7 @@ import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { EditProjectDialog } from '../components/projects/EditProjectDialog'
 import { blockedReason } from '../lib/season'
 import { FinishedItButton } from '../components/projects/FinishedItButton'
+import { DailySlotRow } from '../components/projects/DailySlotRow'
 import { StagePicker } from '../components/projects/StagePicker'
 import { projectStage, isUpNext, waitingLine, STAGES } from '../lib/projectStage'
 import { useProjectPastel, projectPhoto } from '../hooks/useProjectPastel'
@@ -727,6 +728,9 @@ export function ProjectDetailPage() {
             ) : !isActive ? null : (
               <ProjectBrief project={project} updates={updates} oneOff={oneOff} hideMove={hideMove} onUpdate={() => setUpdateOpen(true)} />
             )}
+
+            {/* A push before work with where to start (daily-slot.ts). */}
+            {isActive && !buried && <DailySlotRow project={project} />}
 
             {/* Their notes, photos, links and what they made (ProjectSpace). */}
             {!ownFirst && space}

@@ -26,7 +26,7 @@ async function getSubscription(): Promise<PushSubscription | null> {
  * Asks for permission, subscribes this browser to push and saves the
  * subscription server-side. Shared by every push the app sends.
  */
-async function ensurePushSubscription(): Promise<void> {
+export async function ensurePushSubscription(): Promise<void> {
   if (!isPushSupported()) throw new Error('Push notifications are not supported in this browser')
 
   const permission = await Notification.requestPermission()

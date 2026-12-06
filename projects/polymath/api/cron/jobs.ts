@@ -471,6 +471,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         sent: 0,
         skipped_already_captured: 0,
         skipped_hour_mismatch: 0,
+        tasks: {},
       }
 
       if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
@@ -497,6 +498,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload).then(() => undefined))
       } catch (e) {
         results.weekend_nudge = { error: e instanceof Error ? e.message : String(e) }
+      }
+
+      // "20 minutes on X" (api/_lib/daily-slot.ts), same rules: reported,
+      // never allowed to stop the voice reminder.
+      try {
+        const { runDailySlots } = await import('../_lib/daily-slot-run.js')
+        results.daily_slot = await runDailySlots(supabase, (sub, payload) =>
+          webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload).then(() => undefined))
+      } catch (e) {
+        results.daily_slot = { error: e instanceof Error ? e.message : String(e) }
       }
 
       const { data: schedules, error: schedulesError } = await supabase
