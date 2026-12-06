@@ -20,7 +20,39 @@ function dayOfYear(d: Date = new Date()): number {
 
 export function ThoughtOfTheDay() {
   const [card, setCard] = useState<Memory | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const memoryCount = useMemoryStore(s => s.memories.length)
+
+  const handleSave = async () => {
+    if (!card || saving) return
+    const trimmed = draft.trim()
+    if (!trimmed) return
+    setSaving(true)
+    setSaveError(null)
+    try {
+      const updated = await useMemoryStore.getState().updateMemory(card.id, {
+        title: card.title,
+        body: trimmed,
+        tags: card.tags?.length ? card.tags : undefined,
+        memory_type: card.memory_type || undefined,
+        image_urls: card.image_urls?.length ? card.image_urls : undefined,
+      })
+      const nextCard: Memory = { ...card, ...(updated ?? {}), body: trimmed }
+      setCard(nextCard)
+      const localDay = new Date().toLocaleDateString('en-CA')
+      try {
+        sessionStorage.setItem(`thought-of-the-day:${localDay}`, JSON.stringify(nextCard))
+      } catch { /* quota/full — fine */ }
+      setEditing(false)
+    } catch {
+      setSaveError("Couldn't save that. Try again.")
+    } finally {
+      setSaving(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -79,19 +111,71 @@ export function ThoughtOfTheDay() {
         transition={{ duration: 0.45, ease: 'easeOut' }}
         className="riso-slip p-5 pr-7"
       >
-        <p
-          className="mb-3 leading-[1.55] text-[19px]"
-          style={{
-            fontFamily: 'var(--brand-font-reading)',
-            fontStyle: 'italic',
-            fontWeight: 500,
-            color: 'var(--txt)',
-          }}
-        >
-          “{card.body}”
-        </p>
-        <footer className="font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
-          {new Date(card.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+        {editing ? (
+          <div className="mb-3 space-y-2.5">
+            <textarea
+              value={draft}
+              onChange={e => setDraft(e.target.value)}
+              rows={3}
+              disabled={saving}
+              aria-label="Edit thought of the day"
+              className="w-full rounded-xl p-3 text-[16px] leading-[1.5] resize-y border-[1.5px] border-[#11152a]/25 bg-white/70 focus:outline-none focus:border-[#11152a] disabled:opacity-60"
+              style={{
+                fontFamily: 'var(--brand-font-reading)',
+                color: 'var(--txt)',
+              }}
+            />
+            {saveError && (
+              <p className="text-[12px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>
+                {saveError}
+              </p>
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { void handleSave() }}
+                disabled={saving || !draft.trim()}
+                className="min-h-[36px] px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[#11152a] text-[#fdfaf3] border-[1.5px] border-[#11152a] disabled:opacity-50"
+              >
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setEditing(false); setSaveError(null) }}
+                disabled={saving}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl text-[13px] font-medium border border-[#11152a]/20 bg-white/45 text-[#343a63] hover:text-[#11152a] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p
+            className="mb-3 leading-[1.55] text-[19px]"
+            style={{
+              fontFamily: 'var(--brand-font-reading)',
+              fontStyle: 'italic',
+              fontWeight: 500,
+              color: 'var(--txt)',
+            }}
+          >
+            “{card.body}”
+          </p>
+        )}
+        <footer className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
+          <span>
+            {new Date(card.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+          </span>
+          {!editing && (
+            <button
+              type="button"
+              onClick={() => { setDraft(card.body); setSaveError(null); setEditing(true) }}
+              className="min-h-[36px] px-2 -mr-2 font-mono text-[11px] uppercase tracking-[0.12em] opacity-75 hover:opacity-100 transition-opacity"
+              style={{ color: 'var(--mut)' }}
+            >
+              Edit
+            </button>
+          )}
         </footer>
       </motion.blockquote>
     </section>

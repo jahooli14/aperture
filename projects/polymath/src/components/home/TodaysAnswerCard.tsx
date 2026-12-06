@@ -41,7 +41,7 @@ import { UpdateSheet } from '../projects/UpdateSheet'
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
 
-export function TodaysAnswerCard() {
+export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandingQuestion?: boolean } = {}) {
   const navigate = useNavigate()
   const allProjects = useProjectStore(s => s.allProjects)
   const projects = useProjectStore(s => s.projects)
@@ -121,7 +121,7 @@ export function TodaysAnswerCard() {
     if (projects.length === 0) {
       return (
         <div className="space-y-5">
-          <StandingQuestion />
+          {!hideStandingQuestion && <StandingQuestion />}
           <KeepGoingEmpty
             message="Nothing on your desk yet. Say what you’re making, or try a sample project."
             actionLabel="Say what you’re making"
@@ -276,7 +276,7 @@ export function TodaysAnswerCard() {
 
   return (
     <div className="space-y-5">
-      <StandingQuestion />
+      {!hideStandingQuestion && <StandingQuestion />}
 
       {/* MAKING NOW — Tactile folder-tab card with framed photo header or risograph Venn/wave print */}
       <div className="relative pt-3">

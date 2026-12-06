@@ -117,3 +117,46 @@ describe('UpdateSheet hints by project shape', () => {
     expect(screen.getByText(/What you practised, a piece you finished/i)).toBeTruthy()
   })
 })
+
+describe('UpdateSheet daily_slot push loop confirmation', () => {
+  beforeEach(() => { try { localStorage.clear() } catch { /* */ } post.mockReset() })
+
+  it('shows tomorrow push confirmation with saved breadcrumb when daily_slot is enabled', async () => {
+    const slotted = {
+      id: 's1',
+      title: 'Going Analogue',
+      metadata: {
+        daily_slot: { enabled: true, hour: 7, minute: 30, days: 'weekdays', timezone: 'Europe/London' },
+      },
+    } as unknown as Project
+    post.mockResolvedValue({ themes: [], changed: false })
+    render(<UpdateSheet project={slotted} onClose={() => {}} />)
+    fireEvent.change(screen.getByPlaceholderText(/Trimmed chapter two/), {
+      target: { value: 'Re-read the pay phone scene and tighten the ending' },
+    })
+    fireEvent.click(screen.getByText('Save update'))
+    expect(await screen.findByText("Tomorrow's 07:30 push will start with:")).toBeTruthy()
+    expect(screen.getByText('Re-read the pay phone scene and tighten the ending')).toBeTruthy()
+  })
+
+  it('uses nextMove.move when present for the daily_slot confirmation', async () => {
+    const slotted = {
+      id: 's2',
+      title: 'Graham coaster',
+      metadata: {
+        daily_slot: { enabled: true, hour: 8, minute: 0, days: 'daily', timezone: 'UTC' },
+      },
+    } as unknown as Project
+    post.mockResolvedValue({
+      themes: [],
+      changed: false,
+      logged: 'Cut the cork square.',
+      move: { text: 'Glue the felt on. Done when it holds.', kind: 'move' },
+    })
+    render(<UpdateSheet project={slotted} onClose={() => {}} />)
+    fireEvent.change(screen.getByPlaceholderText(/Trimmed chapter two/), { target: { value: 'Cut the cork' } })
+    fireEvent.click(screen.getByText('Save update'))
+    expect(await screen.findByText("Tomorrow's 08:00 push will start with:")).toBeTruthy()
+    expect(screen.getAllByText('Glue the felt on.').length).toBeGreaterThanOrEqual(2)
+  })
+})

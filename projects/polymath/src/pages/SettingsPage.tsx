@@ -30,6 +30,7 @@ const fontSizeOptions = [
 
 export function SettingsPage() {
   const navigate = useNavigate()
+  const [tuneOpen, setTuneOpen] = useState(false)
   const [repairOpen, setRepairOpen] = useState(false)
   const { fontSize, setFontSize } = useThemeStore()
   const [theme, setTheme] = useState<TheseusTheme>(() => getStoredTheme())
@@ -70,8 +71,10 @@ export function SettingsPage() {
   }
 
   useEffect(() => {
-    void loadBrief()
-  }, [])
+    if (tuneOpen && !briefLoaded && !briefError) {
+      void loadBrief()
+    }
+  }, [tuneOpen, briefLoaded, briefError])
 
   const briefDirty = briefLoaded && draftBrief.trim() !== (savedBrief ?? defaultBrief).trim()
   const briefIsDefault = (savedBrief ?? '').trim().length === 0
@@ -210,93 +213,8 @@ export function SettingsPage() {
 
         {/* What matters for a stretch of time. */}
         <section id="set-now" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <h2 className="section-heading">what <span className="accent">matters now</span></h2>
+          <h2 className="section-heading">this <span className="accent">season</span></h2>
           <SeasonRow />
-        </section>
-
-        {/* What it has worked out about you. */}
-        <section id="set-keeps" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <h2 className="section-heading">the picture <span className="accent">of you</span></h2>
-          <button
-            className="soft-button w-full justify-between px-4 min-h-[44px]"
-            onClick={() => navigate('/you')}
-          >
-            <span>What it knows about you</span>
-            <span aria-hidden="true">→</span>
-          </button>
-        </section>
-
-        {/* What you want from the daily thing to carry, in your own words. */}
-        <section id="set-takes" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <h2 className="section-heading">what you want from <span className="accent">takes</span></h2>
-          <TakeBriefRow />
-          <FullPrompt which="take_draft" label="the whole prompt that writes a take" />
-          <FullPrompt which="take_judge" label="the whole prompt that scores a take" />
-        </section>
-
-        {/* Suggest-an-idea brief — user-editable prompt that shapes what the
-            home "suggest a project" button produces. Plain English, free
-            text, saved per-user. NULL in the DB means "use the default";
-            saving the unchanged default behaves the same as a reset. */}
-        <section id="set-ideas" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <div>
-            <h2 className="section-heading">the idea <span className="accent">brief</span></h2>
-
-            <p className="text-sm mb-4" style={{ color: 'var(--brand-text-secondary)' }}>
-              Tell the "suggest a project" button what kind of idea you want and what to steer clear of. Leave it blank and it uses the default.
-            </p>
-
-            <div>
-              {briefError && !briefLoaded && (
-                <div className="mb-3 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px]" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--brand-text-secondary)' }}>
-                  <span>Couldn't load your brief.</span>
-                  <button type="button" onClick={() => void loadBrief()} className="underline font-semibold">Retry</button>
-                </div>
-              )}
-              <textarea
-                value={draftBrief}
-                onChange={(e) => setDraftBrief(e.target.value)}
-                disabled={!briefLoaded || briefSaving}
-                placeholder={briefLoaded ? 'e.g. Something I can finish in a weekend, with my hands. Nothing that needs an app.' : briefError ? 'Unavailable' : 'Loading…'}
-                spellCheck={false}
-                rows={7}
-                className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y outline-none"
-                style={{
-                  background: 'var(--raised)',
-                  border: '1.5px solid var(--edge-bold)',
-                  color: 'var(--txt)',
-                  ...(briefDirty ? { boxShadow: '0 0 0 2px var(--peach)' } : {}),
-                  minHeight: '200px',
-                }}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-3 mt-4 flex-wrap">
-              <div className="text-xs" style={{ color: 'var(--mut)' }}>
-                {briefIsDefault ? 'On the default brief.' : 'Using your custom brief.'}
-                {' '}
-                {draftBrief.length} characters
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={handleResetBrief}
-                  disabled={!briefLoaded || briefSaving || briefIsDefault}
-                  className="soft-button min-h-[44px] !text-[14px]"
-                  title="Throw away your changes and go back to the default brief"
-                >
-                  Reset to default
-                </button>
-                <button
-                  onClick={handleSaveBrief}
-                  disabled={!briefLoaded || briefSaving || !briefDirty}
-                  className="solid-button min-h-[44px] !text-[14px]"
-                >
-                  {briefSaving ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </div>
-            <FullPrompt which="ideas" label="the whole prompt, with your brief in it" />
-          </div>
         </section>
 
         <section id="set-nudges" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
@@ -379,7 +297,7 @@ export function SettingsPage() {
         </section>
 
         <section id="set-appearance" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <h2 className="section-heading">how it <span className="accent">looks</span></h2>
+          <h2 className="section-heading">how it <span className="accent">looks &amp; reads</span></h2>
           <p className="eyebrow mb-2">Appearance</p>
           <div className="grid grid-cols-2 gap-3" role="group" aria-label="Appearance">
             {themeOptions.map((option) => {
@@ -408,29 +326,119 @@ export function SettingsPage() {
               )
             })}
           </div>
+
+          <div id="set-reader" className="scroll-mt-4 mt-6">
+            <p className="eyebrow mb-1">Reader</p>
+            <ReaderTextRow />
+            <p className="eyebrow mt-5 mb-2">Text size</p>
+            <div className="grid grid-cols-3 gap-3">
+              {fontSizeOptions.map((option) => {
+                const isSelected = fontSize === option.value
+                return (
+                  <button
+                    key={option.value}
+                    onClick={() => setFontSize(option.value)}
+                    className={`min-h-[44px] p-3 rounded-xl text-center font-bold ${isSelected ? 'solid-button' : 'soft-button'}`}
+                    style={{
+                      fontSize: option.value === 'small' ? '14px' : option.value === 'large' ? '18px' : '16px',
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </section>
 
-        <section id="set-reader" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-          <h2 className="section-heading">how it <span className="accent">reads</span></h2>
-          <ReaderTextRow />
-          <p className="eyebrow mt-6 mb-2">Text size</p>
-          <div className="grid grid-cols-3 gap-3">
-            {fontSizeOptions.map((option) => {
-              const isSelected = fontSize === option.value
-              return (
-                <button
-                  key={option.value}
-                  onClick={() => setFontSize(option.value)}
-                  className={`min-h-[44px] p-3 rounded-xl text-center font-bold ${isSelected ? 'solid-button' : 'soft-button'}`}
-                  style={{
-                    fontSize: option.value === 'small' ? '14px' : option.value === 'large' ? '18px' : '16px',
-                  }}
-                >
-                  {option.label}
-                </button>
-              )
-            })}
-          </div>
+        {/* Raw AI prompt controls — collapsed by default so everyday settings stay clean. */}
+        <section id="set-tune" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+          <button
+            type="button"
+            onClick={() => setTuneOpen(o => !o)}
+            aria-expanded={tuneOpen}
+            className="w-full flex items-center justify-between text-left min-h-[44px]"
+          >
+            <h2 className="section-heading" style={{ margin: 0 }}>tune how it <span className="accent">writes</span></h2>
+            <ChevronDown
+              className="h-5 w-5 transition-transform"
+              style={{ color: 'var(--brand-text-muted)', transform: tuneOpen ? 'rotate(180deg)' : 'none' }}
+            />
+          </button>
+          {tuneOpen && (
+            <div className="space-y-8 mt-5">
+              {/* What you want from the daily thing to carry, in your own words. */}
+              <div id="set-takes" className="scroll-mt-4">
+                <p className="eyebrow mb-3">What you want from takes</p>
+                <TakeBriefRow />
+                <FullPrompt which="take_draft" label="the whole prompt that writes a take" />
+                <FullPrompt which="take_judge" label="the whole prompt that scores a take" />
+              </div>
+
+              {/* Suggest-an-idea brief — user-editable prompt that shapes what the
+                  home "suggest a project" button produces. Plain English, free
+                  text, saved per-user. NULL in the DB means "use the default";
+                  saving the unchanged default behaves the same as a reset. */}
+              <div id="set-ideas" className="scroll-mt-4">
+                <p className="eyebrow mb-2">The idea brief</p>
+
+                <p className="text-sm mb-4" style={{ color: 'var(--brand-text-secondary)' }}>
+                  Tell the "suggest a project" button what kind of idea you want and what to steer clear of. Leave it blank and it uses the default.
+                </p>
+
+                <div>
+                  {briefError && !briefLoaded && (
+                    <div className="mb-3 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px]" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--brand-text-secondary)' }}>
+                      <span>Couldn't load your brief.</span>
+                      <button type="button" onClick={() => void loadBrief()} className="underline font-semibold">Retry</button>
+                    </div>
+                  )}
+                  <textarea
+                    value={draftBrief}
+                    onChange={(e) => setDraftBrief(e.target.value)}
+                    disabled={!briefLoaded || briefSaving}
+                    placeholder={briefLoaded ? 'e.g. Something I can finish in a weekend, with my hands. Nothing that needs an app.' : briefError ? 'Unavailable' : 'Loading…'}
+                    spellCheck={false}
+                    rows={7}
+                    className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y outline-none"
+                    style={{
+                      background: 'var(--raised)',
+                      border: '1.5px solid var(--edge-bold)',
+                      color: 'var(--txt)',
+                      ...(briefDirty ? { boxShadow: '0 0 0 2px var(--peach)' } : {}),
+                      minHeight: '200px',
+                    }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 mt-4 flex-wrap">
+                  <div className="text-xs" style={{ color: 'var(--mut)' }}>
+                    {briefIsDefault ? 'On the default brief.' : 'Using your custom brief.'}
+                    {' '}
+                    {draftBrief.length} characters
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleResetBrief}
+                      disabled={!briefLoaded || briefSaving || briefIsDefault}
+                      className="soft-button min-h-[44px] !text-[14px]"
+                      title="Throw away your changes and go back to the default brief"
+                    >
+                      Reset to default
+                    </button>
+                    <button
+                      onClick={handleSaveBrief}
+                      disabled={!briefLoaded || briefSaving || !briefDirty}
+                      className="solid-button min-h-[44px] !text-[14px]"
+                    >
+                      {briefSaving ? 'Saving…' : 'Save'}
+                    </button>
+                  </div>
+                </div>
+                <FullPrompt which="ideas" label="the whole prompt, with your brief in it" />
+              </div>
+            </div>
+          )}
         </section>
 
         <section id="set-repair" className="scroll-mt-4 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">

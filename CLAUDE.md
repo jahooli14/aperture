@@ -33,6 +33,14 @@ This file is the **single source of truth** for working on this repo. If somethi
 
 > **Sonically Sound** ships from outside this repo.
 
+## North Star (Theseus)
+
+> "Theseus follows Inception's premise that an idea is the most sacred thing. Your brain has ideas! Sometimes it just needs a little help getting them in the right shape. And Theseus helps. It helps you capture any idea so nothing is ever wasted. It helps you shape nascent ideas. And it helps you turn your ideas into something more concrete. No idea should ever be wasted.
+>
+> The name is twofold: it helps you follow the thread to pull you through the maze of an idea, and it helps your ideas build on each other and evolve until they are not the original, but something better."
+
+Every UX decision, prompt, and surface in Polymath/Theseus should serve this arc: capture effortlessly (nothing wasted), pull the thread (shape & evolve nascent ideas), and turn them into something concrete.
+
 ## Plain English (mantra — applies everywhere)
 
 This applies to everything Polymath produces or surfaces: AI prompts, AI-generated copy, UI strings, error messages, settings labels, empty states, push notifications, anywhere words appear.

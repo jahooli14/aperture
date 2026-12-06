@@ -1,13 +1,14 @@
 /**
- * "Your year": the note from a year ago today (when there is one), a 52-week
- * Risograph activity heatmap, Year Insights bento grid, and the last twelve
- * months of notes, month by month.
+ * "Your year": the single unified reflection room — the note from a year ago
+ * today (when there is one), the 52-week YearLedger days-worked grid, monthly
+ * postcard, compact Year Insights, your Portrait ("How you've changed" and
+ * "What you keep coming back to"), and the last twelve months of notes.
  */
 
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
 import { YearAgo } from '../home/YearAgo'
+import { YearLedger } from '../you/YearLedger'
 import { api } from '../../lib/apiClient'
 import { useProjectStore } from '../../stores/useProjectStore'
 import type { Memory } from '../../types'
@@ -16,87 +17,56 @@ import { labelPastel } from '../../lib/pastel'
 import { NoteGroups } from './NoteGroups'
 
 const YEAR_MS = 365 * 86_400_000
-const WEEKS = 52
-const DAYS = 7
 
-function localDayKey(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+interface PortraitLineRow {
+  kind: string
+  id: string
+  title: string
+  at?: string
 }
 
-interface HeatmapCell {
-  key: string
-  date: Date
-  count: number
-  col: number
-  row: number
-  future: boolean
+interface PortraitLine {
+  name: string
+  rows: PortraitLineRow[]
+  first?: string
+  last?: string
 }
 
-function buildHeatmap(notes: Memory[], now: Date = new Date()) {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const counts = new Map<string, number>()
-
-  for (const n of notes) {
-    const d = noteDate(n)
-    if (Number.isNaN(d.getTime())) continue
-    const k = localDayKey(d)
-    counts.set(k, (counts.get(k) ?? 0) + 1)
-  }
-
-  // Monday = 0 .. Sunday = 6
-  const todayRow = (today.getDay() + 6) % 7
-  const totalGridDays = (WEEKS - 1) * DAYS + (todayRow + 1)
-  const start = new Date(today)
-  start.setDate(today.getDate() - (totalGridDays - 1))
-
-  const cells: HeatmapCell[] = []
-  let maxCount = 0
-
-  for (let col = 0; col < WEEKS; col++) {
-    for (let row = 0; row < DAYS; row++) {
-      const offset = col * DAYS + row
-      const cellDate = new Date(start)
-      cellDate.setDate(start.getDate() + offset)
-      const future = cellDate.getTime() > today.getTime()
-      const key = localDayKey(cellDate)
-      const count = future ? 0 : (counts.get(key) ?? 0)
-      if (count > maxCount) maxCount = count
-      cells.push({ key, date: cellDate, count, col, row, future })
-    }
-  }
-
-  // Active days and active months over the last 365 days
-  let activeDays = 0
-  const activeMonthKeys = new Set<string>()
-  for (let i = 364; i >= 0; i--) {
-    const d = new Date(today)
-    d.setDate(today.getDate() - i)
-    const c = counts.get(localDayKey(d)) ?? 0
-    if (c > 0) {
-      activeDays++
-      activeMonthKeys.add(`${d.getFullYear()}-${d.getMonth()}`)
-    }
-  }
-
-  return { cells, maxCount, activeDays, activeMonths: activeMonthKeys.size }
+interface PortraitPayload {
+  portrait?: {
+    lines?: PortraitLine[]
+    shifts?: string[]
+  } | null
 }
 
-function cellFill(count: number, maxCount: number): string {
-  if (count <= 0) return 'var(--raised-2)'
-  if (count === 1) return 'var(--butter)'
-  if (count === 2) return 'var(--peach)'
-  const peakThreshold = Math.max(4, maxCount)
-  if (count >= peakThreshold || count >= 5) return '#11152a'
-  return 'var(--mint)'
+const PORTRAIT_KIND: Record<string, string> = {
+  project: 'project',
+  memory: 'note',
+  fragment: 'note',
+  list_item: 'list',
+  answer: 'your answer',
+  article: 'article',
+}
+
+function formatPortraitMonth(iso?: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime())
+    ? ''
+    : d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 }
 
 export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note: Memory) => void }) {
   const projects = useProjectStore(s => s.allProjects)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
   const [postcard, setPostcard] = useState<{ monthLabel: string; lines: string[] } | null>(null)
+
+  const [portraitLines, setPortraitLines] = useState<PortraitLine[] | null>(null)
+  const [portraitShifts, setPortraitShifts] = useState<string[]>([])
+  const [portraitFailed, setPortraitFailed] = useState(false)
+  const [portraitRefreshing, setPortraitRefreshing] = useState(false)
+  const [openLine, setOpenLine] = useState<number | null>(null)
+
   useEffect(() => {
     if (projects.length === 0) void fetchProjects()
   }, [projects.length, fetchProjects])
@@ -128,13 +98,45 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
     return () => { cancelled = true }
   }, [])
 
+  const applyPortrait = useCallback((d: unknown) => {
+    const p = (d as PortraitPayload)?.portrait
+    setPortraitLines(p?.lines ?? [])
+    setPortraitShifts(Array.isArray(p?.shifts) ? p.shifts : [])
+    setPortraitFailed(false)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    api.get('utilities?resource=portrait', { timeout: 60_000 })
+      .then((d: unknown) => {
+        if (cancelled) return
+        applyPortrait(d)
+      })
+      .catch(() => {
+        if (!cancelled) setPortraitFailed(true)
+      })
+    return () => { cancelled = true }
+  }, [applyPortrait])
+
+  const handleRefreshPortrait = useCallback(async () => {
+    if (portraitRefreshing) return
+    setPortraitRefreshing(true)
+    setPortraitFailed(false)
+    try {
+      const d = await api.post('utilities?resource=portrait', {}, { timeout: 60_000 })
+      applyPortrait(d)
+    } catch {
+      setPortraitFailed(true)
+    } finally {
+      setPortraitRefreshing(false)
+    }
+  }, [portraitRefreshing, applyPortrait])
+
   const cutoff = Date.now() - YEAR_MS
   const lastYear = useMemo(
     () => notes.filter(n => noteDate(n).getTime() >= cutoff),
     [notes, cutoff],
   )
-
-  const heatmap = useMemo(() => buildHeatmap(lastYear), [lastYear])
 
   const insights = useMemo(() => {
     const total = lastYear.length
@@ -230,15 +232,11 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
     }
   }, [lastYear, projects])
 
-  // SVG geometry: 52 columns x 7 rows, fits 390px cleanly without overflow
-  const cellSize = 5
-  const cellGap = 2
-  const svgWidth = WEEKS * (cellSize + cellGap) - cellGap
-  const svgHeight = DAYS * (cellSize + cellGap) - cellGap
-
   return (
     <div className="space-y-6">
       <YearAgo />
+
+      <YearLedger />
 
       {postcard && (
         <section
@@ -262,6 +260,310 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
         </section>
       )}
 
+      {lastYear.length > 0 && (
+        <section aria-label="Year insights">
+          <h2 className="eyebrow mb-2.5" style={{ color: 'var(--brand-text-muted)' }}>
+            Year insights
+          </h2>
+          <div className="grid grid-cols-2 gap-3">
+            {/* Voice vs. Written */}
+            <div
+              className="glass-card p-3.5 flex flex-col justify-between gap-2.5"
+              style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
+            >
+              <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
+                Voice vs. written
+              </p>
+              <div>
+                <p
+                  className="text-[16px] font-semibold leading-tight"
+                  style={{
+                    color: 'var(--txt)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {insights.spokenPct}% voice
+                </p>
+                <p
+                  className="text-[12px] mt-1"
+                  style={{
+                    fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
+                    fontVariantNumeric: 'tabular-nums',
+                    color: 'var(--brand-text-muted)',
+                  }}
+                >
+                  {insights.spokenCount} spoken · {insights.writtenCount} written
+                </p>
+              </div>
+              <div
+                className="h-2 w-full rounded-full overflow-hidden flex"
+                style={{ background: 'var(--raised-2)' }}
+                aria-hidden="true"
+              >
+                {insights.spokenPct > 0 && (
+                  <div style={{ width: `${insights.spokenPct}%`, background: 'var(--lilac)' }} />
+                )}
+                {insights.writtenPct > 0 && (
+                  <div style={{ width: `${insights.writtenPct}%`, background: 'var(--butter)' }} />
+                )}
+              </div>
+            </div>
+
+            {/* Peak Month & Most Active Day */}
+            <div
+              className="glass-card p-3.5 flex flex-col justify-between gap-2.5"
+              style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
+            >
+              <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
+                Peak cadence
+              </p>
+              <div>
+                <p className="text-[16px] font-semibold leading-tight" style={{ color: 'var(--txt)' }}>
+                  {insights.peakMonth} · {insights.peakDay}
+                </p>
+                <p
+                  className="text-[12px] mt-1"
+                  style={{
+                    fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
+                    fontVariantNumeric: 'tabular-nums',
+                    color: 'var(--brand-text-muted)',
+                  }}
+                >
+                  {insights.peakMonthCount} in {insights.peakMonth} · {insights.peakDayCount} on {insights.peakDay}
+                </p>
+              </div>
+            </div>
+
+            {/* Top Themes / Projects */}
+            <div
+              className="glass-card p-3.5 col-span-2 flex flex-col justify-between gap-2.5"
+              style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
+            >
+              <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
+                Top themes
+              </p>
+              {insights.topThemes.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {insights.topThemes.map(theme => (
+                    <span
+                      key={theme.label}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium max-w-full"
+                      style={{
+                        background: 'var(--raised-2)',
+                        color: 'var(--txt)',
+                        border: '1px solid var(--edge)',
+                      }}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full flex-shrink-0"
+                        style={{ background: theme.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{theme.label}</span>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
+                  No themes tagged yet
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Portrait: How you've changed */}
+      {portraitShifts.length > 0 && (
+        <section aria-label="How you've changed">
+          <p className="eyebrow mb-2" style={{ color: 'var(--brand-text-muted)' }}>
+            How you’ve changed
+          </p>
+          <div
+            className="p-5 rounded-[14px] space-y-2.5"
+            style={{
+              background: 'var(--butter)',
+              color: '#11152a',
+              border: '1.5px solid #11152a',
+              boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.25)',
+            }}
+          >
+            {portraitShifts.map((shift, idx) => (
+              <p
+                key={idx}
+                className="text-[15px] leading-relaxed"
+                style={{ fontFamily: 'var(--brand-font-reading)' }}
+              >
+                {shift}
+              </p>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Portrait: What you keep coming back to */}
+      <section aria-label="What you keep coming back to" className="space-y-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="eyebrow mb-2" style={{ color: 'var(--brand-text-muted)' }}>
+              What you keep coming back to
+            </p>
+            <p
+              className="text-[15px] leading-relaxed"
+              style={{
+                fontFamily: 'var(--brand-font-reading)',
+                color: 'var(--brand-text-secondary)',
+              }}
+            >
+              An editorial dossier of the threads you return to. It reads everything you add, every night, so this fills in gently over time.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleRefreshPortrait()}
+            disabled={portraitRefreshing}
+            className="quiet-pill inline-flex items-center gap-1.5 flex-shrink-0"
+            aria-label="Refresh portrait"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${portraitRefreshing ? 'animate-spin' : ''}`} />
+            <span>{portraitRefreshing ? 'Refreshing…' : 'Refresh'}</span>
+          </button>
+        </div>
+
+        {portraitFailed && (
+          <div
+            className="p-5 rounded-[14px] flex items-center justify-between gap-3 flex-wrap"
+            style={{
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
+            }}
+          >
+            <p
+              className="text-[15px]"
+              style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--brand-text-secondary)' }}
+            >
+              Couldn&apos;t load your dossier right now. Try again in a moment.
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleRefreshPortrait()}
+              disabled={portraitRefreshing}
+              className="quiet-pill inline-flex items-center gap-1.5"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {!portraitFailed && portraitLines === null && (
+          <div
+            className="p-5 rounded-[14px]"
+            style={{
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
+            }}
+          >
+            <p
+              className="text-[15px]"
+              style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--mut)' }}
+            >
+              Reading your notes…
+            </p>
+          </div>
+        )}
+
+        {!portraitFailed && portraitLines?.length === 0 && (
+          <div
+            className="p-5 rounded-[14px]"
+            style={{
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
+            }}
+          >
+            <p
+              className="text-[15px]"
+              style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--brand-text-secondary)' }}
+            >
+              Nothing yet. Leave a few more notes and check back tomorrow.
+            </p>
+          </div>
+        )}
+
+        {portraitLines && portraitLines.length > 0 && (
+          <div className="space-y-3.5">
+            {portraitLines.map((l, i) => {
+              const isOpen = openLine === i
+              return (
+                <div
+                  key={l.name}
+                  className="rounded-[14px] overflow-hidden transition-colors"
+                  style={{
+                    background: 'var(--raised)',
+                    border: '1.5px solid var(--edge-bold)',
+                    boxShadow: 'var(--shadow-offset)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="w-full text-left p-5 flex items-start justify-between gap-4 transition-colors"
+                    onClick={() => setOpenLine(isOpen ? null : i)}
+                    aria-expanded={isOpen}
+                  >
+                    <div className="min-w-0">
+                      <p className="type-lead" style={{ color: 'var(--txt)' }}>{l.name}</p>
+                      <p className="text-[13px] mt-1" style={{ color: 'var(--mut)' }}>
+                        {l.rows.length} {l.rows.length === 1 ? 'thread' : 'threads'}
+                        {l.first ? ` · since ${formatPortraitMonth(l.first)}` : ''}
+                      </p>
+                    </div>
+                    <span
+                      className="text-[16px] font-bold flex-shrink-0 mt-0.5"
+                      style={{ color: 'var(--txt)' }}
+                      aria-hidden
+                    >
+                      {isOpen ? '↑' : '→'}
+                    </span>
+                  </button>
+
+                  {isOpen && (
+                    <ul
+                      className="px-5 pb-5 pt-3 space-y-2.5"
+                      style={{ borderTop: '1px solid var(--edge)' }}
+                    >
+                      {l.rows.map(r => (
+                        <li
+                          key={r.id}
+                          className="text-[15px] leading-relaxed flex items-baseline gap-2.5"
+                          style={{
+                            fontFamily: 'var(--brand-font-reading)',
+                            color: 'var(--brand-text-secondary)',
+                          }}
+                        >
+                          <span
+                            className="eyebrow px-2 py-0.5 rounded-full flex-shrink-0"
+                            style={{
+                              background: 'var(--raised-2)',
+                              border: '1px solid var(--edge)',
+                              color: 'var(--txt)',
+                            }}
+                          >
+                            {PORTRAIT_KIND[r.kind] ?? r.kind}
+                          </span>
+                          <span className="min-w-0">{r.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
       {lastYear.length === 0 ? (
         <div className="space-y-3 py-4">
           <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
@@ -276,240 +578,7 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
           </button>
         </div>
       ) : (
-        <>
-          {/* 52-week Risograph Activity Heatmap */}
-          <section
-            className="glass-card p-4"
-            style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
-            aria-label="52-week activity heatmap"
-          >
-            <div className="flex items-baseline justify-between gap-3 mb-3 flex-wrap">
-              <div>
-                <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
-                  52-week rhythm
-                </p>
-                <p className="text-[13px] mt-0.5" style={{ color: 'var(--txt)' }}>
-                  {lastYear.length} {lastYear.length === 1 ? 'note' : 'notes'} in the last year
-                </p>
-              </div>
-              <div
-                className="flex items-center gap-4 text-[12px]"
-                style={{
-                  fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                  fontVariantNumeric: 'tabular-nums',
-                  color: 'var(--brand-text-muted)',
-                }}
-              >
-                <span>
-                  <strong style={{ color: 'var(--txt)', fontWeight: 600 }}>{heatmap.activeDays}</strong> active {heatmap.activeDays === 1 ? 'day' : 'days'}
-                </span>
-                <span>
-                  <strong style={{ color: 'var(--txt)', fontWeight: 600 }}>{heatmap.activeMonths}</strong> active {heatmap.activeMonths === 1 ? 'month' : 'months'}
-                </span>
-              </div>
-            </div>
-
-            <svg
-              viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-              className="w-full h-auto block"
-              role="img"
-              aria-label={`Activity heatmap showing ${heatmap.activeDays} active days over the last 52 weeks`}
-            >
-              {heatmap.cells.map(cell => {
-                if (cell.future) return null
-                const fill = cellFill(cell.count, heatmap.maxCount)
-                const isPeak = fill === '#11152a'
-                return (
-                  <rect
-                    key={cell.key}
-                    x={cell.col * (cellSize + cellGap)}
-                    y={cell.row * (cellSize + cellGap)}
-                    width={cellSize}
-                    height={cellSize}
-                    rx={1.25}
-                    fill={fill}
-                    stroke={isPeak ? 'var(--edge-bold)' : 'none'}
-                    strokeWidth={isPeak ? 0.5 : 0}
-                  >
-                    <title>
-                      {cell.key}: {cell.count} {cell.count === 1 ? 'note' : 'notes'}
-                    </title>
-                  </rect>
-                )
-              })}
-            </svg>
-
-            <div
-              className="flex items-center justify-between mt-2.5 text-[11px]"
-              style={{
-                fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                color: 'var(--brand-text-muted)',
-              }}
-            >
-              <span>52w ago</span>
-              <div className="flex items-center gap-1.5">
-                <span>Less</span>
-                {['var(--raised-2)', 'var(--butter)', 'var(--peach)', 'var(--mint)', '#11152a'].map((swatch, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-block w-2.5 h-2.5 rounded-[2px]"
-                    style={{
-                      background: swatch,
-                      border: swatch === '#11152a' ? '1px solid var(--edge-bold)' : '1px solid var(--edge)',
-                    }}
-                    aria-hidden="true"
-                  />
-                ))}
-                <span>More</span>
-              </div>
-              <span>Today</span>
-            </div>
-          </section>
-
-          {/* Year Insights 2-column bento grid */}
-          <section aria-label="Year insights">
-            <h2 className="eyebrow mb-2.5" style={{ color: 'var(--brand-text-muted)' }}>
-              Year insights
-            </h2>
-            <div className="grid grid-cols-2 gap-3">
-              {/* Voice vs. Written */}
-              <div
-                className="glass-card p-3.5 flex flex-col justify-between gap-2.5"
-                style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
-              >
-                <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
-                  Voice vs. written
-                </p>
-                <div>
-                  <p
-                    className="text-[16px] font-semibold leading-tight"
-                    style={{
-                      color: 'var(--txt)',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {insights.spokenPct}% voice
-                  </p>
-                  <p
-                    className="text-[12px] mt-1"
-                    style={{
-                      fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                      fontVariantNumeric: 'tabular-nums',
-                      color: 'var(--brand-text-muted)',
-                    }}
-                  >
-                    {insights.spokenCount} spoken · {insights.writtenCount} written
-                  </p>
-                </div>
-                <div
-                  className="h-2 w-full rounded-full overflow-hidden flex"
-                  style={{ background: 'var(--raised-2)' }}
-                  aria-hidden="true"
-                >
-                  {insights.spokenPct > 0 && (
-                    <div style={{ width: `${insights.spokenPct}%`, background: 'var(--lilac)' }} />
-                  )}
-                  {insights.writtenPct > 0 && (
-                    <div style={{ width: `${insights.writtenPct}%`, background: 'var(--butter)' }} />
-                  )}
-                </div>
-              </div>
-
-              {/* Peak Month & Most Active Day */}
-              <div
-                className="glass-card p-3.5 flex flex-col justify-between gap-2.5"
-                style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
-              >
-                <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
-                  Peak cadence
-                </p>
-                <div>
-                  <p className="text-[16px] font-semibold leading-tight" style={{ color: 'var(--txt)' }}>
-                    {insights.peakMonth} · {insights.peakDay}
-                  </p>
-                  <p
-                    className="text-[12px] mt-1"
-                    style={{
-                      fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                      fontVariantNumeric: 'tabular-nums',
-                      color: 'var(--brand-text-muted)',
-                    }}
-                  >
-                    {insights.peakMonthCount} in {insights.peakMonth} · {insights.peakDayCount} on {insights.peakDay}
-                  </p>
-                </div>
-              </div>
-
-              {/* Top Themes / Projects */}
-              <div
-                className="glass-card p-3.5 flex flex-col justify-between gap-2.5"
-                style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
-              >
-                <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
-                  Top themes
-                </p>
-                {insights.topThemes.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {insights.topThemes.map(theme => (
-                      <span
-                        key={theme.label}
-                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium max-w-full"
-                        style={{
-                          background: 'var(--raised-2)',
-                          color: 'var(--txt)',
-                          border: '1px solid var(--edge)',
-                        }}
-                      >
-                        <span
-                          className="w-2 h-2 rounded-full flex-shrink-0"
-                          style={{ background: theme.color }}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">{theme.label}</span>
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
-                    No themes tagged yet
-                  </p>
-                )}
-              </div>
-
-              {/* What Theseus knows about you -> /you */}
-              <Link
-                to="/you"
-                className="glass-card p-3.5 flex flex-col justify-between gap-2.5 group transition-transform active:translate-y-[1px]"
-                style={{
-                  background: 'var(--raised)',
-                  borderColor: 'var(--edge-bold)',
-                }}
-              >
-                <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
-                  Your portrait
-                </p>
-                <div className="flex items-end justify-between gap-2">
-                  <span className="text-[14px] font-semibold leading-snug" style={{ color: 'var(--txt)' }}>
-                    What Theseus knows about you
-                  </span>
-                  <span
-                    className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-transform group-hover:translate-x-0.5"
-                    style={{
-                      background: '#11152a',
-                      color: '#f7f3ea',
-                      border: '1px solid var(--edge-bold)',
-                    }}
-                    aria-hidden="true"
-                  >
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </Link>
-            </div>
-          </section>
-
-          <NoteGroups notes={lastYear} onOpen={onOpen} />
-        </>
+        <NoteGroups notes={lastYear} onOpen={onOpen} />
       )}
     </div>
   )

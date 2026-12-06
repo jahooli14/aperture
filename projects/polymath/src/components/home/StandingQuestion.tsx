@@ -13,8 +13,6 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
-import { useBreadcrumbHint } from '../../lib/breadcrumbs'
 import { VoiceInput } from '../VoiceInput'
 import { freshNoteLabel } from '../../lib/freshNote'
 import { carryFromLine } from '../../lib/carryFrom'
@@ -74,7 +72,8 @@ export function StandingQuestion() {
   const [spark, setSpark] = useState<StandingQuestionSpark | null>(null)
   const [answering, setAnswering] = useState(false)
   const [fullScreen, setFullScreen] = useState(false)
-  const [, setCarryTick] = useState(0)
+  const [carryTick, setCarryTick] = useState(0)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [text, setText] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [rerolling, setRerolling] = useState(false)
@@ -96,8 +95,11 @@ export function StandingQuestion() {
     }
   })
   const [kept, setKept] = useState<'idle' | 'saving' | 'kept' | 'failed'>('idle')
-  const [showQuestionHint, dismissQuestionHint] = useBreadcrumbHint('home_question')
   const keptProject = useProjectStore(st => st.allProjects.find(p => p.id === spark?.project_id))
+
+  useEffect(() => {
+    setMoreOpen(!!spark && readCarrying() === spark.id)
+  }, [spark?.id, carryTick])
 
   const [shown, setShown] = useState(false)
   useEffect(() => {
@@ -529,18 +531,12 @@ export function StandingQuestion() {
               </button>
             </div>
             <button
-              className="min-h-[42px] px-3 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 shrink-0 inline-flex items-center gap-1.5"
-              disabled={rerolling || furthering}
-              onClick={() => { haptic.light(); void reroll() }}
+              type="button"
+              aria-expanded={moreOpen}
+              className="min-h-[42px] px-3 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors shrink-0 inline-flex items-center gap-1"
+              onClick={() => setMoreOpen(o => !o)}
             >
-              {rerolling && (
-                <span className="inline-flex items-center gap-1" aria-hidden="true">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '140ms' }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '280ms' }} />
-                </span>
-              )}
-              <span>{rerolling ? 'finding another…' : 'something else'}</span>
+              {moreOpen ? 'Less ▴' : 'More ▾'}
             </button>
           </div>
 
@@ -562,31 +558,35 @@ export function StandingQuestion() {
                   key={st.id}
                   disabled={furthering || rerolling}
                   className="min-h-[36px] px-3 py-1 rounded-full text-[12px] font-medium bg-white/45 text-[#1d2243] border border-[#11152a]/25 hover:border-[#11152a]/60 transition-colors disabled:opacity-45"
-                  onClick={() => { haptic.light(); dismissQuestionHint(); setStance(st.id); setAnswering(true) }}
+                  onClick={() => { haptic.light(); setStance(st.id); setAnswering(true) }}
                 >
                   {st.label}
                 </button>
               ))}
             </div>
           ) : null}
-          {showQuestionHint && (
-            <div className="flex items-center justify-between gap-2 pt-1 text-[12px] text-[#343a63]">
-              <span>Carry this on a walk. Tap a word or talk back.</span>
+
+          {moreOpen && !followUp && (
+            <div className="pt-2 border-t border-[#11152a]/15 space-y-1">
               <button
                 type="button"
-                onClick={dismissQuestionHint}
-                aria-label="Dismiss hint"
-                className="p-1 rounded-full hover:bg-black/5 shrink-0"
+                className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 inline-flex items-center gap-1.5"
+                disabled={rerolling || furthering}
+                onClick={() => { haptic.light(); void reroll() }}
               >
-                <X className="h-3.5 w-3.5" />
+                {rerolling && (
+                  <span className="inline-flex items-center gap-1" aria-hidden="true">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '140ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '280ms' }} />
+                  </span>
+                )}
+                <span>{rerolling ? 'finding another…' : 'something else'}</span>
               </button>
+              <CarryExtras sparkId={spark.id} carrying={readCarrying() === spark.id} />
             </div>
           )}
         </div>
-      )}
-
-      {!answering && !followUp && (
-        <CarryExtras sparkId={spark.id} carrying={readCarrying() === spark.id} />
       )}
 
       {fullScreen && (

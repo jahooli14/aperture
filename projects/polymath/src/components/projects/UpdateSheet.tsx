@@ -155,6 +155,13 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
 
   const nextMove = result?.move?.kind === 'move' ? splitDoneWhen(result.move.text) : null
   const showLines = !!result && result.changed && !undone
+  const dailySlot = (project.metadata as {
+    daily_slot?: { enabled?: boolean; hour?: number; minute?: number }
+  } | null | undefined)?.daily_slot
+  const dailySlotTime = dailySlot?.enabled && typeof dailySlot.hour === 'number' && typeof dailySlot.minute === 'number'
+    ? `${String(dailySlot.hour).padStart(2, '0')}:${String(dailySlot.minute).padStart(2, '0')}`
+    : null
+  const dailySlotBreadcrumb = nextMove?.move || text.trim()
 
   // In a portal: opened from the home card, whose glass blurs and clips
   // anything fixed inside it, so the sheet has to live on the body.
@@ -224,6 +231,19 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
               <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
                 {undone ? 'Put your old threads back.' : readThemes(project.metadata).length > 0 ? 'Your threads still hold.' : 'Kept on the project.'}
               </p>
+            )}
+            {dailySlotTime && dailySlotBreadcrumb && (
+              <div
+                className="on-pastel rounded-2xl p-3.5 border-[1.5px] border-[#11152a]"
+                style={{ background: 'var(--lilac, var(--butter))' }}
+              >
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#343a63] mb-1">
+                  Tomorrow&apos;s {dailySlotTime} push will start with:
+                </p>
+                <p className="text-[14px] font-medium leading-snug text-[#11152a]">
+                  {dailySlotBreadcrumb}
+                </p>
+              </div>
             )}
             {result.projectDone && (
               <div className="on-pastel rounded-2xl p-4 space-y-3" style={{ background: 'var(--butter)' }}>

@@ -24,6 +24,7 @@ import { useToast } from '../ui/toast'
 import { GraveyardSection } from './GraveyardSection'
 import { isBuildUpNext, putOnTodayLocally } from './StagePicker'
 import { ProjectIdeasHome } from '../home/ProjectIdeasHome'
+import { SpotlightCard } from '../home/SpotlightCard'
 import { useMoveStore } from '../../stores/useMoveStore'
 
 export type ProjectStageFilter = 'all' | 'active' | 'build' | 'idea' | 'done'
@@ -689,6 +690,7 @@ export function StagedProjects({
           {groups.idea.map(p => <IdeaBlock key={p.id} project={p} thumb={thumbFor(p)} />)}
         </div>
       )}
+      <SpotlightCard />
       <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
         <ProjectIdeasHome />
       </div>

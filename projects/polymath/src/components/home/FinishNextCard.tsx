@@ -35,12 +35,21 @@ import { useToast } from '../ui/toast'
 // write leaves the old move, so without this every Home open would ask again.
 const askedForFinish = new Set<string>()
 
-export function FinishNextCard() {
+export function FinishNextCard({
+  hideHeader = false,
+  skips: externalSkips,
+  onSkip,
+}: {
+  hideHeader?: boolean
+  skips?: Skips
+  onSkip?: (next: Skips) => void
+} = {}) {
   const projects = useProjectStore(s => s.allProjects)
   const updateProject = useProjectStore(s => s.updateProject)
   const navigate = useNavigate()
   const { addToast } = useToast()
-  const [skips, setSkips] = useState<Skips>(() => readSkips())
+  const [internalSkips, setInternalSkips] = useState<Skips>(() => readSkips())
+  const skips = externalSkips ?? internalSkips
   const [saving, setSaving] = useState(false)
   const [onShelf, setOnShelf] = useState<number | null>(null)
   const [addingPiece, setAddingPiece] = useState(false)
@@ -140,8 +149,8 @@ export function FinishNextCard() {
   }
 
   return (
-    <section className="my-2">
-      <h2 className="section-header" style={{ margin: '0 0 10px' }}>finish <span>next</span></h2>
+    <section className={hideHeader ? '' : 'my-2'}>
+      {!hideHeader && <h2 className="section-header" style={{ margin: '0 0 10px' }}>finish <span>next</span></h2>}
       <div
         className="on-pastel rounded-[16px] border-[1.5px] border-[#11152a] overflow-hidden"
         style={{ background: pastel.bg, boxShadow: '3px 3px 0 #11152a' }}
@@ -199,7 +208,11 @@ export function FinishNextCard() {
           )}
           <button
             type="button"
-            onClick={() => setSkips(saveSkip(project.id))}
+            onClick={() => {
+              const next = saveSkip(project.id)
+              if (onSkip) onSkip(next)
+              else setInternalSkips(next)
+            }}
             disabled={saving}
             className="min-h-[44px] px-2 text-[13px] font-medium text-[#343a63] disabled:opacity-60"
           >

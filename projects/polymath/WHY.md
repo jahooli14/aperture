@@ -1,4 +1,10 @@
-# Polymath — Why Bother?
+# Polymath (Theseus) — Why Bother?
+
+## North Star
+
+> "Theseus follows Inception's premise that an idea is the most sacred thing. Your brain has ideas! Sometimes it just needs a little help getting them in the right shape. And Theseus helps. It helps you capture any idea so nothing is ever wasted. It helps you shape nascent ideas. And it helps you turn your ideas into something more concrete. No idea should ever be wasted.
+>
+> The name is twofold: it helps you follow the thread to pull you through the maze of an idea, and it helps your ideas build on each other and evolve until they are not the original, but something better."
 
 > You have a question buried under every voice note: *why am I doing this?*
 > This document is the answer. It starts by attacking Polymath harder than any user ever will, then tells the truth about what it's actually for.
