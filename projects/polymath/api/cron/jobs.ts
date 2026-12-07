@@ -47,16 +47,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { data: users } = await supabase.from('memories').select('user_id').not('user_id', 'is', null).limit(1)
   const userId = users?.[0]?.user_id || null
   // Verify authorization.
-  // Only Vercel's own scheduler is trusted without a secret — it sets the
-  // x-vercel-cron header, which Vercel strips from inbound external requests
-  // so it can't be forged. Anything else (including a manual POST) must carry
-  // the CRON_SECRET bearer. Previously a POST lacking the cron header was
-  // treated as an authorized "manual trigger", which let anyone run these
-  // expensive jobs / fire user notifications unauthenticated.
+  // Vercel's scheduler sends CRON_SECRET as a bearer token, and only when
+  // that env var is set; it sends no `x-vercel-cron` header (only
+  // `x-vercel-cron-schedule`, which anyone can forge). This used to trust
+  // `x-vercel-cron`, so the real nightly call got a 401 every night while
+  // a forged header would have passed. Bearer tokens only.
   const authHeader = req.headers['authorization']
   const cronSecret = process.env.CRON_SECRET
-  const isVercelCron = !!req.headers['x-vercel-cron']
-  const isManualTrigger = req.method === 'POST' && !isVercelCron
+  const isManualTrigger = req.method === 'POST'
 
   // The GitHub Actions dispatcher (.github/workflows/cron.yml) only knows
   // IDEA_ENGINE_SECRET — same token every other cron-triggered resource in
@@ -71,7 +69,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // false rather than skipping the check, so an unset secret can't be used
   // to bypass auth entirely.
   const isCronSecretAuthed = !!cronSecret && authHeader === `Bearer ${cronSecret}`
-  if (!isVercelCron && !isIdeaEngineAuthed && !isCronSecretAuthed) {
+  if (!isIdeaEngineAuthed && !isCronSecretAuthed) {
+    if (req.headers['x-vercel-cron-schedule'] && !cronSecret) {
+      console.error('[cron/jobs] Vercel cron rejected: CRON_SECRET is not set in Vercel, so the nightly job cannot authenticate')
+    }
     return res.status(401).json({ error: 'Unauthorized' })
   }
 
