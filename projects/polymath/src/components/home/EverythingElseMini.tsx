@@ -1,14 +1,15 @@
 /**
- * EverythingElseMini — one swipeable row combining "still warm" (recently
- * touched) and "Up next" (pinned queue). Still warm first, then queue, so the
- * more immediately relevant projects come first without a swipe.
+ * EverythingElseMini — one swipeable row of every other "Making now" project
+ * (most recently touched first) followed by every pinned "Up next" project, so
+ * peripheral / slow-burn projects stay in view without getting cut off.
  */
 
 import { useLayoutEffect, useRef } from 'react'
-import { useFocusProjectId, useProjectStore, useRecentNonPriorityProjects, useUpNextMiniProjects } from '../../stores/useProjectStore'
-import { pickFinishNext, readSkips } from '../../lib/finishNext'
+import { useFocusProjectId, useProjectStore } from '../../stores/useProjectStore'
+import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
+import { byRecency, displacedFocusProjectId } from '../../stores/focusProjectOps'
 import { ProjectMiniCard } from './ProjectMiniCard'
-import { buildListMeta, mayNag, projectStage } from '../../lib/projectStage'
+import { buildListMeta, isUpNext, mayNag, projectStage, waitingLine } from '../../lib/projectStage'
 import type { Project } from '../../types'
 
 function relative(dateStr?: string): string {
@@ -25,13 +26,39 @@ function relative(dateStr?: string): string {
 /** Build-list things wait without a day count; ideas never sit in this row. */
 const metaFor = (p: Project) => mayNag(p) ? relative(p.last_active || p.updated_at) : buildListMeta(p)
 
+const isLiveRowEligible = (p: Project) =>
+  !waitingLine(p) &&
+  p.status !== 'completed' &&
+  p.status !== 'abandoned' &&
+  p.status !== 'archived' &&
+  p.status !== 'graveyard' &&
+  p.state !== 'harvested'
+
 export function EverythingElseMini() {
-  // The one on the "Finish next" card above isn't shown twice.
-  const all = useProjectStore(s => s.allProjects)
+  const all = useProjectStore(s => s.allProjects) ?? []
   const focusId = useFocusProjectId()
-  const finishing = pickFinishNext((all ?? []).filter(p => p.id !== focusId), readSkips())?.project.id
-  const recent = useRecentNonPriorityProjects(3).filter(p => projectStage(p) !== 'idea' && p.id !== finishing).slice(0, 2)
-  const upNext = useUpNextMiniProjects().filter(p => projectStage(p) !== 'idea' && p.id !== finishing).slice(0, 2)
+  const overrideProjectId = useHomeAnswerStore(s => s.overrideProjectId)
+  const displacedId = displacedFocusProjectId(all, overrideProjectId)
+
+  const recent = all
+    .filter(p => p.id !== focusId && projectStage(p) === 'active' && isLiveRowEligible(p))
+    .sort((a, b) => {
+      if (a.id === displacedId) return -1
+      if (b.id === displacedId) return 1
+      return byRecency(a, b)
+    })
+
+  const shownIds = new Set(recent.map(p => p.id))
+  const upNext = all
+    .filter(p =>
+      p.id !== focusId &&
+      !shownIds.has(p.id) &&
+      (p.up_next_position != null || isUpNext(p)) &&
+      projectStage(p) !== 'idea' &&
+      projectStage(p) !== 'done' &&
+      isLiveRowEligible(p),
+    )
+    .sort((a, b) => (a.up_next_position ?? 99) - (b.up_next_position ?? 99))
 
   const rowRef = useRef<HTMLDivElement>(null)
   const cardKey = [...recent, ...upNext].map(p => p.id).join(',')

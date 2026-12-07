@@ -7,22 +7,18 @@
  *      its lines or its one next move, and Update.
  *   2. The attention slot (AttentionSlot): the monthly mirror, once a month.
  *      Silent otherwise.
- *   2b. Finish next (FinishNextCard): one small build-list thing that could
- *      be called finished this week, with "Finished it" on the card.
- *   3. Everything else (EverythingElseMini): one swipeable row of the other
- *      projects you're keeping warm, an arrow to put one on the card, ending in
- *      "Suggest a project".
+ *   3. Everything else (EverythingElseMini): one swipeable row of all other
+ *      "Making now" and "Up next" projects, with an arrow to put one on the card.
  *   4. Thought of the day (ThoughtOfTheDay): something you said, back to you.
  *
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { useProjectStore, useFocusProject } from '../stores/useProjectStore'
+import { useProjectStore } from '../stores/useProjectStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
 import { useJourneyStore } from '../stores/useJourneyStore'
-import { useHomeAnswerStore } from '../stores/useHomeAnswerStore'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SubtleBackground } from '../components/SubtleBackground'
 import { TodaysAnswerCard } from '../components/home/TodaysAnswerCard'
@@ -31,8 +27,6 @@ import { WelcomeStrip } from '../components/home/WelcomeStrip'
 import { EverythingElseMini } from '../components/home/EverythingElseMini'
 import { isOnboardingSkipped } from '../lib/breadcrumbs'
 import { clearSampleStudio } from '../lib/sampleStudio'
-import { pickFinishNext, readSkips, type Skips } from '../lib/finishNext'
-import { FinishNextCard } from '../components/home/FinishNextCard'
 import { ThoughtOfTheDay } from '../components/home/ThoughtOfTheDay'
 import { AttentionSlot } from '../components/session/AttentionSlot'
 import { DeferMount } from '../components/DeferMount'
@@ -59,24 +53,6 @@ export function HomePage() {
   const onboardingCompletedAt = useJourneyStore(s => s.onboardingCompletedAt)
   const startSession = useJourneyStore(s => s.startSession)
   const [clearingSample, setClearingSample] = useState(false)
-  const focusProject = useFocusProject()
-  const overrideProjectId = useHomeAnswerStore(s => s.overrideProjectId)
-  const [finishSkips, setFinishSkips] = useState<Skips>(() => readSkips())
-  const [makingTab, setMakingTab] = useState<'live' | 'finish'>(() => {
-    const day = new Date().getDay()
-    return day === 0 || day === 6 ? 'finish' : 'live'
-  })
-
-  useEffect(() => {
-    if (overrideProjectId) setMakingTab('live')
-  }, [overrideProjectId])
-
-  const finishCandidate = useMemo(
-    () => pickFinishNext((allProjects ?? []).filter(p => p.id !== focusProject?.id), finishSkips),
-    [allProjects, focusProject?.id, finishSkips],
-  )
-  const showMakingToggle = Boolean(focusProject && finishCandidate)
-  const activeMakingTab = showMakingToggle ? makingTab : 'live'
 
   const [error, setError] = useState<string | null>(null)
 
@@ -214,46 +190,7 @@ export function HomePage() {
             <div className="space-y-4">
               <WelcomeStrip />
               <StandingQuestion />
-              {showMakingToggle && focusProject && (
-                <div
-                  role="tablist"
-                  aria-label="What to make"
-                  className="inline-flex items-center p-1 rounded-full border-[1.5px] border-[#11152a] bg-[var(--raised)] gap-1 max-w-full"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeMakingTab === 'live'}
-                    onClick={() => setMakingTab('live')}
-                    className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors truncate max-w-[200px] ${
-                      activeMakingTab === 'live'
-                        ? 'bg-[#11152a] text-[#fdfaf3]'
-                        : 'text-[#343a63] hover:text-[#11152a]'
-                    }`}
-                  >
-                    {focusProject.title}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeMakingTab === 'finish'}
-                    onClick={() => setMakingTab('finish')}
-                    className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors truncate max-w-[180px] ${
-                      activeMakingTab === 'finish'
-                        ? 'bg-[#11152a] text-[#fdfaf3]'
-                        : 'text-[#343a63] hover:text-[#11152a]'
-                    }`}
-                  >
-                    {/* Name the pick: on a weekday this tab is the only place it shows. */}
-                    Finish: {finishCandidate?.project.title ?? 'something small'}
-                  </button>
-                </div>
-              )}
-              {activeMakingTab === 'finish' ? (
-                <FinishNextCard hideHeader skips={finishSkips} onSkip={setFinishSkips} onDismiss={() => setMakingTab('live')} />
-              ) : (
-                <TodaysAnswerCard hideStandingQuestion />
-              )}
+              <TodaysAnswerCard hideStandingQuestion />
             </div>
           </motion.div>
 
