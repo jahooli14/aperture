@@ -34,27 +34,29 @@
 6. ✅ Finish moves written overnight (`finish-moves.ts`, daily cron): the top three quick jobs get their "finish it in a sitting" move before morning, so the card no longer waits up to 25s and the Saturday push has more than Stripes and Abstract Art to name. Dry run on real data: Painting for Mike ("Paint Mike's piece in deep red, orange and blue in one go"), Smashed glass ("Smash the pane, run the colours through the cracks, mount it in the frame"); QR code still fails the admin gate on "set up the GoPro" and keeps its finish line. (2026-12-06 night)
 7. ✗ "Twenty minutes a day" push: built, then removed at the owner's word (their time is irregular; the cursor is where they start). Replaced by a looser Update ("How did it go?") and the brief above the chapter list. Don't rebuild a daily push. (2026-12-06 late)
 8. ✅ Saturday pick-up offered where it matters: one line under the finish card, "One push on Saturday morning with something to finish?" → Yes, Saturdays / No thanks (once). The Settings toggle had sat off for a day with the ask unanswered. Also: "Set up the GoPro and record…" no longer fails the admin gate (`set up` + a making verb is real work), so QR code can get its finish move. (2026-12-06, 20:00)
+9. ✅ A piece made anywhere moves the move on (not just the home card's "Made mix 8"). The petrol stations book got No 3 and No 4 on 5–6 Dec from its own page while its move still read "look at the first two photos" (Oct). On real data: petrol → "Find petrol station number 5 and take a photo of it"; Stripes after mix 8 → "Write the track outline for mix 9". (2026-12-07)
 5. Tidy the build list (on hold): the owner asked to see everything on the build list ("I've lost … petrol stations"), so moving old one-offs back to ideas risks undoing their sort. Only do it as an offer they tap, never automatically. offer to move long-dead one-offs (no touch in 6+ months) back to ideas, so the pick is from things still wanted.
 
 ### Scoreboard (read-only SQL, single user)
 
-| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm | 12-06 eve | 12-06 night | 12-06 late | 12-06 20:00 |
-|---|---|---|---|---|---|---|---|---|
-| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same | same | same | same | same |
-| Ideas (dormant) | 18 | 18 | 18 | 18 | same | same | same | same |
-| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 | 0 | 0 | 0 | same |
-| Finished, ever | 4 | 4 | 4 | 4 | 4 | 4 | same | same |
-| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same | same | same | same | same |
-| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) | same | same | same | same |
-| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 | 3 / 8 | 4 / 9 | 4 / 9 | same |
-| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 32 / 7 | 32 / 7 | same |
-| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 | 37 | 37 | same | same |
-| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | same |
-| Days the book had a note filed, last 7 / 30 days | — | — | — | — | — | — | 2 / 3 | same |
+| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm | 12-06 eve | 12-06 night | 12-06 late | 12-06 20:00 | 12-07 |
+|---|---|---|---|---|---|---|---|---|---|
+| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same | same | same | same | same | 22 (5 Making now: the book, Stripes, Abstract Art, petrol stations, Aperture; 17 build list) |
+| Ideas (dormant) | 18 | 18 | 18 | 18 | same | same | same | same | 18 |
+| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 | 0 | 0 | 0 | same | 0 |
+| Finished, ever | 4 | 4 | 4 | 4 | 4 | 4 | same | same | 4 |
+| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same | same | same | same | same | same |
+| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) | same | same | same | same | same |
+| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 | 3 / 8 | 4 / 9 | 4 / 9 | same | 3 / 8 |
+| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 32 / 7 | 32 / 7 | same | 39 / 7 |
+| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 | 37 | 37 | same | same | 37 |
+| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | same | 3 / 3 (petrol stations No 3 on 5 Dec, No 4 on 6 Dec) |
+| Days the book had a note filed, last 7 / 30 days | — | — | — | — | — | — | 2 / 3 | same | same |
 
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-07: Slice 9. Still 0 finished in 30 days, but real making: petrol stations No 3 and No 4 added from the project page, and the owner moved petrol stations and Aperture into Making now. Their moves stayed stale because only the home card moved a move on after a piece. Now every add-a-piece does it (pieces made this week only; backfills don't). Measured the wording on real data first: "on the shelf" made the writer move a physical shelf, so it says what was saved. Note: the owner's 6 Dec `projectRhythm` marks petrol stations slow burn, so it never reaches the finish card even while being made. Saturday pick-up still off. Next: 13 Dec check.
 - 2026-12-06 (20:00): Slice 8. Scoreboard flat (0 finished in 30 days, 4 notes in 7 days, Saturday pick-up still off). The push is the only way the finish pick reaches the owner off-app, so it's now offered once, in one tap, under the finish card. Fixed the admin gate rejecting "Set up the GoPro and record…" (tested). Next: 13 Dec check; if still 0 finished, rethink the bet.
 - 2026-12-06 (late, owner asked): Removed the daily push. Their sessions are irregular and they start from the cursor, so the app's job is the end note: Update now asks "How did it go?" and invites loose thoughts (2 min voice), and on a big project the brief sits above the chapters. Kept the voice-reminder 500 fix.
 - 2026-12-06 (late): Owner's note this morning asked for 20 minutes on the book each day before work, made low friction. Shipped "Twenty minutes a day" on the project page: a weekday push, waiting by their time, that already says where to start (on real data: the book "Open Chapter 2 and write out the high level beats.", Stripes "Practice the first transition from your mix 8 outline."). Off until they turn it on (ask at top). Also fixed the voice-reminder job returning 500 after every send (`results.tasks` was never set). Scoreboard flat; new row: days the book had a note (2 of last 7). Next: if the slot is on, check the book's days touched next week; small-finish check stays 13 Dec.

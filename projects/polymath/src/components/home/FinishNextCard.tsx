@@ -100,15 +100,12 @@ export function FinishNextCard({
   const pieceLabel = unit ? nextPieceLabel(unit, onShelf, project.metadata) : null
   const pieceName = pieceLabel ? pieceLabel.toLowerCase() : unit ? `a ${unit}` : ''
 
-  // The piece is on the shelf: that's this round finished. The move moves on
-  // to the next one; the app's own words are never kept as a note (keep: false).
+  // The piece is on the shelf: that's this round finished. The sheet moves
+  // the move on to the next one (pieceMovesOn.ts), as it does everywhere.
   const pieceAdded = (count: number) => {
     if (!count) return
     setOnShelf(n => (n ?? 0) + count)
     addToast({ title: `${pieceLabel ?? 'It'} is on the shelf.`, description: `Kept on ${project.title}.`, variant: 'success' })
-    api.post('utilities?resource=move', { project_id: project.id, action: 'say', text: `Made ${pieceName} and it is finished. On to the next one.`, keep: false }, { timeout: 30_000 })
-      .then((d: { move?: SessionMove }) => { if (d?.move?.text) patchCachedMove(project.id, d.move) })
-      .catch(() => { /* the old move stays until the next Update */ })
   }
 
   const heading = part ? part.label : project.title
@@ -228,6 +225,7 @@ export function FinishNextCard({
           projectId={project.id}
           projectTitle={project.title}
           unit={unit}
+          pieceName={pieceName || undefined}
           onAdded={items => pieceAdded(items.length)}
           onClose={() => setAddingPiece(false)}
         />

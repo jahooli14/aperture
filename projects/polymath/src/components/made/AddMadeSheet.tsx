@@ -9,15 +9,38 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, Link2, Loader2, Mic } from 'lucide-react'
 import { addFile, addLink, dateOfFile, type ProjectOutput } from '../../lib/projectOutputs'
 import { haptic } from '../../utils/haptics'
+import { api } from '../../lib/apiClient'
+import { pieceSaid } from '../../lib/pieceMovesOn'
+import { projectStage } from '../../lib/projectStage'
+import { projectShape } from '../../lib/projectShape'
+import { useProjectStore } from '../../stores/useProjectStore'
+import { patchCachedMove, type SessionMove } from '../../stores/useMoveStore'
 import { Sheet, PieceFieldsForm } from './Sheet'
 
 type Mode = 'file' | 'link'
 const today = () => new Date().toISOString().slice(0, 10)
 
-export function AddMadeSheet({ projectId, projectTitle, unit, onAdded, onClose }: {
+/** A piece made this week is a session that just ended: move the project's
+ *  next move on from it (pieceMovesOn.ts). Never for a finished project or an
+ *  idea, never for a backfill of old work. Quiet: the old move stays on failure. */
+function moveOnFrom(projectId: string, added: ProjectOutput[], unit?: string, pieceName?: string) {
+  const project = useProjectStore.getState().allProjects.find(p => p.id === projectId)
+  if (!project || project.status !== 'active') return
+  const stage = projectStage(project)
+  if (stage === 'idea' || stage === 'done') return
+  const text = pieceSaid(added, { unit, pieceName, oneOff: projectShape(project) === 'quick' })
+  if (!text) return
+  api.post('utilities?resource=move', { project_id: projectId, action: 'say', text, keep: false }, { timeout: 30_000 })
+    .then((d: { move?: SessionMove }) => { if (d?.move?.text) patchCachedMove(projectId, d.move) })
+    .catch(() => { /* the old move stays until the next Update */ })
+}
+
+export function AddMadeSheet({ projectId, projectTitle, unit, pieceName, onAdded, onClose }: {
   projectId: string; projectTitle: string
   /** "painting", "mix": what one piece of this project is called. */
   unit?: string
+  /** "mix 8": the home card's name for this one, used when it has no title. */
+  pieceName?: string
   onAdded: (items: ProjectOutput[]) => void
   onClose: () => void
 }) {
@@ -73,9 +96,13 @@ export function AddMadeSheet({ projectId, projectTitle, unit, onAdded, onClose }
       }
       haptic.success()
       onAdded(added)
+      moveOnFrom(projectId, added, unit, pieceName)
       onClose()
     } catch (e) {
-      if (added.length) onAdded(added)
+      if (added.length) {
+        onAdded(added)
+        moveOnFrom(projectId, added, unit, pieceName)
+      }
       const left = files.length > 1 ? ` ${added.length} of ${files.length} went on.` : ''
       setError((e instanceof Error && e.message ? e.message : "Couldn't save that. Try again.") + left)
       if (added.length) {
