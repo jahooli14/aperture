@@ -6,6 +6,7 @@ import { queueOperation } from '../lib/offlineQueue'
 import { useOfflineStore, markOnlineIfNeeded } from './useOfflineStore'
 import { CACHE_TTL } from '../lib/cacheConfig'
 import { fetchWithTimeout, NetworkError } from '../lib/network'
+import { api } from '../lib/apiClient'
 import { uploadImageFile } from '../lib/imageUpload'
 import { attachHeldAudio, NOTE_AUDIO_EVENT } from '../lib/voiceAudio'
 
@@ -586,25 +587,14 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
 
     // Online flow
     try {
-      const response = await fetch(`/api/memories?id=${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: input.title,
-          body: input.body,
-          tags: input.tags || [],
-          memory_type: input.memory_type || null,
-          image_urls: input.image_urls,
-        })
-      })
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}))
-        throw new Error(errorData.error || `Failed to update memory (${response.status})`)
-      }
+      const { memory: data } = await api.patch(`memories?id=${id}`, {
+        title: input.title,
+        body: input.body,
+        tags: input.tags || [],
+        memory_type: input.memory_type || null,
+        image_urls: input.image_urls,
+      }) as { memory: Memory }
       markOnlineIfNeeded()
-
-      const { memory: data } = await response.json()
 
       // Replace with server data
       set((state) => ({

@@ -90,6 +90,10 @@ export interface ProcessOptions {
    * to it" when in fact the app poked them.
    */
   coreOnly?: boolean
+  /** Keep the user's edited body verbatim instead of overwriting from orig_transcript. */
+  preserveBody?: boolean
+  /** Keep the user's edited title verbatim instead of replacing with summary_title. */
+  preserveTitle?: boolean
 }
 
 export async function processMemory(memoryId: string, opts: ProcessOptions = {}): Promise<void> {
@@ -144,7 +148,8 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
     // a familiar theme rather than inventing a fresh entity-style tag.
     const tagVocabulary = await fetchTagVocabulary(memory.user_id || 'f2404e61-2010-46c8-8edd-b8a3e702f0fb')
     logger.info({ memory_id: memoryId, vocab_size: tagVocabulary.length }, '🔄 Extracting metadata...')
-    const metadata = await extractMetadata(memory.title, memory.orig_transcript || memory.body, projects || [], bodyFormat, tagVocabulary)
+    const sourceText = opts.preserveBody ? memory.body : (memory.orig_transcript || memory.body)
+    const metadata = await extractMetadata(memory.title, sourceText, projects || [], bodyFormat, tagVocabulary)
 
     // Said on a project's own page: it is about that project, whatever the
     // model guessed (explicit-project.ts).
@@ -153,7 +158,9 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
     logger.info({ memory_id: memoryId, summary_title: metadata.summary_title, triage: metadata.triage?.category }, '✅ Metadata extracted')
 
     // 3. Generate embedding for the processed memory content
-    const embeddingText = `${metadata.summary_title}\n\n${metadata.insightful_body}`
+    const effectiveTitle = opts.preserveTitle && memory.title ? memory.title : metadata.summary_title
+    const effectiveBody = opts.preserveBody ? memory.body : metadata.insightful_body
+    const embeddingText = `${effectiveTitle}\n\n${effectiveBody}`
     logger.info({ memory_id: memoryId, text_length: embeddingText.length }, '🔄 Generating embedding...')
     // The embedding rides along in the same update as the extracted metadata,
     // so a vector problem used to cost the whole thought: the update failed,
@@ -172,12 +179,10 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
     // 4. Update the memory with extracted metadata and processed content
     logger.info({ memory_id: memoryId }, '🔄 Updating memory in database...')
     const updates: Record<string, unknown> = {
-        title: metadata.summary_title,
-        // For voice notes: store lightly-cleaned body (fillers removed). Text notes: body unchanged.
-        // stripEchoedTitle: the model is shown the old title and sometimes
-        // opens the rewritten body by quoting it back, which then gets
-        // embedded and quoted to the user as their own words.
-        ...(memory.orig_transcript ? { body: stripEchoedTitle(metadata.insightful_body) } : {}),
+        ...(opts.preserveTitle && memory.title ? {} : { title: metadata.summary_title }),
+        // For voice notes: store lightly-cleaned body (fillers removed) on initial capture.
+        // Never overwrite a user-edited body (preserveBody: true).
+        ...(!opts.preserveBody && memory.orig_transcript ? { body: stripEchoedTitle(metadata.insightful_body) } : {}),
         memory_type: metadata.memory_type,
         entities: metadata.entities,
         themes: metadata.themes,

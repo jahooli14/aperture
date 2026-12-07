@@ -2051,7 +2051,21 @@ async function handleUpdate(memoryId: string, req: VercelRequest, res: VercelRes
     }
 
     if (title !== undefined) updateData.title = title
-    if (body !== undefined) updateData.body = body
+    if (body !== undefined) {
+      updateData.body = body
+      // Keep orig_transcript in sync for voice-captured notes so neither
+      // background reprocessing nor stuck-memory retries can revert a manual
+      // edit back to the stale raw transcript (while keeping isSpoken() true).
+      const { data: existing } = await supabase
+        .from('memories')
+        .select('orig_transcript')
+        .eq('id', memoryId)
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (existing?.orig_transcript !== null && existing?.orig_transcript !== undefined) {
+        updateData.orig_transcript = body
+      }
+    }
     if (tags !== undefined) updateData.tags = tags
     if (memory_type !== undefined) updateData.memory_type = memory_type
     if (image_urls !== undefined) updateData.image_urls = image_urls
@@ -2073,10 +2087,13 @@ async function handleUpdate(memoryId: string, req: VercelRequest, res: VercelRes
     if (!memory) return res.status(404).json({ error: 'Memory not found' })
 
     // Trigger background processing to regenerate embeddings/entities
-    // We import dynamically to avoid circular dependencies if any, but static import is available at top
+    // without overwriting the user's edited body or title.
     try {
       waitUntil(
-        processMemory(memoryId).catch(err =>
+        processMemory(memoryId, {
+          preserveBody: body !== undefined,
+          preserveTitle: title !== undefined,
+        }).catch(err =>
           console.error('[handleUpdate] Background processing failed:', err)
         )
       )
