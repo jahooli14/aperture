@@ -45,6 +45,7 @@ const SearchPage = lazy(lazyRetry(() => import('./pages/SearchPage').then(m => (
 const ListsPage = lazy(lazyRetry(() => import('./pages/ListsPage')))
 const ListDetailPage = lazy(lazyRetry(() => import('./pages/ListDetailPage')))
 const FavouritesPage = lazy(lazyRetry(() => import('./pages/FavouritesPage')))
+const PodcastPage = lazy(lazyRetry(() => import('./pages/PodcastPage').then(m => ({ default: m.PodcastPage }))))
 const LoginPage = lazy(lazyRetry(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage }))))
 
 // Loading fallback component with skeleton
@@ -374,6 +375,7 @@ export default function App() {
                       <Route path="/lists" element={<AnimatedPage page="lists"><ListsPage /></AnimatedPage>} />
                       <Route path="/lists/:id" element={<AnimatedPage page="lists"><ListDetailPage /></AnimatedPage>} />
                       <Route path="/favourites" element={<AnimatedPage page="lists"><FavouritesPage /></AnimatedPage>} />
+                      <Route path="/podcast" element={<AnimatedPage page="home"><PodcastPage /></AnimatedPage>} />
                       <Route path="/login" element={<LoginPage />} />
                       <Route path="/share-target" element={<ShareTargetFallback />} />
                       {/* Old bookmarks (/timeline, /replay, /fixes, /session, /projects/drawer) */}

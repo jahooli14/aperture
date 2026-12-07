@@ -25,6 +25,7 @@ import { TodaysAnswerCard } from '../components/home/TodaysAnswerCard'
 import { StandingQuestion } from '../components/home/StandingQuestion'
 import { WelcomeStrip } from '../components/home/WelcomeStrip'
 import { EverythingElseMini } from '../components/home/EverythingElseMini'
+import { VennPodcastCard } from '../components/home/VennPodcastCard'
 import { isOnboardingSkipped } from '../lib/breadcrumbs'
 import { clearSampleStudio } from '../lib/sampleStudio'
 import { ThoughtOfTheDay } from '../components/home/ThoughtOfTheDay'
@@ -213,6 +214,10 @@ export function HomePage() {
                   when it has projects to show. */}
               <motion.div {...stackTransition(2)}>
                 <EverythingElseMini />
+              </motion.div>
+
+              <motion.div {...stackTransition(3)}>
+                <VennPodcastCard />
               </motion.div>
 
               <div className="section-seam" aria-hidden />

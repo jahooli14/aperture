@@ -112,6 +112,15 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return handleWalkEpisode(req, res, getSupabaseClient(), userId)
   }
 
+  // Venn Podcast Studio: on-demand two-voice episodes from the intersection of
+  // projects, notes, reading, and taste (venn-podcast.ts).
+  if (resource === 'venn-podcast') {
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { handleVennPodcast } = await import('./_lib/venn-podcast.js')
+    return handleVennPodcast(req, res, getSupabaseClient(), userId)
+  }
+
   if (resource === 'outside-find') {
     const userId = await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
