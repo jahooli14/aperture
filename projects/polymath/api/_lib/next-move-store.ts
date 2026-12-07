@@ -6,6 +6,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mayHaveMove } from './project-stage.js'
+import { readStage } from './project-state.js'
+import { madeSummary } from './made.js'
 import {
   stageFor, readMove, readFeedback, writeNextMove,
   type MoveInput, type NextMove, type MoveFeedback,
@@ -32,7 +34,7 @@ export async function loadMoveContext(
   projectId: string,
   overrides: Overrides = {},
 ): Promise<MoveContext | null> {
-  const [projectRes, sessionsRes, fragmentsRes] = await Promise.all([
+  const [projectRes, sessionsRes, fragmentsRes, madeRes] = await Promise.all([
     supabase
       .from('projects')
       .select('title, description, metadata, last_closeout_text, last_session_ended_at, created_at')
@@ -50,6 +52,13 @@ export async function loadMoveContext(
       .eq('project_id', projectId).eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(6),
+    // What they made. Without it the writer told the petrol stations book
+    // "nothing has been made yet" with four photos on its shelf.
+    supabase
+      .from('project_outputs')
+      .select('kind, title, note, link_meta, made_on, created_at')
+      .eq('project_id', projectId).eq('user_id', userId)
+      .limit(500),
   ])
   if (projectRes.error || !projectRes.data) {
     console.error('[next-move] project load failed:', projectRes.error?.message)
@@ -57,6 +66,8 @@ export async function loadMoveContext(
   }
   if (sessionsRes.error) console.warn('[next-move] sessions load failed:', sessionsRes.error.message)
   if (fragmentsRes.error) console.warn('[next-move] fragments load failed:', fragmentsRes.error.message)
+  // Before the made-things migration the table is missing: carry on without it.
+  const made = (madeRes.error ? [] : madeRes.data ?? []) as Parameters<typeof madeSummary>[0]
 
   const project = projectRes.data
   const metadata: Record<string, unknown> = (project.metadata as Record<string, unknown>) ?? {}
@@ -71,7 +82,10 @@ export async function loadMoveContext(
     .filter((t): t is string => !!t && t.trim() !== (note ?? '').trim())
     .slice(0, 4)
 
-  const lastWorked = project.last_session_ended_at || project.created_at
+  // A piece made counts as work, so a project with a photo from last week
+  // isn't treated as a month away.
+  const lastWorked = [project.last_session_ended_at || project.created_at, latestMade(made)]
+    .filter((d): d is string => !!d).sort().pop() ?? null
   const daysAway = overrides.daysAway ?? (lastWorked
     ? Math.floor((Date.now() - new Date(lastWorked).getTime()) / 86_400_000)
     : 0)
@@ -82,7 +96,7 @@ export async function loadMoveContext(
     title: project.title,
     description: project.description ?? null,
     endGoal,
-    stage: stageFor({ sessionsEver: sessions.length, doneCount: done.length, daysAway }),
+    stage: stageFor({ sessionsEver: sessions.length, doneCount: done.length, daysAway, madeCount: made.length }),
     daysAway,
     note: note?.trim() || null,
     did: overrides.did ?? [],
@@ -95,11 +109,17 @@ export async function loadMoveContext(
       .slice(0, 5)
       .map(t => t.text as string),
     captures: (fragmentsRes.data ?? []).map(f => f.text as string).filter(Boolean),
+    made: madeSummary(made) || null,
     feedback: readFeedback(metadata),
     said: overrides.said ?? null,
     answering: overrides.answering ?? null,
   }
   return { input, metadata, current }
+}
+
+/** The day of the newest piece (made_on, else when it was added). Pure. */
+export function latestMade(items: { made_on?: string | null; created_at: string }[]): string | null {
+  return items.map(i => i.made_on || i.created_at.slice(0, 10)).sort().pop() ?? null
 }
 
 /**
@@ -125,6 +145,19 @@ export async function saveMove(
     .update({ metadata: { ...metadata, next_move: move, ...(feedback ? { move_feedback: feedback } : {}) } })
     .eq('id', projectId).eq('user_id', userId)
   if (saveErr) console.error('[next-move] save failed:', saveErr.message)
+}
+
+/**
+ * Whether tonight's pass should write this project a move: none yet, a
+ * month stale, or one the app wrote alone before the latest piece was
+ * added (a move from their own words stays: they said it after). Pure.
+ */
+export function needsNightlyMove(current: NextMove | null, now: Date, pieceAddedAt: string | null): boolean {
+  if (!current) return true
+  const written = new Date(current.written_at).getTime()
+  if ((now.getTime() - written) / 86_400_000 >= 28) return true
+  const appWrote = current.from === 'start' || current.from === 'fallback'
+  return appWrote && !!pieceAddedAt && new Date(pieceAddedAt).getTime() > written
 }
 
 /** How many projects the nightly pass looks at: the ones most likely to be
@@ -158,15 +191,30 @@ export async function ensureMovesForUser(
   const candidates = (data ?? [])
     // An idea is a building block: never a next move (project-stage.ts).
     .filter(p => mayHaveMove(p.metadata))
+    // Making now first: those are the ones opened tomorrow.
     .sort((a, b) => Number(!!b.is_priority) - Number(!!a.is_priority)
+      || Number(readStage(b.metadata) === 'active') - Number(readStage(a.metadata) === 'active')
       || (a.up_next_position ?? 99) - (b.up_next_position ?? 99))
     .slice(0, NIGHTLY_MOVE_LIMIT)
 
+  // When each candidate last had a piece added (made this month: a
+  // backfill of old photos moves nothing, same as pieceMovesOn).
+  const added = new Map<string, string>()
+  if (candidates.length) {
+    const since = new Date(now.getTime() - 30 * 86_400_000).toISOString().slice(0, 10)
+    const { data: pieces, error: piecesErr } = await supabase
+      .from('project_outputs').select('project_id, created_at')
+      .eq('user_id', userId).in('project_id', candidates.map(p => p.id)).gte('made_on', since)
+    if (piecesErr) console.warn('[next-move] pieces load failed:', piecesErr.message)
+    for (const r of pieces ?? []) {
+      const prev = added.get(r.project_id as string)
+      if (!prev || String(r.created_at) > prev) added.set(r.project_id as string, String(r.created_at))
+    }
+  }
+
   let written = 0
   for (const p of candidates) {
-    const current = readMove(p.metadata)
-    const age = current ? (now.getTime() - new Date(current.written_at).getTime()) / 86_400_000 : Infinity
-    if (current && age < 28) continue
+    if (!needsNightlyMove(readMove(p.metadata), now, added.get(p.id) ?? null)) continue
     const ctx = await loadMoveContext(supabase, userId, p.id)
     if (!ctx) continue
     const { move } = await writeNextMove(ctx.input, 'start')

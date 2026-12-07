@@ -26,7 +26,7 @@
   - **Clean Settings (`SettingsPage.tsx`):** Removed `/you` link, moved everyday controls (`This season`, nudges, appearance, text size) to the top, and collapsed Take brief / Idea brief / prompt previews into one `Tune how it writes` disclosure.
 - **Earlier today (practice vs output, Ideas, 30-min re-entry & −7,493 lines dead-code cleanup):** ongoing projects show **Practising** + **Finished mix / Finished piece**; **Suggest a project** in Projects → Ideas with zero-pressure **keep as idea**; reconnected `<CarryExtras />`; routed Snap & Talk through `FloatingNav`; fixed `/search?q=`, Monthly Postcard `updated_at`, and Portrait `shifts` cache guard; deleted 31 unused files.
 
-**Ask (2026-12-07, blocks the nightly job):** in Vercel → theseus → Settings → Environment Variables, add `CRON_SECRET` (any random 32 letters/numbers, Production), then redeploy. The 21:30 job has returned 401 every night (no `CRON_SECRET`, and the code trusted a header Vercel never sends), so finish moves, start moves, stuck-note retries (7 notes stuck since Sept) and the walk pre-bake never ran. After it's set, check tomorrow: `select title, metadata->'next_move'->>'from' from projects where metadata->'next_move'->>'from' = 'finish'` should return rows.
+**Ask (2026-12-07, still open at 12:00):** in Vercel → theseus → Settings → Environment Variables, add `CRON_SECRET` (any random 32 letters/numbers, Production), then redeploy. Vercel's 21:30 job still returns 401 every night: stuck-note retries (7 notes stuck since Sept), labels, embedding upkeep and the walk pre-bake don't run. The moves no longer wait on it (slice 11). Check after: `select title, metadata->'next_move'->>'from' from projects where metadata->'next_move'->>'from' = 'finish'` should return rows by 8 Dec morning either way.
 
 **Ask (2026-12-06):** turn on **Saturday pick-up** (now one tap: "Yes, Saturdays" under the finish card on Home, or Settings). From this Saturday it pushes one thing to finish with its move (on your data: "Zebra Crossing — Stripes: Practice the first transition from your mix 8 outline."). It's the only way the finish pick reaches you when the app isn't open, and it's off (no rows in `weekend_nudge_settings`).
 
@@ -49,27 +49,29 @@
 8. ✅ Saturday pick-up offered where it matters: one line under the finish card, "One push on Saturday morning with something to finish?" → Yes, Saturdays / No thanks (once). The Settings toggle had sat off for a day with the ask unanswered. Also: "Set up the GoPro and record…" no longer fails the admin gate (`set up` + a making verb is real work), so QR code can get its finish move. (2026-12-06, 20:00)
 9. ✅ A piece made anywhere moves the move on (not just the home card's "Made mix 8"). The petrol stations book got No 3 and No 4 on 5–6 Dec from its own page while its move still read "look at the first two photos" (Oct). On real data: petrol → "Find petrol station number 5 and take a photo of it"; Stripes after mix 8 → "Write the track outline for mix 9". (2026-12-07)
 10. ✅ Found why slice 6 never landed: the nightly job 401s (see ask). Dropped the forgeable `x-vercel-cron` trust, logged the missing secret, raised the job to 300s. Works once `CRON_SECRET` is set. (2026-12-07 04:00)
+11. ✅ The moves stop waiting on the owner. The start + finish move pass now also runs on the GitHub-dispatched 22:00 UTC `voice-reminder` job (its token works), so slice 6 lands tonight without `CRON_SECRET`. And the move-writer now sees what was made: petrol stations (Making now, four photos) still read "Look at the first two petrol station photos" (written 18 Oct, the writer told "nothing has been made yet"). On real data, before/after: petrol "Look at the two petrol station photos…" → "Take the photo for petrol station No 5"; Abstract Art "Set up a blank canvas for piece 28 and lay down the first mark"; Stripes unchanged. A move the app wrote alone is rewritten once a piece is added after it. (2026-12-07 12:00)
 5. Tidy the build list (on hold): the owner asked to see everything on the build list ("I've lost … petrol stations"), so moving old one-offs back to ideas risks undoing their sort. Only do it as an offer they tap, never automatically. offer to move long-dead one-offs (no touch in 6+ months) back to ideas, so the pick is from things still wanted.
 
 ### Scoreboard (read-only SQL, single user)
 
-| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm | 12-06 eve | 12-06 night | 12-06 late | 12-06 20:00 | 12-07 | 12-07 04:00 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same | same | same | same | same | 22 (5 Making now: the book, Stripes, Abstract Art, petrol stations, Aperture; 17 build list) | same |
-| Ideas (dormant) | 18 | 18 | 18 | 18 | same | same | same | same | 18 | same |
-| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 | 0 | 0 | 0 | same | 0 | same |
-| Finished, ever | 4 | 4 | 4 | 4 | 4 | 4 | same | same | 4 | same |
-| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same | same | same | same | same | same | same |
-| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) | same | same | same | same | same | same |
-| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 | 3 / 8 | 4 / 9 | 4 / 9 | same | 3 / 8 | same |
-| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 32 / 7 | 32 / 7 | same | 39 / 7 | same |
-| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 | 37 | 37 | same | same | 37 | same |
-| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | same | 3 / 3 (petrol stations No 3 on 5 Dec, No 4 on 6 Dec) | same |
-| Days the book had a note filed, last 7 / 30 days | — | — | — | — | — | — | 2 / 3 | same | same | same |
+| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm | 12-06 eve | 12-06 night | 12-06 late | 12-06 20:00 | 12-07 | 12-07 04:00 | 12-07 12:00 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same | same | same | same | same | 22 (5 Making now: the book, Stripes, Abstract Art, petrol stations, Aperture; 17 build list) | same | same |
+| Ideas (dormant) | 18 | 18 | 18 | 18 | same | same | same | same | 18 | same | same |
+| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 | 0 | 0 | 0 | same | 0 | same | 0 |
+| Finished, ever | 4 | 4 | 4 | 4 | 4 | 4 | same | same | 4 | same | same |
+| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same | same | same | same | same | same | same | same |
+| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) | same | same | same | same | same | same | same |
+| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 | 3 / 8 | 4 / 9 | 4 / 9 | same | 3 / 8 | same | 3 / 8 (none since 6 Dec) |
+| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 32 / 7 | 32 / 7 | same | 39 / 7 | same | 39 / 7 |
+| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 | 37 | 37 | same | same | 37 | same | same |
+| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | same | 3 / 3 (petrol stations No 3 on 5 Dec, No 4 on 6 Dec) | same | 3 / 3 |
+| Days the book had a note filed, last 7 / 30 days | — | — | — | — | — | — | 2 / 3 | same | same | same | same |
 
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-07 (12:00): Slice 11. Scoreboard flat (0 finished in 30 days, no notes since 6 Dec, `CRON_SECRET` still unset, Vercel's nightly still 401s). Rather than wait, the start + finish move pass now rides the GitHub 22:00 job, whose token works. And the move-writer now reads what was made: on real data petrol stations goes from "look at the first two photos" (it has four) to "Take the photo for petrol station No 5". Abstract Art first came back "Log piece 28 in the archive" with the pieces in; relabelled them "already made and done", reran twice, now "piece 28… first mark". Next: 8 Dec check that finish moves landed overnight; 13 Dec check on finishes.
 - 2026-12-07 (04:00): Scoreboard flat (0 finished in 30 days; owner asleep). Slice 6's finish moves never appeared, so I traced it: Vercel's nightly job has been rejected (401) every night, because `CRON_SECRET` isn't set and the code trusted a header Vercel doesn't send. Fixed the code side; the owner needs to set the secret (ask at top). Also: petrol stations' move was rewritten at 22:14 last night from scratch and still says "look at the first two photos" though four exist: the start-move writer doesn't see pieces. Next: that, once the nightly job runs.
 - 2026-12-07: Slice 9. Still 0 finished in 30 days, but real making: petrol stations No 3 and No 4 added from the project page, and the owner moved petrol stations and Aperture into Making now. Their moves stayed stale because only the home card moved a move on after a piece. Now every add-a-piece does it (pieces made this week only; backfills don't). Measured the wording on real data first: "on the shelf" made the writer move a physical shelf, so it says what was saved. Note: the owner's 6 Dec `projectRhythm` marks petrol stations slow burn, so it never reaches the finish card even while being made. Saturday pick-up still off. Next: 13 Dec check.
 - 2026-12-06 (20:00): Slice 8. Scoreboard flat (0 finished in 30 days, 4 notes in 7 days, Saturday pick-up still off). The push is the only way the finish pick reaches the owner off-app, so it's now offered once, in one tap, under the finish card. Fixed the admin gate rejecting "Set up the GoPro and record…" (tested). Next: 13 Dec check; if still 0 finished, rethink the bet.
@@ -84,8 +86,6 @@ Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.
 - 2026-12-05 (owner asked): Making now holds several projects; On Today is the one on the home card. Making a project active no longer evicts the novel to the build list. Build list always open on the Projects tab.
 - 2026-12-05 (owner asked): a piece you made can have its photo replaced ("Replace photo" in the piece sheet).
 - 2026-12-05 (owner asked): search narrowed. Word matches first, meaning only when close (0.6+); "scenic" ~40 → 1. The old 0.3 floor matched all 127 rows.
-- 2026-12-05 (evening, owner asked): project-page photos and notes can be edited and deleted (a stray photo on the petrol stations book couldn't be removed); search shows local matches at once, 300ms typing wait, answer no longer blocks results. Not yet: opening `/search?q=…` from a link shows no results (old bug, seen in shots).
-- 2026-12-05: First run. Chose the bet (finish small things). Shipped slice 1: "Finish next" card on Home. After the owner said mix 8 is next, "Making now" ranks first and something you keep at offers its step with "Did it": on their data it now picks Stripes (mix 8), then Abstract Art, then Painting for Mike. Oscar's duck waits for the wood. Push blocked: the routine has no write access to the repo (ask at top).
 
 Done (Oct 2026 simplification): two-sided home card, move say-box replaces Guide, onboarding→first move/question, clutter and dead pages/jobs removed. See CLAUDE.md "What changed in the Oct 2026 simplification".
 

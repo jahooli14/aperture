@@ -1,6 +1,5 @@
 /**
- * The next move — written at the end of the last session, not the start
- * of this one.
+ * The next move — written at the end of the last session, not the start.
  *
  * In creative work you only know the next step once you've done the
  * current one. A list written up front is out of date by item two, so the
@@ -70,6 +69,8 @@ export interface MoveInput {
   heading: string[]
   /** Notes they've captured about the project. */
   captures: string[]
+  /** What they've made for it (madeSummary): pieces exist even with no notes. */
+  made?: string | null
   feedback: MoveFeedback[]
   /** What they just said about the move on screen, or their answer to a
    *  fork. The most current thing there is. */
@@ -82,8 +83,8 @@ export interface MoveInput {
 
 // ── Stage ──────────────────────────────────────────────────────────────
 
-export function stageFor(opts: { sessionsEver: number; doneCount: number; daysAway: number }): MoveStage {
-  if (opts.sessionsEver === 0 && opts.doneCount === 0) return 'new'
+export function stageFor(opts: { sessionsEver: number; doneCount: number; daysAway: number; madeCount?: number }): MoveStage {
+  if (opts.sessionsEver === 0 && opts.doneCount === 0 && !opts.madeCount) return 'new'
   if (opts.daysAway >= RETURNING_AFTER_DAYS) return 'returning'
   return 'going'
 }
@@ -138,6 +139,7 @@ export function buildEvidence(input: MoveInput): Ev[] {
   add('the question they are answering', input.answering)
   add('the note they left when they stopped', input.note)
   input.did.forEach(d => add('done in the session that just ended', stripDoneWhen(d)))
+  add('pieces already made and done (never a to-do: the move makes the next)', input.made)
   add('the move they were last given', input.lastMove ? stripDoneWhen(input.lastMove) : null)
   input.pastNotes.forEach(n => add('an earlier note', n))
   input.log.forEach(l => add('finished earlier', l))
@@ -285,9 +287,7 @@ export async function writeNextMove(
       responseFormat: 'json',
       temperature: 0.4,
       maxTokens: 1200,
-      // One line against a closed evidence set. Uncapped, a thinking model
-      // can spend the budget before writing any JSON.
-      thinkingLevel: 'low',
+      thinkingLevel: 'low', // uncapped, thinking can eat the budget before any JSON
     })
     const parsed = parseMove(stripCitationTagsDeep(JSON.parse(response)), input, evidence, from)
     if (parsed.move) return { move: parsed.move, finish: parsed.finish }
