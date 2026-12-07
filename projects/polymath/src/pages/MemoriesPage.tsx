@@ -14,7 +14,6 @@ import { useMemoryStore } from '../stores/useMemoryStore'
 import { useShallow } from 'zustand/react/shallow'
 import { useToast } from '../components/ui/toast'
 import { SkeletonCard } from '../components/ui/skeleton-card'
-import { CreateMemoryDialog } from '../components/memories/CreateMemoryDialog'
 import { MemoryDetailModal } from '../components/memories/MemoryDetailModal'
 import { NoteGroups } from '../components/notes/NoteGroups'
 import { YourYearView } from '../components/notes/YourYearView'
@@ -137,7 +136,6 @@ function NotesPage() {
                 {f.label}
               </button>
             ))}
-            <span className="ml-auto"><CreateMemoryDialog /></span>
           </div>
 
           {loading && memories.length === 0 && <SkeletonCard variant="default" count={4} />}

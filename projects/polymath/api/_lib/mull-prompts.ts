@@ -113,6 +113,11 @@ ${ctx.liveTitle ? `   - The project they're making now, "${ctx.liveTitle}": wher
 ` : ''}   - Two things of theirs said apart that are secretly one idea, or argue.
    - One thing of theirs plus one true fact from the world that opens it.
    - Something said long ago, set next to where they are now.
+   - Aim at least two candidates directly at one of their active or build-list
+     projects — ideally by crossing it with another project, a 5★ taste item,
+     or an older note (e.g. pacing from music applied to writing, or a read
+     applied to an art piece). Avoid floating standalone technique tips that
+     aren't anchored to a project or thread they actually have.
 2. THEN the form that suits that material. Every candidate is exactly one:
 ${DRAFT_FORMS.map(f => `   - "${f}": ${FORM_BRIEFS[f]}`).join('\n')}
 A form with nothing real behind it is worse than no candidate. Never a "try

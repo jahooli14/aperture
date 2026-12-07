@@ -19,6 +19,7 @@ import { useProjectCover } from '../../hooks/useProjectCover'
 import { blockedReason } from '../../lib/season'
 import { haptic } from '../../utils/haptics'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
+import { MediumRisographMotif } from '../ui/MediumRisographMotif'
 import type { Project } from '../../types'
 
 export type MiniCardVariant = 'glass' | 'ghost'
@@ -85,25 +86,8 @@ export function ProjectMiniCard({
           />
         </div>
       ) : (
-        <div className="relative z-10 pointer-events-none w-full h-24 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#171e36] shrink-0">
-          <svg
-            viewBox="0 0 260 96"
-            preserveAspectRatio="none"
-            className="w-full h-full block"
-            aria-hidden="true"
-          >
-            <rect width="260" height="96" fill="#171e36" />
-            <circle cx="212" cy="48" r="44" fill="#f7c9a3" opacity="0.82" />
-            <circle cx="152" cy="72" r="32" fill="#bde8cf" opacity="0.72" />
-            <circle cx="104" cy="32" r="18" fill="#d4c6f0" opacity="0.52" />
-            <path
-              d="M0 64 Q 65 38, 130 60 T 260 48"
-              fill="none"
-              stroke="#f4efe4"
-              strokeWidth="1.75"
-              opacity="0.65"
-            />
-          </svg>
+        <div className="relative z-10 pointer-events-none w-full h-24 border-b-[1.5px] border-[#11152a]/20 overflow-hidden shrink-0">
+          <MediumRisographMotif project={project} compact />
         </div>
       )}
       <div className="relative z-10 pointer-events-none flex flex-col gap-1.5 flex-1 p-3.5">

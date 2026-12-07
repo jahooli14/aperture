@@ -37,6 +37,7 @@ import { mayNag } from '../../lib/projectStage'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
+import { MediumRisographMotif } from '../ui/MediumRisographMotif'
 
 export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandingQuestion?: boolean } = {}) {
   const navigate = useNavigate()
@@ -239,36 +240,8 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                 />
               </div>
             ) : (
-              <div className="relative z-10 pointer-events-none w-full h-32 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#171e36]">
-                <svg
-                  viewBox="0 0 360 96"
-                  preserveAspectRatio="none"
-                  className="w-full h-full block"
-                  aria-hidden="true"
-                >
-                  <rect width="360" height="96" fill="#171e36" />
-                  <circle cx="284" cy="48" r="56" fill="#f7c9a3" opacity="0.88" />
-                  <circle cx="212" cy="70" r="42" fill="#bde8cf" opacity="0.76" />
-                  <circle cx="152" cy="34" r="24" fill="#d4c6f0" opacity="0.55" />
-                  <path
-                    d="M0 66 Q 90 36, 180 62 T 360 50"
-                    fill="none"
-                    stroke="#f4efe4"
-                    strokeWidth="2"
-                    opacity="0.7"
-                  />
-                  <text
-                    x="16"
-                    y="24"
-                    fill="#f4efe4"
-                    fontFamily="JetBrains Mono, monospace"
-                    fontSize="10"
-                    letterSpacing="1.2"
-                    opacity="0.78"
-                  >
-                    IN PROGRESS
-                  </text>
-                </svg>
+              <div className="relative z-10 pointer-events-none w-full h-32 sm:h-36 border-b-[1.5px] border-[#11152a]/20 overflow-hidden">
+                <MediumRisographMotif project={focusProject} showLabel />
               </div>
             )}
 

@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useInRouterContext } from 'react-router-dom'
 import { VoiceInput } from '../VoiceInput'
 import { freshNoteLabel } from '../../lib/freshNote'
 import { carryFromLine } from '../../lib/carryFrom'
@@ -40,6 +41,7 @@ export interface StandingQuestionSpark {
   type: string
   text: string
   project_id: string | null
+  project_title?: string | null
   projects?: { title: string } | null
   /** What the question was built from -- what was put next to what. */
   sources?: { kind: string; title: string; at?: string; url?: string }[] | null
@@ -69,6 +71,22 @@ const STANCES: { id: Stance; label: string; hint: string }[] = [
 const ticketSurfaceStyle = {
   background: 'var(--butter)',
   color: '#11152a',
+}
+
+function ProjectChipLink({ to, className, children }: { to: string; className: string; children: ReactNode }) {
+  const inRouter = useInRouterContext()
+  if (inRouter) {
+    return (
+      <Link to={to} className={className} onClick={() => haptic.light()}>
+        {children}
+      </Link>
+    )
+  }
+  return (
+    <a href={to} className={className} onClick={() => haptic.light()}>
+      {children}
+    </a>
+  )
 }
 
 export function StandingQuestion() {
@@ -568,7 +586,8 @@ export function StandingQuestion() {
     )
   }
 
-  const projectTitle = spark.projects?.title ?? null
+  const projectTitle = spark.projects?.title ?? spark.project_title ?? keptProject?.title ?? null
+  const linkedProjectTitle = spark.project_id ? projectTitle : null
   const origin = (spark.sources ?? []).filter(x => x.kind !== 'link')
   const link = (spark.sources ?? []).find(x => x.kind === 'link' && x.url)
   const hasVennCollision = origin.length >= 2 || (!!projectTitle && origin.some(s => s.title !== projectTitle))
@@ -648,9 +667,22 @@ export function StandingQuestion() {
         ))}
       </p>
 
-      {/* Why this one: what it was built from (carryFrom.ts) */}
-      {fromLine && (
-        <p className="text-[13px] leading-snug mt-2 text-[#343a63]">{fromLine}</p>
+      {/* Why this one: what it was built from (carryFrom.ts) + clickable project chip */}
+      {(fromLine || (spark.project_id && linkedProjectTitle)) && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          {fromLine && (
+            <p className="text-[13px] leading-snug text-[#343a63]">{fromLine}</p>
+          )}
+          {spark.project_id && linkedProjectTitle && (
+            <ProjectChipLink
+              to={`/projects/${spark.project_id}`}
+              className="inline-flex items-center gap-1 max-w-full px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-white/60 text-[#11152a] border border-[#11152a]/25 hover:border-[#11152a] hover:bg-white/85 transition-colors"
+            >
+              <span aria-hidden="true">↗</span>
+              <span className="truncate">{linkedProjectTitle}</span>
+            </ProjectChipLink>
+          )}
+        </div>
       )}
       {freshNote && (
         <p className="text-[13px] mt-1.5 text-[#1d2243]">{freshNote}</p>

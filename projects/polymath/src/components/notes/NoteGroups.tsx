@@ -67,11 +67,12 @@ export function NoteGroups({ notes, onOpen }: Props) {
             return (
               <section key={g.key} className="min-w-0">
                 <CardStack
-                  eyebrow="Notes archive"
+                  eyebrow="Archive"
                   title={g.label}
                   subtitle={previewTitles}
                   count={g.notes.length}
                   accent="ink"
+                  footerHint="Open"
                 >
                   {renderNoteList(g.notes)}
                 </CardStack>
