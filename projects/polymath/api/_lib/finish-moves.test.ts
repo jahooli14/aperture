@@ -18,6 +18,16 @@ describe('pickFinishMoveTargets', () => {
     expect(picked.map(p => p.id)).toEqual(['making', 'pinned', 'fresh'])
   })
 
+  it('writes the one they picked on the card first', () => {
+    const picked = pickFinishMoveTargets([
+      row('making', { stage: 'active' }),
+      row('pinned', { up_next: true }),
+      row('fresh', {}, { last_active: '2026-12-01T00:00:00Z' }),
+      row('mike', { finish_pick: '2026-12-05T20:00:00Z' }),
+    ], now)
+    expect(picked[0].id).toBe('mike')
+  })
+
   it('skips the live one, ideas, waiting, kept-at and big projects', () => {
     const picked = pickFinishMoveTargets([
       row('live', {}, { state: 'live' }),

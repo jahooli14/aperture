@@ -9,7 +9,10 @@
  * ticks that row; the last row finishes the project.
  *
  * Two ways out: "Finished it" ("Did it" on something you keep at, which
- * logs the step and writes the next), or "Not this one" (rests it two weeks).
+ * logs the step and writes the next), or "Not this one": pick another to
+ * finish (kept on that project as `finish_pick`, so it stays the pick on
+ * the next open, gets its finish move overnight and is the Saturday push's
+ * first choice), or skip this one for two weeks.
  * Something you keep at that makes pieces (the mixes) also gets "Made mix 8":
  * the piece goes on the shelf, which is the finish that project has.
  * No count, no streak, no date.
@@ -23,7 +26,7 @@ import { readStoredMove, patchCachedMove, type SessionMove } from '../../stores/
 import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { api } from '../../lib/apiClient'
 import { splitDoneWhen } from '../../lib/moveText'
-import { finishLine, pickFinishCandidates, readSkips, saveSkip, wantsFinishMove, type Skips } from '../../lib/finishNext'
+import { finishLine, isFreshPick, pickFinishCandidates, readSkips, saveSkip, wantsFinishMove, withPick, withoutPick, type Skips } from '../../lib/finishNext'
 import { projectRhythm, rhythmMeta } from '../../lib/projectRhythm'
 import { pieceUnit, nextPieceLabel } from '../../lib/pieceUnit'
 import { listOutputs } from '../../lib/projectOutputs'
@@ -32,8 +35,7 @@ import { SaturdayOffer } from './SaturdayOffer'
 import { haptic } from '../../utils/haptics'
 import { useToast } from '../ui/toast'
 
-// Projects already asked for a finish move this app session: a failed
-// write leaves the old move, so without this every Home open would ask again.
+// Asked for a finish move this app session (a failed write would re-ask).
 const askedForFinish = new Set<string>()
 
 export function FinishNextCard({
@@ -57,7 +59,6 @@ export function FinishNextCard({
   const [onShelf, setOnShelf] = useState<number | null>(null)
   const [addingPiece, setAddingPiece] = useState(false)
   const [pickingOther, setPickingOther] = useState(false)
-  const [pickedId, setPickedId] = useState<string | null>(null)
 
   // Never the project already on the card above (the live one, or one put
   // there with a mini card's arrow).
@@ -66,7 +67,8 @@ export function FinishNextCard({
     () => pickFinishCandidates((projects ?? []).filter(p => p.id !== focusId), skips, new Date(), 6),
     [projects, skips, focusId],
   )
-  const target = (pickedId ? candidates.find(c => c.project.id === pickedId) : null) ?? candidates[0] ?? null
+  // A pick made on this card is stored on the project, so it ranks first.
+  const target = candidates[0] ?? null
   const project = target?.project
   const part = target?.part ?? null
   const keepAt = target?.keepAt ?? false
@@ -120,6 +122,18 @@ export function FinishNextCard({
   const step = shown && shown.kind === 'move' ? splitDoneWhen(shown.text) : null
   const line = part ? project.title : step ? step.move : shown?.text ?? finishLine(project)
 
+  // Their pick: stored on the chosen project, cleared from any earlier one.
+  const choose = async (id: string) => {
+    haptic.light()
+    const all = projects ?? []
+    try {
+      await Promise.all(all.filter(p => p.id === id || isFreshPick(p)).map(p =>
+        updateProject(p.id, { metadata: p.id === id ? withPick(p.metadata) : withoutPick(p.metadata) })))
+    } catch {
+      addToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive' })
+    }
+  }
+
   const finish = async () => {
     setSaving(true)
     haptic.light()
@@ -166,7 +180,7 @@ export function FinishNextCard({
         >
           <div className="min-w-0 flex-1">
             <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mb-1">
-              {part ? 'next one to make' : keepAt ? (pieceLabel ? `up next: ${pieceLabel}` : 'keep it going') : 'could be done this week'}
+              {part ? 'next one to make' : keepAt ? (pieceLabel ? `up next: ${pieceLabel}` : 'keep it going') : isFreshPick(project) ? 'your pick to finish' : 'could be done this week'}
               {` · ${rhythmMeta(projectRhythm(project)).short}`}
             </span>
             <span className="font-display text-[22px] leading-tight block text-[#11152a]" style={{ fontWeight: 600 }}>
@@ -234,7 +248,7 @@ export function FinishNextCard({
                       <button
                         key={c.project.id}
                         type="button"
-                        onClick={() => { setPickedId(c.project.id); setPickingOther(false) }}
+                        onClick={() => { setPickingOther(false); void choose(c.project.id) }}
                         className="min-h-[40px] px-3 py-1.5 rounded-full text-[13px] font-semibold bg-white/70 border border-[#11152a]/30 text-[#11152a] hover:bg-white transition-colors"
                       >
                         {c.project.title}
@@ -248,7 +262,7 @@ export function FinishNextCard({
                 type="button"
                 onClick={() => {
                   const next = saveSkip(project.id)
-                  setPickedId(null)
+                  if (isFreshPick(project)) void updateProject(project.id, { metadata: withoutPick(project.metadata) }).catch(() => {})
                   setPickingOther(false)
                   if (onSkip) onSkip(next)
                   else setInternalSkips(next)

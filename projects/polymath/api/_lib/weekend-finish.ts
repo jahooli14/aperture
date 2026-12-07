@@ -9,12 +9,14 @@
  *
  * Narrower than the card on purpose: it only names a project that already
  * has a move written (the push quotes it), so it never says "go do
- * something" with nothing to do. Making now first (their own call), then
+ * something" with nothing to do. What they picked on the card first
+ * (finish-pick.ts), then Making now (their own call), then
  * pinned up next, then the freshest move. Pure; tested.
  */
 
 import { isGraveyarded, readStage } from './project-state.js'
 import type { NudgeProject } from './weekend-nudge.js'
+import { isFreshPick } from './finish-pick.js'
 
 /** A move older than this was written for a different moment. */
 export const MOVE_FRESH_DAYS = 60
@@ -50,7 +52,7 @@ export function pickWeekendFinish(
     const move = moveOf(p)
     if (!move || now.getTime() - move.at > MOVE_FRESH_DAYS * 86_400_000) continue
     const upNext = (p.metadata as { up_next?: unknown } | null)?.up_next === true
-    found.push({ project: p, move: moveLine(move.text), rank: stage === 'active' ? 2 : upNext ? 1 : 0, at: move.at })
+    found.push({ project: p, move: moveLine(move.text), rank: isFreshPick(p.metadata, now) ? 3 : stage === 'active' ? 2 : upNext ? 1 : 0, at: move.at })
   }
   found.sort((a, b) => b.rank - a.rank || b.at - a.at)
   return found[0] ? { project: found[0].project, move: found[0].move } : null

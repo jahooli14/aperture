@@ -14,7 +14,10 @@
  * its next step, logged with "Did it", never "Finished it". A big project
  * with things to tick off offers its next unticked row instead (one t-shirt of five, one bio of four): each row is a thing
  * finished on its own, and ticking the last one finishes the project.
- * "Not this one" rests a project for `SKIP_DAYS`.
+ * "Not this one" rests a project for `SKIP_DAYS`, or picks another to
+ * finish instead: the pick is kept on the project (`metadata.finish_pick`)
+ * and leads for `PICK_DAYS`, here, in the nightly finish moves and in the
+ * Saturday push (api/_lib/finish-pick.ts).
  */
 
 import type { Project } from '../types'
@@ -24,6 +27,8 @@ import { projectRhythm } from './projectRhythm'
 import { blockedReason } from './season'
 
 export const SKIP_DAYS = 14
+/** Mirrors api/_lib/finish-pick.ts. */
+export const PICK_DAYS = 21
 const DAY = 86_400_000
 
 type Candidate = Pick<Project, 'id' | 'title' | 'status' | 'metadata'> &
@@ -34,6 +39,28 @@ export type Skips = Record<string, number>
 
 function meta(p: Candidate): Record<string, unknown> {
   return (p.metadata as Record<string, unknown> | null | undefined) ?? {}
+}
+
+/** Picked on the card to finish, within the last `PICK_DAYS`? */
+export function isFreshPick(p: Pick<Candidate, 'metadata'>, now = new Date()): boolean {
+  const at = meta(p as Candidate).finish_pick
+  if (typeof at !== 'string') return false
+  const t = new Date(at).getTime()
+  if (!Number.isFinite(t)) return false
+  const age = now.getTime() - t
+  return age >= -DAY && age <= PICK_DAYS * DAY
+}
+
+/** Metadata with this project picked to finish (now). */
+export function withPick(metadata: unknown, now = new Date()): Record<string, unknown> {
+  return { ...((metadata as Record<string, unknown> | null) ?? {}), finish_pick: now.toISOString() }
+}
+
+/** Metadata with any finish pick removed. */
+export function withoutPick(metadata: unknown): Record<string, unknown> {
+  const rest = { ...((metadata as Record<string, unknown> | null) ?? {}) }
+  delete rest.finish_pick
+  return rest
 }
 
 /** Could this be finished in one go? */
@@ -87,6 +114,8 @@ function time(s: string | null | undefined): number {
 export function finishScore(p: Candidate, now = new Date()): number {
   const m = meta(p)
   let score = 0
+  // They picked it on the card ("Pick one to finish instead"): it leads.
+  if (isFreshPick(p, now)) score += 300
   if (isUpNext(p)) score += 100
   // They moved it to "Making now" themselves (owner, Dec 2026: "the next
   // thing is my 8th DJ mix"): their call beats anything worked out here.

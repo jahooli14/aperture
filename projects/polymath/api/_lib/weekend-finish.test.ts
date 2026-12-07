@@ -21,6 +21,16 @@ describe('pickWeekendFinish', () => {
     expect(pickWeekendFinish(list.slice(0, 1), null, now)?.project.id).toBe('build')
   })
 
+  it('leads with the one they picked on the card, until the pick lapses', () => {
+    const list = [
+      p('mix', { stage: 'active', next_move: move('Record mix 8.', 1) }),
+      p('mike', { stage: 'build', finish_pick: daysAgo(2), next_move: move('Paint Mike\'s piece in one sitting.', 2) }),
+      p('stale', { stage: 'build', finish_pick: daysAgo(40), next_move: move('Pour it.', 1) }),
+    ]
+    expect(pickWeekendFinish(list, null, now)?.project.id).toBe('mike')
+    expect(pickWeekendFinish(list, 'mike', now)?.project.id).toBe('mix')
+  })
+
   it('never names the live one, an idea, a finished one, a waiting one, a fork, or a stale move', () => {
     const list = [
       p('live', { stage: 'active', next_move: move('a') }, { state: 'live' }),

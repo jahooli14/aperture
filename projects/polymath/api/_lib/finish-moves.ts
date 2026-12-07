@@ -22,6 +22,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isGraveyarded, readStage } from './project-state.js'
 import { readSeasonTag, isBlocked } from './season.js'
+import { isFreshPick } from './finish-pick.js'
 
 export const NIGHTLY_FINISH_LIMIT = 3
 const DAY = 86_400_000
@@ -76,6 +77,8 @@ function time(s: unknown): number {
 function score(p: FinishRow, now: Date): number {
   const m = meta(p)
   let s = 0
+  // They picked it on the card: their choice leads.
+  if (isFreshPick(m, now)) s += 300
   if (m.up_next === true) s += 100
   if (readStage(p.metadata) === 'active') s += 120
   if (nonEmpty(m.end_goal)) s += 15

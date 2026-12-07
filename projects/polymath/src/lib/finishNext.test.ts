@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pickFinishNext, isFinishable, finishLine, wantsFinishMove, SKIP_DAYS } from './finishNext'
+import { pickFinishNext, isFinishable, finishLine, wantsFinishMove, SKIP_DAYS, PICK_DAYS, withPick, withoutPick, isFreshPick } from './finishNext'
 
 const NOW = new Date('2026-12-05T12:00:00Z')
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString()
@@ -96,6 +96,24 @@ describe('pickFinishNext', () => {
     expect(isFinishable(proj({ title: 'Aperture' }, { shape: 'ongoing', next_move: { text: 'Polish the dashboard.', kind: 'move' } }), NOW)).toBe(false)
     expect(isFinishable(proj({}, { shape: 'ongoing', cycle: 'mix', next_move: { text: 'Pole or wires?', kind: 'fork' } }), NOW)).toBe(false)
     expect(isFinishable(proj({}, { shape: 'ongoing', cycle: 'mix', next_move: { text: 'Record mix 8.', kind: 'move' } }), NOW)).toBe(true)
+  })
+
+  it('the one they picked on the card leads Making now, until the pick lapses', () => {
+    const mixes = proj({ title: 'Stripes', state: 'on-deck' }, {
+      stage: 'active', shape: 'ongoing', cycle: 'mix', next_move: { text: 'Record mix 8.', kind: 'move', written_at: daysAgo(1) },
+    })
+    const mike = proj({ title: 'Painting for Mike' }, withPick({}, new Date(NOW.getTime() - 2 * 86_400_000)))
+    expect(pickFinishNext([mixes, mike], {}, NOW)?.project.title).toBe('Painting for Mike')
+    const later = new Date(NOW.getTime() + (PICK_DAYS + 1) * 86_400_000)
+    expect(pickFinishNext([mixes, mike], {}, later)?.project.title).toBe('Stripes')
+    expect(pickFinishNext([mixes, mike], { [mike.id]: NOW.getTime() }, NOW)?.project.title).toBe('Stripes')
+  })
+
+  it('withPick / withoutPick keep the rest of the metadata', () => {
+    const m = withPick({ stage: 'build', end_goal: 'x' }, NOW)
+    expect(isFreshPick({ metadata: m }, NOW)).toBe(true)
+    expect(withoutPick(m)).toEqual({ stage: 'build', end_goal: 'x' })
+    expect(isFreshPick({ metadata: { finish_pick: 'nope' } }, NOW)).toBe(false)
   })
 
   it('the duck waits for the wood even when it is in Making now', () => {
