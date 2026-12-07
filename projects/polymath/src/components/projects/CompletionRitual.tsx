@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Loader2, Check } from 'lucide-react'
 import { api } from '../../lib/apiClient'
@@ -52,11 +53,15 @@ export function CompletionRitual({ project, isOpen, onClose }: CompletionRitualP
     onClose()
   }
 
-  return (
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          className="fixed inset-0 z-[85] flex items-center justify-center p-4 modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[10001] flex items-center justify-center p-4 modal-backdrop"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -66,11 +71,12 @@ export function CompletionRitual({ project, isOpen, onClose }: CompletionRitualP
             initial={{ opacity: 0, y: 20, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
-            className="dialog-surface relative w-full max-w-lg p-4 sm:p-6 max-h-[88vh] overflow-y-auto"
+            className="dialog-surface relative w-full max-w-lg p-4 sm:p-6 max-h-[88dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <button
               onClick={reset}
+              aria-label="Close"
               className="absolute top-3 right-3 h-11 w-11 rounded-full flex items-center justify-center hover:bg-white/10 bg-white/5 transition-colors"
             >
               <X className="h-5 w-5" />
@@ -79,7 +85,7 @@ export function CompletionRitual({ project, isOpen, onClose }: CompletionRitualP
             {!sparks && (
               <>
                 <div className="mb-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-widest mb-2" style={{ color: 'rgb(var(--color-accent-light-rgb))' }}>
+                  <p className="text-[11px] font-semibold uppercase tracking-widest mb-2" style={{ color: 'var(--peach-ink)' }}>
                     Finished · {project.title}
                   </p>
                   <h2 className="section-title text-2xl">
@@ -141,12 +147,7 @@ export function CompletionRitual({ project, isOpen, onClose }: CompletionRitualP
                   <button
                     onClick={submit}
                     disabled={!canSubmit || submitting}
-                    className="flex items-center gap-1.5 min-h-[44px] px-4 rounded-lg text-xs font-bold uppercase tracking-wider transition-all hover:scale-105 disabled:opacity-40"
-                    style={{
-                      background: 'rgba(52,211,153,0.18)',
-                      border: '1px solid rgba(52,211,153,0.45)',
-                      color: 'rgb(var(--color-accent-light-rgb))',
-                    }}
+                    className="solid-button flex items-center gap-1.5 min-h-[44px] px-4 rounded-lg text-xs font-bold uppercase tracking-wider disabled:opacity-40"
                   >
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                     {submitting ? 'Sparking…' : 'Finish & spark'}
@@ -159,11 +160,11 @@ export function CompletionRitual({ project, isOpen, onClose }: CompletionRitualP
               <>
                 <div className="mb-5 flex items-center gap-3">
                   <div className="h-10 w-10 rounded-full flex items-center justify-center"
-                    style={{ background: 'rgba(52,211,153,0.15)', border: '1px solid rgba(52,211,153,0.35)' }}>
-                    <Check className="h-5 w-5" style={{ color: 'rgb(var(--color-accent-light-rgb))' }} />
+                    style={{ background: 'var(--mint)', border: '1.5px solid #11152a' }}>
+                    <Check className="h-5 w-5" style={{ color: '#11152a' }} />
                   </div>
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgb(var(--color-accent-light-rgb))' }}>
+                    <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'var(--peach-ink)' }}>
                       Retrospective saved
                     </p>
                     <h3 className="card-title-lg">
@@ -212,6 +213,7 @@ export function CompletionRitual({ project, isOpen, onClose }: CompletionRitualP
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }

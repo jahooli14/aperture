@@ -263,7 +263,7 @@ export function ProjectDetailPage() {
     if (!project) return
     try {
       await updateProject(project.id, { status: newStatus })
-      const said: Record<string, string> = { dormant: 'Parked. It waits in the drawer.', active: 'Back in play.', abandoned: 'Sent to the graveyard.' }
+      const said: Record<string, string> = { dormant: 'Parked. It waits on your build list.', active: 'Back in play.', abandoned: 'Sent to the graveyard.' }
       addToast({ title: said[newStatus] ?? 'Saved', variant: 'success' })
     } catch (error) {
       addToast({

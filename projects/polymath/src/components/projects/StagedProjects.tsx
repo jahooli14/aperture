@@ -477,7 +477,7 @@ export function StagedProjects({
     return (
       <div className="py-16 text-center max-w-sm mx-auto">
         <h3 className="page-hero-sm mb-3">Nothing here yet.</h3>
-        <p className="meta-serif">Tap + New above, or use the mic below to start something.</p>
+        <p className="meta-serif">Tap + New above, or tap + below (or hold it to talk) to start something.</p>
       </div>
     )
   }
@@ -593,7 +593,7 @@ export function StagedProjects({
             </Section>
           )}
 
-          {groups.idea.length > 0 && (
+          {groups.idea.length > 0 ? (
             <section id="stage-idea" className="scroll-mt-20">
               <CardStack
                 eyebrow="Building blocks"
@@ -607,6 +607,14 @@ export function StagedProjects({
                 </p>
                 {renderIdeasContent()}
               </CardStack>
+            </section>
+          ) : (
+            <section
+              id="stage-idea"
+              className="scroll-mt-20 pt-2 border-t"
+              style={{ borderColor: 'var(--edge)' }}
+            >
+              <ProjectIdeasHome />
             </section>
           )}
 

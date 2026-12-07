@@ -96,7 +96,7 @@ export function ExtractionSummary() {
         <>
           <BookOpen className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--brand-primary)' }} />
           <span className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>Added to your reading queue.</span>
-          <button onClick={() => { setVisible(false); navigate('/reading') }} className="text-xs font-bold underline" style={{ color: 'var(--peach)' }}>
+          <button onClick={() => { setVisible(false); navigate('/lists?tab=reading') }} className="text-xs font-bold underline" style={{ color: 'var(--peach)' }}>
             open
           </button>
         </>

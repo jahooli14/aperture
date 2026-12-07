@@ -366,8 +366,8 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
         {loading && (
           <div className="flex items-center justify-center py-1">
             <span
-              className="text-[11px] uppercase tracking-[0.14em] italic opacity-75"
-              style={{ color: 'var(--brand-text-muted)' }}
+              className="text-[11px] uppercase tracking-[0.14em] italic"
+              style={{ color: 'var(--mut)' }}
             >
               checking your queue…
             </span>
@@ -426,18 +426,18 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
             <button
               type="button"
               onClick={revealHour}
-              className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-full transition-opacity opacity-70 hover:opacity-100"
-              style={{ color: 'rgb(52, 211, 153)' }}
+              className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-full transition-colors hover:text-[var(--txt)]"
+              style={{ color: 'var(--mut)' }}
             >
               <span aria-hidden className="text-[11px] leading-none">◷</span>
               <span className="text-[11px] tracking-wide">or do a self-contained hour</span>
             </button>
             {insufficientSignals !== null ? (
-              <p className="text-[11px] italic opacity-70" style={{ color: 'var(--brand-text-secondary)' }}>
+              <p className="text-[11px] italic" style={{ color: 'var(--mut)' }}>
                 {insufficientSignals} signal{insufficientSignals === 1 ? '' : 's'} captured — needs 8 to find patterns
               </p>
             ) : error ? (
-              <p className="text-[11px] italic opacity-70" style={{ color: 'var(--brand-text-secondary)' }}>{error}</p>
+              <p className="text-[11px] italic" style={{ color: 'var(--mut)' }}>{error}</p>
             ) : null}
           </div>
         )}
@@ -481,8 +481,8 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
             </div>
 
             <p
-              className="text-[11px] tracking-[0.1em] uppercase mt-1 opacity-75"
-              style={{ color: 'var(--brand-text-muted)' }}
+              className="text-[11px] tracking-[0.1em] uppercase mt-1"
+              style={{ color: 'var(--mut)' }}
             >
               A few seconds.
             </p>
@@ -652,8 +652,8 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                       first line and left the italic sentence wrapping around
                       it with a word stranded on the last line. */}
                   <span
-                    className="not-italic block mb-1 text-[11px] uppercase tracking-[0.14em] font-semibold opacity-70"
-                    style={{ color: 'var(--brand-text-muted)' }}
+                    className="not-italic block mb-1 text-[11px] uppercase tracking-[0.14em] font-semibold"
+                    style={{ color: 'var(--mut)' }}
                   >
                     why now
                   </span>
@@ -710,8 +710,8 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                     <button
                       type="button"
                       onClick={() => setShowEvidence(s => !s)}
-                      className="text-[11px] tracking-[0.14em] uppercase opacity-50 hover:opacity-90 transition-opacity"
-                      style={{ color: 'var(--brand-text-muted)' }}
+                      className="text-[11px] tracking-[0.14em] uppercase transition-colors hover:text-[var(--txt)]"
+                      style={{ color: 'var(--mut)' }}
                     >
                       {showEvidence
                         ? '— hide signals —'
@@ -733,15 +733,15 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                         <li
                           key={`${e.source_id}-${i}`}
                           className="text-[12.5px] leading-[1.55]"
-                          style={{ color: 'var(--brand-text-muted)' }}
+                          style={{ color: 'var(--mut)' }}
                         >
-                          <span className="block text-[11px] uppercase tracking-[0.14em] opacity-70 mb-0.5">
+                          <span className="block text-[11px] uppercase tracking-[0.14em] mb-0.5" style={{ color: 'var(--mut)' }}>
                             {KIND_LABEL[e.kind] ?? e.kind} · {e.label}{e.date ? ` · ${e.date}` : ''}
                           </span>
                           {e.excerpt && (
                             <span
-                              className="block italic opacity-85"
-                              style={{ fontFamily: 'var(--brand-font-body)' }}
+                              className="block italic"
+                              style={{ fontFamily: 'var(--brand-font-body)', color: 'var(--brand-text-secondary)' }}
                             >
                               “{e.excerpt}”
                             </span>
@@ -769,8 +769,8 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                           type="button"
                           onClick={() => dismissIdea(active, reason)}
                           disabled={pendingFeedback === active.id}
-                          className="px-3 py-1.5 rounded-full text-[11px] tracking-wide transition-opacity hover:opacity-100 opacity-70 disabled:opacity-30"
-                          style={{ color: 'var(--brand-text-secondary)', border: `1px solid rgba(${accent}, 0.25)` }}
+                          className="px-3 py-1.5 rounded-full text-[11px] tracking-wide transition-colors hover:text-[var(--txt)] disabled:opacity-30"
+                          style={{ color: 'var(--mut)', border: `1px solid rgba(${accent}, 0.25)` }}
                         >
                           {reason}
                         </button>
@@ -779,8 +779,8 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                         type="button"
                         onClick={() => dismissIdea(active)}
                         disabled={pendingFeedback === active.id}
-                        className="px-3 py-1.5 rounded-full text-[11px] tracking-wide transition-opacity opacity-50 hover:opacity-100 disabled:opacity-30"
-                        style={{ color: 'var(--brand-text-muted)' }}
+                        className="px-3 py-1.5 rounded-full text-[11px] tracking-wide transition-colors hover:text-[var(--txt)] disabled:opacity-30"
+                        style={{ color: 'var(--mut)' }}
                       >
                         just not for me
                       </button>
@@ -790,8 +790,8 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                       type="button"
                       onClick={() => setReasonFor(active.id)}
                       disabled={pendingFeedback === active.id}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[11px] tracking-wide transition-opacity opacity-50 hover:opacity-100 disabled:opacity-30"
-                      style={{ color: 'var(--brand-text-muted)' }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[11px] tracking-wide transition-colors hover:text-[var(--txt)] disabled:opacity-30"
+                      style={{ color: 'var(--mut)' }}
                       title="Not for me"
                     >
                       <X className="h-3.5 w-3.5" />

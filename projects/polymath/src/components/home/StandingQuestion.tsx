@@ -479,7 +479,7 @@ export function StandingQuestion() {
             type="button"
             disabled={folding}
             onClick={() => { haptic.light(); void foldIntoProject(target) }}
-            className="min-h-[34px] px-3 py-1 rounded-full text-[12px] font-semibold bg-white/85 text-[#11152a] border border-[#11152a]/30 hover:border-[#11152a] transition-colors disabled:opacity-45"
+            className="min-h-[40px] px-3 py-1 rounded-full text-[12px] font-semibold bg-white/85 text-[#11152a] border border-[#11152a]/30 hover:border-[#11152a] transition-colors disabled:opacity-45"
           >
             {target.title}
           </button>
@@ -488,7 +488,7 @@ export function StandingQuestion() {
           type="button"
           disabled={folding}
           onClick={() => { haptic.light(); setCreatingIdea(v => !v); setFoldError(null) }}
-          className="min-h-[34px] px-3 py-1 rounded-full text-[12px] font-semibold bg-[#11152a] text-[#f6e3a0] border border-[#11152a] hover:opacity-90 transition-opacity disabled:opacity-45"
+          className="min-h-[40px] px-3 py-1 rounded-full text-[12px] font-semibold bg-[#11152a] text-[#f6e3a0] border border-[#11152a] hover:opacity-90 transition-opacity disabled:opacity-45"
         >
           + New idea
         </button>
@@ -510,7 +510,7 @@ export function StandingQuestion() {
           <button
             type="submit"
             disabled={folding || !newIdeaTitle.trim()}
-            className="min-h-[34px] px-3 py-1 rounded-lg text-[12px] font-bold bg-[#11152a] text-[#f6e3a0] disabled:opacity-45 shrink-0"
+            className="min-h-[40px] px-3 py-1 rounded-lg text-[12px] font-bold bg-[#11152a] text-[#f6e3a0] disabled:opacity-45 shrink-0"
           >
             {folding ? 'Saving…' : 'Create'}
           </button>
@@ -676,7 +676,7 @@ export function StandingQuestion() {
           {spark.project_id && linkedProjectTitle && (
             <ProjectChipLink
               to={`/projects/${spark.project_id}`}
-              className="inline-flex items-center gap-1 max-w-full px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-white/60 text-[#11152a] border border-[#11152a]/25 hover:border-[#11152a] hover:bg-white/85 transition-colors"
+              className="inline-flex items-center gap-1 max-w-full min-h-[40px] px-3 py-1.5 rounded-full text-[12px] font-semibold bg-white/60 text-[#11152a] border border-[#11152a]/25 hover:border-[#11152a] hover:bg-white/85 transition-colors"
             >
               <span aria-hidden="true">↗</span>
               <span className="truncate">{linkedProjectTitle}</span>
@@ -759,7 +759,7 @@ export function StandingQuestion() {
                 <button
                   key={st.id}
                   disabled={furthering || rerolling}
-                  className="min-h-[36px] px-3 py-1 rounded-full text-[12px] font-medium bg-white/45 text-[#1d2243] border border-[#11152a]/25 hover:border-[#11152a]/60 transition-colors disabled:opacity-45"
+                  className="min-h-[40px] px-3 py-1 rounded-full text-[12px] font-medium bg-white/45 text-[#1d2243] border border-[#11152a]/25 hover:border-[#11152a]/60 transition-colors disabled:opacity-45"
                   onClick={() => { haptic.light(); setStance(st.id); setAnswering(true) }}
                 >
                   {st.label}
@@ -774,7 +774,7 @@ export function StandingQuestion() {
                 type="button"
                 aria-expanded={foldOpen}
                 disabled={furthering || rerolling || folding}
-                className="min-h-[36px] px-3.5 py-1 rounded-full text-[12px] font-semibold bg-white/70 text-[#11152a] border-[1.5px] border-[#11152a]/40 hover:border-[#11152a] transition-colors disabled:opacity-45"
+                className="min-h-[40px] px-3.5 py-1 rounded-full text-[12px] font-semibold bg-white/70 text-[#11152a] border-[1.5px] border-[#11152a]/40 hover:border-[#11152a] transition-colors disabled:opacity-45"
                 onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
               >
                 Fold into an idea

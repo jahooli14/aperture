@@ -358,6 +358,11 @@ export function ReaderPage() {
   const [askingVerdict, setAskingVerdict] = useState(false)
   const askedRef = useRef(false)
 
+  const goBack = useCallback(() => {
+    if (window.history.length > 1) navigate(-1)
+    else navigate('/lists?tab=reading', { replace: true })
+  }, [navigate])
+
   /** Go back, unless they owe this piece a verdict and read enough to have one. */
   const leave = useCallback(() => {
     if (shouldAskVerdict({ resonance, progress, alreadyAsked: askedRef.current })) {
@@ -365,8 +370,8 @@ export function ReaderPage() {
       setAskingVerdict(true)
       return
     }
-    navigate(-1)
-  }, [resonance, progress, navigate])
+    goBack()
+  }, [resonance, progress, goBack])
 
   // Escape goes back.
   useEffect(() => {
@@ -443,7 +448,7 @@ export function ReaderPage() {
           <div className="flex items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => navigate(-1)}
+              onClick={goBack}
               className="px-4 py-2 rounded-xl text-sm font-semibold"
               style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
             >
@@ -820,7 +825,7 @@ export function ReaderPage() {
             onChoose={handleVerdict}
             onUndo={() => handleVerdict(null)}
             onCaptureThought={() => setShowVoiceNote(true)}
-            onDone={() => navigate(-1)}
+            onDone={goBack}
           />
         </main>
 
@@ -831,7 +836,7 @@ export function ReaderPage() {
         {askingVerdict && (
           <div
             className="fixed inset-0 z-50 flex items-end justify-center modal-backdrop"
-            onClick={() => { setAskingVerdict(false); navigate(-1) }}
+            onClick={() => { setAskingVerdict(false); goBack() }}
           >
             <div
               className="w-full max-w-md m-3 p-5 rounded-[16px]"
@@ -856,7 +861,7 @@ export function ReaderPage() {
                     boxShadow: 'var(--shadow-offset-pressed)',
                   }}
                   disabled={savingVerdict}
-                  onClick={async () => { if (await handleVerdict('good')) navigate(-1) }}
+                  onClick={async () => { if (await handleVerdict('good')) goBack() }}
                 >
                   This was good
                 </button>
@@ -868,7 +873,7 @@ export function ReaderPage() {
                     color: 'var(--txt)',
                   }}
                   disabled={savingVerdict}
-                  onClick={async () => { if (await handleVerdict('not_for_me')) navigate(-1) }}
+                  onClick={async () => { if (await handleVerdict('not_for_me')) goBack() }}
                 >
                   Not for me
                 </button>
@@ -876,7 +881,7 @@ export function ReaderPage() {
               <button
                 className="text-[12px] mt-3 transition-opacity hover:opacity-90"
                 style={{ color: 'var(--mut)' }}
-                onClick={() => { setAskingVerdict(false); navigate(-1) }}
+                onClick={() => { setAskingVerdict(false); goBack() }}
               >
                 skip
               </button>

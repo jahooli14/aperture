@@ -100,17 +100,26 @@ export const useMoveStore = create<MoveState>((set, get) => ({
   },
 
   reworkMove: async (projectId, change) => {
+    if (get().moveBusy) return
     set({ moveBusy: true, error: null })
     try {
       const { move } = await postJson<{ move: SessionMove }>(
         '/api/utilities?resource=move',
         { project_id: projectId, action: change.action, reason: change.reason, text: change.text },
       )
-      set({ move, moveFor: projectId, moveBusy: false })
       patchCachedMove(projectId, move)
+      if (get().moveFor === projectId) {
+        set({ move, moveFor: projectId, moveBusy: false })
+      } else {
+        set({ moveBusy: false })
+      }
     } catch (e) {
       console.error('[move] could not change the move:', e)
-      set({ moveBusy: false, error: 'Couldn’t change it just now — the move is as it was.' })
+      if (get().moveFor === projectId) {
+        set({ moveBusy: false, error: 'Couldn’t change it just now — the move is as it was.' })
+      } else {
+        set({ moveBusy: false })
+      }
     }
   },
 

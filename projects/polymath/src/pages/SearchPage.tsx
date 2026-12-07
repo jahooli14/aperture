@@ -9,7 +9,6 @@ import { EmptyState } from '../components/ui/empty-state'
 import { VoiceSearch } from '../components/VoiceSearch'
 import { readingDb } from '../lib/db'
 import { useOfflineStore } from '../stores/useOfflineStore'
-import { fetchWithTimeout } from '../lib/network'
 import { handleInputFocus } from '../utils/keyboard'
 
 interface SearchResult {
@@ -145,6 +144,7 @@ export function SearchPage() {
   const [searchFocused, setSearchFocused] = useState(false)
   const [showVoiceSearch, setShowVoiceSearch] = useState(false)
   const debounceRef = useRef<NodeJS.Timeout | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
   // A question's answer can land before or after its results.
   const answerRef = useRef<{ req: number; text: string } | null>(null)
   // Monotonic search id — only the most recent query's results may land, so a
@@ -167,9 +167,12 @@ export function SearchPage() {
     const params = new URLSearchParams(location.search)
     const similarId = params.get('similar')
     if (similarId) {
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
       const myReq = ++searchReqRef.current
       setLoading(true)
-      fetch(`/api/memories?similar=${encodeURIComponent(similarId)}`)
+      fetch(`/api/memories?similar=${encodeURIComponent(similarId)}`, { signal: controller.signal })
         .then(async r => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`)
           return r.json()
@@ -191,6 +194,8 @@ export function SearchPage() {
           }
         })
         .catch(err => {
+          if (err instanceof DOMException && err.name === 'AbortError') return
+          if ((err as { name?: string })?.name === 'AbortError') return
           console.error('[SearchPage] Similar search failed:', err)
           addToast({
             title: 'Similar search failed',
@@ -204,6 +209,7 @@ export function SearchPage() {
 
   useEffect(() => () => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
+    abortRef.current?.abort()
   }, [])
 
   useEffect(() => {
@@ -235,6 +241,10 @@ export function SearchPage() {
     remember(trimmed)
     lastSearchedRef.current = trimmed
 
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+
     const myReq = ++searchReqRef.current
     setLoading(true)
     // Ignore this result if a newer search has since started.
@@ -259,7 +269,7 @@ export function SearchPage() {
         // A question's answer is its own request, so results never wait on it.
         const url = `/api/memories?q=${encodeURIComponent(searchQuery)}&semantic=true`
         if (isQuestion(searchQuery)) {
-          fetchWithTimeout(url)
+          fetch(url, { signal: controller.signal })
             .then(r => (r.ok ? r.json() : null))
             .then((full: SearchResponse | null) => {
               if (isStale() || !full?.answer) return
@@ -268,8 +278,10 @@ export function SearchPage() {
             })
             .catch(() => { /* results stand without an answer */ })
         }
+        const timeoutId = setTimeout(() => controller.abort(new Error('Search timed out')), 12000)
         try {
-          const response = await fetchWithTimeout(`${url}&no_answer=true`)
+          const response = await fetch(`${url}&no_answer=true`, { signal: controller.signal })
+          clearTimeout(timeoutId)
           if (!response.ok) {
             throw new Error('Online search failed')
           }
@@ -306,6 +318,10 @@ export function SearchPage() {
           })
           haptic.light()
         } catch (onlineError) {
+          clearTimeout(timeoutId)
+          if ((onlineError as { name?: string })?.name === 'AbortError') {
+            return
+          }
           serverDone = true
           console.error('[SearchPage] Online search failed, falling back to offline:', onlineError)
           if (isStale()) return
@@ -316,6 +332,7 @@ export function SearchPage() {
         }
       }
     } catch (error) {
+      if ((error as { name?: string })?.name === 'AbortError') return
       console.error('Search error:', error)
       addToast({
         title: 'Search failed',

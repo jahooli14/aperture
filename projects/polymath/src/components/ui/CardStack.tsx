@@ -333,7 +333,7 @@ export function CardStack({
                   onClick={e => e.stopPropagation()}
                 >
                   <header
-                    className="flex items-center justify-between gap-3 px-4 py-3 border-b"
+                    className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 px-4 py-3 border-b"
                     style={{
                       background: 'var(--raised)',
                       borderColor: 'var(--edge)',
@@ -343,7 +343,7 @@ export function CardStack({
                       ref={backButtonRef}
                       type="button"
                       onClick={() => setOpen(false)}
-                      className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full text-[13px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full text-[13px] font-semibold flex-shrink-0 transition-transform active:translate-x-[1px] active:translate-y-[1px]"
                       style={{
                         background: 'var(--raised-2)',
                         color: 'var(--txt)',
@@ -355,25 +355,26 @@ export function CardStack({
                       <span>Back</span>
                     </button>
 
-                    <div className="flex-1 min-w-0 text-center">
-                      <h2 id={headingId} className="card-title text-[17px] truncate">
-                        {title}
-                      </h2>
-                    </div>
+                    <h2 id={headingId} className="card-title text-[17px] text-left flex-1 min-w-0 truncate">
+                      {title}
+                    </h2>
 
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      {detailHeaderExtra}
-                      <span
-                        className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-[0.08em] uppercase"
-                        style={{
-                          fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                          background: isPastel ? PASTEL_VAR[accent] : 'var(--raised-2)',
-                          color: isPastel ? 'var(--ink)' : 'var(--txt)',
-                        }}
-                      >
-                        {resolvedCountLabel}
-                      </span>
-                    </div>
+                    <span
+                      className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-[0.08em] uppercase flex-shrink-0"
+                      style={{
+                        fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
+                        background: isPastel ? PASTEL_VAR[accent] : 'var(--raised-2)',
+                        color: isPastel ? 'var(--ink)' : 'var(--txt)',
+                      }}
+                    >
+                      {resolvedCountLabel}
+                    </span>
+
+                    {detailHeaderExtra && (
+                      <div className="w-full sm:w-auto flex items-center justify-end gap-2 flex-wrap">
+                        {detailHeaderExtra}
+                      </div>
+                    )}
                   </header>
 
                   <div className="flex-1 overflow-y-auto px-[18px] py-5 pb-[max(3rem,env(safe-area-inset-bottom))]">

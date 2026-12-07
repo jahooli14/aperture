@@ -94,7 +94,7 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
             <div className="flex items-center gap-2 mt-1.5">
               <MiniWaveform seed={note.id} />
               <span
-                className="text-[10px] uppercase tracking-[0.1em] px-1.5 py-0.5 rounded"
+                className="text-[11px] uppercase tracking-[0.1em] px-1.5 py-0.5 rounded"
                 style={{
                   fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
                   background: 'var(--raised-2)',
@@ -130,12 +130,7 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
         </div>
 
         <span
-          className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-transform group-hover:translate-x-0.5"
-          style={{
-            background: '#11152a',
-            color: '#f7f3ea',
-            border: '1px solid var(--edge-bold)',
-          }}
+          className="click-arrow"
           aria-hidden="true"
         >
           <ArrowRight className="w-3.5 h-3.5" />

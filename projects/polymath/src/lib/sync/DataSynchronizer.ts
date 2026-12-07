@@ -73,8 +73,8 @@ class DataSynchronizer {
     try {
       // Stagger sync operations to avoid thundering herd
       const operations = [
-        () => this.syncProjects(),
-        () => this.syncMemories(),
+        () => this.syncProjects(false),
+        () => this.syncMemories(false),
         () => this.syncReadingList(),
         () => this.syncLists(),
         () => this.syncConnections(),
@@ -99,16 +99,14 @@ class DataSynchronizer {
     }
   }
 
-  private async syncProjects() {
+  private async syncProjects(force: boolean = true) {
     logger.debug('[DataSynchronizer] Syncing projects...')
-    // Force retry=0, triggering API call if online
-    await useProjectStore.getState().fetchProjects(0)
+    await useProjectStore.getState().fetchProjects(force)
   }
 
-  private async syncMemories() {
+  private async syncMemories(force: boolean = true) {
     logger.debug('[DataSynchronizer] Syncing memories...')
-    // Force=true to bypass cache check and hit API
-    await useMemoryStore.getState().fetchMemories(true)
+    await useMemoryStore.getState().fetchMemories(force)
   }
 
   private async syncReadingList() {

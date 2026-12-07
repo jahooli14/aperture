@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check, Sprout, X, Brain } from 'lucide-react'
 import type { Memory, Project } from '../../types'
@@ -87,7 +88,9 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
     if (isOpen) { setStep('celebration'); setReflection('') }
   }, [isOpen])
 
-  return (
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <>
@@ -101,6 +104,8 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
           />
           <motion.div
             key="modal"
+            role="dialog"
+            aria-modal="true"
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -108,12 +113,13 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
             className="fixed inset-x-4 bottom-8 sm:inset-auto sm:left-1/2 sm:bottom-auto sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-md z-[9001]"
           >
             <div
-              className="dialog-surface relative p-8 overflow-hidden"
+              className="dialog-surface relative p-8 pb-[max(2rem,env(safe-area-inset-bottom))] max-h-[88dvh] overflow-y-auto"
             >
               {/* Close button */}
               <button
                 onClick={onClose}
-                className="absolute top-4 right-4 h-8 w-8 flex items-center justify-center rounded-lg hover:bg-[var(--raised-2)] transition-colors"
+                aria-label="Close"
+                className="absolute top-3 right-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-[var(--raised-2)] transition-colors"
                 style={{ color: 'var(--brand-text-secondary)' }}
               >
                 <X className="h-4 w-4" />
@@ -141,8 +147,8 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
                         style={{ background: 'var(--raised-2)' }}
                       >
                         <div className="flex items-center gap-2 mb-2">
-                          <Sprout className="h-3.5 w-3.5" style={{ color: 'var(--peach)' }} />
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: 'var(--peach)' }}>
+                          <Sprout className="h-3.5 w-3.5" style={{ color: 'var(--peach-ink)' }} />
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: 'var(--peach-ink)' }}>
                             This started as a thought
                           </span>
                         </div>
@@ -164,7 +170,7 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
                   </motion.div>
                 ) : (
                   <motion.div key="reflection" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="relative z-10 text-center">
-                    <Brain className="h-10 w-10 mb-4 mx-auto" style={{ color: 'var(--peach)' }} />
+                    <Brain className="h-10 w-10 mb-4 mx-auto" style={{ color: 'var(--peach-ink)' }} />
                     <span className="meta-caps mb-2 block">What did you learn?</span>
                     <h2 className="section-title mb-1">{project.title}</h2>
                     <p className="meta-serif mb-5">
@@ -203,6 +209,7 @@ export function ProjectCompletionModal({ project, sparkedByMemories, isOpen, onC
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }

@@ -88,7 +88,7 @@ export function AppHeader() {
                     {stamp.day}
                   </span>
                   <span
-                    className="flex flex-col leading-[1.05] text-[9px] font-bold uppercase tracking-[0.1em]"
+                    className="flex flex-col leading-[1.05] text-[11px] font-bold uppercase tracking-[0.1em]"
                     style={{ fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)' }}
                   >
                     <span>{stamp.weekday}</span>

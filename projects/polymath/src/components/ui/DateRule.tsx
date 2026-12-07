@@ -66,7 +66,7 @@ export function DateRule({
   return (
     <div
       className={`flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] font-semibold ${className}`}
-      style={{ color: 'var(--peach)' }}
+      style={{ color: 'var(--peach-ink)' }}
     >
       {(ruleSide === 'left' || ruleSide === 'both') && Rule}
       {label && <span className="opacity-65">{label}</span>}

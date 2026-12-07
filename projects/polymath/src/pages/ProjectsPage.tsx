@@ -65,7 +65,7 @@ function ProjectsPageInner() {
   const handleRevive = async (project: Project) => {
     try {
       await updateProject(project.id, { status: 'dormant' })
-      addToast({ title: 'Revived', description: `"${project.title}" is back — find it in the drawer.`, variant: 'success' })
+      addToast({ title: 'Revived', description: `"${project.title}" is back — find it on your build list.`, variant: 'success' })
     } catch {
       addToast({ title: "Couldn't revive that", description: 'Try again in a moment.', variant: 'destructive' })
     }

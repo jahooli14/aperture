@@ -71,11 +71,11 @@ export function SpotlightCard() {
         <div className="p-4 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             {hasCollision ? (
-              <span className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-[#11152a] bg-white/60 border border-[#11152a]/40 rounded-full px-2.5 py-0.5 mb-2 max-w-full truncate">
+              <span className="inline-block font-mono text-[11px] font-medium uppercase tracking-[0.11em] text-[#11152a] bg-white/60 border border-[#11152a]/40 rounded-full px-2.5 py-0.5 mb-2 max-w-full truncate">
                 {pillLabel}
               </span>
             ) : (
-              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mb-1">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#343a63] block mb-1">
                 {pillLabel}
               </span>
             )}

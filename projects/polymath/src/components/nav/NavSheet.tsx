@@ -92,7 +92,7 @@ export function NavSheet({ open, onClose, current }: NavSheetProps) {
       className="fixed inset-0 z-[26000] flex flex-col overflow-y-auto"
       style={{ background: 'var(--brand-bg)', color: 'var(--txt)', paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >
-      <div className="mx-auto w-full max-w-2xl px-[18px] pt-4 pb-8 flex flex-col flex-1">
+      <div className="mx-auto w-full max-w-2xl px-[18px] pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] flex flex-col flex-1">
         <div className="flex items-center justify-between mb-4">
           <button type="button" onClick={onClose} className="nav-pill" aria-label="Close">
             <X className="h-4 w-4" aria-hidden /> Close

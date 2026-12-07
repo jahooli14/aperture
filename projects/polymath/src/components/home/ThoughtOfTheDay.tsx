@@ -135,7 +135,7 @@ export function ThoughtOfTheDay() {
                 type="button"
                 onClick={() => { void handleSave() }}
                 disabled={saving || !draft.trim()}
-                className="min-h-[36px] px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[#11152a] text-[#fdfaf3] border-[1.5px] border-[#11152a] disabled:opacity-50"
+                className="min-h-[40px] px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[#11152a] text-[#fdfaf3] border-[1.5px] border-[#11152a] disabled:opacity-50"
               >
                 {saving ? 'Saving…' : 'Save'}
               </button>
@@ -143,7 +143,7 @@ export function ThoughtOfTheDay() {
                 type="button"
                 onClick={() => { setEditing(false); setSaveError(null) }}
                 disabled={saving}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl text-[13px] font-medium border border-[#11152a]/20 bg-white/45 text-[#343a63] hover:text-[#11152a] disabled:opacity-50"
+                className="min-h-[40px] px-3 py-1.5 rounded-xl text-[13px] font-medium border border-[#11152a]/20 bg-white/45 text-[#343a63] hover:text-[#11152a] disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -170,7 +170,7 @@ export function ThoughtOfTheDay() {
             <button
               type="button"
               onClick={() => { setDraft(card.body); setSaveError(null); setEditing(true) }}
-              className="min-h-[36px] px-2 -mr-2 font-mono text-[11px] uppercase tracking-[0.12em] opacity-75 hover:opacity-100 transition-opacity"
+              className="min-h-[40px] px-2 -mr-2 font-mono text-[11px] uppercase tracking-[0.12em] opacity-75 hover:opacity-100 transition-opacity"
               style={{ color: 'var(--mut)' }}
             >
               Edit

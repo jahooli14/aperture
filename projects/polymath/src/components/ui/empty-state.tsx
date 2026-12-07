@@ -50,7 +50,7 @@ export function EmptyState({
       >
         <Icon
           className="w-8 h-8"
-          style={{ color: 'var(--peach)' }}
+          style={{ color: 'var(--peach-ink)' }}
         />
       </motion.div>
 

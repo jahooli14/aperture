@@ -27,7 +27,7 @@ export function WelcomeStrip() {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss quick guide"
-          className="h-7 w-7 rounded-full flex items-center justify-center text-[var(--mut)] hover:text-[var(--txt)] hover:bg-[var(--raised-2)] transition-colors"
+          className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 rounded-full flex items-center justify-center text-[var(--mut)] hover:text-[var(--txt)] hover:bg-[var(--raised-2)] transition-colors"
         >
           <X className="h-4 w-4" />
         </button>

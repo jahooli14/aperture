@@ -99,6 +99,23 @@ export function abortAllPolling() {
   activePollingControllers.clear()
 }
 
+/** Invalidate Home's ThoughtOfTheDay sessionStorage cache after edits/deletes. */
+function clearThoughtOfTheDayCache() {
+  try {
+    if (typeof sessionStorage === 'undefined') return
+    const keysToRemove: string[] = []
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i)
+      if (key?.startsWith('thought-of-the-day:')) {
+        keysToRemove.push(key)
+      }
+    }
+    keysToRemove.forEach((key) => sessionStorage.removeItem(key))
+  } catch {
+    // sessionStorage unavailable (e.g. private browsing)
+  }
+}
+
 export const useMemoryStore = create<MemoryStore>((set, get) => ({
   memories: [],
   bridges: [],
@@ -513,6 +530,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
   },
 
   updateMemory: async (id: string, input: CreateMemoryInput): Promise<Memory> => {
+    clearThoughtOfTheDayCache()
     // Optimistic update - update UI immediately
     const previousMemories: Memory[] = get().memories
     const memoryToUpdate: Memory | undefined = previousMemories.find((m: Memory) => m.id === id)
@@ -721,6 +739,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
   },
 
   deleteMemory: async (id: string) => {
+    clearThoughtOfTheDayCache()
     // Optimistic delete - remove from UI immediately
     const previousMemories = useMemoryStore.getState().memories
     const targetMemory = previousMemories.find((m) => m.id === id)
