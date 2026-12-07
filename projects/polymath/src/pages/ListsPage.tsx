@@ -129,7 +129,6 @@ function TastePage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [active, setActive] = useState<ActiveItem[]>([])
   const [putDownItem, setPutDownItem] = useState<ActiveItem | null>(null)
-  const [readingFilter, setReadingFilter] = useState<ReadingFilter>('saved')
   const [shelfLoading, setShelfLoading] = useState(false)
   const [readingVisible, setReadingVisible] = useState(READING_PAGE)
 
@@ -138,6 +137,17 @@ function TastePage() {
     setParams(p => {
       if (next === 'shelves') p.delete('tab')
       else p.set('tab', next)
+      return p
+    }, { replace: true })
+  }
+
+  const rawFilter = params.get('filter')
+  const readingFilter: ReadingFilter =
+    rawFilter === 'good' || rawFilter === 'archived' ? rawFilter : 'saved'
+  const setReadingFilter = (next: ReadingFilter) => {
+    setParams(p => {
+      if (next === 'saved') p.delete('filter')
+      else p.set('filter', next)
       return p
     }, { replace: true })
   }

@@ -192,18 +192,9 @@ export function WalkEpisode({
     setCaptureError(null)
 
     api.get(`${BASE}&spark_id=${encodeURIComponent(sparkId)}&_t=${Date.now()}`)
-      .then(async (d: Episode | null) => {
+      .then((d: Episode | null) => {
         if (!live) return
         setEp(d)
-        if (d?.status === 'ready' && d.url) {
-          void cacheEpisodeMeta(sparkId, d)
-          const blobUrl = await cacheEpisodeAudio(sparkId, d.url)
-          if (!live) {
-            if (blobUrl) URL.revokeObjectURL(blobUrl)
-            return
-          }
-          if (blobUrl) setManagedAudioUrl(blobUrl)
-        }
       })
       .catch(async () => {
         const cached = await readCachedEpisode(sparkId)
@@ -223,6 +214,20 @@ export function WalkEpisode({
       }
     }
   }, [sparkId])
+
+  useEffect(() => {
+    if (ep?.status !== 'ready' || !ep.url) return
+    let live = true
+    void cacheEpisodeMeta(sparkId, ep)
+    void cacheEpisodeAudio(sparkId, ep.url).then(blobUrl => {
+      if (!live) {
+        if (blobUrl) URL.revokeObjectURL(blobUrl)
+        return
+      }
+      if (blobUrl) setManagedAudioUrl(blobUrl)
+    })
+    return () => { live = false }
+  }, [ep?.status, ep?.url, sparkId])
 
   useEffect(() => {
     if (ep?.status !== 'making') return
@@ -313,7 +318,15 @@ export function WalkEpisode({
       else setFailed(true)
     } catch {
       if (activeSparkId.current !== targetSparkId) return
-      setFailed(true)
+      try {
+        const d = (await api.get(`${BASE}&spark_id=${encodeURIComponent(targetSparkId)}&_t=${Date.now()}`)) as Episode | null
+        if (activeSparkId.current !== targetSparkId) return
+        if ((d?.status === 'ready' && d.url) || d?.status === 'making') setEp(d)
+        else setFailed(true)
+      } catch {
+        if (activeSparkId.current !== targetSparkId) return
+        setFailed(true)
+      }
     }
     setMaking(false)
   }
@@ -363,7 +376,6 @@ export function WalkEpisode({
       if (activeSparkId.current !== targetSparkId || !d) return
       if (d.status === 'ready' && d.url) {
         setEp(d)
-        void cacheEpisodeMeta(targetSparkId, d)
       }
     } catch { /* offline or transient */ }
   }

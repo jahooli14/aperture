@@ -194,7 +194,7 @@
   line-height: 1.3;
   margin-top: 2em;
   margin-bottom: 0.75em;
-  color: var(--premium-text-platinum);
+  color: var(--txt);
   letter-spacing: -0.02em;
 }
 
@@ -321,7 +321,7 @@
   margin-top: 1.2em;
   text-align: center;
   font-size: 0.875em;
-  color: #737373;
+  color: var(--mut);
   font-style: italic;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
@@ -343,7 +343,7 @@
 .reader-content th {
   background: rgba(255, 255, 255, 0.05);
   font-weight: 600;
-  color: var(--premium-text-platinum);
+  color: var(--txt);
 }
 
 .reader-content tr:hover {
@@ -366,7 +366,7 @@
 .reader-content strong,
 .reader-content b {
   font-weight: 700;
-  color: var(--premium-text-platinum);
+  color: var(--txt);
 }
 
 /* Emphasis/Italic */
@@ -404,7 +404,7 @@
 
 /* Links on light background */
 [data-theme="paper"] .reader-content a {
-  color: rgb(var(--color-accent-dark-rgb));
+  color: var(--peach-ink);
   text-decoration-color: rgba(var(--color-accent-dark-rgb), 0.4);
 }
 

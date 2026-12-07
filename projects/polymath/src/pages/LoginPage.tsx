@@ -126,7 +126,7 @@ export function LoginPage() {
       } else {
         setStep('success')
         if (navTimerRef.current) clearTimeout(navTimerRef.current)
-        navTimerRef.current = setTimeout(() => navigate(next), 1200)
+        navTimerRef.current = setTimeout(() => navigate(next, { replace: true }), 1200)
       }
     } catch (err) {
       setError(friendlyAuthError(err instanceof Error ? err.message : undefined, 'verify'))

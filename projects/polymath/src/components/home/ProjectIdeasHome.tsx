@@ -15,6 +15,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BookmarkPlus, X } from 'lucide-react'
 import { haptic } from '../../utils/haptics'
@@ -567,6 +568,21 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                   >
                     {visual.eyebrow}
                   </span>
+                  {ideas.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveIndex(i => (i + 1) % ideas.length)}
+                      aria-label={`Next idea (${activeIndex + 1} of ${ideas.length})`}
+                      className="text-[11px] font-mono tabular-nums tracking-[0.08em] px-2 py-0.5 rounded-full flex-shrink-0 transition-opacity opacity-70 hover:opacity-100"
+                      style={{
+                        color: `rgb(${accent})`,
+                        background: `rgba(${accent}, 0.1)`,
+                        border: `1px solid rgba(${accent}, 0.25)`,
+                      }}
+                    >
+                      {activeIndex + 1} / {ideas.length}
+                    </button>
+                  )}
                   {(active.status === 'saved' || active.status === 'rejected' || active.status === 'built') && (
                     <span
                       className="text-[11px] tracking-[0.14em] uppercase font-medium px-2 py-1 rounded-full flex-shrink-0"
@@ -729,25 +745,40 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                       transition={{ duration: 0.3 }}
                       className="relative mt-5 space-y-3 overflow-hidden"
                     >
-                      {(active.evidence ?? []).map((e, i) => (
-                        <li
-                          key={`${e.source_id}-${i}`}
-                          className="text-[12.5px] leading-[1.55]"
-                          style={{ color: 'var(--mut)' }}
-                        >
-                          <span className="block text-[11px] uppercase tracking-[0.14em] mb-0.5" style={{ color: 'var(--mut)' }}>
-                            {KIND_LABEL[e.kind] ?? e.kind} · {e.label}{e.date ? ` · ${e.date}` : ''}
-                          </span>
-                          {e.excerpt && (
-                            <span
-                              className="block italic"
-                              style={{ fontFamily: 'var(--brand-font-body)', color: 'var(--brand-text-secondary)' }}
-                            >
-                              “{e.excerpt}”
+                      {(active.evidence ?? []).map((e, i) => {
+                        const isProjectLink = (e.kind === 'project' || e.kind === 'project_dormant') && Boolean(e.source_id)
+                        const content = (
+                          <>
+                            <span className="block text-[11px] uppercase tracking-[0.14em] mb-0.5" style={{ color: 'var(--mut)' }}>
+                              {KIND_LABEL[e.kind] ?? e.kind} · {e.label}{e.date ? ` · ${e.date}` : ''}
                             </span>
-                          )}
-                        </li>
-                      ))}
+                            {e.excerpt && (
+                              <span
+                                className="block italic"
+                                style={{ fontFamily: 'var(--brand-font-body)', color: 'var(--brand-text-secondary)' }}
+                              >
+                                “{e.excerpt}”
+                              </span>
+                            )}
+                          </>
+                        )
+                        return (
+                          <li
+                            key={`${e.source_id}-${i}`}
+                            className="text-[12.5px] leading-[1.55]"
+                            style={{ color: 'var(--mut)' }}
+                          >
+                            {isProjectLink ? (
+                              <Link
+                                to={`/projects/${e.source_id}`}
+                                className="block rounded-lg -mx-2 px-2 py-1 transition-colors hover:bg-[var(--raised)]"
+                              >
+                                {content}
+                              </Link>
+                            ) : content}
+                          </li>
+                        )
+                      })}
                     </motion.ul>
                   )}
                 </AnimatePresence>

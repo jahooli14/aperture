@@ -6,7 +6,7 @@ import { queueOperation } from '../lib/offlineQueue'
 import { useOfflineStore, markOnlineIfNeeded } from './useOfflineStore'
 import { CACHE_TTL } from '../lib/cacheConfig'
 import { fetchWithTimeout, NetworkError } from '../lib/network'
-import { api } from '../lib/apiClient'
+import { api, ApiError } from '../lib/apiClient'
 import { uploadImageFile } from '../lib/imageUpload'
 import { attachHeldAudio, NOTE_AUDIO_EVENT } from '../lib/voiceAudio'
 
@@ -556,10 +556,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
       }))
     }
 
-    const { isOnline } = useOfflineStore.getState()
-
-    // If offline, queue operation
-    if (!isOnline) {
+    const queueMemoryUpdate = async (): Promise<Memory> => {
       const updateData = {
         id,
         title: input.title,
@@ -582,7 +579,14 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
       await useOfflineStore.getState().updateQueueSize()
 
       logger.debug('[MemoryStore] Memory update queued for offline sync')
-      return memoryToUpdate!
+      return get().memories.find((m: Memory) => m.id === id) ?? memoryToUpdate!
+    }
+
+    const { isOnline } = useOfflineStore.getState()
+
+    // If offline, queue operation
+    if (!isOnline) {
+      return await queueMemoryUpdate()
     }
 
     // Online flow
@@ -605,6 +609,10 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
 
       return data
     } catch (error) {
+      if (error instanceof TypeError || (error instanceof ApiError && error.status === 408)) {
+        useOfflineStore.getState().setOnlineStatus(false)
+        return await queueMemoryUpdate()
+      }
       // Rollback on error
       set({ memories: previousMemories })
       throw error instanceof Error ? error : new Error('Failed to update memory')
@@ -794,7 +802,7 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
     try {
       logger.debug('[MemoryStore] Deleting memory via API:', id)
 
-      const response = await fetch(`/api/memories?id=${id}`, {
+      const response = await fetchWithTimeout(`/api/memories?id=${id}`, {
         method: 'DELETE',
       })
 
@@ -807,6 +815,15 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
       logger.debug('[MemoryStore] Memory deleted successfully via API')
 
     } catch (error) {
+      if (error instanceof NetworkError) {
+        logger.debug('[MemoryStore] Delete unreachable, queuing deletion offline')
+        useOfflineStore.getState().setOnlineStatus(false)
+        const { db } = await import('../lib/db')
+        await db.memories.delete(id).catch(() => {})
+        await queueOperation('delete_memory', { id })
+        await useOfflineStore.getState().updateQueueSize()
+        return
+      }
       logger.error('[MemoryStore] Delete failed:', error)
       // Rollback on error
       set({ memories: previousMemories })

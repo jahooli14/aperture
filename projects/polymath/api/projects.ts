@@ -4,6 +4,7 @@
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { waitUntil } from '@vercel/functions'
 import { getSupabaseClient } from './_lib/supabase.js'
 import { getUserId } from './_lib/auth.js'
 import { z } from 'zod'
@@ -55,6 +56,54 @@ function getCronUserId(req: VercelRequest): string | null {
 // during project lookup". Validating up front lets us treat these as the stale
 // local rows they almost always are (404 → client refetches).
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Allowlist of client-mutable project columns; server-owned fields such as
+// id, user_id, created_at, and embedding must never be overwritten from req.body.
+const MUTABLE_PROJECT_FIELDS = new Set([
+  'title',
+  'description',
+  'type',
+  'status',
+  'last_active',
+  'updated_at',
+  'is_priority',
+  'is_favourite',
+  'up_next_position',
+  'metadata',
+  'notes_doc',
+  'heat_score',
+  'heat_reason',
+  'heat_updated_at',
+  'catalysts',
+  'parent_id',
+  'lineage_root_id',
+  'energy_level',
+  'estimated_next_step_time',
+  'context_requirements',
+  'blockers',
+  'recently_unblocked',
+  'abandoned_at',
+  'abandoned_reason',
+  'post_mortem',
+  'would_restart',
+  'state',
+  'mvs_minutes',
+  'last_closeout_text',
+  'last_session_ended_at',
+  'slots',
+  'booked_session_at',
+])
+
+function pickMutableProjectFields(body: Record<string, any>): Record<string, any> {
+  const picked: Record<string, any> = {}
+  if (!body || typeof body !== 'object') return picked
+  for (const key of Object.keys(body)) {
+    if (MUTABLE_PROJECT_FIELDS.has(key)) {
+      picked[key] = body[key]
+    }
+  }
+  return picked
+}
 
 async function internalHandler(req: VercelRequest, res: VercelResponse) {
   const supabase = getSupabaseClient()
@@ -969,7 +1018,7 @@ Return JSON only:
           .eq('id', project_id)
           .eq('user_id', userId)
 
-        return res.status(201).json({
+      return res.status(201).json({
           success: true,
           note: { ...data, note_type }
         })
@@ -990,10 +1039,10 @@ Return JSON only:
 
   if (!resource && req.method === 'POST') {
     try {
-      const body = req.body || {}
+      const allowed = pickMutableProjectFields(req.body || {})
       const projectData = {
-        ...body,
-        type: body.type || 'hobby', // Default to hobby if not provided
+        ...allowed,
+        type: allowed.type || 'hobby', // Default to hobby if not provided
         user_id: userId,
         created_at: new Date().toISOString(),
         last_active: new Date().toISOString(),
@@ -1047,6 +1096,8 @@ Return JSON only:
         }
       })()
 
+      waitUntil(backgroundPromise)
+
       return res.status(201).json({
         ...project,
         _meta: {
@@ -1071,8 +1122,7 @@ Return JSON only:
         return res.status(400).json({ error: 'Valid Project ID required in query parameter' })
       }
 
-      // Remove id from updates if present in body
-      const { id: _bodyId, ...updates } = req.body || {}
+      const updates = pickMutableProjectFields(req.body || {})
 
       console.log('[PATCH] Updating project:', projectId, 'with data:', updates)
 
@@ -1251,6 +1301,7 @@ Return JSON only:
         .single()
 
       if (error) return res.status(500).json({ error: error.message })
+
       return res.status(201).json({ idea: data })
     } catch (error) {
       return res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to save idea' })

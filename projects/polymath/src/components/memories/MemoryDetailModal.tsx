@@ -19,6 +19,7 @@ import { EditMemoryDialog } from './EditMemoryDialog'
 import { TagEditor } from './TagEditor'
 import { GlassCard } from '../ui/GlassCard'
 import { CACHE_TTL } from '../../lib/cacheConfig'
+import { api } from '../../lib/apiClient'
 import { NoteAudioButton } from './NoteAudioButton'
 
 
@@ -52,6 +53,15 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
     setPickerOpen(false)
     setAddingToProjectId(null)
   }, [memory?.id, isOpen])
+
+  useEffect(() => {
+    if (!isOpen || editDialogOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, editDialogOpen, onClose])
 
   const targetProjects = useMemo(() => {
     const rank = (p: Project): number => {
@@ -212,13 +222,16 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
     if (!memory || addingToProjectId) return
     setAddingToProjectId(project.id)
     try {
-      await useMemoryStore.getState().createMemory({
-        title: memory.title,
-        body: memory.body,
-        tags: memory.tags,
-        image_urls: memory.image_urls ?? undefined,
+      const { memory: updated } = await api.patch(`memories?id=${memory.id}`, {
         source_reference: { type: 'project', id: project.id },
-      })
+      }) as { memory?: Memory }
+      if (updated) {
+        useMemoryStore.setState((state) => ({
+          memories: Array.isArray(state.memories)
+            ? state.memories.map((m) => (m.id === memory.id ? updated : m))
+            : state.memories,
+        }))
+      }
       window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: project.id } }))
       haptic.success()
       setPickerOpen(false)

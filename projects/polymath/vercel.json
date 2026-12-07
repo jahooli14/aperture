@@ -54,7 +54,7 @@
       "maxDuration": 60
     },
     "api/utilities.ts": {
-      "maxDuration": 90
+      "maxDuration": 300
     }
   },
   "crons": [

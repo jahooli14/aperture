@@ -71,7 +71,7 @@ export function CarryExtras({ sparkId, carrying }: { sparkId: string; carrying: 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <button
           type="button"
-          className="text-[13px] min-h-[40px] px-2 font-medium disabled:cursor-default"
+          className="text-[13px] min-h-[44px] px-2 font-medium disabled:cursor-default"
           style={landed ? { color: 'var(--brand-text-muted)' } : quiet}
           disabled={landed}
           onClick={() => void markLanded()}
@@ -79,7 +79,7 @@ export function CarryExtras({ sparkId, carrying }: { sparkId: string; carrying: 
           {landed ? 'Marked. Good.' : 'That landed'}
         </button>
         {!open && !done && (
-          <button type="button" className="text-[13px] min-h-[40px] px-2" style={quiet} onClick={() => setOpen(true)}>
+          <button type="button" className="text-[13px] min-h-[44px] px-2" style={quiet} onClick={() => setOpen(true)}>
             {carrying ? 'Did it show up while you were out?' : 'It showed up'}
           </button>
         )}
@@ -104,14 +104,14 @@ export function CarryExtras({ sparkId, carrying }: { sparkId: string; carrying: 
           <div className="flex items-center gap-3 mt-2">
             <button
               type="button"
-              className="neon-button min-h-[40px] px-4 rounded-lg text-[14px] disabled:opacity-100"
+              className="neon-button min-h-[44px] px-4 rounded-lg text-[14px] disabled:opacity-100"
               style={!text.trim() || saving ? { background: 'var(--raised-2)', color: 'var(--mut)', borderColor: 'var(--edge)' } : undefined}
               disabled={!text.trim() || saving}
               onClick={() => void saveShowedUp()}
             >
               {saving ? 'Saving…' : 'Save'}
             </button>
-            <button type="button" className="text-[13px] min-h-[40px]" style={{ color: 'var(--brand-text-muted)' }} onClick={() => { setOpen(false); setCarrying(null) }}>
+            <button type="button" className="text-[13px] min-h-[44px]" style={{ color: 'var(--brand-text-muted)' }} onClick={() => { setOpen(false); setCarrying(null) }}>
               Nothing showed up
             </button>
           </div>

@@ -215,9 +215,9 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
       await updateMemory(memory.id, {
         title: formData.title,
         body: body.trim(),
-        tags: tags.length > 0 ? tags : undefined,
+        tags,
         memory_type: formData.memory_type || undefined,
-        image_urls: finalImageUrls.length > 0 ? finalImageUrls : undefined,
+        image_urls: finalImageUrls,
       })
 
       addToast({

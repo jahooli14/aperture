@@ -377,17 +377,14 @@ export async function getLatestProjectThread(
   return { ok: true, spark: { ...row, earlier } }
 }
 
-/** Start a fresh thread directly on any project or idea, cross-pollinated with the rest of their corpus. */
-export async function startProjectThread(
+/** Fetch a project and up to 5 most recent notes filed under it. */
+async function loadProjectWithNotes(
   supabase: SupabaseClient,
   userId: string,
   projectId: string,
-  focusNote?: string,
-  trace: string[] = [],
-): Promise<FurtherResult> {
-  const deadline = Date.now() + BUDGET_MS
+) {
   const memoriesQuery = () => supabase.from('memories').select('id, title, body, created_at').eq('user_id', userId)
-  const [projectRes, pinnedRes, linkedRes, triagedRes, fastContext] = await Promise.all([
+  const [projectRes, pinnedRes, linkedRes, triagedRes] = await Promise.all([
     supabase
       .from('projects')
       .select('id, title, description, metadata')
@@ -407,21 +404,18 @@ export async function startProjectThread(
       .filter('triage->>project_id', 'eq', projectId)
       .order('created_at', { ascending: false })
       .limit(5),
-    loadFastThreadContext(supabase, userId),
   ])
 
-  if (projectRes.error) return { ok: false, status: 500, error: projectRes.error.message }
   const project = projectRes.data as {
     id: string
     title: string
     description: string | null
     metadata: Record<string, unknown> | null
   } | null
-  if (!project) return { ok: false, status: 404, error: 'project not found' }
 
   // Dedupe up to 5 most recent notes filed under this project.
   const seen = new Set<string>()
-  const projectNotes = [
+  const notes = [
     ...(pinnedRes.data ?? []),
     ...(linkedRes.data ?? []),
     ...(triagedRes.data ?? []),
@@ -433,6 +427,26 @@ export async function startProjectThread(
     })
     .sort((a: any, b: any) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
     .slice(0, 5)
+
+  return { project, error: projectRes.error, notes }
+}
+
+/** Start a fresh thread directly on any project or idea, cross-pollinated with the rest of their corpus. */
+export async function startProjectThread(
+  supabase: SupabaseClient,
+  userId: string,
+  projectId: string,
+  focusNote?: string,
+  trace: string[] = [],
+): Promise<FurtherResult> {
+  const deadline = Date.now() + BUDGET_MS
+  const [{ project, error: projectErr, notes: projectNotes }, fastContext] = await Promise.all([
+    loadProjectWithNotes(supabase, userId, projectId),
+    loadFastThreadContext(supabase, userId),
+  ])
+
+  if (projectErr) return { ok: false, status: 500, error: projectErr.message }
+  if (!project) return { ok: false, status: 404, error: 'project not found' }
 
   const seedLine = buildProjectSeedLine({
     title: project.title,
@@ -746,12 +760,27 @@ export async function goFurther(
   const spark = (data as SparkRow[] | null)?.[0]
   if (!spark) return { ok: false, status: 404, error: 'take not found' }
 
-  const [chain, threadContext] = await Promise.all([
+  const [chain, fastContext, projectData] = await Promise.all([
     loadChain(supabase, userId, spark),
     loadFastThreadContext(supabase, userId),
+    spark.project_id ? loadProjectWithNotes(supabase, userId, spark.project_id) : Promise.resolve(null),
   ])
 
-  const generated = await generateGroundedStep(chain, answer, threadContext, deadline, trace)
+  let effectiveChain = chain
+  let threadContext = fastContext
+  if (projectData?.project) {
+    const seedLine = buildProjectSeedLine({
+      title: projectData.project.title,
+      description: projectData.project.description,
+      metadata: projectData.project.metadata,
+    })
+    if (seedLine && !effectiveChain.some(c => c === seedLine || c.startsWith(`${seedLine} — `))) {
+      effectiveChain = [seedLine, ...effectiveChain]
+    }
+    threadContext = mergeProjectNotesIntoContext(fastContext, projectData.project.title, projectData.notes)
+  }
+
+  const generated = await generateGroundedStep(effectiveChain, answer, threadContext, deadline, trace)
   if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
   const { step, link } = generated
 

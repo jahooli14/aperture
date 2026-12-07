@@ -78,9 +78,9 @@ export function VoiceInput({
   // hook's internal state. Cleared on unmount too -- switching away from
   // voice mid-recording must not leave the parent thinking it's still busy.
   useEffect(() => {
-    onRecordingChange?.(isRecording || isProcessing)
+    onRecordingChange?.(isRecording || isProcessing || canRetry)
     return () => onRecordingChange?.(false)
-  }, [isRecording, isProcessing, onRecordingChange])
+  }, [isRecording, isProcessing, canRetry, onRecordingChange])
 
   // Stop recording if externally requested
   useEffect(() => {

@@ -6,7 +6,7 @@
  * until a paragraph exists.
  */
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { VoiceInput } from '../VoiceInput'
 import { api } from '../../lib/apiClient'
 import { haptic } from '../../utils/haptics'
@@ -68,13 +68,11 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
   const [note, setNote] = useState<string | null>(null)
 
   // Quietly bring it up to date with the notes. The server leaves yours alone.
-  useEffect(() => {
-    let cancelled = false
-    setShowOriginal(false)
-    api.get(`utilities?resource=project-summary&project_id=${encodeURIComponent(project.id)}`, { timeout: 30_000 })
+  const loadSummary = useCallback((isCancelled?: () => boolean) => {
+    return api.get(`utilities?resource=project-summary&project_id=${encodeURIComponent(project.id)}`, { timeout: 30_000 })
       .then((d: unknown) => {
         const s = (d as { summary?: Summary | null }).summary
-        if (!cancelled && s?.text) {
+        if (!isCancelled?.() && s?.text) {
           const planks = Array.isArray(s.planks) ? cleanPlanks(s.planks) : undefined
           setSummary({
             text: s.text,
@@ -84,8 +82,29 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
         }
       })
       .catch(() => undefined)
-    return () => { cancelled = true }
   }, [project.id])
+
+  useEffect(() => {
+    let cancelled = false
+    setShowOriginal(false)
+    void loadSummary(() => cancelled)
+    return () => { cancelled = true }
+  }, [loadSummary])
+
+  useEffect(() => {
+    let cancelled = false
+    const onSpaceChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ projectId?: string }>).detail
+      if (detail?.projectId === project.id) {
+        void loadSummary(() => cancelled)
+      }
+    }
+    window.addEventListener('project-space-changed', onSpaceChanged)
+    return () => {
+      cancelled = true
+      window.removeEventListener('project-space-changed', onSpaceChanged)
+    }
+  }, [project.id, loadSummary])
 
   const original = project.description?.trim() || ''
   const planks = summary?.planks ?? []

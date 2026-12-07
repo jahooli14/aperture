@@ -87,4 +87,22 @@ export async function clearSampleStudio(): Promise<void> {
   for (const m of sampleMemories) {
     await memoryStore.deleteMemory(m.id).catch(() => {})
   }
+
+  const listStore = useListStore.getState()
+  await listStore.fetchLists().catch(() => {})
+  const musicLists = useListStore.getState().lists.filter((l) => l.type === 'music')
+  for (const list of musicLists) {
+    await listStore.fetchListItems(list.id).catch(() => {})
+    const items = useListStore.getState().itemsByListId[list.id] ?? []
+    const sampleItems = items.filter((item) => item.content === 'Khruangbin — Con Todo El Mundo')
+    for (const item of sampleItems) {
+      await listStore.deleteListItem(item.id, list.id).catch(() => {})
+    }
+    if (sampleItems.length > 0 && list.title === 'Records') {
+      const remaining = useListStore.getState().itemsByListId[list.id] ?? []
+      if (remaining.length === 0) {
+        await listStore.deleteList(list.id).catch(() => {})
+      }
+    }
+  }
 }

@@ -252,7 +252,7 @@ export function SettingsPage() {
                       value={voiceNoteHour}
                       onChange={e => updateVoiceNoteTime(Number(e.target.value), voiceNoteMinute)}
                       aria-label="Daily voice note hour"
-                      className="min-h-[44px] rounded-xl px-3 text-[14px] font-medium outline-none"
+                      className="min-h-[44px] rounded-xl px-3 text-[14px] font-medium"
                       style={{
                         background: 'var(--raised-2)',
                         color: 'var(--txt)',
@@ -270,7 +270,7 @@ export function SettingsPage() {
                       value={voiceNoteMinute}
                       onChange={e => updateVoiceNoteTime(voiceNoteHour, Number(e.target.value))}
                       aria-label="Daily voice note minute"
-                      className="min-h-[44px] rounded-xl px-3 text-[14px] font-medium outline-none"
+                      className="min-h-[44px] rounded-xl px-3 text-[14px] font-medium"
                       style={{
                         background: 'var(--raised-2)',
                         color: 'var(--txt)',
@@ -331,12 +331,14 @@ export function SettingsPage() {
             <p className="eyebrow mb-1">Reader</p>
             <ReaderTextRow />
             <p className="eyebrow mt-5 mb-2">Text size</p>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-3" role="group" aria-label="Text size">
               {fontSizeOptions.map((option) => {
                 const isSelected = fontSize === option.value
                 return (
                   <button
                     key={option.value}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setFontSize(option.value)}
                     className={`min-h-[44px] p-3 rounded-xl text-center font-bold ${isSelected ? 'solid-button' : 'soft-button'}`}
                     style={{
@@ -400,7 +402,7 @@ export function SettingsPage() {
                     placeholder={briefLoaded ? 'e.g. Something I can finish in a weekend, with my hands. Nothing that needs an app.' : briefError ? 'Unavailable' : 'Loading…'}
                     spellCheck={false}
                     rows={7}
-                    className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y outline-none"
+                    className="w-full p-3 rounded-xl text-[15px] leading-relaxed resize-y"
                     style={{
                       background: 'var(--raised)',
                       border: '1.5px solid var(--edge-bold)',

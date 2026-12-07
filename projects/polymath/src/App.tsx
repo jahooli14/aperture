@@ -13,8 +13,6 @@ import { ScrollToTop } from './components/ScrollToTop'
 import { RouteTitle } from './components/RouteTitle'
 import { AnimatedPage } from './components/AnimatedPage'
 import { Loader2 } from 'lucide-react'
-import { App as CapacitorApp } from '@capacitor/app'
-import { StatusBar, Style } from '@capacitor/status-bar'
 import { isNative } from './lib/platform'
 import { supabase } from './lib/supabase'
 import { useTheme } from './hooks/useTheme'
@@ -253,9 +251,11 @@ export default function App() {
     // Draw the app behind the status bar (edge-to-edge), with a transparent
     // bar so the dark gradient shows through and only the system icons sit on
     // top — no solid black band. Style.Dark = light icons for our dark theme.
-    StatusBar.setOverlaysWebView({ overlay: true }).catch(console.error)
-    StatusBar.setStyle({ style: Style.Dark }).catch(console.error)
-    StatusBar.setBackgroundColor({ color: '#00000000' }).catch(console.error)
+    import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
+      StatusBar.setOverlaysWebView({ overlay: true }).catch(console.error)
+      StatusBar.setStyle({ style: Style.Dark }).catch(console.error)
+      StatusBar.setBackgroundColor({ color: '#00000000' }).catch(console.error)
+    }).catch(console.error)
   }, [])
 
   // Setup deep linking for Supabase OAuth on native platforms
@@ -263,13 +263,18 @@ export default function App() {
     if (!isNative()) return
 
     let listenerHandle: any
+    let cancelled = false
 
     // Handle deep links for OAuth callbacks
     const setupListener = async () => {
+      const { App: CapacitorApp } = await import('@capacitor/app')
+      if (cancelled) return
+
       // Opened from the app shortcut or home-screen widget: start recording.
       // A cold start delivers the URL as the launch URL, not as an event.
       const launch = await CapacitorApp.getLaunchUrl().catch(() => undefined)
       if (launch?.url && isCaptureLaunch(launch.url)) requestCapture()
+      if (cancelled) return
 
       listenerHandle = await CapacitorApp.addListener('appUrlOpen', async (event) => {
         if (isCaptureLaunch(event.url)) {
@@ -300,11 +305,15 @@ export default function App() {
           console.error('Error handling deep link:', error)
         }
       })
+      if (cancelled && listenerHandle) {
+        listenerHandle.remove()
+      }
     }
 
     setupListener()
 
     return () => {
+      cancelled = true
       if (listenerHandle) {
         listenerHandle.remove()
       }

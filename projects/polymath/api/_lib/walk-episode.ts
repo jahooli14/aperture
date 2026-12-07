@@ -180,7 +180,8 @@ export async function makeWalkEpisode(supabase: SupabaseClient, userId: string, 
     const path = `${userId}/walk/${spark.id}.wav`
     const { error: upErr } = await supabase.storage.from(VOICE_BUCKET).upload(path, wav, { contentType: 'audio/wav', upsert: true })
     if (upErr) throw new Error(`upload to the voice bucket failed: ${upErr.message}`)
-    await mark({ status: 'ready', audio_path: path, seconds: Math.round(seconds), carry: script.carry, script: { turns: script.turns, model }, error: null })
+    const { error: readyErr } = await mark({ status: 'ready', audio_path: path, seconds: Math.round(seconds), carry: script.carry, script: { turns: script.turns, model }, error: null })
+    if (readyErr) throw new Error(`walk_episodes ready write failed: ${readyErr.message}`)
     trace.push(`ready in ${((Date.now() - started) / 1000).toFixed(1)}s`)
     await prune(supabase, userId).catch(e => trace.push(`prune failed: ${e instanceof Error ? e.message : String(e)}`))
     return { available: true, status: 'ready' as const, url: await signed(supabase, path), seconds: Math.round(seconds), carry: script.carry, trace }

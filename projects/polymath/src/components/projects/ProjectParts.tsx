@@ -5,7 +5,7 @@
  * the progress.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { haptic } from '../../utils/haptics'
@@ -25,6 +25,12 @@ export function ProjectParts({ project }: { project: { id: string; metadata?: un
   const [count, setCount] = useState('12')
   const [saving, setSaving] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!editing) setParts(read(project.metadata))
+  }, [project.metadata, editing])
+
+  const nextId = parts.find(p => !p.done)?.id ?? null
 
   const post = async (body: Record<string, unknown>) => {
     const d = await api.post('utilities?resource=project-parts', { project_id: project.id, ...body }, { timeout: 20_000 }) as { parts?: Part[] }
@@ -85,19 +91,35 @@ export function ProjectParts({ project }: { project: { id: string; metadata?: un
   return (
     <div className="mb-4">
       <ul className="space-y-0.5">
-        {parts.map(p => (
+        {parts.map(p => {
+          const isNext = p.id === nextId
+          return (
           <li key={p.id}>
             <button className="flex items-center gap-3 w-full text-left min-h-[40px]" onClick={() => { void tick(p) }} aria-pressed={p.done}>
               <span
                 className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full"
-                style={{ border: `1.5px solid ${p.done ? 'rgb(var(--brand-primary-rgb))' : 'var(--brand-text-muted)'}`, background: p.done ? 'rgba(var(--brand-primary-rgb), 0.18)' : 'transparent' }}
+                style={{ border: `1.5px solid ${p.done || isNext ? 'rgb(var(--brand-primary-rgb))' : 'var(--brand-text-muted)'}`, background: p.done ? 'rgba(var(--brand-primary-rgb), 0.18)' : 'transparent' }}
               >
                 {p.done && <Check size={12} style={{ color: 'rgb(var(--brand-primary-rgb))' }} />}
               </span>
-              <span className="text-[15px]" style={{ color: p.done ? 'var(--brand-text-muted)' : 'var(--brand-text-primary)', textDecoration: p.done ? 'line-through' : 'none' }}>{p.label}</span>
+              <span
+                className={`text-[15px] ${isNext ? 'font-semibold' : ''}`}
+                style={{ color: p.done ? 'var(--brand-text-muted)' : 'var(--brand-text-primary)', textDecoration: p.done ? 'line-through' : 'none' }}
+              >
+                {p.label}
+              </span>
+              {isNext && (
+                <span
+                  className="ml-auto text-[11px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full flex-shrink-0"
+                  style={{ color: 'rgb(var(--brand-primary-rgb))', background: 'rgba(var(--brand-primary-rgb), 0.12)' }}
+                >
+                  Up next
+                </span>
+              )}
             </button>
           </li>
-        ))}
+          )
+        })}
       </ul>
       <button className="text-[13px] min-h-[40px]" style={{ color: 'var(--brand-text-muted)' }} onClick={() => { setDraft(parts.map(p => p.label).join('\n')); setEditing(true) }}>
         edit the list

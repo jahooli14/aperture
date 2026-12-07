@@ -66,6 +66,7 @@ export function FindToRead({ onSave }: Props) {
   const [skipped, setSkipped] = useState<string[]>([])
   const [exit, setExit] = useState<'save' | 'skip'>('skip')
   const [savedTitle, setSavedTitle] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -109,12 +110,17 @@ export function FindToRead({ onSave }: Props) {
   }
 
   const save = async () => {
-    if (!find) return
-    if (!(await onSave(find.url))) return
-    if (find.id) sendVerdict(find.id, 'saved')
-    setExit('save')
-    setSavedTitle(find.title)
-    setBank(b => b.slice(1))
+    if (!find || saving) return
+    setSaving(true)
+    try {
+      if (!(await onSave(find.url))) return
+      if (find.id) sendVerdict(find.id, 'saved')
+      setExit('save')
+      setSavedTitle(find.title)
+      setBank(b => b.slice(1))
+    } finally {
+      setSaving(false)
+    }
   }
 
   const cardMotion = still
@@ -146,8 +152,10 @@ export function FindToRead({ onSave }: Props) {
               <p className="text-[13px] mb-2">{find.host}</p>
               <p className="text-[15px] mb-4">{find.why}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="neon-button min-h-[48px] px-5" onClick={() => void save()}>Save to read</button>
-                <button type="button" className="quiet-pill min-h-[48px] px-4" onClick={another}>Another</button>
+                <button type="button" className="neon-button min-h-[48px] px-5" disabled={saving} onClick={() => void save()}>
+                  {saving ? 'Saving…' : 'Save to read'}
+                </button>
+                <button type="button" className="quiet-pill min-h-[48px] px-4" disabled={saving} onClick={another}>Another</button>
               </div>
             </div>
           </motion.div>

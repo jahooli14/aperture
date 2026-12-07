@@ -16,6 +16,11 @@
  */
 
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
+// Literata: the READING face, for article body text in the reader.
+import '@fontsource/literata/latin-400.css'
+import '@fontsource/literata/latin-400-italic.css'
+import '@fontsource/literata/latin-600.css'
+import '@fontsource/literata/latin-700.css'
 import { shouldAskVerdict } from '../lib/verdictPrompt'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'

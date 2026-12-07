@@ -2004,9 +2004,27 @@ async function handleUpdate(memoryId: string, req: VercelRequest, res: VercelRes
     return res.status(400).json({ error: 'Memory ID required' })
   }
 
-  const { title, body, tags, memory_type, image_urls, is_pinned, checklist_items } = req.body || {}
+  const { title, body, tags, memory_type, image_urls, is_pinned, checklist_items, source_reference } = req.body || {}
 
   try {
+    // Linking an existing memory to a project is a lightweight metadata update
+    if (source_reference !== undefined && title === undefined && body === undefined && checklist_items === undefined && is_pinned === undefined) {
+      const { data: memory, error } = await supabase
+        .from('memories')
+        .update({ source_reference })
+        .eq('id', memoryId)
+        .eq('user_id', userId)
+        .select()
+        .maybeSingle()
+
+      if (error) {
+        console.error('[handleUpdate] source_reference update error:', error)
+        return res.status(500).json({ error: 'Failed to link memory to project', details: error.message })
+      }
+      if (!memory) return res.status(404).json({ error: 'Memory not found' })
+
+      return res.status(200).json({ success: true, memory })
+    }
     // Pin/unpin is a lightweight metadata update — no reprocessing needed
     if (is_pinned !== undefined && title === undefined && body === undefined && checklist_items === undefined) {
       const { data: memory, error } = await supabase
@@ -2071,6 +2089,7 @@ async function handleUpdate(memoryId: string, req: VercelRequest, res: VercelRes
     if (image_urls !== undefined) updateData.image_urls = image_urls
     if (is_pinned !== undefined) updateData.is_pinned = is_pinned
     if (checklist_items !== undefined) updateData.checklist_items = checklist_items
+    if (source_reference !== undefined) updateData.source_reference = source_reference
 
     const { data: memory, error } = await supabase
       .from('memories')

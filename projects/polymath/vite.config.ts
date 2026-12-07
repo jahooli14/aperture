@@ -21,8 +21,9 @@ export default defineConfig(({ mode }) => {
         filename: 'sw.ts',
         registerType: 'autoUpdate',
         injectManifest: {
-          maximumFileSizeToCacheInBytes: 6000000,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}']
+          maximumFileSizeToCacheInBytes: 2000000,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['**/RichTextEditor-*.js', '**/MarkdownRenderer-*.js', '**/ReaderPage-*.js', '**/ListDetailPage-*.js'],
         },
         devOptions: {
           enabled: true,

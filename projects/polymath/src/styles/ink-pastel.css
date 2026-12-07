@@ -278,6 +278,10 @@ body::before { display: none !important; }
   transform: translate(2px, 2px);
   box-shadow: var(--shadow-offset-pressed);
 }
+.neon-button:disabled {
+  box-shadow: none;
+  cursor: not-allowed;
+}
 
 /* ─── Text styles ────────────────────────────────────────────────── */
 .eyebrow,
@@ -573,7 +577,7 @@ body::before { display: none !important; }
   background: var(--peach);
   color: var(--ink);
   border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow-offset);
   transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 .bottom-dock-mic:active {
@@ -586,7 +590,7 @@ body::before { display: none !important; }
   position: relative;
   border-radius: 18px;
   border: 1.5px solid rgba(17, 21, 42, 0.25);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-offset);
   overflow: visible;
 }
 .riso-ticket-tear {

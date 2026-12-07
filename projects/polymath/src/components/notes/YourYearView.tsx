@@ -132,11 +132,10 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
     }
   }, [portraitRefreshing, applyPortrait])
 
-  const cutoff = Date.now() - YEAR_MS
-  const lastYear = useMemo(
-    () => notes.filter(n => noteDate(n).getTime() >= cutoff),
-    [notes, cutoff],
-  )
+  const lastYear = useMemo(() => {
+    const cutoff = Date.now() - YEAR_MS
+    return notes.filter(n => noteDate(n).getTime() >= cutoff)
+  }, [notes])
 
   const insights = useMemo(() => {
     const total = lastYear.length

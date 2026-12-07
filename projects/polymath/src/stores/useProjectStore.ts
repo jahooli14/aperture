@@ -152,19 +152,37 @@ export const useProjectStore = create<ProjectState>()(
           const { getPendingOperations } = await import('../lib/offlineQueue')
           const pendingOps = await getPendingOperations()
 
-          const merged = baseProjects.map(p => {
+          const pendingDeleteIds = new Set(
+            pendingOps
+              .filter(op => op.type === 'delete_project' && op.data?.id)
+              .map(op => op.data.id as string)
+          )
+
+          const applyPendingUpdates = (p: Project): Project => {
             const updates = pendingOps
               .filter(op => op.type === 'update_project' && op.data.id === p.id)
               .reduce((acc, op) => ({ ...acc, ...op.data }), {})
 
             return Object.keys(updates).length > 0 ? { ...p, ...updates } : p
-          })
+          }
+
+          const merged = baseProjects
+            .filter(p => !pendingDeleteIds.has(p.id))
+            .map(applyPendingUpdates)
 
           // Preserve offline-created projects not yet synced to the server
           const existingIds = new Set(merged.map(p => p.id))
           const pendingCreates = pendingOps
-            .filter(op => op.type === 'create_project' && op.data?.tempId && !existingIds.has(op.data.tempId))
-            .map(op => op.data as Project)
+            .filter(op => {
+              if (op.type !== 'create_project') return false
+              const tempId = op.data?.tempId as string | undefined
+              const id = op.data?.id as string | undefined
+              if (!tempId && !id) return false
+              if (id && (existingIds.has(id) || pendingDeleteIds.has(id))) return false
+              if (tempId && (existingIds.has(tempId) || pendingDeleteIds.has(tempId))) return false
+              return true
+            })
+            .map(op => applyPendingUpdates(op.data as Project))
 
           return [...pendingCreates, ...merged]
         }

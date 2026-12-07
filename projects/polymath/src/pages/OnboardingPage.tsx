@@ -73,9 +73,8 @@ export function OnboardingPage() {
     let cancelled = false
     void (async () => {
       try {
-        const res = await fetch('/api/memories')
-        if (!res.ok) return
-        const { memories = [] } = await res.json() as { memories?: { memory_type?: string; tags?: string[] }[] }
+        const data = await api.get('memories') as { memories?: { memory_type?: string; tags?: string[] }[] }
+        const memories = data?.memories ?? []
         const done = memories.some(m => m.memory_type === 'foundational' && Array.isArray(m.tags) && m.tags.includes('onboarding'))
         if (!cancelled && done) navigate('/', { replace: true })
       } catch { /* let them onboard */ }

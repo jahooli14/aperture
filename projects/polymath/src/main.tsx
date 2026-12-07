@@ -5,13 +5,6 @@ import App from './App'
 // Patch global fetch to auto-attach auth tokens to /api/ requests
 setupAuthFetch()
 
-// Literata: the READING face, for article body text in the reader. The rest
-// of the app is Bricolage Grotesque (self-hosted, styles/ink-pastel.css).
-import '@fontsource/literata/latin-400.css'
-import '@fontsource/literata/latin-400-italic.css'
-import '@fontsource/literata/latin-600.css'
-import '@fontsource/literata/latin-700.css'
-
 import './styles/premium-dark.css'
 import './styles/ripple.css'
 import './styles/ink-pastel.css'

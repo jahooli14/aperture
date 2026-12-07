@@ -147,7 +147,36 @@ export const useReadingStore = create<ReadingState>((set, get) => {
         // An odd body must read as a failed fetch (keeps what's cached), not
         // as "no articles", which would clear the cache below.
         if (!payload || !Array.isArray(payload.articles)) throw new Error('Unexpected articles response')
-        const articles = payload.articles
+        let articles: Article[] = payload.articles
+
+        // Apply pending offline operations so a fetch doesn't resurrect
+        // deleted articles or clobber un-synced updates.
+        try {
+          const { getPendingOperations } = await import('../lib/offlineQueue')
+          const pendingOps = await getPendingOperations()
+          const pendingDeleteIds = new Set(
+            pendingOps
+              .filter(op => op.type === 'delete_article' && op.data?.id)
+              .map(op => op.data.id as string)
+          )
+          const pendingUpdatesById = new Map<string, Partial<Article>>()
+          for (const op of pendingOps) {
+            if (op.type === 'update_article' && op.data?.id) {
+              const { id: opId, ...rest } = op.data
+              pendingUpdatesById.set(opId, { ...(pendingUpdatesById.get(opId) || {}), ...rest })
+            }
+          }
+          if (pendingDeleteIds.size > 0 || pendingUpdatesById.size > 0) {
+            articles = articles
+              .filter(a => !pendingDeleteIds.has(a.id))
+              .map(a => {
+                const pendingUpdate = pendingUpdatesById.get(a.id)
+                return pendingUpdate ? { ...a, ...pendingUpdate } : a
+              })
+          }
+        } catch (queueError) {
+          logger.warn('[ReadingStore] Failed to apply pending offline operations:', queueError)
+        }
 
         // 4. Update Cache & State
         try {
@@ -507,7 +536,8 @@ export const useReadingStore = create<ReadingState>((set, get) => {
 
     updateArticle: async (id: string, updates: Partial<Article>) => {
       // Optimistic update — applied synchronously so taps feel instant.
-      const updatedArticle = get().articles.find(a => a.id === id)
+      const previousArticles = get().articles
+      const updatedArticle = previousArticles.find(a => a.id === id)
       if (!updatedArticle) return
 
       const newArticle = { ...updatedArticle, ...updates }
@@ -560,6 +590,13 @@ export const useReadingStore = create<ReadingState>((set, get) => {
           return
         }
         logger.warn('[ReadingStore] updateArticle failed:', error)
+        set({ articles: previousArticles })
+        try {
+          const { readingDb } = await import('../lib/db')
+          await readingDb.cacheArticle(updatedArticle)
+        } catch (cacheError) {
+          logger.warn('[ReadingStore] Failed to rollback cached article:', cacheError)
+        }
       }
     },
 
