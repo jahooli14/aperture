@@ -6,7 +6,7 @@
  */
 
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronLeft, Search, Settings } from 'lucide-react'
+import { ChevronLeft, Headphones, Search, Settings } from 'lucide-react'
 import { headerFor } from '../../lib/navPlaces'
 import { useAuthContext } from '../../contexts/AuthContext'
 
@@ -109,6 +109,17 @@ export function AppHeader() {
           )}
 
           <div className="flex items-center gap-2 flex-shrink-0">
+            {pathname !== '/podcast' && (
+              <button
+                type="button"
+                className="masthead-action"
+                aria-label="Venn Podcast Studio"
+                title="Venn Podcast Studio"
+                onClick={() => navigate('/podcast')}
+              >
+                <Headphones className="h-5 w-5" aria-hidden />
+              </button>
+            )}
             {pathname !== '/search' && (
               <button
                 type="button"

@@ -13,8 +13,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Headphones, Loader2, Radio, RefreshCw, Sparkles } from 'lucide-react'
+import { Headphones, Loader2, Radio, RefreshCw, Sparkles } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
@@ -282,30 +281,21 @@ function PodcastStudioInner() {
   return (
     <div className="min-h-screen pb-28">
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
-        {/* Top bar */}
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium hover:underline"
-            style={{ color: 'var(--brand-text-secondary)' }}
-          >
-            <ArrowLeft size={15} /> Home
-          </Link>
-          <button
-            type="button"
-            onClick={() => { void loadEpisodes() }}
-            className="inline-flex items-center gap-1.5 text-[12px] font-mono uppercase tracking-[0.1em] px-2.5 py-1 rounded-full border border-[#11152a]/15 hover:bg-black/5"
-            style={{ color: 'var(--mut)' }}
-          >
-            <RefreshCw size={12} /> Refresh
-          </button>
-        </div>
-
         {/* Studio Header */}
         <header className="space-y-1">
-          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: 'var(--mut)' }}>
-            <Radio size={13} />
-            <span>Private Radio · Ana &amp; Cal</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: 'var(--mut)' }}>
+              <Radio size={13} />
+              <span>Private Radio · Ana &amp; Cal</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => { void loadEpisodes() }}
+              className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.1em] px-2.5 py-1 rounded-full border border-[#11152a]/15 hover:bg-black/5"
+              style={{ color: 'var(--mut)' }}
+            >
+              <RefreshCw size={12} /> Refresh
+            </button>
           </div>
           <h1 className="font-display text-[28px] sm:text-[32px] font-bold leading-tight" style={{ color: 'var(--txt)' }}>
             Venn Podcast

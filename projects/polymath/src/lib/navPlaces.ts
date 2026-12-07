@@ -55,6 +55,7 @@ export function headerFor(pathname: string): HeaderState {
   if (pathname === '/memories') return top('notes')
   if (pathname === '/lists') return top('taste')
 
+  if (pathname === '/podcast') return deeper('Today', '/', 'today')
   if (pathname.startsWith('/projects/')) return deeper('Projects', '/projects', 'projects')
   if (pathname.startsWith('/lists/') || pathname === '/favourites' || pathname === '/reading') {
     return deeper('Taste', '/lists', 'taste')
