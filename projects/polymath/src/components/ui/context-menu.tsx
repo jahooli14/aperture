@@ -47,7 +47,12 @@ export function ContextMenu({ items, isOpen, onClose, title }: ContextMenuProps)
   const content = (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[25000] flex items-end">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title || 'Actions'}
+          className="fixed inset-0 z-[25000] flex items-end"
+        >
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

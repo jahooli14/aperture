@@ -25,9 +25,7 @@ function relative(dateStr?: string): string {
 /** Build-list things wait without a day count; ideas never sit in this row. */
 const metaFor = (p: Project) => mayNag(p) ? relative(p.last_active || p.updated_at) : buildListMeta(p)
 
-export function EverythingElseMini(_props: {
-  onExpandedChange?: (expanded: boolean) => void
-} = {}) {
+export function EverythingElseMini() {
   // The one on the "Finish next" card above isn't shown twice.
   const all = useProjectStore(s => s.allProjects)
   const focusId = useFocusProjectId()
@@ -44,23 +42,27 @@ export function EverythingElseMini(_props: {
   if (recent.length === 0 && upNext.length === 0) return null
 
   return (
-    <div className="space-y-3">
-      <div ref={rowRef} className="shelf-fade flex items-stretch gap-3 overflow-x-auto pb-2 -mx-5 px-5 scroll-pl-5 scroll-pr-5 sm:-mx-6 sm:px-6 sm:scroll-pl-6 sm:scroll-pr-6 lg:-mx-8 lg:px-8 lg:scroll-pl-8 lg:scroll-pr-8 snap-x snap-mandatory scrollbar-hide">
-        {recent.map(p => (
-          <div key={p.id} className="flex-shrink-0 w-[70vw] max-w-[260px] snap-start flex">
-            <ProjectMiniCard project={p} variant="glass" meta={metaFor(p)} />
-          </div>
-        ))}
-        {upNext.map(p => (
-          <div key={p.id} className="flex-shrink-0 w-[70vw] max-w-[260px] snap-start flex">
-            <ProjectMiniCard
-              project={p}
-              variant="glass"
-              meta="Up next"
-            />
-          </div>
-        ))}
+    <>
+      <div className="section-seam mb-6" aria-hidden />
+      <h2 className="section-header" style={{ margin: '0 0 10px' }}>everything <span>else</span></h2>
+      <div className="space-y-3">
+        <div ref={rowRef} className="shelf-fade flex items-stretch gap-3 overflow-x-auto pb-2 -mx-5 px-5 scroll-pl-5 scroll-pr-5 sm:-mx-6 sm:px-6 sm:scroll-pl-6 sm:scroll-pr-6 lg:-mx-8 lg:px-8 lg:scroll-pl-8 lg:scroll-pr-8 snap-x snap-mandatory scrollbar-hide">
+          {recent.map(p => (
+            <div key={p.id} className="flex-shrink-0 w-[70vw] max-w-[260px] snap-start flex">
+              <ProjectMiniCard project={p} variant="glass" meta={metaFor(p)} />
+            </div>
+          ))}
+          {upNext.map(p => (
+            <div key={p.id} className="flex-shrink-0 w-[70vw] max-w-[260px] snap-start flex">
+              <ProjectMiniCard
+                project={p}
+                variant="glass"
+                meta="Up next"
+              />
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   )
 }

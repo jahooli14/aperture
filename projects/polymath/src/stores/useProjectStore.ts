@@ -83,6 +83,8 @@ function filterProjects(projects: Project[], filter: ProjectState['filter']): Pr
   return projects.filter(p => p.status === filter)
 }
 
+const CACHE_TTL = 60_000
+
 interface ProjectState {
   allProjects: Project[] // Source of truth
   projects: Project[] // Filtered view
@@ -91,9 +93,10 @@ interface ProjectState {
   filter: 'all' | 'upcoming' | 'active' | 'dormant' | 'completed' | 'graveyard'
   initialized: boolean
   offlineMode: boolean
+  lastFetched: number | null
 
   // Actions
-  fetchProjects: (retryCount?: number) => Promise<void>
+  fetchProjects: (force?: boolean | number, retryCount?: number) => Promise<void>
   // Resolves to the created project (real server id once online, the
   // optimistic temp-id row when queued offline) — callers that need to act
   // on the new project immediately (e.g. starting a session from it) don't
@@ -124,13 +127,22 @@ export const useProjectStore = create<ProjectState>()(
       filter: 'all',
       initialized: false,
       offlineMode: false,
+      lastFetched: null,
 
-      fetchProjects: async (retryCount = 0) => {
+      fetchProjects: async (force = false, retryCount = 0) => {
         const MAX_RETRIES = 3
         const RETRY_DELAYS = [1000, 2000, 4000]
+        const isForced = force === true
+        const currentRetry = typeof force === 'number' ? force : retryCount
+
+        const { allProjects, lastFetched } = get()
+        if (allProjects.length > 0 && !isForced && currentRetry === 0 && lastFetched && Date.now() - lastFetched < CACHE_TTL) {
+          logger.debug('[ProjectStore] Using cached projects (within TTL)')
+          return
+        }
 
         // Silently update if we already have data
-        const isStale = get().allProjects.length === 0
+        const isStale = allProjects.length === 0
         if (isStale) {
           set({ loading: true, error: null })
         }
@@ -223,7 +235,7 @@ export const useProjectStore = create<ProjectState>()(
 
             if (!hasChanged) {
               logger.debug('[ProjectStore] Skipping state update - data unchanged')
-              set({ loading: false, initialized: true, offlineMode: false, error: null })
+              set({ loading: false, initialized: true, offlineMode: false, error: null, lastFetched: Date.now() })
               return
             }
           }
@@ -234,7 +246,8 @@ export const useProjectStore = create<ProjectState>()(
             loading: false,
             initialized: true,
             offlineMode: false,
-            error: null
+            error: null,
+            lastFetched: Date.now()
           }))
         } catch (error) {
           logger.error('Failed to fetch projects:', error)
@@ -260,10 +273,10 @@ export const useProjectStore = create<ProjectState>()(
             // If offline fallback fails, try retry logic
           }
 
-          if (retryCount < MAX_RETRIES) {
-            const delay = RETRY_DELAYS[retryCount]
+          if (currentRetry < MAX_RETRIES) {
+            const delay = RETRY_DELAYS[currentRetry]
             await new Promise(resolve => setTimeout(resolve, delay))
-            return get().fetchProjects(retryCount + 1)
+            return get().fetchProjects(isForced, currentRetry + 1)
           }
 
           set({
@@ -598,7 +611,7 @@ export const useProjectStore = create<ProjectState>()(
           // 404 means our local cache has a project the server doesn't —
           // refetch so the stale tile disappears next render.
           if (error?.status === 404) {
-            get().fetchProjects().catch(e => logger.warn('Refresh after 404 failed:', e))
+            get().fetchProjects(true).catch(e => logger.warn('Refresh after 404 failed:', e))
             const friendly = new Error('That project isn\'t on the server. Refreshing your list.')
             ;(friendly as any).status = 404
             throw friendly
@@ -633,7 +646,7 @@ export const useProjectStore = create<ProjectState>()(
         } catch (error: any) {
           logger.error('Failed to replace Up Next slot:', error)
           if (error?.status === 404) {
-            get().fetchProjects().catch(e => logger.warn('Refresh after 404 failed:', e))
+            get().fetchProjects(true).catch(e => logger.warn('Refresh after 404 failed:', e))
             const friendly = new Error('That project isn\'t on the server. Refreshing your list.')
             ;(friendly as any).status = 404
             throw friendly
@@ -687,7 +700,7 @@ export const useProjectStore = create<ProjectState>()(
       },
 
       clearCache: () => {
-        set({ allProjects: [], projects: [], initialized: false, error: null })
+        set({ allProjects: [], projects: [], initialized: false, error: null, lastFetched: null })
       },
       setProjects: async (projects) => {
         // When setting projects (e.g. from sync or background fetch), 

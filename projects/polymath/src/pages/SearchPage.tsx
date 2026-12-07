@@ -50,11 +50,13 @@ async function searchOffline(searchQuery: string): Promise<SearchResponse> {
   const lowerCaseQuery = searchQuery.toLowerCase()
   const now = new Date().toISOString()
 
-  let memories = await readingDb.memories.toArray()
-  let projects = await readingDb.projects.toArray()
-  let articles = await readingDb.articles.toArray()
-  let lists = await readingDb.lists.toArray()
-  let listItems = await readingDb.listItems.toArray()
+  const [memories, projects, articles, lists, listItems] = await Promise.all([
+    readingDb.memories.toArray(),
+    readingDb.projects.toArray(),
+    readingDb.articles.toArray(),
+    readingDb.lists.toArray(),
+    readingDb.listItems.toArray(),
+  ])
 
   const filteredMemories = memories
     .filter(m => (m.title ?? '').toLowerCase().includes(lowerCaseQuery) || (m.body ?? '').toLowerCase().includes(lowerCaseQuery))
@@ -222,7 +224,6 @@ export function SearchPage() {
 
   const performSearch = async (searchQuery: string) => {
     const trimmed = searchQuery.trim()
-    remember(trimmed)
     if (!trimmed || trimmed.length < 2) {
       addToast({
         title: 'Invalid search',
@@ -231,6 +232,7 @@ export function SearchPage() {
       })
       return
     }
+    remember(trimmed)
     lastSearchedRef.current = trimmed
 
     const myReq = ++searchReqRef.current
@@ -250,7 +252,8 @@ export function SearchPage() {
         // What's already on the phone shows at once; the server's fuller,
         // meaning-based results replace it when they land.
         let serverDone = false
-        searchOffline(searchQuery)
+        const localPromise = searchOffline(searchQuery)
+        localPromise
           .then(local => { if (!isStale() && !serverDone && local.total > 0) setResults(local) })
           .catch(() => { /* the server answer still comes */ })
         // A question's answer is its own request, so results never wait on it.
@@ -272,9 +275,35 @@ export function SearchPage() {
           }
 
           const data: SearchResponse = await response.json()
+          const local = await localPromise.catch(() => null)
           serverDone = true
           if (isStale()) return
-          setResults({ ...data, answer: answerRef.current?.req === myReq ? answerRef.current.text : null })
+
+          // Merge local Taste (lists / listItems) matches so the Taste filter
+          // works online as well as offline.
+          const existingTasteKeys = new Set(
+            data.results
+              .filter(r => r.type === 'suggestion')
+              .map(r => `${r.id}::${r.title}`)
+          )
+          const localTaste = (local?.results ?? []).filter(
+            r => r.type === 'suggestion' && !existingTasteKeys.has(`${r.id}::${r.title}`)
+          )
+          const mergedResults = [...data.results, ...localTaste]
+          const mergedBreakdown = {
+            memories: data.breakdown?.memories ?? 0,
+            projects: data.breakdown?.projects ?? 0,
+            articles: data.breakdown?.articles ?? 0,
+            suggestions: (data.breakdown?.suggestions ?? 0) + localTaste.length,
+          }
+
+          setResults({
+            ...data,
+            total: mergedResults.length,
+            results: mergedResults,
+            breakdown: mergedBreakdown,
+            answer: answerRef.current?.req === myReq ? answerRef.current.text : null,
+          })
           haptic.light()
         } catch (onlineError) {
           serverDone = true
@@ -525,15 +554,15 @@ export function SearchPage() {
                   {filteredResults.length} {filteredResults.length === 1 ? 'result' : 'results'} for &ldquo;{results.query}&rdquo;
                 </h2>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm" style={{ color: 'var(--mut)' }}>
-                  <span>{results.breakdown.memories} {results.breakdown.memories === 1 ? 'thought' : 'thoughts'}</span>
+                  <span>{results.breakdown.memories} {results.breakdown.memories === 1 ? 'note' : 'notes'}</span>
                   <span>·</span>
                   <span>{results.breakdown.projects} {results.breakdown.projects === 1 ? 'project' : 'projects'}</span>
                   <span>·</span>
-                  <span>{results.breakdown.articles} {results.breakdown.articles === 1 ? 'article' : 'articles'}</span>
+                  <span>{results.breakdown.articles} reading</span>
                   {results.breakdown.suggestions > 0 && (
                     <>
                       <span>·</span>
-                      <span>{results.breakdown.suggestions} suggestions</span>
+                      <span>{results.breakdown.suggestions} taste</span>
                     </>
                   )}
                 </div>
@@ -596,7 +625,7 @@ export function SearchPage() {
                 <div className="space-y-3.5">
                   {filteredResults.map((result, index) => (
                     <motion.div
-                      key={`${result.type}-${result.id}`}
+                      key={`${result.type}-${result.id}-${index}`}
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(index * 0.04, 0.24) }}

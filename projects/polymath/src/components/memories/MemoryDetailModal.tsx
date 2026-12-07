@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Calendar, Edit, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical } from 'lucide-react'
+import { X, Calendar, Edit, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical, Sparkles, FolderPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 const MarkdownRenderer = lazy(() =>
   import('../ui/MarkdownRenderer').then(m => ({ default: m.MarkdownRenderer }))
 )
 import { format } from 'date-fns'
-import type { Memory, BridgeWithMemories } from '../../types'
+import type { Memory, BridgeWithMemories, Project } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
+import { useProjectStore } from '../../stores/useProjectStore'
+import { newIdeaInput, projectStage } from '../../lib/projectStage'
 import { useToast } from '../ui/toast'
 import { useConfirmDialog } from '../ui/confirm-dialog'
 import { haptic } from '../../utils/haptics'
@@ -37,10 +39,33 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
   const updateChecklistItems = useMemoryStore((state) => state.updateChecklistItems)
   const fetchBridgesForMemory = useMemoryStore((state) => state.fetchBridgesForMemory)
 
-const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
+  const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
   const [bridgesFetched, setBridgesFetched] = useState(false)
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [turningIntoIdea, setTurningIntoIdea] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [addingToProjectId, setAddingToProjectId] = useState<string | null>(null)
+  const allProjects = useProjectStore((s) => s.allProjects) ?? []
+
+  useEffect(() => {
+    setPickerOpen(false)
+    setAddingToProjectId(null)
+  }, [memory?.id, isOpen])
+
+  const targetProjects = useMemo(() => {
+    const rank = (p: Project): number => {
+      const stage = projectStage(p)
+      if (stage === 'active') return 0
+      if (stage === 'build') return 1
+      if (stage === 'idea') return 2
+      return 3
+    }
+    return allProjects
+      .filter(p => p.status !== 'completed' && p.status !== 'graveyard' && p.status !== 'archived' && p.status !== 'abandoned')
+      .sort((a, b) => rank(a) - rank(b))
+      .slice(0, 6)
+  }, [allProjects])
   // (insight fetch + banner removed — see render comment below)
 
   // Uses module-level bridgesCache above
@@ -147,6 +172,71 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
     }
   }, [memory, handleCopyText]);
 
+
+  const handleTurnIntoIdea = async () => {
+    if (!memory || turningIntoIdea) return
+    setTurningIntoIdea(true)
+    try {
+      const title = (memory.title || memory.body.slice(0, 48)).trim() || 'Untitled idea'
+      const created = await useProjectStore.getState().createProject(newIdeaInput(title, memory.body))
+      haptic.success()
+      addToast({
+        title: 'Turned into an idea',
+        description: `"${created.title}" is ready in Projects.`,
+        variant: 'success',
+      })
+      onClose()
+      navigate(`/projects/${created.id}`)
+    } catch (error) {
+      haptic.error()
+      addToast({
+        title: "Couldn't create idea",
+        description: error instanceof Error ? error.message : 'Try again in a moment.',
+        variant: 'destructive',
+      })
+    } finally {
+      setTurningIntoIdea(false)
+    }
+  }
+
+  const handleToggleProjectPicker = () => {
+    haptic.light()
+    const next = !pickerOpen
+    setPickerOpen(next)
+    if (next && allProjects.length === 0) {
+      void useProjectStore.getState().fetchProjects()
+    }
+  }
+
+  const handleAddToProject = async (project: Project) => {
+    if (!memory || addingToProjectId) return
+    setAddingToProjectId(project.id)
+    try {
+      await useMemoryStore.getState().createMemory({
+        title: memory.title,
+        body: memory.body,
+        tags: memory.tags,
+        image_urls: memory.image_urls ?? undefined,
+        source_reference: { type: 'project', id: project.id },
+      })
+      window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: project.id } }))
+      haptic.success()
+      setPickerOpen(false)
+      addToast({
+        title: `Added to ${project.title}`,
+        variant: 'success',
+      })
+    } catch (error) {
+      haptic.error()
+      addToast({
+        title: "Couldn't add to project",
+        description: error instanceof Error ? error.message : 'Try again in a moment.',
+        variant: 'destructive',
+      })
+    } finally {
+      setAddingToProjectId(null)
+    }
+  }
 
   if (!isOpen) return null;
   if (!memory) {
@@ -391,8 +481,79 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
                 </div>
               )}
 
+              {/* Compact action bar: turn into an idea or add to an existing project */}
+              <div className="pt-5 mt-5 border-t border-[var(--glass-surface-hover)] space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={turningIntoIdea}
+                    onClick={() => { void handleTurnIntoIdea() }}
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-transform active:scale-[0.98] disabled:opacity-60"
+                    style={{
+                      background: 'var(--butter)',
+                      color: '#11152a',
+                      border: '1.5px solid #11152a',
+                    }}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 flex-shrink-0" />
+                    <span>{turningIntoIdea ? 'Creating idea…' : 'Turn into an idea'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-expanded={pickerOpen}
+                    onClick={handleToggleProjectPicker}
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors bg-[var(--raised-2)] hover:opacity-90"
+                    style={{
+                      color: 'var(--brand-text-primary)',
+                      border: '1px solid var(--edge)',
+                    }}
+                  >
+                    <FolderPlus className="h-3.5 w-3.5 flex-shrink-0" />
+                    <span>Add to project</span>
+                  </button>
+                </div>
+
+                {pickerOpen && (
+                  <div
+                    className="p-3 rounded-xl space-y-2"
+                    style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }}
+                  >
+                    <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
+                      Link to a project or idea
+                    </p>
+                    {targetProjects.length === 0 ? (
+                      <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>
+                        No active projects or ideas yet. Try “Turn into an idea” instead.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {targetProjects.map((project) => {
+                          const isSaving = addingToProjectId === project.id
+                          return (
+                            <button
+                              key={project.id}
+                              type="button"
+                              disabled={addingToProjectId !== null}
+                              onClick={() => { void handleAddToProject(project) }}
+                              className="min-h-[34px] px-3 py-1 rounded-full text-[12px] font-semibold transition-colors disabled:opacity-50"
+                              style={{
+                                background: 'var(--raised)',
+                                color: 'var(--brand-text-primary)',
+                                border: '1px solid var(--edge-bold)',
+                              }}
+                            >
+                              {isSaving ? 'Adding…' : project.title}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* Timestamp */}
-              <div className="flex items-center gap-2 text-xs pt-6 mt-6 border-t border-[var(--glass-surface-hover)]" style={{ color: "var(--brand-text-muted)" }}>
+              <div className="flex items-center gap-2 text-xs pt-4 mt-4 border-t border-[var(--glass-surface-hover)]" style={{ color: "var(--brand-text-muted)" }}>
                 <Calendar className="h-3 w-3" />
                 <span>{format(new Date(memory.created_at), 'PPPp')}</span>
               </div>

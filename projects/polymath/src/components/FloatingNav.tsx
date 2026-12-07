@@ -164,6 +164,7 @@ export function FloatingNav() {
             } catch (linkError) {
               console.warn('Failed to auto-link to project:', linkError)
             }
+            window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId } }))
           }
         }
         addToast({
@@ -267,6 +268,7 @@ export function FloatingNav() {
             console.warn('Failed to auto-link to project:', linkError)
             // Don't fail the whole operation if linking fails
           }
+          window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId } }))
         }
 
         // Success! Show confirmation

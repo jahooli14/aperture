@@ -656,7 +656,7 @@ export function CreateProjectDialog({
                         type="button"
                         onClick={() => void shapeIt()}
                         className="text-[12px] font-semibold transition-all"
-                        style={{ color: 'var(--peach)' }}
+                        style={{ color: 'var(--peach-ink)' }}
                       >
                         Shape into a project →
                       </button>
@@ -675,7 +675,7 @@ export function CreateProjectDialog({
                 exit={{ opacity: 0 }}
                 className="flex flex-col items-center justify-center gap-3 py-14"
               >
-                <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--peach)' }} />
+                <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--peach-ink)' }} />
                 <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)', opacity: 0.81 }}>
                   Working out the first steps…
                 </p>
@@ -756,7 +756,7 @@ export function CreateProjectDialog({
                         type="button"
                         onClick={() => void shapeIt()}
                         className="text-[11px]"
-                        style={{ color: 'var(--peach)'  }}
+                        style={{ color: 'var(--peach-ink)' }}
                       >
                         redo
                       </button>
@@ -793,7 +793,7 @@ export function CreateProjectDialog({
                               className="h-3 w-3 flex-shrink-0 cursor-grab active:cursor-grabbing opacity-20 group-hover:opacity-50"
                               style={{ color: 'var(--brand-text-secondary)' }}
                             />
-                            <span className="text-[11px] tabular-nums flex-shrink-0 w-3" style={{ color: 'var(--peach)' }}>
+                            <span className="text-[11px] tabular-nums flex-shrink-0 w-3" style={{ color: 'var(--peach-ink)' }}>
                               {i + 1}
                             </span>
                             <input

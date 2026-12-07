@@ -10,7 +10,23 @@
  * database already holds for them and ignores what the client sent.
  */
 
-export const SERVER_OWNED_KEYS = ['season', 'themes', 'themes_signature', 'themes_update', 'up_to_speed', 'summary', 'parts', 'stage', 'up_next', 'finished_at'] as const
+export const SERVER_OWNED_KEYS = [
+  'season',
+  'themes',
+  'themes_signature',
+  'themes_update',
+  'up_to_speed',
+  'summary',
+  'parts',
+  'stage',
+  'up_next',
+  'finished_at',
+  'next_move',
+  'move_feedback',
+  'cover_path',
+  'last_promoted',
+  'cycle',
+] as const
 
 export function preserveServerOwned(
   incoming: Record<string, unknown>,

@@ -69,6 +69,18 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
   }, [project.id])
 
   const reload = () => { loadSpace(project.id, true).then(setData).catch(() => {}) }
+
+  useEffect(() => {
+    const onSpaceChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ projectId?: string }>).detail
+      if (detail?.projectId === project.id) {
+        reload()
+      }
+    }
+    window.addEventListener('project-space-changed', onSpaceChanged)
+    return () => window.removeEventListener('project-space-changed', onSpaceChanged)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id])
   const added = (note: SpaceNote) => {
     setData(d => ({ ...d, notes: [note, ...d.notes.filter(n => n.id !== note.id)] }))
     reload()

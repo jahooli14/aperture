@@ -4,6 +4,7 @@
  */
 
 import { supabase } from './supabase'
+import { api } from './apiClient'
 import { isOnline, onNetworkChange } from './network'
 import {
   getPendingOperations,
@@ -140,12 +141,7 @@ async function processOperation(operation: QueuedOperation): Promise<ProcessResu
 
       case 'update_project': {
         const { id, ...updateData } = operation.data
-        const { error } = await supabase
-          .from('projects')
-          .update(updateData)
-          .eq('id', id)
-
-        if (error) throw error
+        await api.patch(`projects/${id}`, updateData)
 
         // Track for AI enrichment if tasks were updated
         if (updateData.metadata?.tasks) {

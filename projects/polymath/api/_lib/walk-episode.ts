@@ -28,6 +28,7 @@ import { buildWalkScriptPrompt, parseWalkScript, groundScript, scriptWords, type
 import { speakScript } from './walk-tts.js'
 import { userSaid } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
+import { readThemes } from './project-themes.js'
 
 import { VOICE_BUCKET } from './voice-audio.js'
 const SIGNED_FOR_S = 3600
@@ -96,7 +97,15 @@ async function walkInput(supabase: SupabaseClient, userId: string, spark: SparkR
   let projectContext: string | null = null
   if (projRes.data) {
     const p = projRes.data as { description?: string | null; last_closeout_text?: string | null; metadata?: Record<string, unknown> | null }
-    const themes = Array.isArray(p.metadata?.themes) ? (p.metadata.themes as string[]).filter(t => typeof t === 'string').slice(0, 3) : []
+    const structuredThemes = readThemes(p.metadata).map(t => t.text.trim())
+    const themes = structuredThemes.length > 0
+      ? structuredThemes
+      : Array.isArray(p.metadata?.themes)
+        ? (p.metadata.themes as unknown[])
+            .filter((t): t is string => typeof t === 'string' && !!t.trim())
+            .map(t => t.trim())
+            .slice(0, 3)
+        : []
     const parts = [
       p.description ? p.description.slice(0, 260) : null,
       themes.length ? `Themes: ${themes.join('; ')}` : null,

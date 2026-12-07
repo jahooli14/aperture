@@ -211,6 +211,11 @@ function cleanHtml(html: string, url: string): string {
 async function fetchArticleWithReadability(url: string): Promise<any> {
   console.log('[Readability] Fetching article:', url)
 
+  const validation = await validateProxyTarget(url)
+  if (!validation.ok) {
+    throw new Error(`Blocked article URL: ${validation.reason}`)
+  }
+
   try {
     // Fetch HTML with timeout (15s - we have 60s total, be patient)
     const controller = new AbortController()
@@ -588,6 +593,11 @@ async function fetchTweet(url: string): Promise<any> {
  */
 async function fetchArticle(url: string) {
   console.log('[fetchArticle] Starting 4-tier orchestrator extraction:', url)
+
+  const validation = await validateProxyTarget(url)
+  if (!validation.ok) {
+    throw new Error(`Blocked article URL: ${validation.reason}`)
+  }
 
   const errors: string[] = []
 

@@ -304,7 +304,7 @@ body::before { display: none !important; }
   align-items: center;
   gap: 5px;
   padding: 6px 12px;
-  min-height: 32px;
+  min-height: 38px;
   border-radius: 99px;
   font-size: 12px;
   font-weight: 700;
@@ -469,6 +469,7 @@ body::before { display: none !important; }
   top: 0;
   z-index: 40;
   padding: 12px 0 10px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
   background: rgba(var(--brand-bg-rgb), 0.92);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);

@@ -51,7 +51,7 @@ function drainProjectCoverQueue() {
     inFlight.add(projectId)
     projectActiveCount++
     void api
-      .post('utilities?resource=project-cover', { project_id: projectId }, { timeout: 60_000 })
+      .post('utilities?resource=project-cover', { project_id: projectId }, { timeout: 60_000, invalidateCache: false })
       .then(res => {
         if ((coverGen.get(projectId) ?? 0) !== gen) return
         const url = (res as { url?: string | null } | null)?.url
@@ -208,7 +208,7 @@ function drainListCoverQueue() {
     listInFlight.add(listId)
     listActiveCount++
     void api
-      .post('utilities?resource=list-cover', { list_id: listId }, { timeout: 60_000 })
+      .post('utilities?resource=list-cover', { list_id: listId }, { timeout: 60_000, invalidateCache: false })
       .then(res => {
         const url = (res as { url?: string | null } | null)?.url
         if (typeof url === 'string' && url) {

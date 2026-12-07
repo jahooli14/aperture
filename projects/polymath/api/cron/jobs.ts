@@ -42,12 +42,7 @@ if (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const supabase = getSupabaseClient()
-  // Cron jobs run server-side — get all active users and process first one
-  // (extend to loop over all users when multi-user is needed)
-  const { data: users } = await supabase.from('memories').select('user_id').not('user_id', 'is', null).limit(1)
-  const userId = users?.[0]?.user_id || null
-  // Verify authorization.
+  // Verify authorization before touching the database.
   // Vercel's scheduler sends CRON_SECRET as a bearer token, and only when
   // that env var is set; it sends no `x-vercel-cron` header (only
   // `x-vercel-cron-schedule`, which anyone can forge). This used to trust
@@ -76,6 +71,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     return res.status(401).json({ error: 'Unauthorized' })
   }
+
+  const supabase = getSupabaseClient()
+  // Cron jobs run server-side — get all active users and process first one
+  // (extend to loop over all users when multi-user is needed)
+  const { data: users } = await supabase.from('memories').select('user_id').not('user_id', 'is', null).limit(1)
+  const userId = users?.[0]?.user_id || null
 
   const job = req.query.job as string
 
@@ -367,14 +368,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       console.log(`[cron/jobs/link-all] Done: ${results.processed} processed, ${results.autoLinked} auto-linked, ${results.suggestions} suggested`)
-      if (userId) {
-        try {
-          const baked = await prebakeReadFindIfNeeded(supabase, userId)
-          results.tasks.read_find_prebake = { success: true, baked }
-        } catch (error) {
-          results.tasks.read_find_prebake = { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
-        }
-      }
 
       return res.status(200).json(results)
 
@@ -463,16 +456,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
         results.success = false
         results.error = 'VAPID keys not configured'
-        if (userId) {
-        try {
-          const baked = await prebakeReadFindIfNeeded(supabase, userId)
-          results.tasks.read_find_prebake = { success: true, baked }
-        } catch (error) {
-          results.tasks.read_find_prebake = { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
-        }
-      }
-
-      return res.status(200).json(results)
+        return res.status(200).json(results)
       }
 
       // The Saturday "here's one that's been waiting" push rides on this
@@ -594,21 +578,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      if (userId) {
-        try {
-          const baked = await prebakeReadFindIfNeeded(supabase, userId)
-          results.tasks.read_find_prebake = { success: true, baked }
-        } catch (error) {
-          results.tasks.read_find_prebake = { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
-        }
-      }
-
       // Tonight's moves ride this job too: the GitHub dispatcher's token
       // works, Vercel's own nightly call doesn't without CRON_SECRET.
       if (userId && isMovesHour(new Date())) {
         results.tasks.nightly_moves = await runNightlyMoves(supabase, userId)
       }
-
       return res.status(200).json(results)
 
     } else {

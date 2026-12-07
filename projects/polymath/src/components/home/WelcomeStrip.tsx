@@ -13,21 +13,21 @@ export function WelcomeStrip() {
   return (
     <section
       aria-label="Quick look around"
-      className="rounded-[16px] p-4 border-[1.5px] border-[#11152a] relative"
+      className="rounded-[16px] p-4 border-[1.5px] border-[var(--edge-bold)] relative"
       style={{
         background: 'var(--raised)',
         boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.18)',
       }}
     >
       <div className="flex items-center justify-between gap-2 mb-3">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#343a63]">
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--mut)]">
           how this works
         </p>
         <button
           type="button"
           onClick={dismiss}
           aria-label="Dismiss quick guide"
-          className="h-7 w-7 rounded-full flex items-center justify-center text-[#343a63] hover:text-[#11152a] hover:bg-black/5 transition-colors"
+          className="h-7 w-7 rounded-full flex items-center justify-center text-[var(--mut)] hover:text-[var(--txt)] hover:bg-[var(--raised-2)] transition-colors"
         >
           <X className="h-4 w-4" />
         </button>
@@ -69,7 +69,7 @@ export function WelcomeStrip() {
             <span>3. Drop a note anytime</span>
           </div>
           <p className="text-[12px] text-[#343a63] mt-1 leading-snug">
-            Tap the mic below to add a thought, project, read, or shelf item.
+            Tap + below (or hold it to talk) to add a thought, project, read, or shelf item.
           </p>
         </div>
       </div>

@@ -379,7 +379,7 @@ export function StandingQuestion() {
       await api.post('utilities?resource=themes', {
         project_id: keptProject.id, action: 'set', themes: [...keptThemes.map(t => t.text), keepLine],
       })
-      await useProjectStore.getState().fetchProjects()
+      await useProjectStore.getState().fetchProjects(true)
       haptic.success()
       setKept('kept')
     } catch {
@@ -800,15 +800,17 @@ export function StandingQuestion() {
                   )}
                   <span>{rerolling ? 'finding another…' : 'something else'}</span>
                 </button>
-                <button
-                  type="button"
-                  aria-expanded={foldOpen}
-                  className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 inline-flex items-center gap-1.5"
-                  disabled={rerolling || furthering || folding}
-                  onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
-                >
-                  Fold into an idea
-                </button>
+                {(spark.earlier?.length ?? 0) === 0 && (
+                  <button
+                    type="button"
+                    aria-expanded={foldOpen}
+                    className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 inline-flex items-center gap-1.5"
+                    disabled={rerolling || furthering || folding}
+                    onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
+                  >
+                    Fold into an idea
+                  </button>
+                )}
               </div>
               <CarryExtras sparkId={spark.id} carrying={readCarrying() === spark.id} />
             </div>

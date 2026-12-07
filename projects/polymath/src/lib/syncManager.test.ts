@@ -54,8 +54,21 @@ function makeBuilder(table: string) {
   return builder
 }
 
+const patchCalls: Array<{ endpoint: string; data: any }> = []
+
 vi.mock('./supabase', () => ({
   supabase: { from: (table: string) => makeBuilder(table) },
+}))
+
+vi.mock('./apiClient', () => ({
+  api: {
+    patch: vi.fn(async (endpoint: string, data: any) => {
+      patchCalls.push({ endpoint, data })
+      const table = endpoint.split('/')[0]
+      if (failTables.has(table)) throw new Error('boom')
+      return {}
+    }),
+  },
 }))
 
 import { syncPendingOperations } from './syncManager'
@@ -66,6 +79,7 @@ beforeEach(() => {
   removed.length = 0
   retried.length = 0
   eqCalls.length = 0
+  patchCalls.length = 0
   failTables = new Set()
   nextResult = { data: { id: 'server-id' }, error: null }
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({}) }) as any))
@@ -86,10 +100,10 @@ describe('syncPendingOperations — offline hardening', () => {
       { id: 2, type: 'update_project', data: { id: 'temp-99', title: 'Y' }, timestamp: 2, retryCount: 0 },
     ]
     await syncPendingOperations()
-    // The update must have targeted the real id, never the temp id.
-    const projectEqs = eqCalls.filter((c) => c.table === 'projects')
-    expect(projectEqs.some((c) => c.value === 'real-uuid')).toBe(true)
-    expect(projectEqs.some((c) => c.value === 'temp-99')).toBe(false)
+    // The update must have targeted the real id via api.patch, never the temp id.
+    const projectPatches = patchCalls.map((c) => c.endpoint)
+    expect(projectPatches).toContain('projects/real-uuid')
+    expect(projectPatches).not.toContain('projects/temp-99')
     expect(removed).toEqual(expect.arrayContaining([1, 2]))
   })
 
@@ -104,7 +118,7 @@ describe('syncPendingOperations — offline hardening', () => {
     expect(retried).toContain(1)
     expect(retried).not.toContain(2)
     expect(removed).not.toContain(2)
-    expect(eqCalls.some((c) => c.value === 'temp-99')).toBe(false)
+    expect(patchCalls.some((c) => c.endpoint === 'projects/temp-99')).toBe(false)
   })
 
   it('persists the remapped id so a dependent that fails this pass is not orphaned next pass', async () => {
@@ -116,7 +130,7 @@ describe('syncPendingOperations — offline hardening', () => {
       { id: 2, type: 'update_project', data: { id: 'temp-99', title: 'Y' }, timestamp: 2, retryCount: 0 },
     ]
     // Make ONLY the update fail: create_project uses .single() (succeeds);
-    // update_project uses .eq() — fail projects updates after the create ran.
+    // update_project uses api.patch — fail projects updates after the create ran.
     // Simplest: let both succeed, then assert the persisted id is the real one.
     await syncPendingOperations()
     // The update op (if still queued) must now carry the real id, not temp-99,
@@ -126,7 +140,7 @@ describe('syncPendingOperations — offline hardening', () => {
       expect(stillQueued.data.id).toBe('real-uuid')
     } else {
       // processed this pass — fine; assert it targeted the real id
-      expect(eqCalls.some((c) => c.table === 'projects' && c.value === 'real-uuid')).toBe(true)
+      expect(patchCalls.some((c) => c.endpoint === 'projects/real-uuid')).toBe(true)
     }
   })
 
@@ -164,10 +178,10 @@ describe('syncPendingOperations — offline hardening', () => {
       { id: 4, type: 'update_project', data: { id: 'temp-A', title: 'A2' }, timestamp: 4, retryCount: 0 },
     ]
     await syncPendingOperations()
-    const projectEqs = eqCalls.filter((c) => c.table === 'projects').map((c) => c.value)
-    expect(projectEqs).toContain('real-A')
-    expect(projectEqs).toContain('real-B')
-    expect(projectEqs).not.toContain('temp-A')
-    expect(projectEqs).not.toContain('temp-B')
+    const projectPatches = patchCalls.map((c) => c.endpoint)
+    expect(projectPatches).toContain('projects/real-A')
+    expect(projectPatches).toContain('projects/real-B')
+    expect(projectPatches).not.toContain('projects/temp-A')
+    expect(projectPatches).not.toContain('projects/temp-B')
   })
 })

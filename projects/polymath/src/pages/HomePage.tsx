@@ -59,15 +59,6 @@ export function HomePage() {
   const onboardingCompletedAt = useJourneyStore(s => s.onboardingCompletedAt)
   const startSession = useJourneyStore(s => s.startSession)
   const [clearingSample, setClearingSample] = useState(false)
-  // The row used to be hidden when it had no projects, because a bare
-  // "everything else" header over nothing reads as a bug. It always ends
-  // with the "suggest a project" card now, so it is never empty — and a
-  // shelf with nothing warm on it is exactly when that card earns its
-  // place most.
-  // The suggestions deck opens under the "everything else" row and is a
-  // full surface of its own, so what sits BELOW it goes — the row itself
-  // stays, because the deck is anchored to it.
-  const [deckOpen, setDeckOpen] = useState(false)
   const focusProject = useFocusProject()
   const overrideProjectId = useHomeAnswerStore(s => s.overrideProjectId)
   const [finishSkips, setFinishSkips] = useState<Skips>(() => readSkips())
@@ -280,50 +271,22 @@ export function HomePage() {
               </motion.div>
 
               {/* Section 2 — Everything else. Still warm projects then queued
-                  ones, one swipeable row, ending in "suggest a project" —
-                  which is why there's no emptiness gate here any more: the
-                  row always has that last card, so the heading is never
-                  stranded over nothing. */}
-              <div className="section-seam" aria-hidden />
-              <h2 className="section-header" style={{ margin: '0 0 10px' }}>everything <span>else</span></h2>
+                  ones, one swipeable row. Renders its own seam + heading only
+                  when it has projects to show. */}
               <motion.div {...stackTransition(2)}>
-                <EverythingElseMini onExpandedChange={setDeckOpen} />
+                <EverythingElseMini />
               </motion.div>
 
-              {/* "Worth a look" (ReviewRotation) removed by the execution
-                  rebuild — resurfacing a forgotten project is the mull
-                  channel's job now (sparks, and the composite proposals that
-                  gate on exactly the same "stalled" condition the rotation was
-                  approximating with time-since-touched). Two mechanisms
-                  competing to resurface the same projects is what made the page
-                  read as unrelated sections. The rotation's component and its
-                  API resources are now deleted rather than left dormant —
-                  a second resurfacing mechanism sitting unused is exactly the
-                  fragmentation this rebuild is clearing out. */}
-
-              {/* Everything below the row goes while the suggestions deck
-                  is open — it's a full surface, and leaving two more
-                  sections stacked under it is the menu this page exists to
-                  avoid. */}
-              {!deckOpen && (
-                <>
               <div className="section-seam" aria-hidden />
 
-              {/* Section 4 — Thought of the day. An earlier cut of the rebuild
-                  removed this as "the spark channel already does quotes from
-                  your past", which was wrong: a spark ASKS you something and
-                  wants a voice answer back, this just shows you something you
-                  said and asks nothing. Different job, and it's the page's
-                  closer rather than a competing interruption. Component renders
-                  its own section-header internally; deferred because it fetches
-                  a batch of resurfaced memories on mount. */}
+              {/* Section 4 — Thought of the day. Component renders its own
+                  section-header internally; deferred because it fetches a
+                  batch of resurfaced memories on mount. */}
               <motion.div {...stackTransition(5)}>
                 <DeferMount minHeight={160}>
                   <ThoughtOfTheDay />
                 </DeferMount>
               </motion.div>
-            </>
-          )}
 
         </div>
 

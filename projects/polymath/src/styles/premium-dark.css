@@ -393,34 +393,34 @@
 /* These styles apply to reader content on the light book-page background */
 
 /* Override heading colors for light background */
-.reader-content h1,
-.reader-content h2,
-.reader-content h3,
-.reader-content h4,
-.reader-content h5,
-.reader-content h6 {
+[data-theme="paper"] .reader-content h1,
+[data-theme="paper"] .reader-content h2,
+[data-theme="paper"] .reader-content h3,
+[data-theme="paper"] .reader-content h4,
+[data-theme="paper"] .reader-content h5,
+[data-theme="paper"] .reader-content h6 {
   color: #1a1a1a;
 }
 
 /* Links on light background */
-.reader-content a {
+[data-theme="paper"] .reader-content a {
   color: rgb(var(--color-accent-dark-rgb));
   text-decoration-color: rgba(var(--color-accent-dark-rgb), 0.4);
 }
 
-.reader-content a:hover {
+[data-theme="paper"] .reader-content a:hover {
   color: #1d4ed8;
   text-decoration-color: #1d4ed8;
   text-shadow: none;
 }
 
 /* List markers on light background */
-.reader-content li::marker {
+[data-theme="paper"] .reader-content li::marker {
   color: #6b6b6b;
 }
 
 /* Blockquotes on light background */
-.reader-content blockquote {
+[data-theme="paper"] .reader-content blockquote {
   background: rgba(var(--brand-primary-rgb), 0.06);
   border-left: 4px solid rgba(var(--brand-primary-rgb), 0.5);
   color: #3a3a3a;
@@ -428,31 +428,31 @@
 }
 
 /* Code on light background */
-.reader-content code {
+[data-theme="paper"] .reader-content code {
   background: rgba(0, 0, 0, 0.06);
   color: rgb(var(--brand-primary-rgb));
 }
 
-.reader-content pre {
+[data-theme="paper"] .reader-content pre {
   background: rgba(0, 0, 0, 0.05);
 }
 
-.reader-content pre code {
+[data-theme="paper"] .reader-content pre code {
   color: #2a2a2a;
 }
 
 /* Tables on light background */
-.reader-content th {
+[data-theme="paper"] .reader-content th {
   background: rgba(0, 0, 0, 0.03);
   color: #1a1a1a;
 }
 
-.reader-content tr:hover {
+[data-theme="paper"] .reader-content tr:hover {
   background: rgba(0, 0, 0, 0.02);
 }
 
 /* Horizontal rule on light background */
-.reader-content hr {
+[data-theme="paper"] .reader-content hr {
   background: linear-gradient(
     90deg,
     transparent,
@@ -462,13 +462,13 @@
 }
 
 /* Strong/Bold on light background */
-.reader-content strong,
-.reader-content b {
+[data-theme="paper"] .reader-content strong,
+[data-theme="paper"] .reader-content b {
   color: #1a1a1a;
 }
 
 /* Selection on light background */
-.reader-content ::selection {
+[data-theme="paper"] .reader-content ::selection {
   background: rgba(var(--brand-primary-rgb), 0.25);
   color: #1a1a1a;
 }

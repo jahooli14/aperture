@@ -125,7 +125,7 @@ export function ProjectMiniCard({
             aria-label={`Put ${project.title} on the home card`}
             // 44px to hit, 28px to look at.
             className="relative z-20 pointer-events-auto h-11 w-11 -m-2 flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
-            style={{ color: isGhost ? 'var(--peach)' : '#11152a' }}
+            style={{ color: isGhost ? 'var(--peach-ink)' : '#11152a' }}
           >
             <span
               className="h-7 w-7 rounded-full flex items-center justify-center"

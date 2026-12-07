@@ -257,7 +257,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
               </div>
             )}
             {onAddMade && (
-              <button onClick={() => { onClose(); onAddMade() }} className="text-[13px] min-h-[40px]" style={{ color: 'var(--peach)' }}>
+              <button onClick={() => { onClose(); onAddMade() }} className="text-[13px] min-h-[40px]" style={{ color: 'var(--peach-ink)' }}>
                 Made something? Add a photo or link of it
               </button>
             )}

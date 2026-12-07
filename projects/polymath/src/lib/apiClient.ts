@@ -116,8 +116,13 @@ function isTransientFailure(error: unknown): boolean {
   return error instanceof TypeError
 }
 
+export interface RequestOptions {
+  timeout?: number
+  invalidateCache?: boolean
+}
+
 export const api = {
-  get: async (endpoint: string, options: { timeout?: number } = {}) => {
+  get: async (endpoint: string, options: RequestOptions = {}) => {
     // 1. Check Cache
     const cached = cache.get(endpoint)
     if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
@@ -165,9 +170,11 @@ export const api = {
     return promise
   },
 
-  post: async (endpoint: string, data: any, options: { timeout?: number } = {}) => {
-    // Invalidate Cache on Mutation
-    cache.clear()
+  post: async (endpoint: string, data: any, options: RequestOptions = {}) => {
+    // Invalidate Cache on Mutation (unless caller opted out, e.g. read-only cover fetches)
+    if (options.invalidateCache !== false) {
+      cache.clear()
+    }
 
     const authHeaders = await getAuthHeaders()
     const response = await fetchWithTimeout(

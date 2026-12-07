@@ -119,11 +119,13 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
     // Nothing to press Go on, so say so plainly and point at the way in.
     return (
       <div className="space-y-5">
-        <StandingQuestion />
+        {!hideStandingQuestion && <StandingQuestion />}
         <KeepGoingEmpty
-          message="Nothing in motion right now. Capture a thought, or tap Suggest a project below."
+          message="Nothing in motion right now. Capture a thought, or pick something from Projects."
           actionLabel="Capture a thought"
           onAction={() => window.dispatchEvent(new Event('openVoiceCapture'))}
+          secondaryLabel="Open Projects"
+          onSecondaryAction={() => navigate('/projects')}
         />
       </div>
     )

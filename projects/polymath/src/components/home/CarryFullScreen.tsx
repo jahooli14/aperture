@@ -57,7 +57,7 @@ export function CarryFullScreen({ text, form, label, from, onClose, onCarry }: P
           {splitSentences(seed).join(' ')}
         </p>
         {question && (askShown ? (
-          <p className="mt-6 text-[26px] leading-[1.3]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 500, fontStyle: 'italic', color: 'var(--peach)', textWrap: 'pretty' }}>
+          <p className="mt-6 text-[26px] leading-[1.3]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 500, fontStyle: 'italic', color: 'var(--peach-ink)', textWrap: 'pretty' }}>
             {question}
           </p>
         ) : (
@@ -65,7 +65,7 @@ export function CarryFullScreen({ text, form, label, from, onClose, onCarry }: P
             type="button"
             onClick={() => setAskShown(true)}
             className="mt-8 self-start min-h-[48px] px-6 rounded-2xl text-[16px] font-semibold border"
-            style={{ borderColor: 'var(--peach)', color: 'var(--peach)' }}
+            style={{ borderColor: 'var(--peach-ink)', color: 'var(--peach-ink)' }}
           >
             Hold that. Now the question
           </button>

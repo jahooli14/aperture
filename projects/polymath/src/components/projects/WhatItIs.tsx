@@ -190,7 +190,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
             onClick={() => setShowOriginal(v => !v)}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
             style={{
-              background: 'var(--paper, #f6f2e8)',
+              background: 'var(--raised)',
               color: 'var(--txt, #11152a)',
               border: '1.5px solid var(--edge-bold, #11152a)',
               boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.18)',
@@ -203,12 +203,12 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
                 : 'How it started ▾')}
           </button>
           {showOriginal && (
-            <ol className="border-l-[1.5px] border-[#11152a]/35 pl-4 ml-1.5 mt-2.5 space-y-3">
+            <ol className="border-l-[1.5px] border-[var(--edge-bold)] pl-4 ml-1.5 mt-2.5 space-y-3">
               {original && (
                 <li className="relative text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
                   <span
                     aria-hidden="true"
-                    className="absolute -left-[22px] top-1 w-2.5 h-2.5 rounded-full bg-[var(--paper,#f6f2e8)] border-[1.5px] border-[#11152a]"
+                    className="absolute -left-[22px] top-1 w-2.5 h-2.5 rounded-full bg-[var(--raised)] border-[1.5px] border-[var(--txt)]"
                   />
                   <p className="eyebrow mb-0.5">STARTED AS</p>
                   <p className="italic leading-relaxed">{original}</p>
@@ -218,7 +218,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
                 <li key={`${plank.at}-${idx}`} className="relative text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
                   <span
                     aria-hidden="true"
-                    className="absolute -left-[22px] top-1 w-2.5 h-2.5 rounded-full bg-[#f7dc79] border-[1.5px] border-[#11152a]"
+                    className="absolute -left-[22px] top-1 w-2.5 h-2.5 rounded-full bg-[#f7dc79] border-[1.5px] border-[var(--txt)]"
                   />
                   <p className="font-mono text-[11px] tracking-tight mb-0.5" style={{ color: 'var(--brand-text-muted)' }}>
                     {shortDate(plank.at)}
@@ -230,7 +230,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
               <li className="relative text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
                 <span
                   aria-hidden="true"
-                  className="absolute -left-[22px] top-1 w-2.5 h-2.5 rounded-full bg-[#11152a]"
+                  className="absolute -left-[22px] top-1 w-2.5 h-2.5 rounded-full bg-[var(--txt)]"
                 />
                 <p className="eyebrow mb-0.5">NOW</p>
                 <p className="leading-relaxed">Shaped into what’s above.</p>

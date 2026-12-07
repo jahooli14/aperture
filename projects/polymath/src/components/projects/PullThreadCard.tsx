@@ -143,6 +143,7 @@ export function PullThreadCard({ project }: { project: Project }) {
         body: spark.text,
         source_reference: { type: 'project', id: project.id },
       })
+      window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: project.id } }))
       haptic.success()
       setKeptSparkId(spark.id)
       addToast({

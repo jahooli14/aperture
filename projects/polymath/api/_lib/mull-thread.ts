@@ -29,6 +29,7 @@ import { loadPortrait, type Portrait } from './portrait.js'
 import { filedProjectId, summaryText, type Corpus } from './mull-corpus.js'
 import { isOutOfCorpus } from './project-state.js'
 import { userSaid, isElicitedAnswer } from './corpus-provenance.js'
+import { isSensitive } from './sensitive.js'
 import { generateText } from './gemini-chat.js'
 import { MODELS } from './models.js'
 
@@ -249,13 +250,13 @@ async function loadFastThreadContext(
       .limit(10),
     supabase
       .from('memories')
-      .select('id, title, body')
+      .select('id, title, body, tags')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
-      .limit(10),
+      .limit(20),
     supabase
       .from('list_items')
-      .select('title, user_rating')
+      .select('content, user_rating')
       .eq('user_id', userId)
       .gte('user_rating', 4)
       .order('updated_at', { ascending: false })
@@ -271,18 +272,21 @@ async function loadFastThreadContext(
     const desc = typeof p.description === 'string' && p.description.trim() ? `: ${p.description.trim().slice(0, 120)}` : ''
     return `- [P${i + 1}] "${p.title}"${stage}${desc}`
   })
-  const notes = (memoriesRes.data || []).map((m: any, i: number) => {
-    const title = m.title ? `"${m.title}": ` : ''
-    const body = typeof m.body === 'string' ? m.body.trim().slice(0, 140) : ''
-    return `- [N${i + 1}] ${title}${body}`
-  })
+  const notes = userSaid((memoriesRes.data || []) as any[])
+    .filter((m: any) => !isElicitedAnswer(m.body) && !isSensitive(m.title) && !isSensitive(m.body))
+    .slice(0, 10)
+    .map((m: any, i: number) => {
+      const title = m.title ? `"${m.title}": ` : ''
+      const body = typeof m.body === 'string' ? m.body.trim().slice(0, 140) : ''
+      return `- [N${i + 1}] ${title}${body}`
+    })
   const corpusAnchors = [...projects, ...notes].length > 0
     ? [...projects, ...notes].join('\n')
     : undefined
 
   const tasteRows = (tasteRes.data || [])
-    .filter((t: any) => typeof t.title === 'string' && t.title.trim())
-    .map((t: any, i: number) => `- [L${i + 1}] ${t.title.trim()} (${t.user_rating}★)`)
+    .filter((t: any) => typeof t.content === 'string' && t.content.trim())
+    .map((t: any, i: number) => `- [L${i + 1}] ${t.content.trim()} (${t.user_rating}★)`)
   const tasteSignals = tasteRows.length > 0 ? tasteRows.join('\n') : undefined
 
   return { portrait: portraitText, corpusAnchors, tasteSignals }

@@ -93,7 +93,8 @@ function ToastContainer({ toasts, removingIds, removeToast }: { toasts: Toast[];
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-28 right-4 left-4 sm:left-auto z-[30000] flex flex-col-reverse items-center sm:items-end gap-2 pointer-events-none"
+      className="fixed right-4 left-4 sm:left-auto z-[30000] flex flex-col-reverse items-center sm:items-end gap-2 pointer-events-none"
+      style={{ bottom: 'var(--nav-clearance, 7rem)' }}
     >
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} isRemoving={removingIds.has(toast.id)} onClose={() => removeToast(toast.id)} />

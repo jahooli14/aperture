@@ -144,13 +144,19 @@ function TastePage() {
 
   useEffect(() => {
     void fetchLists()
-    void fetchArticles()
     fetch('/api/lists?scope=items&resource=active-items&limit=3')
       .then(r => (r.ok ? r.json() : []))
       .then((rows: ActiveItem[]) => setActive(Array.isArray(rows) ? rows : []))
       .catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Fetch articles only when viewing the Reading tab.
+  useEffect(() => {
+    if (tab === 'reading') {
+      void fetchArticles()
+    }
+  }, [tab, fetchArticles])
 
   // Fetch good/archived shelves on demand when viewing Reading.
   useEffect(() => {
