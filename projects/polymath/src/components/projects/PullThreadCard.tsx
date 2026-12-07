@@ -3,8 +3,7 @@
  *
  * Lives on a project/idea page so you can pull a live, web-verified thread
  * directly from that idea (cross-pollinated with the rest of your corpus),
- * keep any strong line as a note on the idea, or spin it into a 3-minute
- * WalkEpisode right in place.
+ * keep any strong line as a note on the idea, or make it a podcast episode.
  */
 
 import { useEffect, useState } from 'react'
@@ -14,7 +13,7 @@ import { api } from '../../lib/apiClient'
 import { haptic } from '../../utils/haptics'
 import { useMemoryStore } from '../../stores/useMemoryStore'
 import { useToast } from '../ui/toast'
-import { WalkEpisode } from '../home/WalkEpisode'
+import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
 import type { StandingQuestionSpark } from '../home/StandingQuestion'
 
 const cardStyle = {
@@ -292,7 +291,10 @@ export function PullThreadCard({ project }: { project: Project }) {
 
       <div className="my-3.5 border-t-2 border-dashed border-[#11152a]/25" aria-hidden="true" />
 
-      <WalkEpisode sparkId={spark.id} projectId={project.id} projectTitle={project.title} />
+      <MakeEpisodeLink
+        request={{ mode: 'custom', prompt: spark.text, project_ids: [project.id] }}
+        label="Make this an episode"
+      />
 
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
         <button

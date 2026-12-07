@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Headphones, Loader2, Radio, RefreshCw, Sparkles } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
@@ -29,6 +30,7 @@ import {
 } from '../lib/vennPodcast'
 import { VennEpisodePlayer } from '../components/podcast/VennEpisodePlayer'
 import { BrewingStage } from '../components/podcast/BrewingStage'
+import type { EpisodeRequest } from '../components/podcast/MakeEpisodeLink'
 import { useToast } from '../components/ui/toast'
 
 const MODES: VennMode[] = ['venn', 'project', 'weekly', 'custom']
@@ -122,15 +124,21 @@ function PodcastStudioInner() {
     }
   }, [makingEpisode, submitting, loadEpisodes])
 
-  const handleCreate = async () => {
+  const handleCreate = async (override?: EpisodeRequest) => {
     if (submitting || makingEpisode) return
-    if (mode === 'project' && !selectedProjectId) {
+    if (!override && mode === 'project' && !selectedProjectId) {
       addToast({ title: 'Pick a project first', variant: 'destructive' })
       return
     }
-    if (mode === 'custom' && customProjectIds.length === 0 && !customPrompt.trim()) {
+    if (!override && mode === 'custom' && customProjectIds.length === 0 && !customPrompt.trim()) {
       addToast({ title: 'Pick a project or write a quick line', variant: 'destructive' })
       return
+    }
+    const request = override ?? {
+      mode,
+      project_id: mode === 'project' ? selectedProjectId : null,
+      project_ids: mode === 'custom' ? customProjectIds : [],
+      prompt: mode === 'custom' ? customPrompt.trim() || null : null,
     }
 
     setSubmitting(true)
@@ -138,11 +146,11 @@ function PodcastStudioInner() {
     const kickstart = window.setTimeout(() => { void loadEpisodes(true) }, 1500)
     try {
       const res = await createVennEpisode({
-        mode,
+        mode: request.mode,
         length,
-        project_id: mode === 'project' ? selectedProjectId : null,
-        project_ids: mode === 'custom' ? customProjectIds : [],
-        prompt: mode === 'custom' ? customPrompt.trim() || null : null,
+        project_id: request.project_id ?? null,
+        project_ids: request.project_ids ?? [],
+        prompt: request.prompt ?? null,
       })
       window.clearTimeout(kickstart)
       if (res.episode) {
@@ -165,7 +173,7 @@ function PodcastStudioInner() {
       } else if (res.error) {
         addToast({ title: "Couldn't make episode", description: res.error, variant: 'destructive' })
       }
-      if (mode === 'custom') setCustomPrompt('')
+      if (!override && mode === 'custom') setCustomPrompt('')
     } catch (err) {
       window.clearTimeout(kickstart)
       // If the user locked their phone mid-request, the server may still be brewing it!
@@ -178,6 +186,24 @@ function PodcastStudioInner() {
       setSubmitting(false)
     }
   }
+
+  // Opened from "Make this an episode" on a take or thread: start it once,
+  // as soon as the shelf has loaded (so a running one isn't doubled).
+  const location = useLocation()
+  const navigate = useNavigate()
+  const startedFromLink = useRef(false)
+  useEffect(() => {
+    const make = (location.state as { make?: EpisodeRequest } | null)?.make
+    if (!make || loading || startedFromLink.current) return
+    startedFromLink.current = true
+    navigate(location.pathname, { replace: true, state: null })
+    if (makingEpisode) {
+      addToast({ title: 'One is already being made', description: 'Try again when it’s done.' })
+      return
+    }
+    void handleCreate(make)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state, loading])
 
   const handleDelete = async (id: string) => {
     setEpisodes(prev => prev.filter(e => e.id !== id))

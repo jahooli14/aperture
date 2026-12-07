@@ -8,7 +8,7 @@
  * nothing is due.
  *
  * Rendered as the H1 perforated ticket (.riso-ticket on var(--butter)):
- * monospace header, Literata question, dashed tear-line, embedded WalkEpisode
+ * monospace header, Literata question, dashed tear-line, a link to make it an episode
  * dictaphone player, and tactile stance/action controls.
  */
 
@@ -25,7 +25,7 @@ import { useMemoryStore } from '../../stores/useMemoryStore'
 import { MAX_THEMES, readThemes } from '../../lib/projectThemes'
 import { newIdeaInput, projectStage } from '../../lib/projectStage'
 import type { Project } from '../../types'
-import { WalkEpisode } from './WalkEpisode'
+import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
 import { CarryFullScreen } from './CarryFullScreen'
 import { CarryExtras, readCarrying, setCarrying } from './CarryExtras'
 
@@ -702,8 +702,10 @@ export function StandingQuestion() {
       {/* Dashed ticket tear-line */}
       <div className="my-3.5 border-t-2 border-dashed border-[#11152a]/25" aria-hidden="true" />
 
-      {/* WalkEpisode surfaced directly on the ticket */}
-      <WalkEpisode sparkId={spark.id} onReply={() => { setStance(null); setAnswering(true) }} />
+      <MakeEpisodeLink
+        request={{ mode: 'custom', prompt: spark.text, project_ids: spark.project_id ? [spark.project_id] : [] }}
+        label="Make this an episode"
+      />
 
       {/* Tactile action controls */}
       {!answering && (

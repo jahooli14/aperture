@@ -9,6 +9,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeft, Headphones, Search, Settings } from 'lucide-react'
 import { headerFor } from '../../lib/navPlaces'
 import { useAuthContext } from '../../contexts/AuthContext'
+import { getActiveMakingId } from '../../lib/vennPodcast'
+import { useEffect, useState } from 'react'
 
 export type TheseusTheme = 'paper' | 'ink'
 export const THEME_STORAGE_KEY = 'theseus-theme'
@@ -58,6 +60,22 @@ export function AppHeader() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const state = headerFor(pathname)
+
+  // A dot on the headphones while an episode is being made, so the one way
+  // into the podcast also says when something is waiting there.
+  const [making, setMaking] = useState(() => !!getActiveMakingId())
+  useEffect(() => {
+    const check = () => setMaking(!!getActiveMakingId())
+    check()
+    window.addEventListener('venn-making', check)
+    window.addEventListener('storage', check)
+    const id = window.setInterval(check, 15_000)
+    return () => {
+      window.removeEventListener('venn-making', check)
+      window.removeEventListener('storage', check)
+      window.clearInterval(id)
+    }
+  }, [pathname])
 
   if (!user || state.hidden) return null
 
@@ -113,11 +131,19 @@ export function AppHeader() {
               <button
                 type="button"
                 className="masthead-action"
-                aria-label="Venn Podcast Studio"
-                title="Venn Podcast Studio"
+                aria-label={making ? 'Podcast (an episode is being made)' : 'Podcast'}
+                title="Podcast"
                 onClick={() => navigate('/podcast')}
+                style={{ position: 'relative' }}
               >
                 <Headphones className="h-5 w-5" aria-hidden />
+                {making && (
+                  <span
+                    aria-hidden
+                    className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full animate-pulse motion-reduce:animate-none"
+                    style={{ background: 'var(--peach)', border: '1.5px solid var(--ink)' }}
+                  />
+                )}
               </button>
             )}
             {pathname !== '/search' && (

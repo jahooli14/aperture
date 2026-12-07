@@ -33,16 +33,24 @@ const BASE = 'utilities?resource=venn-podcast'
 const CACHE_NAME = 'venn-episodes-v1'
 const ACTIVE_JOB_KEY = 'aperture:venn-podcast:making'
 
+/** A making mark older than this is a run that died while nobody watched. */
+const MAKING_MARK_MS = 5 * 60_000
+
 export function setActiveMakingId(id: string | null): void {
   try {
-    if (id) localStorage.setItem(ACTIVE_JOB_KEY, id)
+    if (id) localStorage.setItem(ACTIVE_JOB_KEY, JSON.stringify({ id, at: Date.now() }))
     else localStorage.removeItem(ACTIVE_JOB_KEY)
+    window.dispatchEvent(new Event('venn-making'))
   } catch { /* ignore storage errors */ }
 }
 
 export function getActiveMakingId(): string | null {
   try {
-    return localStorage.getItem(ACTIVE_JOB_KEY)
+    const raw = localStorage.getItem(ACTIVE_JOB_KEY)
+    if (!raw) return null
+    const mark = JSON.parse(raw) as { id?: string; at?: number }
+    if (!mark.id || !mark.at || Date.now() - mark.at > MAKING_MARK_MS) return null
+    return mark.id
   } catch {
     return null
   }

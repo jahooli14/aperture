@@ -43,10 +43,37 @@ function isModelRefusal(message: string): boolean {
   return /\b404\b|not found|is not supported|unsupported|does not support/i.test(message)
 }
 
+/**
+ * What one TTS call reads. A bare transcript sometimes makes the model try to
+ * answer it ("Model tried to generate text, but it should only be used for
+ * TTS", a 400), which used to kill the whole episode. Google's documented
+ * shape names it as something to read aloud. Pure.
+ */
+export function ttsPrompt(turns: WalkTurn[]): string {
+  return `Read this conversation aloud, word for word, as ${HOSTS.A} and ${HOSTS.B}. Do not add anything.\n\n${ttsTranscript(turns)}`
+}
+
+/** A chunk that comes back as text, empty, or with a passing error is tried again. */
+const CHUNK_TRIES = 3
+
+async function speakChunkWithRetry(ai: GoogleGenAI, model: string, turns: WalkTurn[], signal: AbortSignal): Promise<{ pcm: Buffer; sampleRate: number }> {
+  let last: unknown
+  for (let i = 0; i < CHUNK_TRIES; i++) {
+    if (signal.aborted) break
+    try {
+      return await speakChunk(ai, model, turns, signal)
+    } catch (e) {
+      last = e
+      if (isModelRefusal(e instanceof Error ? e.message : String(e))) break
+    }
+  }
+  throw last instanceof Error ? last : new Error(String(last ?? 'aborted'))
+}
+
 async function speakChunk(ai: GoogleGenAI, model: string, turns: WalkTurn[], signal: AbortSignal): Promise<{ pcm: Buffer; sampleRate: number }> {
   const res = await ai.models.generateContent({
     model,
-    contents: [{ role: 'user', parts: [{ text: ttsTranscript(turns) }] }],
+    contents: [{ role: 'user', parts: [{ text: ttsPrompt(turns) }] }],
     config: {
       abortSignal: signal,
       responseModalities: [Modality.AUDIO],
@@ -84,7 +111,7 @@ export async function speakScript(turns: WalkTurn[], budgetMs: number, trace: st
     const timer = setTimeout(() => ctrl.abort(), left)
     const t0 = Date.now()
     try {
-      const parts = await Promise.all(chunks.map((c, i) => speakChunk(ai, model, c, ctrl.signal).catch((e: unknown) => {
+      const parts = await Promise.all(chunks.map((c, i) => speakChunkWithRetry(ai, model, c, ctrl.signal).catch((e: unknown) => {
         throw new Error(`chunk ${i + 1}/${chunks.length}: ${e instanceof Error ? e.message : String(e)}`)
       })))
       const rate = parts[0].sampleRate

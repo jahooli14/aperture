@@ -265,7 +265,7 @@ function buildVennPrompt(
     venn: `MODE: MIDDLE OF THE VENN. Find the sharpest, non-obvious thread linking 2 to 3 seemingly unrelated things from their projects, notes, and taste. Do NOT pick the most obvious pairing — surface a hidden pattern they haven't named yet.`,
     project: `MODE: UNSTICK A PROJECT. Focus squarely on the FOCUS PROJECT below. Collide it with 1–2 unrelated pieces of their taste or older notes, and attack the real-world friction honestly (time, mess, setup, perfectionism) to find a surprising, low-friction way forward.`,
     weekly: `MODE: THIS WEEK'S SYNTHESIS. Weave together what they captured, worked on, and read recently. Spot the recurring question or contradiction they've been circling without realising it, and test it against an older note or favourite.`,
-    custom: `MODE: CUSTOM COLLISION. The listener asked specifically for: "${customPrompt ?? 'Connect the selected projects'}". Build the episode around that collision, pulling in their notes and taste for concrete friction.`,
+    custom: `MODE: BUILT AROUND ONE IDEA. Start from this: "${customPrompt ?? 'Connect the selected projects'}". It may be a request, or a thought the app showed them. Build the episode around it, pulling in their notes and taste for concrete friction.`,
   }
 
   const focusBlock = corpus.focusProjects
