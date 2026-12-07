@@ -23,7 +23,7 @@ import { readStoredMove, patchCachedMove, type SessionMove } from '../../stores/
 import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { api } from '../../lib/apiClient'
 import { splitDoneWhen } from '../../lib/moveText'
-import { finishLine, pickFinishNext, readSkips, saveSkip, wantsFinishMove, type Skips } from '../../lib/finishNext'
+import { finishLine, pickFinishCandidates, readSkips, saveSkip, wantsFinishMove, type Skips } from '../../lib/finishNext'
 import { projectRhythm, rhythmMeta } from '../../lib/projectRhythm'
 import { pieceUnit, nextPieceLabel } from '../../lib/pieceUnit'
 import { listOutputs } from '../../lib/projectOutputs'
@@ -40,10 +40,12 @@ export function FinishNextCard({
   hideHeader = false,
   skips: externalSkips,
   onSkip,
+  onDismiss,
 }: {
   hideHeader?: boolean
   skips?: Skips
   onSkip?: (next: Skips) => void
+  onDismiss?: () => void
 } = {}) {
   const projects = useProjectStore(s => s.allProjects)
   const updateProject = useProjectStore(s => s.updateProject)
@@ -54,14 +56,17 @@ export function FinishNextCard({
   const [saving, setSaving] = useState(false)
   const [onShelf, setOnShelf] = useState<number | null>(null)
   const [addingPiece, setAddingPiece] = useState(false)
+  const [pickingOther, setPickingOther] = useState(false)
+  const [pickedId, setPickedId] = useState<string | null>(null)
 
   // Never the project already on the card above (the live one, or one put
   // there with a mini card's arrow).
   const focusId = useFocusProjectId()
-  const target = useMemo(
-    () => pickFinishNext((projects ?? []).filter(p => p.id !== focusId), skips),
+  const candidates = useMemo(
+    () => pickFinishCandidates((projects ?? []).filter(p => p.id !== focusId), skips, new Date(), 6),
     [projects, skips, focusId],
   )
+  const target = (pickedId ? candidates.find(c => c.project.id === pickedId) : null) ?? candidates[0] ?? null
   const project = target?.project
   const part = target?.part ?? null
   const keepAt = target?.keepAt ?? false
@@ -207,17 +212,63 @@ export function FinishNextCard({
           )}
           <button
             type="button"
-            onClick={() => {
-              const next = saveSkip(project.id)
-              if (onSkip) onSkip(next)
-              else setInternalSkips(next)
-            }}
+            onClick={() => setPickingOther(v => !v)}
             disabled={saving}
             className="min-h-[44px] px-2 text-[13px] font-medium text-[#343a63] disabled:opacity-60"
           >
-            Not this one
+            {pickingOther ? 'Cancel' : 'Not this one'}
           </button>
         </div>
+        {pickingOther && (
+          <div className="px-4 pb-4 pt-2 border-t border-[#11152a]/15 space-y-2.5">
+            {candidates.length > 1 && (
+              <>
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#343a63]">
+                  Pick one to finish instead
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {candidates
+                    .filter(c => c.project.id !== project.id)
+                    .slice(0, 4)
+                    .map(c => (
+                      <button
+                        key={c.project.id}
+                        type="button"
+                        onClick={() => { setPickedId(c.project.id); setPickingOther(false) }}
+                        className="min-h-[40px] px-3 py-1.5 rounded-full text-[13px] font-semibold bg-white/70 border border-[#11152a]/30 text-[#11152a] hover:bg-white transition-colors"
+                      >
+                        {c.project.title}
+                      </button>
+                    ))}
+                </div>
+              </>
+            )}
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = saveSkip(project.id)
+                  setPickedId(null)
+                  setPickingOther(false)
+                  if (onSkip) onSkip(next)
+                  else setInternalSkips(next)
+                }}
+                className="min-h-[40px] px-3 py-1.5 rounded-full text-[12px] font-medium bg-white/45 border border-[#11152a]/20 text-[#343a63] hover:text-[#11152a]"
+              >
+                Skip {project.title}
+              </button>
+              {onDismiss && (
+                <button
+                  type="button"
+                  onClick={() => { setPickingOther(false); onDismiss() }}
+                  className="min-h-[40px] px-3 py-1.5 rounded-full text-[12px] font-semibold text-[#11152a] underline underline-offset-2"
+                >
+                  Nothing to finish right now
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
       <SaturdayOffer />
       {addingPiece && unit && (

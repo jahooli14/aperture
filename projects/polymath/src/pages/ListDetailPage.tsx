@@ -1764,7 +1764,6 @@ export default function ListDetailPage() {
                                             placeholder={`Add to ${list.title.toLowerCase()}…`}
                                             className="border-0 bg-transparent focus-visible:ring-0 text-base text-[var(--brand-text-primary)] h-11"
                                             style={{ fontFamily: 'var(--brand-font-serif)' }}
-                                            autoFocus
                                         />
                                         <div className="flex items-center gap-1.5">
                                             <Button

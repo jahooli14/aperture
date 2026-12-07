@@ -250,7 +250,7 @@ export function HomePage() {
                 </div>
               )}
               {activeMakingTab === 'finish' ? (
-                <FinishNextCard hideHeader skips={finishSkips} onSkip={setFinishSkips} />
+                <FinishNextCard hideHeader skips={finishSkips} onSkip={setFinishSkips} onDismiss={() => setMakingTab('live')} />
               ) : (
                 <TodaysAnswerCard hideStandingQuestion />
               )}

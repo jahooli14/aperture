@@ -178,7 +178,6 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                 <div className="space-y-2">
                                     <Label className="font-bold text-xs uppercase tracking-widest text-[var(--brand-text-muted)]">What are we adding?</Label>
                                     <Input
-                                        autoFocus
                                         placeholder="Enter item name..."
                                         value={content}
                                         onChange={(e) => setContent(e.target.value)}

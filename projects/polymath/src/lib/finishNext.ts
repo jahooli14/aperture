@@ -103,18 +103,23 @@ export function finishScore(p: Candidate, now = new Date()): number {
   return score
 }
 
-/** The one to finish next, or null. Skips older than SKIP_DAYS lapse. */
-export function pickFinishNext<T extends Candidate>(projects: T[], skips: Skips = {}, now = new Date()): FinishTarget<T> | null {
+/** Ranked finishable candidates (highest score first). Skips older than SKIP_DAYS lapse. */
+export function pickFinishCandidates<T extends Candidate>(projects: T[], skips: Skips = {}, now = new Date(), limit = 6): FinishTarget<T>[] {
   const fresh = (id: string) => {
     const at = skips[id]
     return !at || now.getTime() - at > SKIP_DAYS * DAY
   }
-  const pool = projects.filter(p => isFinishable(p, now) && fresh(p.id))
-  if (!pool.length) return null
-  const best = pool
+  return projects
+    .filter(p => isFinishable(p, now) && fresh(p.id))
     .map(p => ({ p, s: finishScore(p, now) }))
-    .sort((a, b) => b.s - a.s || a.p.title.localeCompare(b.p.title))[0].p
-  return targetFor(best)
+    .sort((a, b) => b.s - a.s || a.p.title.localeCompare(b.p.title))
+    .slice(0, limit)
+    .map(x => targetFor(x.p))
+}
+
+/** The one to finish next, or null. Skips older than SKIP_DAYS lapse. */
+export function pickFinishNext<T extends Candidate>(projects: T[], skips: Skips = {}, now = new Date()): FinishTarget<T> | null {
+  return pickFinishCandidates(projects, skips, now, 1)[0] ?? null
 }
 
 /** The line under the title before a move is written: their own finish
