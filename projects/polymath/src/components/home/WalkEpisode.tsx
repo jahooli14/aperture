@@ -8,10 +8,12 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Headphones, Loader2, Pause, Play } from 'lucide-react'
+import { Check, Headphones, Loader2, Pause, PenLine, Play } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { api } from '../../lib/apiClient'
 import { spring } from '../../lib/motion'
+import { useMemoryStore } from '../../stores/useMemoryStore'
+import { InFieldMic } from '../VoiceInput'
 
 interface Episode {
   available?: boolean
@@ -126,7 +128,17 @@ function buildWaveformBars(seedStr: string): number[] {
   return bars
 }
 
-export function WalkEpisode({ sparkId, onReply }: { sparkId: string; onReply?: () => void }) {
+export function WalkEpisode({
+  sparkId,
+  onReply,
+  projectId = null,
+  projectTitle = null,
+}: {
+  sparkId: string
+  onReply?: () => void
+  projectId?: string | null
+  projectTitle?: string | null
+}) {
   const [ep, setEp] = useState<Episode | null>(null)
   const [making, setMaking] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -137,6 +149,12 @@ export function WalkEpisode({ sparkId, onReply }: { sparkId: string; onReply?: (
   const [duration, setDuration] = useState(0)
   const [speedIdx, setSpeedIdx] = useState(0)
   const [cachedAudioUrl, setCachedAudioUrl] = useState<string | null>(null)
+
+  const [captureOpen, setCaptureOpen] = useState(false)
+  const [captureText, setCaptureText] = useState('')
+  const [savingCapture, setSavingCapture] = useState(false)
+  const [captureReceipt, setCaptureReceipt] = useState<string | null>(null)
+  const [captureError, setCaptureError] = useState<string | null>(null)
 
   const audio = useRef<HTMLAudioElement | null>(null)
   const waveformRef = useRef<HTMLDivElement | null>(null)
@@ -167,6 +185,11 @@ export function WalkEpisode({ sparkId, onReply }: { sparkId: string; onReply?: (
     setCurrentTime(0)
     setDuration(0)
     setManagedAudioUrl(null)
+    setCaptureOpen(false)
+    setCaptureText('')
+    setSavingCapture(false)
+    setCaptureReceipt(null)
+    setCaptureError(null)
 
     api.get(`${BASE}&spark_id=${encodeURIComponent(sparkId)}&_t=${Date.now()}`)
       .then(async (d: Episode | null) => {
@@ -346,6 +369,39 @@ export function WalkEpisode({ sparkId, onReply }: { sparkId: string; onReply?: (
   }
 
   const audioSrc = cachedAudioUrl || ep.url
+
+  const openCapture = () => {
+    audio.current?.pause()
+    setCaptureError(null)
+    setCaptureReceipt(null)
+    setCaptureOpen(true)
+  }
+
+  const cancelCapture = () => {
+    setCaptureOpen(false)
+    setCaptureText('')
+    setCaptureError(null)
+  }
+
+  const saveCapture = async () => {
+    const trimmed = captureText.trim()
+    if (!trimmed || savingCapture) return
+    setSavingCapture(true)
+    setCaptureError(null)
+    try {
+      await useMemoryStore.getState().createMemory({
+        body: trimmed,
+        ...(projectId ? { source_reference: { type: 'project' as const, id: projectId } } : {}),
+      })
+      setCaptureText('')
+      setCaptureOpen(false)
+      setCaptureReceipt(projectTitle ? `Kept on ${projectTitle}.` : 'Kept as a note.')
+    } catch {
+      setCaptureError('Could not save just now. Try again.')
+    } finally {
+      setSavingCapture(false)
+    }
+  }
 
   if (ep.status === 'ready' && audioSrc) {
     return (
@@ -545,6 +601,115 @@ export function WalkEpisode({ sparkId, onReply }: { sparkId: string; onReply?: (
             </button>
           )}
         </div>
+
+        {/* Talk back mid-episode */}
+        {!captureOpen ? (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={openCapture}
+              className="min-h-[40px] px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-[12.5px] font-semibold transition-colors hover:bg-[#f4efe4]"
+              style={{
+                background: 'rgba(244, 239, 228, 0.72)',
+                color: '#11152a',
+                border: '1.5px solid rgba(17, 21, 42, 0.28)',
+              }}
+            >
+              <PenLine className="h-3.5 w-3.5 shrink-0" />
+              Capture a thought from this
+            </button>
+            {captureReceipt && (
+              <span
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold"
+                style={{ color: '#11152a' }}
+              >
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                {captureReceipt}
+              </span>
+            )}
+          </div>
+        ) : (
+          <div
+            className="mt-2.5 rounded-xl p-3"
+            style={{
+              background: '#f4efe4',
+              color: '#11152a',
+              border: '1.5px solid #11152a',
+              boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.18)',
+            }}
+          >
+            <div className="relative">
+              <textarea
+                rows={2}
+                value={captureText}
+                onChange={(e) => setCaptureText(e.target.value)}
+                placeholder="Say or jot what just clicked…"
+                aria-label="Capture a thought from this episode"
+                disabled={savingCapture}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault()
+                    void saveCapture()
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault()
+                    cancelCapture()
+                  }
+                }}
+                className="w-full min-h-[60px] rounded-lg px-3 py-2 pr-12 text-[13.5px] leading-snug resize-none focus:outline-none placeholder:text-[#11152a]/55"
+                style={{
+                  background: '#fffdf8',
+                  color: '#11152a',
+                  border: '1.5px solid rgba(17, 21, 42, 0.24)',
+                }}
+              />
+              <InFieldMic
+                onTranscript={(spoken) => {
+                  const next = spoken.trim()
+                  if (!next) return
+                  setCaptureText((prev) => (prev.trim() ? `${prev.trim()} ${next}` : next))
+                }}
+              />
+            </div>
+
+            {captureError && (
+              <p className="mt-1.5 text-[12px] font-medium" style={{ color: '#991b1b' }} role="alert">
+                {captureError}
+              </p>
+            )}
+
+            <div className="mt-2.5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={cancelCapture}
+                disabled={savingCapture}
+                className="min-h-[40px] px-3 py-1.5 rounded-lg text-[12.5px] font-semibold transition-colors disabled:opacity-50"
+                style={{
+                  background: 'transparent',
+                  color: '#11152a',
+                  border: '1.5px solid rgba(17, 21, 42, 0.24)',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => { void saveCapture() }}
+                disabled={savingCapture || !captureText.trim()}
+                className="min-h-[40px] px-4 py-1.5 rounded-lg text-[12.5px] font-bold transition-transform active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-45"
+                style={{
+                  background: '#11152a',
+                  color: '#f7c9a3',
+                  border: '1.5px solid #11152a',
+                  boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.25)',
+                }}
+              >
+                {savingCapture ? 'Keeping…' : 'Keep'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     )
   }

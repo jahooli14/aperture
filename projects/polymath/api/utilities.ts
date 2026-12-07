@@ -2091,9 +2091,15 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
       return out.ok ? res.status(200).json({ spark: out.spark }) : res.status(out.status).json({ error: out.error })
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST required' })
-    const { spark_id, project_id, answer } = req.body || {}
+    const { spark_id, project_id, answer, mode } = req.body || {}
     if (answer !== undefined && typeof answer !== 'string') return res.status(400).json({ error: 'answer must be text' })
     if (typeof project_id === 'string' && project_id && !spark_id) {
+      if (mode === 'borrow') {
+        const { startProjectCollision } = await import('./_lib/mull-thread.js')
+        const out = await startProjectCollision(supabase, userId, project_id)
+        if (out.ok) return res.status(200).json({ spark: out.spark })
+        return out.slow ? res.status(200).json({ spark: null, slow: true }) : res.status(out.status).json({ error: out.error })
+      }
       const { startProjectThread } = await import('./_lib/mull-thread.js')
       const out = await startProjectThread(supabase, userId, project_id, answer)
       if (out.ok) return res.status(200).json({ spark: out.spark })

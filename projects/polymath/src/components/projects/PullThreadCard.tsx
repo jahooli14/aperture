@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { BookmarkPlus, Check, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react'
+import { BookmarkPlus, Check, ChevronDown, ChevronUp, RotateCcw, Shuffle } from 'lucide-react'
 import type { Project } from '../../types'
 import { api } from '../../lib/apiClient'
 import { haptic } from '../../utils/haptics'
@@ -28,10 +28,14 @@ export function PullThreadCard({ project }: { project: Project }) {
   const { addToast } = useToast()
   const [spark, setSpark] = useState<StandingQuestionSpark | null>(null)
   const [earlierOpen, setEarlierOpen] = useState(false)
-  const [pulling, setPulling] = useState(false)
+  const [busyAction, setBusyAction] = useState<'pull' | 'borrow' | null>(null)
   const [keeping, setKeeping] = useState(false)
   const [keptSparkId, setKeptSparkId] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+
+  const busy = busyAction !== null
+  const pulling = busyAction === 'pull'
+  const borrowing = busyAction === 'borrow'
 
   useEffect(() => {
     let cancelled = false
@@ -56,7 +60,7 @@ export function PullThreadCard({ project }: { project: Project }) {
   }, [project.id])
 
   const startFresh = async () => {
-    setPulling(true)
+    setBusyAction('pull')
     setNote(null)
     try {
       const data = (await api.post(
@@ -76,13 +80,38 @@ export function PullThreadCard({ project }: { project: Project }) {
       const status = (err as { status?: number } | null)?.status
       setNote(status === 408 ? 'That took too long. Try again.' : "Couldn't reach the server.")
     } finally {
-      setPulling(false)
+      setBusyAction(null)
+    }
+  }
+
+  const borrowFromWorld = async () => {
+    setBusyAction('borrow')
+    setNote(null)
+    try {
+      const data = (await api.post(
+        'utilities?resource=spark-further',
+        { project_id: project.id, mode: 'borrow' },
+        { timeout: 90_000 },
+      )) as { spark?: StandingQuestionSpark | null }
+      if (data?.spark) {
+        haptic.light()
+        setSpark(data.spark)
+        setEarlierOpen(false)
+        setKeptSparkId(null)
+      } else {
+        setNote("Couldn't find a bridge from another world right now. Try again.")
+      }
+    } catch (err) {
+      const status = (err as { status?: number } | null)?.status
+      setNote(status === 408 ? 'That took too long. Try again.' : "Couldn't reach the server.")
+    } finally {
+      setBusyAction(null)
     }
   }
 
   const goFurther = async () => {
     if (!spark) return
-    setPulling(true)
+    setBusyAction('pull')
     setNote(null)
     try {
       const data = (await api.post(
@@ -102,7 +131,7 @@ export function PullThreadCard({ project }: { project: Project }) {
       const status = (err as { status?: number } | null)?.status
       setNote(status === 408 ? 'That took too long. Try again.' : "Couldn't reach the server.")
     } finally {
-      setPulling(false)
+      setBusyAction(null)
     }
   }
 
@@ -140,6 +169,14 @@ export function PullThreadCard({ project }: { project: Project }) {
     </span>
   )
 
+  const inkLoadingDots = (
+    <span className="inline-flex items-center gap-1" aria-hidden="true">
+      <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '0ms' }} />
+      <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '140ms' }} />
+      <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '280ms' }} />
+    </span>
+  )
+
   if (!spark) {
     return (
       <section className="on-pastel rounded-[16px] p-4 sm:p-5" style={cardStyle}>
@@ -149,21 +186,38 @@ export function PullThreadCard({ project }: { project: Project }) {
         <p className="text-[14px] leading-snug text-[#11152a] mb-3.5">
           Pull this further — cross it with the rest of your world, or turn it into a 3-minute walk episode.
         </p>
-        <button
-          type="button"
-          disabled={pulling}
-          onClick={() => {
-            haptic.light()
-            void startFresh()
-          }}
-          className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"
-        >
-          {pulling && loadingDots}
-          <span>{pulling ? 'Pulling the thread…' : 'Pull the thread'}</span>
-        </button>
-        {pulling && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              haptic.light()
+              void startFresh()
+            }}
+            className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"
+          >
+            {pulling && loadingDots}
+            <span>{pulling ? 'Pulling the thread…' : 'Pull the thread'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              haptic.light()
+              void borrowFromWorld()
+            }}
+            className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[var(--lilac,#c7b4f0)] text-[#11152a] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_#11152a] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"
+          >
+            {borrowing ? inkLoadingDots : <Shuffle className="h-3.5 w-3.5 shrink-0" />}
+            <span>{borrowing ? 'Borrowing…' : 'Borrow from another world'}</span>
+          </button>
+        </div>
+        {busy && (
           <p className="mt-2 text-[12px] font-medium text-[#1d2243] animate-pulse" role="status">
-            Pulling a real fact &amp; checking sources…
+            {borrowing
+              ? 'Scanning your other projects, tastes & notes…'
+              : 'Pulling a real fact & checking sources…'}
           </p>
         )}
         {note && <p className="text-[13px] mt-2 text-[#1d2243]">{note}</p>}
@@ -173,6 +227,7 @@ export function PullThreadCard({ project }: { project: Project }) {
 
   const earlier = spark.earlier ?? []
   const link = (spark.sources ?? []).find(x => x.kind === 'link' && x.url)
+  const borrowed = (spark.sources ?? []).find(x => x.kind === 'borrow' && x.title)
   const isKept = keptSparkId === spark.id
 
   return (
@@ -206,6 +261,15 @@ export function PullThreadCard({ project }: { project: Project }) {
         </div>
       )}
 
+      {borrowed && (
+        <div className="mb-2">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold bg-[var(--lilac,#c7b4f0)] text-[#11152a] border-[1.5px] border-[#11152a] shadow-[1.5px_1.5px_0_#11152a]">
+            <Shuffle className="h-3 w-3 shrink-0" />
+            <span>Borrowed from {borrowed.title}</span>
+          </span>
+        </div>
+      )}
+
       <p
         key={spark.id}
         className="font-serif text-[17px] leading-[1.5] text-[#11152a]"
@@ -227,12 +291,12 @@ export function PullThreadCard({ project }: { project: Project }) {
 
       <div className="my-3.5 border-t-2 border-dashed border-[#11152a]/25" aria-hidden="true" />
 
-      <WalkEpisode sparkId={spark.id} />
+      <WalkEpisode sparkId={spark.id} projectId={project.id} projectTitle={project.title} />
 
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled={pulling}
+          disabled={busy}
           onClick={() => {
             haptic.light()
             void goFurther()
@@ -241,6 +305,19 @@ export function PullThreadCard({ project }: { project: Project }) {
         >
           {pulling && loadingDots}
           <span>{pulling ? 'Following the thread…' : 'Go further'}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            haptic.light()
+            void borrowFromWorld()
+          }}
+          className="min-h-[40px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--lilac,#c7b4f0)] text-[#11152a] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_#11152a] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-1.5 disabled:opacity-75"
+        >
+          {borrowing ? inkLoadingDots : <Shuffle className="h-3.5 w-3.5 shrink-0" />}
+          <span>{borrowing ? 'Borrowing…' : 'Borrow from another world'}</span>
         </button>
 
         <button
@@ -257,7 +334,7 @@ export function PullThreadCard({ project }: { project: Project }) {
 
         <button
           type="button"
-          disabled={pulling}
+          disabled={busy}
           onClick={() => {
             haptic.light()
             void startFresh()
@@ -269,9 +346,11 @@ export function PullThreadCard({ project }: { project: Project }) {
         </button>
       </div>
 
-      {pulling && (
+      {busy && (
         <p className="mt-2 text-[12px] font-medium text-[#1d2243] animate-pulse" role="status">
-          Pulling a real fact &amp; checking sources…
+          {borrowing
+            ? 'Scanning your other projects, tastes & notes…'
+            : 'Pulling a real fact & checking sources…'}
         </p>
       )}
       {note && <p className="text-[13px] mt-2 text-[#1d2243]">{note}</p>}

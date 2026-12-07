@@ -11,11 +11,51 @@ import { VoiceInput } from '../VoiceInput'
 import { api } from '../../lib/apiClient'
 import { haptic } from '../../utils/haptics'
 
-interface Summary { text: string; by: 'notes' | 'you' }
+interface EvolutionPlank {
+  at: string
+  shift: string
+  from?: string
+}
+
+interface Summary {
+  text: string
+  by: 'notes' | 'you'
+  planks?: EvolutionPlank[]
+}
+
+function cleanPlanks(raw: unknown): EvolutionPlank[] {
+  if (!Array.isArray(raw)) return []
+  const out: EvolutionPlank[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const p = item as Record<string, unknown>
+    const at = typeof p.at === 'string' ? p.at.trim() : ''
+    const shift = typeof p.shift === 'string' ? p.shift.trim() : ''
+    if (!at || !shift) continue
+    const from = typeof p.from === 'string' ? p.from.trim() : ''
+    out.push(from ? { at, shift, from } : { at, shift })
+    if (out.length >= 4) break
+  }
+  return out
+}
+
+function shortDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim())
+  if (!m) return iso
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
 
 function stored(metadata: unknown): Summary | null {
   const s = (metadata as { summary?: Partial<Summary> } | null)?.summary
-  return s && typeof s.text === 'string' && s.text.trim() ? { text: s.text, by: s.by === 'you' ? 'you' : 'notes' } : null
+  if (!s || typeof s.text !== 'string' || !s.text.trim()) return null
+  const planks = Array.isArray(s.planks) ? cleanPlanks(s.planks) : undefined
+  return {
+    text: s.text,
+    by: s.by === 'you' ? 'you' : 'notes',
+    ...(planks !== undefined ? { planks } : {}),
+  }
 }
 
 export function WhatItIs({ project }: { project: { id: string; description?: string | null; metadata?: unknown } }) {
@@ -34,19 +74,28 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
     api.get(`utilities?resource=project-summary&project_id=${encodeURIComponent(project.id)}`, { timeout: 30_000 })
       .then((d: unknown) => {
         const s = (d as { summary?: Summary | null }).summary
-        if (!cancelled && s?.text) setSummary({ text: s.text, by: s.by })
+        if (!cancelled && s?.text) {
+          const planks = Array.isArray(s.planks) ? cleanPlanks(s.planks) : undefined
+          setSummary({
+            text: s.text,
+            by: s.by === 'you' ? 'you' : 'notes',
+            ...(planks !== undefined ? { planks } : {}),
+          })
+        }
       })
       .catch(() => undefined)
     return () => { cancelled = true }
   }, [project.id])
 
   const original = project.description?.trim() || ''
+  const planks = summary?.planks ?? []
   const evolved = Boolean(
     summary?.text &&
     original &&
     original.toLowerCase() !== summary.text.trim().toLowerCase() &&
     !summary.text.toLowerCase().includes(original.toLowerCase().slice(0, 40))
   )
+  const hasTimeline = planks.length > 0 || evolved
   const text = summary?.text || original
 
   const save = async () => {
@@ -54,7 +103,14 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
     setNote(null)
     try {
       const d = await api.post('utilities?resource=project-summary', { project_id: project.id, text: draft }, { timeout: 30_000 }) as { summary?: Summary | null }
-      if (d.summary) setSummary(d.summary)
+      if (d.summary) {
+        const nextPlanks = Array.isArray(d.summary.planks) ? cleanPlanks(d.summary.planks) : summary?.planks
+        setSummary({
+          text: d.summary.text,
+          by: d.summary.by === 'you' ? 'you' : 'notes',
+          ...(nextPlanks !== undefined ? { planks: nextPlanks } : {}),
+        })
+      }
       haptic.success()
       setEditing(false)
     } catch {
@@ -126,25 +182,60 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
           )}
         </button>
       ) : null}
-      {evolved && (
-        <div className="mt-1.5">
+      {hasTimeline && (
+        <div className="mt-2">
           <button
             type="button"
             aria-expanded={showOriginal}
             onClick={() => setShowOriginal(v => !v)}
-            className="text-[12px] font-medium transition-opacity hover:opacity-80"
-            style={{ color: 'var(--brand-text-muted)' }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+            style={{
+              background: 'var(--paper, #f6f2e8)',
+              color: 'var(--txt, #11152a)',
+              border: '1.5px solid var(--edge-bold, #11152a)',
+              boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.18)',
+            }}
           >
-            {showOriginal ? 'Hide original ▴' : 'How it started ▾'}
+            {showOriginal
+              ? (planks.length > 0 ? 'Hide evolution ▴' : 'Hide original ▴')
+              : (planks.length > 0
+                ? `How it evolved (${planks.length} ${planks.length === 1 ? 'shift' : 'shifts'}) ▾`
+                : 'How it started ▾')}
           </button>
           {showOriginal && (
-            <div
-              className="border-l-2 border-[#11152a]/30 pl-3 mt-2 text-[13px] italic"
-              style={{ color: 'var(--brand-text-secondary)' }}
-            >
-              <p className="eyebrow not-italic mb-0.5">STARTED AS</p>
-              <p className="leading-relaxed">{original}</p>
-            </div>
+            <ol className="border-l-[1.5px] border-[#11152a]/35 pl-4 ml-1.5 mt-2.5 space-y-3">
+              {original && (
+                <li className="relative text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -left-[22px] top-1 w-2.5 h-2.5 rounded-full bg-[var(--paper,#f6f2e8)] border-[1.5px] border-[#11152a]"
+                  />
+                  <p className="eyebrow mb-0.5">STARTED AS</p>
+                  <p className="italic leading-relaxed">{original}</p>
+                </li>
+              )}
+              {planks.map((plank, idx) => (
+                <li key={`${plank.at}-${idx}`} className="relative text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -left-[22px] top-1 w-2.5 h-2.5 rounded-full bg-[#f7dc79] border-[1.5px] border-[#11152a]"
+                  />
+                  <p className="font-mono text-[11px] tracking-tight mb-0.5" style={{ color: 'var(--brand-text-muted)' }}>
+                    {shortDate(plank.at)}
+                    {plank.from ? <span> · {plank.from}</span> : null}
+                  </p>
+                  <p className="leading-relaxed">{plank.shift}</p>
+                </li>
+              ))}
+              <li className="relative text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-[22px] top-1 w-2.5 h-2.5 rounded-full bg-[#11152a]"
+                />
+                <p className="eyebrow mb-0.5">NOW</p>
+                <p className="leading-relaxed">Shaped into what’s above.</p>
+              </li>
+            </ol>
           )}
         </div>
       )}

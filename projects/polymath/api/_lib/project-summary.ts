@@ -29,6 +29,12 @@ const MODEL = MODELS.FLASH
 export const SUMMARY_MAX_WORDS = 110
 const ANSWERS = 8
 
+export interface EvolutionPlank {
+  at: string
+  shift: string
+  from?: string
+}
+
 export interface ProjectSummary {
   text: string
   /** 'you' = written or said by them, never redrafted. */
@@ -36,6 +42,8 @@ export interface ProjectSummary {
   at: string
   /** Fingerprint of the material it was drafted from. */
   basis?: string
+  /** Turning points showing how the idea shifted over time, oldest to newest. */
+  planks?: EvolutionPlank[]
 }
 
 export interface SummaryMaterial {
@@ -50,10 +58,33 @@ export interface SummaryMaterial {
   said: { at: string; text: string; answer?: string }[]
 }
 
+function cleanPlanks(raw: unknown): EvolutionPlank[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const out: EvolutionPlank[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const p = item as Record<string, unknown>
+    const at = typeof p.at === 'string' ? p.at.trim() : ''
+    const shift = typeof p.shift === 'string' ? p.shift.trim() : ''
+    if (!at || !shift) continue
+    const from = typeof p.from === 'string' ? p.from.trim() : ''
+    out.push(from ? { at, shift, from } : { at, shift })
+    if (out.length >= 4) break
+  }
+  return out
+}
+
 export function readSummary(metadata: unknown): ProjectSummary | null {
   const s = (metadata as { summary?: unknown } | null)?.summary as Partial<ProjectSummary> | undefined
   if (!s || typeof s.text !== 'string' || !s.text.trim()) return null
-  return { text: s.text.trim(), by: s.by === 'you' ? 'you' : 'notes', at: typeof s.at === 'string' ? s.at : '', basis: typeof s.basis === 'string' ? s.basis : undefined }
+  const planks = cleanPlanks(s.planks)
+  return {
+    text: s.text.trim(),
+    by: s.by === 'you' ? 'you' : 'notes',
+    at: typeof s.at === 'string' ? s.at : '',
+    basis: typeof s.basis === 'string' ? s.basis : undefined,
+    ...(planks !== undefined ? { planks } : {}),
+  }
 }
 
 /** Changes when something new has been said about the project. Pure. */
@@ -76,7 +107,17 @@ Write:
 - Only what they said. No invented details, no advice, no praise, no next steps.
 ${PLAIN_ENGLISH_RULES}
 
-JSON only: {"text": ""}`
+Also return "planks": when there are 2 or more notes above, list 2 to 4 turning-point planks (oldest to newest) showing how the idea shifted over time. Each plank has:
+- "at": the note's YYYY-MM-DD date, verbatim from above.
+- "shift": under 18 words in plain English stating what changed.
+- "from": a short 2-5 word label for what shifted it (optional).
+Only real shifts from the notes; return [] if nothing shifted yet.
+
+JSON only: {"text": "", "planks": [{"at": "YYYY-MM-DD", "shift": "", "from": ""}]}`
+}
+
+function evidenceOf(m: SummaryMaterial): string[] {
+  return [m.title, m.description ?? '', m.endGoal ?? '', m.progress ?? '', m.made ?? '', ...m.said.map(s => `${s.at} ${s.text} ${s.answer ?? ''}`)]
 }
 
 /** Pure: the drafted paragraph, or why it can't be shown. */
@@ -85,10 +126,32 @@ export function checkSummary(text: string, m: SummaryMaterial): string | null {
   if (text.split(/\s+/).length > SUMMARY_MAX_WORDS) return 'too long'
   const voice = findVoiceViolations(text)
   if (voice.length) return `voice: ${voice[0]}`
-  const evidence = [m.title, m.description ?? '', m.endGoal ?? '', m.progress ?? '', m.made ?? '', ...m.said.map(s => `${s.at} ${s.text} ${s.answer ?? ''}`)]
-  const invented = unsupportedSpecifics(text, evidence)
+  const invented = unsupportedSpecifics(text, evidenceOf(m))
   if (invented.length) return `names something nobody said: ${invented.join(', ')}`
   return null
+}
+
+/** Pure: validate and ground evolution planks from model output, capped at 4. */
+export function parsePlanks(raw: unknown, m: SummaryMaterial): EvolutionPlank[] {
+  if (!Array.isArray(raw)) return []
+  const evidence = evidenceOf(m)
+  const out: EvolutionPlank[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const p = item as Record<string, unknown>
+    const at = typeof p.at === 'string' ? p.at.trim() : ''
+    const shift = typeof p.shift === 'string' ? p.shift.trim() : ''
+    if (!at || !shift) continue
+    if (findVoiceViolations(shift).length) continue
+    if (unsupportedSpecifics(shift, evidence).length) continue
+    const rawFrom = typeof p.from === 'string' ? p.from.trim() : ''
+    const from = rawFrom && !findVoiceViolations(rawFrom).length && !unsupportedSpecifics(rawFrom, evidence).length
+      ? rawFrom
+      : ''
+    out.push(from ? { at, shift, from } : { at, shift })
+    if (out.length >= 4) break
+  }
+  return out
 }
 
 /** Everything said about a project, answers to the app's questions included. */
@@ -123,13 +186,16 @@ export async function loadSummaryMaterial(supabase: SupabaseClient, userId: stri
   }
 }
 
-export async function draftSummary(m: SummaryMaterial, timeoutMs = 15_000): Promise<{ text: string } | { error: string }> {
+export async function draftSummary(m: SummaryMaterial, timeoutMs = 15_000): Promise<{ text: string; planks: EvolutionPlank[] } | { error: string }> {
   if (m.said.length === 0 && !m.description) return { error: 'nothing said about it yet' }
   try {
     const raw = await generateText(summaryPrompt(m), { responseFormat: 'json', model: MODEL, maxTokens: 2048, thinkingLevel: 'low', timeoutMs })
-    const text = String((parseModelJson(raw) as { text?: unknown })?.text ?? '').trim()
+    const parsed = parseModelJson(raw) as { text?: unknown; planks?: unknown }
+    const text = String(parsed?.text ?? '').trim()
     const problem = checkSummary(text, m)
-    return problem ? { error: problem } : { text }
+    if (problem) return { error: problem }
+    const planks = parsePlanks(parsed?.planks, m)
+    return { text, planks }
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) }
   }
@@ -152,10 +218,11 @@ export async function currentSummary(
   const m = await loadSummaryMaterial(supabase, userId, projectId)
   if (!m) return existing
   const basis = basisOf(m)
-  if (existing && existing.basis === basis && !opts.force) return existing
+  const needsPlanks = m.said.length >= 2 && existing?.planks === undefined
+  if (existing && existing.basis === basis && !needsPlanks && !opts.force) return existing
   const drafted = await draftSummary(m)
   if ('error' in drafted) return existing
-  const summary: ProjectSummary = { text: drafted.text, by: 'notes', at: new Date().toISOString(), basis }
+  const summary: ProjectSummary = { text: drafted.text, by: 'notes', at: new Date().toISOString(), basis, planks: drafted.planks }
   await saveSummary(supabase, userId, projectId, summary)
   return summary
 }
@@ -164,7 +231,14 @@ export async function currentSummary(
 export async function setSummary(supabase: SupabaseClient, userId: string, projectId: string, text: string): Promise<ProjectSummary | null> {
   const clean = text.trim().slice(0, 1200)
   if (!clean) return currentSummary(supabase, userId, projectId, { force: true })
-  const summary: ProjectSummary = { text: clean, by: 'you', at: new Date().toISOString() }
+  const { data } = await supabase.from('projects').select('metadata').eq('id', projectId).eq('user_id', userId).single()
+  const existing = readSummary(data?.metadata)
+  const summary: ProjectSummary = {
+    text: clean,
+    by: 'you',
+    at: new Date().toISOString(),
+    ...(existing?.planks !== undefined ? { planks: existing.planks } : {}),
+  }
   await saveSummary(supabase, userId, projectId, summary)
   return summary
 }

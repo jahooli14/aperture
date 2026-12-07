@@ -5,6 +5,8 @@ import {
   threadPrompt,
   buildProjectSeedLine,
   mergeProjectNotesIntoContext,
+  collisionPrompt,
+  parseCollision,
 } from './mull-thread.js'
 
 describe('the thread', () => {
@@ -81,5 +83,57 @@ describe('the thread', () => {
     expect(prompt).toContain('Going Analogue')
     expect(prompt).toContain('[P1] "DJing"')
     expect(prompt).toContain('Boards of Canada (5★)')
+  })
+})
+
+describe('borrow from another world', () => {
+  it('builds a collisionPrompt with target project, other_worlds block, and plain-English rules', () => {
+    const prompt = collisionPrompt(
+      'Going Analogue',
+      'Summary: Tactile music ritual without screens.',
+      'Other projects:\n- [Project] Sourdough Club: 24-hour cold ferment changes the crumb.\n\nTop-rated tastes:\n- [Taste 5★] Oblique Strategies (Books)',
+    )
+    expect(prompt).toContain('<target_project>')
+    expect(prompt).toContain('Title: Going Analogue')
+    expect(prompt).toContain('Tactile music ritual without screens.')
+    expect(prompt).toContain('<other_worlds>')
+    expect(prompt).toContain('Sourdough Club')
+    expect(prompt).toContain('Oblique Strategies')
+    expect(prompt).toContain('ONE specific item from <other_worlds>')
+    expect(prompt).toContain('borrowedFrom')
+    expect(prompt).toContain('Plain English')
+  })
+
+  it('parses valid collision responses from objects and JSON strings', () => {
+    const take = 'Sourdough only works because the 24-hour wait forces the flavour. Going Analogue could lock each track behind a one-day cool-down before you can play it again.'
+    expect(parseCollision({ take, borrowedFrom: 'Sourdough Club' })).toEqual({
+      take,
+      borrowedFrom: 'Sourdough Club',
+    })
+    expect(
+      parseCollision(JSON.stringify({ take, borrowed_from: '  Sourdough Club  ' })),
+    ).toEqual({
+      take,
+      borrowedFrom: 'Sourdough Club',
+    })
+  })
+
+  it('rejects empty, missing borrowedFrom, too-long, or voice-violating collisions', () => {
+    expect(parseCollision(null)).toBeNull()
+    expect(parseCollision({ take: '', borrowedFrom: 'Sourdough Club' })).toBeNull()
+    expect(parseCollision({ take: 'A plain concrete bridge sentence here.', borrowedFrom: '' })).toBeNull()
+    expect(parseCollision({ take: 'Too short.', borrowedFrom: 'Sourdough Club' })).toBeNull()
+    expect(
+      parseCollision({
+        take: Array(45).fill('word').join(' '),
+        borrowedFrom: 'Sourdough Club',
+      }),
+    ).toBeNull()
+    expect(
+      parseCollision({
+        take: 'Leverage the synergy of Sourdough Club to unlock creative momentum in Going Analogue.',
+        borrowedFrom: 'Sourdough Club',
+      }),
+    ).toBeNull()
   })
 })
