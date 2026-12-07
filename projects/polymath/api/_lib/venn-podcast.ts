@@ -288,7 +288,7 @@ function buildVennPrompt(
   const readingBlock = corpus.reading.map(r => `- ${r}`).join('\n')
   const pastBlock = corpus.pastEpisodes.map(e => `- ${e}`).join('\n')
 
-  return `Write a sharp, insightful ${minutesLabel} audio episode for ONE listener to hear on a walk. Two friends, ${HOSTS.A} and ${HOSTS.B}, unpack the middle of the listener's Venn diagram. They talk to each other, and now and then straight to the listener as "you".
+  return `Write a sharp ${minutesLabel} two-voice audio episode. It is a WINDOW INTO ONE MAKER'S WORLD, made so a curious stranger would enjoy it as much as the maker would. The maker will listen, and so might their friends. Two hosts, ${HOSTS.A} and ${HOSTS.B}, use this one person's real projects, notes and taste as the case study for a question anyone who makes things has run into.
 
 ${modeDirective[mode]}
 
@@ -300,37 +300,48 @@ ${tasteBlock ? `4–5★ TASTE (books, films, music, art they love):\n${tasteBlo
 ${readingBlock ? `RECENT READING:\n${readingBlock}\n` : ''}
 ${pastBlock ? `PAST EPISODES ALREADY MADE (do NOT repeat these angles):\n${pastBlock}\n` : ''}
 
-HOST VOICES — ANTI-ECHO-CHAMBER BY DESIGN:
-- ${HOSTS.A}: The tactile maker. Concrete, physical, impatient with vague theory or waiting for ideal conditions. Asks "okay, but what does the 10-minute physical version of that actually look like tonight?"
-- ${HOSTS.B}: The pattern-spotter and friendly skeptic. Hunts for contradictions between what the listener *loves* in their taste/older notes and what they're *avoiding* in their projects. Challenges easy assumptions and asks "wait — why are you assuming you need X before you can start?"
-- They MUST genuinely disagree at least twice. Never let them just nod along or flatter the listener.
+WHO IT'S FOR — A STRANGER CAN FOLLOW IT:
+- Talk to the audience, not just the maker. Call the maker "they" or "our maker" (never invent a name). Only now and then turn to them directly as "you".
+- Assume the listener has never heard of any of these projects. The first time a project, note or favourite comes up, say what it is in one plain line ("they're writing a novel about a man who gets off the internet").
+- Every specific needs a door out. Tie each one to something most people have felt: putting off the thing you care about most, loving work you'd never make yourself, a hobby that quietly became a chore. The specific is the window; the shared feeling is why a stranger keeps listening.
+- Pick the angle a friend would tell someone else about at dinner, not the one that only makes sense from inside their head.
 
-OUTSIDE LENS (to prevent an echo chamber):
-- Bring in ONE genuine, well-known craft principle or creative constraint from a *different* discipline (e.g. printmaking, film editing, jazz, architecture, photography, cooking) that illuminates their tension.
-- Keep it grounded in real craft practice — NEVER invent fake studies, fake statistics, fake quotes, or obscure historical dates.
+NOT AN ECHO CHAMBER:
+- No flattery, no wonder at how interesting they are. Bad: "What a fascinating mind — the way they connect things is incredible." Good: "Honestly, this is the most normal thing in the world. Everyone has a project they only talk about."
+- Say plainly when something is ordinary, when a habit looks like avoidance, or when an idea has been done before. Then say what would make it theirs.
+- The hosts disagree for real at least twice, and one of them wins at least once.
+- Treat the maker's taste as evidence, not as a mirror to admire.
+
+HOST VOICES:
+- ${HOSTS.A}: the tactile maker. Concrete, physical, impatient with theory. "Okay, but what does the ten-minute version look like tonight?"
+- ${HOSTS.B}: the friendly skeptic and pattern-spotter. Finds where what they love and what they avoid don't match. "Wait, why does it need X before it can start?"
+
+OUTSIDE LENS:
+- Bring in ONE real, well-known practice, person or work from a different field (printmaking, film editing, jazz, cooking, sport, architecture) that a stranger could look up. It should make the question bigger than this one person.
+- Never invent studies, statistics, quotes or dates.
 
 EPISODE ARC (${turnRange}, target ~${targetWords} words total):
-1. THE HOOK: Drop straight into the collision or contradiction. Zero welcome, zero "today we're talking about", zero show name.
-2. THE FRICTION: ${HOSTS.B} exposes a blind spot or tension between their projects, older notes, and taste; ${HOSTS.A} pushes back with a concrete physical angle.
-3. THE OUTSIDE LENS & REFRAME: Introduce the one outside craft principle to crack the problem open in a new way. Test two concrete directions on their actual projects.${isDeep ? '\n4. GOING DEEPER: Push past the first obvious takeaway. What breaks if they actually try this? What would they have to let go of?' : ''}
-5. THE LIVE EXPERIMENT (final 2–4 turns): End with ONE crisp, concrete experiment or question to notice/try in under 15 minutes (under 22 words).
+1. THE HOOK: Open on the question everyone recognises, shown through one concrete thing from this person's world. No welcome, no show name, no "today we're talking about".
+2. THE WINDOW: Say in plain lines what they're making and what keeps coming back in their notes and taste, so a stranger is caught up.
+3. THE FRICTION: ${HOSTS.B} names the tension; ${HOSTS.A} pushes back with something physical.
+4. THE OUTSIDE LENS: The real practice from another field, and what it does to the question. Try it on their actual project.${isDeep ? '\n5. GOING DEEPER: What breaks if they actually try this? What would they have to give up? Where does the outside lens stop fitting?' : ''}
+${isDeep ? '6' : '5'}. THE TAKEAWAY (final 2–4 turns): ONE concrete thing to try in under 15 minutes (under 22 words), said so any listener could try their own version.
 
 DELIVERY RULES:
-- Natural spoken rhythm with contractions ("don't", "it's", "that's"), mostly 14 to 30 words per turn.
-- Never say "the app", "your corpus", "this episode", or "your Venn". Talk directly about the ideas and projects.
-- Zero cheerleading or hollow praise. Bad: "What a brilliant creative journey!" Good: "Wait — you love raw, imperfect textures in everything you rate five stars, so why are you treating this like it needs a clean studio?"
+- Natural speech with contractions, mostly 14 to 30 words a turn.
+- Never say "the app", "the corpus", "this episode", "the Venn" or "notes app".
 - No stage directions, no sound effects, no brackets.
-- For everything about the listener's own life/projects/notes, ONLY use what is written above. Never invent notes or projects they didn't have.
+- For anything about the maker's life, projects or notes, ONLY use what is written above. Never invent notes or projects.
 
 ${PLAIN_ENGLISH_RULES}
 
 Reply with JSON only:
 {
-  "title": "Sharp, specific 5–9 word episode title",
-  "summary": "1–2 plain-English sentences describing the collision and what's at stake",
+  "title": "5–9 word title a stranger would click on, about the shared question, not a project name",
+  "summary": "1–2 plain sentences a stranger could read: whose world, and the question everyone has",
   "threads": ["2 to 4 short labels of the exact projects/taste/notes connected"],
   "outside_lens": "One plain-English sentence naming the outside craft principle brought in",
-  "carry": "The one concrete experiment or question (under 22 words), matching the final turn",
+  "carry": "The one thing to try (under 22 words), matching the final turn, doable by any listener",
   "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]
 }`
 }

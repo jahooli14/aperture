@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Compass, Headphones, Pause, PenLine, Play, Trash2 } from 'lucide-react'
+import { Check, Compass, Headphones, Pause, PenLine, Play, Share2, Trash2 } from 'lucide-react'
 import {
   cacheVennAudio,
   formatDuration,
@@ -55,6 +55,22 @@ export function VennEpisodePlayer({
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [src, setSrc] = useState<string | null>(episode.url)
+
+  // Send the audio itself (signed links expire in an hour), else the words.
+  const shareEpisode = async () => {
+    if (!src || typeof navigator === 'undefined' || !navigator.share) return
+    const title = episode.title ?? 'A podcast from my notebook'
+    const text = episode.summary ?? title
+    try {
+      const blob = await (await fetch(src)).blob()
+      const file = new File([blob], `${title.replace(/[^\w\s-]/g, '').trim() || 'episode'}.wav`, { type: blob.type || 'audio/wav' })
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title, text, files: [file] })
+        return
+      }
+      await navigator.share({ title, text })
+    } catch { /* cancelled or unsupported */ }
+  }
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState(0)
   const [duration, setDuration] = useState<number>(episode.seconds ?? 0)
@@ -192,6 +208,17 @@ export function VennEpisodePlayer({
             {episode.title ?? 'From the middle of your Venn'}
           </h3>
         </div>
+        <div className="flex items-center flex-shrink-0">
+        {src && (
+          <button
+            type="button"
+            onClick={() => { void shareEpisode() }}
+            aria-label="Send to a friend"
+            className="p-2 rounded-lg text-[var(--mut)] hover:text-[var(--txt)] hover:bg-black/5 transition-colors"
+          >
+            <Share2 size={15} />
+          </button>
+        )}
         {onDelete && (
           <button
             type="button"
@@ -202,6 +229,7 @@ export function VennEpisodePlayer({
             <Trash2 size={15} />
           </button>
         )}
+        </div>
       </div>
 
       {/* Connected threads */}

@@ -138,17 +138,17 @@ export const MODE_LABELS: Record<VennMode, { label: string; short: string; blurb
   venn: {
     label: 'Middle of my Venn',
     short: 'Middle of Venn',
-    blurb: 'Finds a hidden thread across your projects, notes, and 4–5★ taste.',
+    blurb: 'A thread across your projects, notes and taste, told so anyone could follow.',
   },
   project: {
     label: 'Unstick a project',
     short: 'Unstick',
-    blurb: 'Collides one project with your wider taste to break through real-world friction.',
+    blurb: 'One project, the snag in it, and what someone from another field would do.',
   },
   weekly: {
     label: 'This week',
     short: 'Weekly',
-    blurb: 'Weaves together what you captured, edited, and read over the last two weeks.',
+    blurb: 'The last two weeks: the question you kept circling, without knowing it.',
   },
   custom: {
     label: 'Custom collision',

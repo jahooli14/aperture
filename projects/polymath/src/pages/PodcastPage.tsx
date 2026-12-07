@@ -7,9 +7,8 @@
  *   - This week's synthesis
  *   - Custom collision
  *
- * Designed for calm async generation: tap Make episode, see live brewing
- * stages ("Takes ~1–2 mins — safe to lock your phone or wander off"), and
- * come back anytime to find the finished episode waiting and cached offline.
+ * Episodes are a window into your world that others can enjoy too, not a
+ * mirror. While one is made, BrewingStage gives you something to play with.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -29,91 +28,10 @@ import {
   type VennMode,
 } from '../lib/vennPodcast'
 import { VennEpisodePlayer } from '../components/podcast/VennEpisodePlayer'
+import { BrewingStage } from '../components/podcast/BrewingStage'
 import { useToast } from '../components/ui/toast'
 
 const MODES: VennMode[] = ['venn', 'project', 'weekly', 'custom']
-
-const STAGE_COPY: Record<string, { step: number; label: string }> = {
-  gathering: { step: 1, label: 'Finding the sharpest thread across your Venn…' },
-  writing: { step: 2, label: 'Writing Ana & Cal’s conversation…' },
-  recording: { step: 3, label: 'Recording two voices in parallel…' },
-  uploading: { step: 4, label: 'Packaging your episode…' },
-}
-
-function BrewingCard({ episode }: { episode: VennEpisode }) {
-  const [elapsed, setElapsed] = useState(() =>
-    Math.max(0, Math.floor((Date.now() - Date.parse(episode.created_at)) / 1000)),
-  )
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setElapsed(Math.max(0, Math.floor((Date.now() - Date.parse(episode.created_at)) / 1000)))
-    }, 1000)
-    return () => window.clearInterval(id)
-  }, [episode.created_at])
-
-  const info = STAGE_COPY[episode.stage ?? 'gathering'] ?? STAGE_COPY.gathering
-  const expected = episode.length === 'deep' ? 110 : 65
-  const pct = Math.min(94, Math.max(8, Math.round((elapsed / expected) * 100)))
-
-  return (
-    <div
-      className="rounded-[16px] p-5 space-y-3.5"
-      style={{
-        background: '#f7efd8',
-        border: '1.5px solid var(--ink)',
-        boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.28)',
-      }}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: '#343a63' }}>
-          <Loader2 size={13} className="animate-spin" />
-          <span>Brewing · Step {info.step} of 4</span>
-        </div>
-        <span className="font-mono text-[11px] tabular-nums" style={{ color: '#343a63' }}>
-          {elapsed}s
-        </span>
-      </div>
-
-      {episode.title ? (
-        <div className="space-y-1.5">
-          <h3 className="font-display text-[19px] font-bold leading-snug" style={{ color: '#11152a' }}>
-            {episode.title}
-          </h3>
-          {episode.threads.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {episode.threads.map((t, i) => (
-                <span
-                  key={`${t}-${i}`}
-                  className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-white/70 border border-[#11152a]/15 text-[#11152a]"
-                >
-                  {t}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        <h3 className="font-display text-[18px] font-bold leading-snug" style={{ color: '#11152a' }}>
-          {info.label}
-        </h3>
-      )}
-
-      {/* Progress bar */}
-      <div className="h-2 w-full rounded-full overflow-hidden bg-[#11152a]/12">
-        <div
-          className="h-full rounded-full transition-all duration-700"
-          style={{ width: `${pct}%`, background: '#11152a' }}
-        />
-      </div>
-
-      <p className="text-[13px] leading-relaxed" style={{ color: '#343a63' }}>
-        {episode.title ? `${info.label} ` : ''}
-        <strong>Safe to lock your phone or wander off</strong> — takes ~{episode.length === 'deep' ? '2 minutes' : '1 minute'}, and it’ll be waiting right here when you’re back.
-      </p>
-    </div>
-  )
-}
 
 export function PodcastPage() {
   const { isAuthenticated, loading: authLoading } = useAuthContext()
@@ -216,7 +134,7 @@ function PodcastStudioInner() {
     }
 
     setSubmitting(true)
-    // Start a quick poll 1.5s in so the BrewingCard appears immediately while the POST runs
+    // Start a quick poll 1.5s in so the BrewingStage appears immediately while the POST runs
     const kickstart = window.setTimeout(() => { void loadEpisodes(true) }, 1500)
     try {
       const res = await createVennEpisode({
@@ -301,7 +219,7 @@ function PodcastStudioInner() {
             Venn Podcast
           </h1>
           <p className="text-[14px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-            Two contrasting hosts unpack the middle of your projects, notes, and taste — with one outside lens and a concrete thing to try.
+            Two hosts use your projects, notes and taste as the way into a question anyone who makes things has had. Good for you, and worth sending to a friend.
           </p>
         </header>
 
@@ -457,7 +375,7 @@ function PodcastStudioInner() {
         )}
 
         {/* Active brewing card */}
-        {makingEpisode && <BrewingCard episode={makingEpisode} />}
+        {makingEpisode && <BrewingStage episode={makingEpisode} />}
 
         {/* Episodes shelf */}
         <section className="space-y-4">
@@ -489,7 +407,7 @@ function PodcastStudioInner() {
                 No episodes yet
               </p>
               <p className="text-[13px] max-w-sm mx-auto" style={{ color: 'var(--brand-text-secondary)' }}>
-                Tap <strong>Make episode</strong> above — Ana &amp; Cal will find a hidden thread across your projects and taste, ready for your next walk.
+                Tap <strong>Make episode</strong> above — Ana &amp; Cal will find a thread in your world that a stranger would get too.
               </p>
             </div>
           ) : (
