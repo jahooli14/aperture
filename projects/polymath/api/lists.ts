@@ -248,12 +248,12 @@ async function handleListItems(req: VercelRequest, res: VercelResponse) {
         }
 
         // GET /api/lists?scope=items&resource=favourites
-        // Returns items with user_rating >= 4 across all the user's lists,
+        // Returns items with user_rating >= 5 across all the user's lists,
         // joined with the parent list's type + title so the client can group
         // and label without extra round-trips.
         if (req.method === 'GET' && resource === 'favourites') {
-            const parsedMin = req.query.min ? parseInt(req.query.min as string, 10) : 4
-            const minRating = Number.isFinite(parsedMin) && parsedMin >= 1 && parsedMin <= 5 ? parsedMin : 4
+            const parsedMin = req.query.min ? parseInt(req.query.min as string, 10) : 5
+            const minRating = Number.isFinite(parsedMin) && parsedMin >= 1 && parsedMin <= 5 ? parsedMin : 5
             const { data, error } = await supabase
                 .from('list_items')
                 .select('*, list:lists!inner(id, title, type)')

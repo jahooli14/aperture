@@ -83,7 +83,7 @@ describe('pickFinishNext', () => {
   it('what they put in Making now beats a pinned build-list one-off', () => {
     const pinned = proj({ title: 'Painting for Mike', created_at: daysAgo(5), last_active: daysAgo(5) }, { up_next: true })
     const mixes = proj({ title: 'Stripes', state: 'on-deck' }, {
-      stage: 'active', shape: 'ongoing', next_move: { text: 'Practice the first transition from your mix 8 outline.', kind: 'move', written_at: daysAgo(1) },
+      stage: 'active', shape: 'ongoing', cycle: 'mix', next_move: { text: 'Practice the first transition from your mix 8 outline.', kind: 'move', written_at: daysAgo(1) },
     })
     const t = pickFinishNext([pinned, mixes], {}, NOW)
     expect(t?.project.title).toBe('Stripes')
@@ -91,10 +91,11 @@ describe('pickFinishNext', () => {
     expect(t?.part).toBeNull()
   })
 
-  it('something you keep at only with a step written, never a fork', () => {
+  it('ongoing projects require a repeating cycle and a written move, never open-ended or a fork', () => {
     expect(isFinishable(proj({}, { shape: 'ongoing' }), NOW)).toBe(false)
-    expect(isFinishable(proj({}, { shape: 'ongoing', next_move: { text: 'Pole or wires?', kind: 'fork' } }), NOW)).toBe(false)
-    expect(isFinishable(proj({}, { shape: 'ongoing', next_move: { text: 'Record mix 8.', kind: 'move' } }), NOW)).toBe(true)
+    expect(isFinishable(proj({ title: 'Aperture' }, { shape: 'ongoing', next_move: { text: 'Polish the dashboard.', kind: 'move' } }), NOW)).toBe(false)
+    expect(isFinishable(proj({}, { shape: 'ongoing', cycle: 'mix', next_move: { text: 'Pole or wires?', kind: 'fork' } }), NOW)).toBe(false)
+    expect(isFinishable(proj({}, { shape: 'ongoing', cycle: 'mix', next_move: { text: 'Record mix 8.', kind: 'move' } }), NOW)).toBe(true)
   })
 
   it('the duck waits for the wood even when it is in Making now', () => {

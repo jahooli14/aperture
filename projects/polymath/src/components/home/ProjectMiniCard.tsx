@@ -14,7 +14,8 @@
 
 import { useNavigate } from 'react-router-dom'
 import { ArrowUp } from 'lucide-react'
-import { useProjectPastel } from '../../hooks/useProjectPastel'
+import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
+import { useProjectCover } from '../../hooks/useProjectCover'
 import { blockedReason } from '../../lib/season'
 import { haptic } from '../../utils/haptics'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
@@ -24,7 +25,7 @@ export type MiniCardVariant = 'glass' | 'ghost'
 
 interface ProjectMiniCardProps {
   project: Project
-  /** Mode-framing sub-line ("from your note last night", "#1 in queue", "3w ago"). */
+  /** Mode-framing sub-line ("from your note last night", "Up next", "3w ago"). */
   meta?: string
   /** Visual weight. Glass = filled (recent). Ghost = outline (soon). */
   variant?: MiniCardVariant
@@ -37,7 +38,9 @@ export function ProjectMiniCard({
 }: ProjectMiniCardProps) {
   const navigate = useNavigate()
   const showOnHome = useHomeAnswerStore(s => s.showOnHome)
-  const pastel = useProjectPastel(project)
+  const noteThumb = projectPhoto(project)
+  const coverUrl = useProjectCover(project, noteThumb)
+  const pastel = useProjectPastel(project, coverUrl)
   const primaryLabel = project.metadata?.tags?.[0]
 
   const isGhost = variant === 'ghost'
@@ -52,19 +55,18 @@ export function ProjectMiniCard({
   // Project identity is a flat pastel, sampled from its photo when it has
   // one. Ghost (quieter) cards are an outline on ink instead.
   const surface = isGhost
-    ? { background: 'transparent', border: '1px solid var(--edge)' }
-    : { background: pastel.bg, border: '1px solid transparent' }
+    ? { background: 'transparent', border: '1.5px solid var(--edge)' }
+    : { background: pastel.bg, border: '1.5px solid #11152a', boxShadow: '2px 2px 0 #11152a' }
 
   const open = () => { haptic.light(); navigate(`/projects/${project.id}`) }
 
   return (
     <div
-      className={`group relative w-full h-full text-left active:scale-[0.99] overflow-hidden ${isGhost ? '' : 'on-pastel'}`}
+      className={`group relative w-full h-full text-left active:scale-[0.99] overflow-hidden flex flex-col ${isGhost ? '' : 'on-pastel'}`}
       style={{
         ...surface,
         borderRadius: '14px',
-        padding: '14px',
-        minHeight: '120px',
+        minHeight: '188px',
       }}
     >
       <button
@@ -73,29 +75,55 @@ export function ProjectMiniCard({
         aria-label={`Open ${project.title}`}
         className="absolute inset-0 z-0 rounded-[14px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#11152a]"
       />
-      <div className="relative z-10 pointer-events-none flex flex-col gap-1.5 h-full min-h-[92px]">
-        {/* Title — canonical .card-title (serif, full primary). Ghost
-            variant used to fade to 0.82 opacity which dropped contrast
-            below readable on the outline surface; both variants now share
-            the same spec. */}
-        <h4 className="card-title line-clamp-3 mt-0.5 text-[18px]">
+      {coverUrl ? (
+        <div className="relative z-10 pointer-events-none w-full h-24 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#11152a] shrink-0">
+          <img
+            src={coverUrl}
+            alt={project.title}
+            loading="lazy"
+            className="h-24 w-full object-cover"
+          />
+        </div>
+      ) : (
+        <div className="relative z-10 pointer-events-none w-full h-24 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#171e36] shrink-0">
+          <svg
+            viewBox="0 0 260 96"
+            preserveAspectRatio="none"
+            className="w-full h-full block"
+            aria-hidden="true"
+          >
+            <rect width="260" height="96" fill="#171e36" />
+            <circle cx="212" cy="48" r="44" fill="#f7c9a3" opacity="0.82" />
+            <circle cx="152" cy="72" r="32" fill="#bde8cf" opacity="0.72" />
+            <circle cx="104" cy="32" r="18" fill="#d4c6f0" opacity="0.52" />
+            <path
+              d="M0 64 Q 65 38, 130 60 T 260 48"
+              fill="none"
+              stroke="#f4efe4"
+              strokeWidth="1.75"
+              opacity="0.65"
+            />
+          </svg>
+        </div>
+      )}
+      <div className="relative z-10 pointer-events-none flex flex-col gap-1.5 flex-1 p-3.5">
+        {/* Title — canonical .card-title (serif, full primary). */}
+        <h4 className="card-title line-clamp-2 text-[17px] leading-snug">
           {project.title}
         </h4>
 
         {/* Mode framing sub-line — uppercase tracked caps, single tone. */}
         {shownMeta && (
           <span
-            className="text-[11px] uppercase tracking-[0.14em] font-semibold mt-1"
+            className="text-[11px] uppercase tracking-[0.14em] font-semibold mt-0.5"
             style={{ color: 'var(--brand-text-muted)' }}
           >
             {shownMeta}
           </span>
         )}
 
-        {/* Bottom row: the project's first label on the left (it was dead
-            space, and a craft label is what makes the row scannable as
-            groups rather than as forty unrelated titles), play glyph right. */}
-        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+        {/* Bottom row: the project's first label on the left, promote arrow right. */}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           {primaryLabel ? (
             <span
               className="text-[11px] uppercase tracking-[0.1em] font-semibold px-1.5 py-0.5 rounded-md truncate max-w-[60%]"

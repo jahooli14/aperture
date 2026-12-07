@@ -44,39 +44,42 @@ export function NoteGroups({ notes, onOpen }: Props) {
   )
 
   const groups = groupNotes(notes)
+  const [latest, ...archived] = groups
+
+  if (!latest) return null
 
   return (
     <div className="space-y-6">
-      {groups.map((g, index) => {
-        if (index === 0) {
-          return (
-            <section key={g.key}>
-              <h2 className="eyebrow mb-2" style={{ color: 'var(--brand-text-muted)' }}>{g.label}</h2>
-              {renderNoteList(g.notes)}
-            </section>
-          )
-        }
+      <section key={latest.key}>
+        <h2 className="eyebrow mb-2" style={{ color: 'var(--brand-text-muted)' }}>{latest.label}</h2>
+        {renderNoteList(latest.notes)}
+      </section>
 
-        const previewTitles = g.notes
-          .slice(0, 3)
-          .map(n => n.title?.trim() || n.body.slice(0, 40))
-          .filter(Boolean)
-          .join(' · ')
+      {archived.length > 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          {archived.map(g => {
+            const previewTitles = g.notes
+              .slice(0, 3)
+              .map(n => n.title?.trim() || n.body.slice(0, 40))
+              .filter(Boolean)
+              .join(' · ')
 
-        return (
-          <section key={g.key}>
-            <CardStack
-              eyebrow="Notes archive"
-              title={g.label}
-              subtitle={previewTitles}
-              count={g.notes.length}
-              accent="ink"
-            >
-              {renderNoteList(g.notes)}
-            </CardStack>
-          </section>
-        )
-      })}
+            return (
+              <section key={g.key} className="min-w-0">
+                <CardStack
+                  eyebrow="Notes archive"
+                  title={g.label}
+                  subtitle={previewTitles}
+                  count={g.notes.length}
+                  accent="ink"
+                >
+                  {renderNoteList(g.notes)}
+                </CardStack>
+              </section>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState, useRef, useMemo, memo, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X, MessageSquare } from 'lucide-react'
@@ -40,6 +41,7 @@ import { useToast } from '../components/ui/toast'
 import { BottomSheet, BottomSheetContent, BottomSheetHeader, BottomSheetTitle } from '../components/ui/bottom-sheet'
 import { ListIcon, ListColor } from '../lib/listTheme'
 import { haptic } from '../utils/haptics'
+import { useKeyboardInset } from '../hooks/useKeyboardInset'
 
 // ============================================================================
 // Star Rating component
@@ -120,6 +122,7 @@ const CompletionCelebration = ({
     const [step, setStep] = useState<'rating' | 'thought'>('rating')
     const [thoughtText, setThoughtText] = useState('')
     const [savingThought, setSavingThought] = useState(false)
+    const keyboardInset = useKeyboardInset()
 
     const handleRate = (star: number) => {
         onRate(star)
@@ -151,12 +154,15 @@ const CompletionCelebration = ({
         onClose()
     }
 
-    return (
+    return createPortal(
         <motion.div
+            role="dialog"
+            aria-modal="true"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center pb-10 px-4"
+            className="fixed inset-0 z-[10001] flex items-end justify-center px-4 pb-[max(2rem,env(safe-area-inset-bottom))]"
+            style={keyboardInset > 0 ? { bottom: keyboardInset } : undefined}
             onClick={onClose}
         >
             <div className="absolute inset-0 bg-[#11152a]/70" />
@@ -176,16 +182,6 @@ const CompletionCelebration = ({
                 <AnimatePresence mode="wait">
                     {step === 'rating' ? (
                         <motion.div key="rating" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                            {/* Celebration burst */}
-                            <motion.div
-                                initial={{ scale: 0 }}
-                                animate={{ scale: [0, 1.3, 1] }}
-                                transition={{ delay: 0.1, duration: 0.4 }}
-                                className="text-5xl mb-4"
-                            >
-
-                            </motion.div>
-
                             <h3 className="text-lg font-black text-[var(--brand-text-primary)] uppercase tracking-tight mb-1">
                                 Done
                             </h3>
@@ -226,7 +222,6 @@ const CompletionCelebration = ({
                                 Capture a reaction, insight, or feeling
                             </p>
                             <textarea
-                                autoFocus
                                 value={thoughtText}
                                 onChange={e => setThoughtText(e.target.value)}
                                 placeholder={`What did you think of ${item.content}?`}
@@ -256,7 +251,8 @@ const CompletionCelebration = ({
                     )}
                 </AnimatePresence>
             </motion.div>
-        </motion.div>
+        </motion.div>,
+        document.body
     )
 }
 

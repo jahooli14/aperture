@@ -15,9 +15,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { Mic, X } from 'lucide-react'
+import { Mic } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useBreadcrumbHint } from '../../lib/breadcrumbs'
 import { loadSampleStudio } from '../../lib/sampleStudio'
 import {
   useProjectStore,
@@ -31,46 +30,25 @@ import { MoveTweak } from './MoveTweak'
 import { useMoveStore, readStoredMove } from '../../stores/useMoveStore'
 import { splitDoneWhen } from '../../lib/moveText'
 import { haptic } from '../../utils/haptics'
-import { isActivelyWorked, readThemes } from '../../lib/projectThemes'
+import { readThemes } from '../../lib/projectThemes'
 import { projectShape, nextPart } from '../../lib/projectShape'
 import { projectRhythm, rhythmMeta } from '../../lib/projectRhythm'
 import { mayNag } from '../../lib/projectStage'
-import { seasonLine } from '../../lib/season'
-import { ThemeList } from '../projects/ProjectThemes'
-import { ThemesUpdatedNote, useRefreshThemes } from '../projects/ThemesFollowNotes'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
 
 export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandingQuestion?: boolean } = {}) {
   const navigate = useNavigate()
-  const allProjects = useProjectStore(s => s.allProjects)
   const projects = useProjectStore(s => s.projects)
   const projectsLoading = useProjectStore(s => s.loading)
   const projectsInitialized = useProjectStore(s => s.initialized)
   const priorityProject = usePriorityProject()
 
-  // A ▶ on one of the cards in the 'everything else' row points this card at
-  // that project (see useHomeAnswerStore) without re-starring anything.
-  const overrideProjectId = useHomeAnswerStore(s => s.overrideProjectId)
-
-  // Execution rebuild (SPEC.md): the declared live project is the hero, and
-  // a project booked for today beats even that — booking a two-hour block
-  // only pays off if the app opens pre-loaded on the day without asking
-  // again. is_priority stays as the fallback so the card still has an
-  // anchor before a live project has ever been declared.
-  // The whole chain (override -> booked today -> live -> star -> most
-  // recent) lives in useProjectStore as resolveFocusProjectId, because
-  // "everything else" has to exclude exactly whatever this resolves to.
-  // It used to be inlined here and the row only excluded the STAR, so any
-  // time this card showed something else — every ▶ tap on a mini card,
-  // which sets an override rather than re-starring — the same project
-  // appeared in both places.
   const focusProject = useFocusProject()
   const noteThumb = projectPhoto(focusProject ?? null)
   const coverUrl = useProjectCover(focusProject, noteThumb)
   const pastel = useProjectPastel(focusProject ?? { title: '' }, coverUrl)
-  useRefreshThemes(focusProject)
 
   // Drop the override the moment the REAL priority changes to something
   // else — without this, a chip pick from earlier in the session would
@@ -89,7 +67,6 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   // "Not this — change it" opens too big / wrong thing right here.
   const [tweaking, setTweaking] = useState(false)
   const [loadingSample, setLoadingSample] = useState(false)
-  const [showUpdateHint, dismissUpdateHint] = useBreadcrumbHint('home_update')
 
   // A project with neither lines nor a move yet gets its first move written
   // as the card shows it, so there is never a button that has to go and make
@@ -173,32 +150,14 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   const nextMove = storedMove?.kind === 'move' ? splitDoneWhen(storedMove.text) : null
   const fork = storedMove?.kind === 'fork' ? storedMove.text : null
 
-  // While a project is being worked on, its themes lead instead of the
-  // move (api/_lib/project-themes.ts). The move is rewritten only at an
-  // in-app close-out, so on work done off-app it goes stale after one
-  // session; themes stay true for weeks. Gone quiet, the move comes back:
-  // a way back in is what a cold project needs.
-  const themes = readThemes(focusProject.metadata)
   const shape = projectShape(focusProject)
-  const steering = themes.length > 0 && isActivelyWorked(focusProject) && shape !== 'quick'
   // A big project's next row to tick ("Chapter 2"), never a count.
   const upNext = shape === 'big' ? nextPart(focusProject.metadata) : null
 
-  // No timestamp at all means never touched, not touched in 1970 — the
-  // `|| 0` fallback here dated the project to the epoch and stamped a
-  // brand-new one "long quiet" next to its own "not started yet".
   const lastTouched = focusProject.last_active || focusProject.updated_at || null
   const dormancyDays = lastTouched
     ? Math.floor((Date.now() - new Date(lastTouched).getTime()) / 86_400_000)
     : 0
-  // Amber at both tiers, never red. Red is the destructive/error colour
-  // everywhere else in the app, so outlining the hero in it made the one
-  // thing you're meant to act on read as something that had gone wrong.
-  // The badge carries how long it's been; the card just warms slightly.
-  // The badge is the signal, so it stays legible; the card's border is
-  // only atmosphere and sits far softer.
-  // Only the live project can "go quiet": something from the build list put
-  // on the card here is never nagged (src/lib/projectStage.ts).
   const rhythm = projectRhythm(focusProject)
   const formattedLastTouched = lastTouched
     ? new Date(lastTouched).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
@@ -210,56 +169,20 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
     ? `Last touched ${formattedLastTouched}`
     : null
 
-  // A quiet big project (2+ weeks away) feels like it needs a 2-hour block;
-  // name a 30-min way back in for dip-in work, or be honest when it really
-  // needs a 1h+ setup window. Slow-burn projects are never nagged.
-  const isWritingProject = /\b(book|novel|novella|writ|chapter|story|essay|analogue|manuscript)\b/i.test(
-    `${focusProject.title} ${focusProject.description ?? ''} ${Array.isArray(focusProject.metadata?.tags) ? focusProject.metadata.tags.join(' ') : ''}`,
-  )
-  const shortReEntry =
-    rhythm === 'slow_burn'
-      ? null
-      : rhythm === 'timebox' && mayNag(focusProject) && dormancyDays >= 14
-      ? 'Needs a proper 1h+ window — clear the setup once, then go.'
-      : shape === 'big' && mayNag(focusProject) && dormancyDays >= 14
-      ? isWritingProject
-        ? '30 mins is enough — re-read the last couple of pages and add a few rough lines.'
-        : '30 mins is enough — open where you left off and do one rough pass.'
-      : null
-
-  // What the project half says under its title: your Keep in mind lines
-  // while you're on it, else the move, a fork, or where you left off. All
-  // plain text on the card itself -- no panel inside a panel.
+  // One focused readout under the title: up next, next move, fork, or where you left off.
   const label = 'text-[11px] font-medium uppercase tracking-[0.14em] mb-1.5'
   const muted = { color: 'var(--brand-text-muted)' }
-  const readout = upNext && !steering ? (
+  const readout = upNext ? (
     <>
       <p className={label} style={muted}>up next</p>
       <p className="type-lead">{upNext}</p>
-      {shortReEntry && <p className="text-[13px] mt-1.5 leading-snug text-[#343a63]">{shortReEntry}</p>}
-      {reEntry && <p className="text-[13px] mt-2 line-clamp-3 leading-snug text-[#343a63]">You stopped with “{reEntry}”</p>}
-    </>
-  ) : steering ? (
-    <>
-      {upNext && (
-        <>
-          <p className={label} style={muted}>up next</p>
-          <p className="type-lead mb-1.5">{upNext}</p>
-          {shortReEntry && <p className="text-[13px] mb-3 leading-snug text-[#343a63]">{shortReEntry}</p>}
-          {!shortReEntry && <div className="mb-1.5" />}
-        </>
-      )}
-      <p className={label} style={muted}>{shape === 'ongoing' ? 'practising' : 'threads'}</p>
-      <ThemeList themes={themes} onPastel />
-      <ThemesUpdatedNote project={focusProject} />
+      {reEntry && <p className="text-[13px] mt-2 line-clamp-2 leading-snug text-[#343a63]">You stopped with “{reEntry}”</p>}
     </>
   ) : nextMove ? (
     <>
       <p className={label} style={muted}>next move</p>
       <p className="type-lead">{nextMove.move}</p>
       {nextMove.doneWhen && <p className="text-[13px] mt-1" style={muted}>{nextMove.doneWhen}</p>}
-      {shortReEntry && <p className="text-[13px] mt-1.5 leading-snug text-[#343a63]">{shortReEntry}</p>}
-      {reEntry && <p className="text-[13px] mt-2 line-clamp-3 leading-snug text-[#343a63]">You stopped with “{reEntry}”</p>}
     </>
   ) : fork ? (
     <>
@@ -270,15 +193,9 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
     <>
       <p className={label} style={muted}>where you left off</p>
       <p className="type-lead line-clamp-3">“{reEntry}”</p>
-      {shortReEntry && <p className="text-[13px] mt-2 leading-snug text-[#343a63]">{shortReEntry}</p>}
     </>
-  ) : shortReEntry ? (
-    <p className="text-[14px] leading-snug text-[#343a63]">{shortReEntry}</p>
   ) : null
 
-  // "Where you left off" sits beside Update when the lines lead; in the move
-  // and fork layouts it is already part of the readout.
-  const stopped = steering ? reEntry : null
   const photoUrl = coverUrl
 
   return (
@@ -313,7 +230,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
             />
             {/* Framed photo header or risograph Venn/wave SVG print */}
             {photoUrl ? (
-              <div className="relative z-10 pointer-events-none w-full h-32 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#11152a]">
+              <div className="relative z-10 pointer-events-none w-full h-48 sm:h-56 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#11152a]">
                 <img
                   src={photoUrl}
                   alt={focusProject.title}
@@ -322,7 +239,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                 />
               </div>
             ) : (
-              <div className="relative z-10 pointer-events-none w-full h-24 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#171e36]">
+              <div className="relative z-10 pointer-events-none w-full h-32 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#171e36]">
                 <svg
                   viewBox="0 0 360 96"
                   preserveAspectRatio="none"
@@ -370,23 +287,19 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
               <p className="font-mono text-[11px] mt-1 mb-3.5 text-[#343a63]">
                 {formatRelativeTime(focusProject.last_active || focusProject.updated_at)}
                 {` · ${rhythmMeta(rhythm).short}`}
-                {seasonLine(focusProject) ? ` · ${seasonLine(focusProject)}` : ''}
               </p>
 
               {readout && <div className="mb-4">{readout}</div>}
 
-              {stopped && (
-                <p className="text-[13px] line-clamp-2 mb-3 text-[#343a63]">You stopped with “{stopped}”</p>
-              )}
               <div className="pointer-events-auto flex items-center justify-between gap-3">
                 <button
-                  onClick={() => { haptic.medium(); dismissUpdateHint(); setUpdateOpen(true) }}
+                  onClick={() => { haptic.medium(); setUpdateOpen(true) }}
                   className="flex-shrink-0 px-5 min-h-[46px] rounded-[12px] font-bold text-[15px] flex items-center gap-2 bg-[#11152a] text-[#f1f2fa] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.35)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                 >
                   <Mic className="h-4 w-4" />
-                  {fork && !steering ? 'Answer it' : 'Update'}
+                  {!upNext && !nextMove && fork ? 'Answer it' : 'Update'}
                 </button>
-                {nextMove && !steering && (
+                {!upNext && nextMove && (
                   <button
                     onClick={() => setTweaking(t => !t)}
                     className="text-[13px] font-medium min-h-[44px] py-1.5 text-right text-[#343a63] hover:text-[#11152a]"
@@ -395,20 +308,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                   </button>
                 )}
               </div>
-              {showUpdateHint && (
-                <div className="pointer-events-auto mt-2.5 flex items-center justify-between gap-2 text-[12px] text-[#343a63]">
-                  <span>Say where you got to when you finish — your next move updates from it.</span>
-                  <button
-                    type="button"
-                    onClick={dismissUpdateHint}
-                    aria-label="Dismiss hint"
-                    className="p-1 rounded-full hover:bg-black/5 shrink-0"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-              {nextMove && !steering && tweaking && (
+              {!upNext && nextMove && tweaking && (
                 <div className="pointer-events-auto mt-2">
                   <MoveTweak projectId={focusProject.id} onClose={() => setTweaking(false)} />
                 </div>

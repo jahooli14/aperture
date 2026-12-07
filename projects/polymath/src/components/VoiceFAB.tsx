@@ -14,7 +14,7 @@
 
 import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Mic, Sun, LayoutPanelTop, FileText, Heart, Camera } from 'lucide-react'
+import { X, Mic, Plus, Sun, LayoutPanelTop, FileText, Heart, Camera } from 'lucide-react'
 import { VoiceInput } from './VoiceInput'
 import { cn } from '../lib/utils'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
@@ -394,15 +394,23 @@ export function VoiceFAB({
           }}
           className={cn(
             'bottom-dock-mic floating-nav-capture touch-none',
-            isDoubleTapRecording && 'ring-2 ring-[var(--txt)]',
+            (isLongPressRecording || isDoubleTapRecording) && 'ring-2 ring-[var(--txt)]',
           )}
-          aria-label="Record a thought — tap for the menu, double-tap or hold to record"
+          aria-label="Add something — tap for menu, hold to record a voice note"
         >
-          <Mic
-            className={cn('h-6 w-6 relative z-10', isDoubleTapRecording && 'animate-pulse')}
-            strokeWidth={2.3}
-            style={{ color: 'var(--ink)' }}
-          />
+          {isLongPressRecording || isDoubleTapRecording ? (
+            <Mic
+              className="h-6 w-6 relative z-10 animate-pulse"
+              strokeWidth={2.3}
+              style={{ color: 'var(--ink)' }}
+            />
+          ) : (
+            <Plus
+              className="h-6 w-6 relative z-10"
+              strokeWidth={2.5}
+              style={{ color: 'var(--ink)' }}
+            />
+          )}
         </button>
 
         <button

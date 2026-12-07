@@ -158,7 +158,7 @@ export function CreateMenuModal({ isOpen, onClose, onAction, projectTitle }: Cre
                         </div>
 
                         <p className="text-[13px] text-center pb-4" style={{ color: 'var(--brand-text-muted)' }}>
-                            Hold the mic button to start recording straight away.
+                            Hold the + button to start recording straight away.
                         </p>
                     </motion.div>
                 </div>

@@ -16,7 +16,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Loader2, MoreVertical, Sprout } from 'lucide-react'
+import { ChevronDown, Loader2, MoreVertical, Sprout } from 'lucide-react'
 import { useProjectStore } from '../stores/useProjectStore'
 import { api } from '../lib/apiClient'
 import { ProjectBrief } from '../components/projects/ProjectBrief'
@@ -24,12 +24,12 @@ import { WhatItIs } from '../components/projects/WhatItIs'
 import { ProjectParts } from '../components/projects/ProjectParts'
 import { ProjectSpace } from '../components/projects/ProjectSpace'
 import { PullThreadCard } from '../components/projects/PullThreadCard'
-import { stageOf, materialLeads, photosOf } from '../lib/projectSpaceOps'
+import { photosOf } from '../lib/projectSpaceOps'
 import { ProjectThemes } from '../components/projects/ProjectThemes'
 import { UpdateSheet } from '../components/projects/UpdateSheet'
 import { ProjectUpdates, useProjectUpdates } from '../components/projects/ProjectUpdates'
 import { isActivelyWorked, readThemes } from '../lib/projectThemes'
-import { projectShape, shapeMetadata, SHAPES } from '../lib/projectShape'
+import { projectShape, SHAPES } from '../lib/projectShape'
 import { projectRhythm, RHYTHMS } from '../lib/projectRhythm'
 import { Button } from '../components/ui/button'
 import { useToast } from '../components/ui/toast'
@@ -44,7 +44,6 @@ import { useProjectCover, regenerateProjectCover, resetProjectCoverToAI } from '
 import { loadSpace } from '../lib/projectSpace'
 import type { Project, Memory } from '../types'
 import { supabase } from '../lib/supabase'
-import { fetchWithTimeout } from '../lib/network'
 import { isRetired, isGraveyard, GRAVEYARD_STATUS } from '../utils/projectStatus'
 
 import { SubtleBackground } from '../components/SubtleBackground'
@@ -158,9 +157,10 @@ export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
 
-  const { fetchProjects, deleteProject, updateProject, syncProject } = useProjectStore()
+  const { deleteProject, updateProject, syncProject } = useProjectStore()
   const [updateOpen, setUpdateOpen] = useState(false)
   const [addingMade, setAddingMade] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
 
   const project = useProjectStore(state => state.allProjects.find(p => p.id === id))
   const updates = useProjectUpdates(project)
@@ -207,6 +207,7 @@ export function ProjectDetailPage() {
     // The same page instance serves every project: nothing from the last one
     // may carry over.
     setSparkedByMemories([])
+    setDetailsOpen(false)
     void loadProjectDetails()
   }, [id, loadProjectDetails])
 
@@ -311,6 +312,8 @@ export function ProjectDetailPage() {
   // things to tick off; something you keep at leads with its threads.
   const shape = projectShape(project)
   const rhythm = projectRhythm(project)
+  const shapeLabel = SHAPES.find(s => s.id === shape)?.label ?? 'One-off'
+  const paceLabel = RHYTHMS.find(r => r.id === rhythm)?.short ?? 'Dip in · 20m'
   const hasIdeaSummary = Boolean(
     (project.metadata as { summary?: { text?: unknown } } | null | undefined)?.summary?.text,
   )
@@ -331,10 +334,9 @@ export function ProjectDetailPage() {
   const medium = inferProjectMedium(project)
   const isIdea = stage === 'idea'
   const hideMove = steering || !!blockedReason(project) || isIdea
-  // Ideas and the build list lead with their own notes, photos and links;
-  // the drafted sections sit under them. Active and done keep the brief on top.
   const isActive = stage === 'active'
-  const ownFirst = !isActive || materialLeads(stageOf(project))
+  const showThemes = (isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried
+  const hasDetailsAndHistory = showThemes || updates.length > 0 || sparkedByMemories.length > 0
   const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} />
 
   return (
@@ -420,6 +422,7 @@ export function ProjectDetailPage() {
           border: 1.5px solid var(--edge-bold);
           border-radius: 14px;
           box-shadow: var(--shadow-offset);
+          padding: 14px 16px;
         }
         .h1-project-detail section[aria-label="Your notes, photos and links"] .quiet-pill {
           background: var(--paper, var(--raised));
@@ -636,165 +639,158 @@ export function ProjectDetailPage() {
             </div>
           </div>
 
-          {/* Horizontal stage pills + consistent 3-way shape selector */}
-          <div className="h1-stage-row flex flex-wrap items-center gap-2 mt-3">
-            {!buried && <StagePicker project={project} />}
-            {buried && <span className="quiet-pill">In the graveyard</span>}
-          </div>
-          {!buried && project.status !== 'completed' && (
-            <>
-              <div className="flex flex-wrap items-center gap-1.5 mt-2.5" role="group" aria-label="Project type">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] mr-1" style={{ color: 'var(--mut)' }}>
-                  Type:
-                </span>
-                {SHAPES.map(s => {
-                  const active = shape === s.id
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className="quiet-pill transition-colors"
-                      data-on={active ? 'true' : 'false'}
-                      title={s.hint}
-                      aria-pressed={active}
-                      onClick={() => {
-                        if (!active) {
-                          void useProjectStore.getState().updateProject(project.id, {
-                            metadata: { ...(project.metadata ?? {}), ...shapeMetadata(s.id) },
-                          })
-                        }
-                      }}
-                    >
-                      {s.label}
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 mt-2" role="group" aria-label="Project pace">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] mr-1" style={{ color: 'var(--mut)' }}>
-                  Pace:
-                </span>
-                {RHYTHMS.map(r => {
-                  const active = rhythm === r.id
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      className="quiet-pill transition-colors"
-                      data-on={active ? 'true' : 'false'}
-                      title={r.hint}
-                      aria-pressed={active}
-                      onClick={() => {
-                        if (!active) {
-                          void useProjectStore.getState().updateProject(project.id, {
-                            metadata: { ...(project.metadata ?? {}), rhythm: r.id },
-                          })
-                        }
-                      }}
-                    >
-                      {r.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </>
-          )}
-        </div>
-
-        {!isActive && (
-          isIdea && hasIdeaSummary ? (
-            <div className="mb-4">
-              <WhatItIs project={project} />
+          {/* 1. Hero & Stage: stage pills + single quiet shape/pace edit chip */}
+          <div className="h1-stage-row flex flex-wrap items-center justify-between gap-2 mt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {!buried && <StagePicker project={project} />}
+              {buried && <span className="quiet-pill">In the graveyard</span>}
             </div>
-          ) : project.description?.trim() ? (
-            <p className="text-[15px] leading-relaxed mb-4" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
-          ) : null
-        )}
-        {!isActive && !buried && project.status !== 'completed' && (
-          <div className="mb-5">
-            <PullThreadCard project={project} />
+            {!buried && project.status !== 'completed' && (
+              <button
+                type="button"
+                onClick={() => setShowEditDialog(true)}
+                className="inline-flex items-center gap-1.5 px-3 min-h-[32px] rounded-full text-[12px] font-medium transition-colors"
+                style={{
+                  background: 'transparent',
+                  color: 'var(--brand-text-muted)',
+                  border: '1px solid var(--edge-bold)',
+                }}
+                title="Edit project shape, pace and details"
+              >
+                <span>{shapeLabel} · {paceLabel} ·</span>
+                <span style={{ color: 'var(--txt)', fontWeight: 600 }}>Edit</span>
+              </button>
+            )}
           </div>
-        )}
-        {ownFirst && <div className="mb-6">{space}</div>}
-
-        {/* Tightly grouped description / WhatItIs / ProjectParts / Sparked by */}
-        <div className="space-y-2 mb-2">
-          {!isActive ? null : shape === 'quick' ? (
-            project.description?.trim() ? (
-              <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
-            ) : null
-          ) : (
-            <WhatItIs project={project} />
-          )}
-
-          {sparkedByMemories.length > 0 && (
-            <div className="pt-1 space-y-1">
-              <div className="flex items-center gap-1.5">
-                <Sprout className="h-3 w-3" style={{ color: 'var(--brand-text-muted)' }} />
-                <span className="eyebrow">sparked by</span>
-              </div>
-              {sparkedByMemories.slice(0, 2).map(m => (
-                <p key={m.id} className="text-[13px] italic leading-relaxed line-clamp-2 pl-4" style={{ color: 'var(--brand-text-primary)', fontFamily: 'var(--brand-font-serif)' }}>
-                  "{m.body || m.title}"
-                </p>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-5 sm:px-6 space-y-5">
-        {updateOpen && project && <UpdateSheet project={project} onClose={() => setUpdateOpen(false)} onAddMade={() => setAddingMade(true)} />}
+      <div className="max-w-2xl mx-auto px-5 sm:px-6 space-y-6">
+        {updateOpen && project && (
+          <UpdateSheet project={project} onClose={() => setUpdateOpen(false)} onAddMade={() => setAddingMade(true)} />
+        )}
 
-            {/* One card answers where you are, what you've said since and
-                what's next, each once (ProjectBrief). Threads are yours to
-                edit under it; the full history is folded under those. */}
-            {buried ? (
-              <div
-                className="p-5 rounded-[16px]"
-                style={{
-                  background: 'var(--paper, var(--raised))',
-                  border: '1.5px solid var(--edge-bold)',
-                  boxShadow: 'var(--shadow-offset)',
-                }}
-              >
-                <p className="text-[15px] mb-4" style={{ color: 'var(--brand-text-secondary)' }}>
-                  This one is in the graveyard, so it stays off Home. Bring it back if you want to work on it again.
+        {/* 2. Where it stands */}
+        <section aria-label="Where it stands" className="space-y-4">
+          {buried ? (
+            <div
+              className="p-5 rounded-[16px]"
+              style={{
+                background: 'var(--paper, var(--raised))',
+                border: '1.5px solid var(--edge-bold)',
+                boxShadow: 'var(--shadow-offset)',
+              }}
+            >
+              <p className="text-[15px] mb-4" style={{ color: 'var(--brand-text-secondary)' }}>
+                This one is in the graveyard, so it stays off Home. Bring it back if you want to work on it again.
+              </p>
+              <button onClick={() => { void handleStatusChange('dormant') }} className="neon-button w-full py-3 rounded-xl font-semibold text-[15px]">
+                Bring it back
+              </button>
+            </div>
+          ) : (
+            <>
+              {isActive ? (
+                shape === 'quick' ? (
+                  project.description?.trim() ? (
+                    <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
+                      {project.description}
+                    </p>
+                  ) : null
+                ) : (
+                  <WhatItIs project={project} />
+                )
+              ) : isIdea && hasIdeaSummary ? (
+                <WhatItIs project={project} />
+              ) : project.description?.trim() ? (
+                <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
+                  {project.description}
                 </p>
-                <button onClick={() => { void handleStatusChange('dormant') }} className="neon-button w-full py-3 rounded-xl font-semibold text-[15px]">
-                  Bring it back
-                </button>
+              ) : null}
+
+              {isActive && (
+                <ProjectBrief
+                  project={project}
+                  updates={updates}
+                  oneOff={oneOff}
+                  hideMove={hideMove}
+                  onUpdate={() => setUpdateOpen(true)}
+                />
+              )}
+
+              {isActive && shape === 'big' && (
+                <div className="h1-parts-wrap">
+                  <ProjectParts project={project} />
+                </div>
+              )}
+
+              {project.status !== 'completed' && (
+                <PullThreadCard project={project} />
+              )}
+            </>
+          )}
+        </section>
+
+        {/* 3. Your space */}
+        {space}
+
+        {/* 4. Details & history (collapsible / quiet) */}
+        {hasDetailsAndHistory && (
+          <section
+            aria-label="Threads and history"
+            className="pt-2 border-t"
+            style={{ borderColor: 'var(--edge)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setDetailsOpen(o => !o)}
+              aria-expanded={detailsOpen}
+              className="w-full flex items-center justify-between py-2.5 text-left transition-colors"
+              style={{ color: 'var(--brand-text-muted)' }}
+            >
+              <span className="eyebrow">Threads &amp; history</span>
+              <ChevronDown
+                className="h-4 w-4 transition-transform duration-200"
+                style={{ transform: detailsOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                aria-hidden="true"
+              />
+            </button>
+
+            {detailsOpen && (
+              <div className="pt-3 space-y-5">
+                {showThemes && (
+                  <div className="h1-threads-wrap">
+                    <ProjectThemes project={project} quiet />
+                  </div>
+                )}
+
+                <ProjectUpdates items={updates} />
+
+                {sparkedByMemories.length > 0 && (
+                  <div className="pt-1 space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <Sprout className="h-3 w-3" style={{ color: 'var(--brand-text-muted)' }} />
+                      <span className="eyebrow">Sparked by</span>
+                    </div>
+                    {sparkedByMemories.slice(0, 2).map(m => (
+                      <p
+                        key={m.id}
+                        className="text-[13px] italic leading-relaxed line-clamp-2 pl-4"
+                        style={{ color: 'var(--brand-text-primary)', fontFamily: 'var(--brand-font-serif)' }}
+                      >
+                        "{m.body || m.title}"
+                      </p>
+                    ))}
+                  </div>
+                )}
               </div>
-            ) : !isActive ? null : (
-              <ProjectBrief project={project} updates={updates} oneOff={oneOff} hideMove={hideMove} onUpdate={() => setUpdateOpen(true)} />
             )}
+          </section>
+        )}
 
-            {/* Coming back after a gap starts from their own last words, so
-                the chapter list sits under the brief, not above it. */}
-            {isActive && shape === 'big' && !buried && (
-              <div className="h1-parts-wrap">
-                <ProjectParts project={project} />
-              </div>
-            )}
+        {isActive && <FinishedItButton project={project} />}
 
-            {isActive && !buried && project.status !== 'completed' && (
-              <PullThreadCard project={project} />
-            )}
-
-            {/* Their notes, photos, links and what they made (ProjectSpace). */}
-            {!ownFirst && space}
-
-            {(isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried && (
-              <div className="h1-threads-wrap">
-                <ProjectThemes project={project} quiet />
-              </div>
-            )}
-
-            <ProjectUpdates items={updates} />
-
-            {isActive && <FinishedItButton project={project} />}
-
-            <div className="pb-32" />
+        <div className="pb-32" />
       </div>
 
       {confirmDialog}

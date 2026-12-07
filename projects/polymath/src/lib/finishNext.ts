@@ -46,9 +46,10 @@ export function isFinishable(p: Candidate, now = new Date()): boolean {
   const shape = projectShape(p)
   if (shape === 'quick') return true
   if (shape === 'big') return readParts(p.metadata).some(x => !x.done)
-  // Something you keep at (the DJ mixes) has no finish line, but its next
-  // step does: "mix 8" is a thing to get done. Only once a step is written.
-  return hasMove(p)
+  // Open-ended ongoing projects (like Aperture or Pupils) are never "Small finish".
+  // Only repeating-cycle ongoing projects (like DJ mixes with metadata.cycle)
+  // qualify, and only once a step is written.
+  return Boolean(meta(p).cycle) && hasMove(p)
 }
 
 function hasMove(p: Candidate): boolean {

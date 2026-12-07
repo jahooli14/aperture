@@ -20,6 +20,8 @@ import { useToast } from '../ui/toast'
 import { useProjectStore } from '../../stores/useProjectStore'
 import type { Project } from '../../types'
 import { PROJECT_TYPES } from '../../lib/projectTheme'
+import { SHAPES, projectShape, shapeMetadata, type ProjectShape } from '../../lib/projectShape'
+import { RHYTHMS, projectRhythm, type ProjectRhythm } from '../../lib/projectRhythm'
 
 export interface EditProjectDialogProps {
     project: Project
@@ -32,12 +34,22 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
     const { updateProject } = useProjectStore()
     const { addToast } = useToast()
 
-    const [formData, setFormData] = useState({
+    const [formData, setFormData] = useState<{
+        title: string
+        description: string
+        end_goal: string
+        target_date: string
+        type: string
+        shape: ProjectShape
+        rhythm: ProjectRhythm
+    }>({
         title: project.title,
         description: project.description || '',
         end_goal: project.metadata?.end_goal || '',
         target_date: project.metadata?.target_date || '',
         type: project.type || 'Creative',
+        shape: projectShape(project),
+        rhythm: projectRhythm(project),
     })
 
     // Sync with project prop if it changes
@@ -48,12 +60,15 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
             end_goal: project.metadata?.end_goal || '',
             target_date: project.metadata?.target_date || '',
             type: project.type || 'Creative',
+            shape: projectShape(project),
+            rhythm: projectRhythm(project),
         })
     }, [project])
 
-    const isFormValid = formData.title.length > 2 && formData.description.length > 10
+    const isFormValid = formData.title.trim().length > 0
 
     const handleSubmit = async () => {
+        if (!isFormValid) return
         setLoading(true)
 
         try {
@@ -64,11 +79,13 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
             const goalChanged = formData.end_goal.trim() !== (project.metadata?.end_goal || '').trim()
 
             await updateProject(project.id, {
-                title: formData.title,
+                title: formData.title.trim(),
                 description: formData.description,
                 type: formData.type,
                 metadata: {
                     ...project.metadata,
+                    ...shapeMetadata(formData.shape),
+                    rhythm: formData.rhythm,
                     end_goal: formData.end_goal || undefined,
                     ...(goalChanged ? { end_goal_source: 'manual' as const } : {}),
                     target_date: formData.target_date || undefined,
@@ -117,9 +134,55 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                         />
                     </div>
 
-                    {/* Classification */}
+                    {/* Shape */}
                     <div className="space-y-2">
-                        <Label className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">type</Label>
+                        <Label className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">shape</Label>
+                        <div className="flex flex-wrap gap-2">
+                            {SHAPES.map((s) => (
+                                <button
+                                    key={s.id}
+                                    type="button"
+                                    onClick={() => setFormData({ ...formData, shape: s.id })}
+                                    title={s.hint}
+                                    aria-pressed={formData.shape === s.id}
+                                    className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition-all ${formData.shape === s.id
+                                        ? 'border-[var(--peach)] text-[var(--ink)]'
+                                        : 'border-[var(--glass-surface-hover)] text-[var(--brand-text-secondary)] hover:border-[var(--edge-bold)]'
+                                        }`}
+                                    style={formData.shape === s.id ? { background: 'var(--peach)' } : { background: 'var(--glass-surface)' }}
+                                >
+                                    {s.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Pace / Rhythm */}
+                    <div className="space-y-2">
+                        <Label className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">pace</Label>
+                        <div className="flex flex-wrap gap-2">
+                            {RHYTHMS.map((r) => (
+                                <button
+                                    key={r.id}
+                                    type="button"
+                                    onClick={() => setFormData({ ...formData, rhythm: r.id })}
+                                    title={r.hint}
+                                    aria-pressed={formData.rhythm === r.id}
+                                    className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition-all ${formData.rhythm === r.id
+                                        ? 'border-[var(--peach)] text-[var(--ink)]'
+                                        : 'border-[var(--glass-surface-hover)] text-[var(--brand-text-secondary)] hover:border-[var(--edge-bold)]'
+                                        }`}
+                                    style={formData.rhythm === r.id ? { background: 'var(--peach)' } : { background: 'var(--glass-surface)' }}
+                                >
+                                    {r.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Category */}
+                    <div className="space-y-2">
+                        <Label className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">category</Label>
                         <div className="flex flex-wrap gap-2">
                             {PROJECT_TYPES.map((cat) => (
                                 <button

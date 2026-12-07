@@ -1,16 +1,14 @@
 /**
  * Clean top header:
  * - On top-level tabs (Today, Projects, Notes, Taste): page title + date (on Today)
- *   on the left, compact Index switcher + Search + Settings on the right.
+ *   on the left, Search + Settings on the right.
  * - On deeper pages: `< Back` pill link (`state.backTo`) + Search/Settings.
  */
 
-import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronLeft, LayoutGrid, Search, Settings } from 'lucide-react'
+import { ChevronLeft, Search, Settings } from 'lucide-react'
 import { headerFor } from '../../lib/navPlaces'
 import { useAuthContext } from '../../contexts/AuthContext'
-import { NavSheet } from './NavSheet'
 
 export type TheseusTheme = 'paper' | 'ink'
 export const THEME_STORAGE_KEY = 'theseus-theme'
@@ -59,7 +57,6 @@ export function AppHeader() {
   const { user } = useAuthContext()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
   const state = headerFor(pathname)
 
   if (!user || state.hidden) return null
@@ -68,8 +65,7 @@ export function AppHeader() {
   const stamp = state.place === 'today' ? todayStampParts() : null
 
   return (
-    <>
-      <header className="app-header">
+    <header className="app-header">
         <div className="mx-auto w-full max-w-2xl px-5 flex items-center justify-between gap-3">
           {state.backTo ? (
             <Link to={state.backTo} className="nav-pill" aria-label={`Back to ${state.label}`}>
@@ -113,16 +109,6 @@ export function AppHeader() {
           )}
 
           <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              type="button"
-              className="masthead-action px-2.5 gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider"
-              onClick={() => setOpen(true)}
-              aria-haspopup="dialog"
-              aria-label="Open page index"
-            >
-              <LayoutGrid className="h-4 w-4" aria-hidden />
-              <span className="hidden sm:inline">Index</span>
-            </button>
             {pathname !== '/search' && (
               <button
                 type="button"
@@ -146,7 +132,5 @@ export function AppHeader() {
           </div>
         </div>
       </header>
-      <NavSheet open={open} onClose={() => setOpen(false)} current={state.place} />
-    </>
   )
 }

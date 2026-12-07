@@ -178,7 +178,7 @@ export default function FavouritesPage() {
                     ])
                     const listsById = new Map(cachedLists.map((l) => [l.id, l]))
                     const favourites = cachedItems
-                        .filter((i: any) => (i.user_rating ?? 0) >= 4)
+                        .filter((i: any) => (i.user_rating ?? 0) === 5)
                         .map((i: any) => {
                             const list = listsById.get(i.list_id)
                             return list ? { ...i, list: { id: list.id, title: list.title, type: list.type as ListType } } : null
@@ -213,7 +213,7 @@ export default function FavouritesPage() {
         <div className="min-h-screen page-bottom">
             <div className="px-5 sm:px-6 lg:px-8 pt-3 pb-4 max-w-7xl mx-auto">
                 <div className="flex items-center justify-between gap-3">
-                    <p className="page-eyebrow">Four stars &amp; up, across every collection</p>
+                    <p className="page-eyebrow">Five stars, across every collection</p>
                     {items && (
                         <span
                             className="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold flex-shrink-0"
@@ -249,7 +249,7 @@ export default function FavouritesPage() {
                             No favourites yet.
                         </p>
                         <p className="text-sm text-brand-text-muted max-w-sm">
-                            Rate items four stars or higher in any collection and they'll show up here.
+                            Rate items five stars in any collection and they'll show up here.
                         </p>
                     </div>
                 ) : (

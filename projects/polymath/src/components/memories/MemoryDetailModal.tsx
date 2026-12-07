@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Calendar, Edit, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -156,113 +157,117 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
 
   return (
     <>
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            key="modal-content"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 modal-backdrop"
-            onClick={onClose}
-          >
+      {createPortal(
+        <AnimatePresence>
+          {isOpen && (
             <motion.div
-              initial={{ y: 20, opacity: 0, scale: 0.95 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 20, opacity: 0, scale: 0.95 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="dialog-surface relative w-full max-w-2xl max-h-[calc(100vh-4rem)] sm:max-h-[calc(100vh-8rem)] p-5 sm:p-6 overflow-y-auto overscroll-contain"
-              onClick={(e) => e.stopPropagation()} // Prevent modal from closing when clicking inside
+              key="modal-content"
+              role="dialog"
+              aria-modal="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 modal-backdrop"
+              onClick={onClose}
             >
-              <button
-                onClick={onClose}
-                className="absolute top-3 right-3 z-20 h-11 w-11 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] bg-[var(--raised-2)] transition-colors"
-                style={{ color: 'var(--brand-text-primary)' }}
-                aria-label="Close"
+              <motion.div
+                initial={{ y: 20, opacity: 0, scale: 0.95 }}
+                animate={{ y: 0, opacity: 1, scale: 1 }}
+                exit={{ y: 20, opacity: 0, scale: 0.95 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                className="dialog-surface relative w-full max-w-2xl max-h-[calc(100vh-4rem)] sm:max-h-[calc(100vh-8rem)] p-5 sm:p-6 overflow-y-auto overscroll-contain"
+                onClick={(e) => e.stopPropagation()} // Prevent modal from closing when clicking inside
               >
-                <X className="h-5 w-5" />
-              </button>
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <h2 className="text-xl sm:text-2xl font-bold text-[var(--brand-text-primary)] leading-tight flex-1 min-w-0 break-words pt-1">
+                    {memory.title}
+                  </h2>
 
-              <div className="flex items-start justify-between gap-3 mb-4 pr-28">
-                <h2 className="text-xl sm:text-2xl font-bold text-[var(--brand-text-primary)] leading-tight flex-1 min-w-0 break-words">
-                  {memory.title}
-                </h2>
-              </div>
+                  <div className="flex items-center gap-1.5 flex-shrink-0 z-20">
+                    <button
+                      type="button"
+                      onClick={() => setEditDialogOpen(true)}
+                      className="h-11 px-3.5 flex items-center gap-1.5 rounded-full text-sm font-semibold transition-colors bg-[var(--raised-2)] hover:opacity-90 active:scale-95"
+                      style={{ color: 'var(--brand-text-primary)', border: '1px solid var(--edge)' }}
+                      aria-label="Edit note"
+                    >
+                      <Edit className="h-4 w-4 flex-shrink-0" />
+                      <span>Edit</span>
+                    </button>
 
-              {memory.source_reference?.type === 'spark' && memory.source_reference.title && (
-                <p
-                  className="mb-4 text-sm italic leading-relaxed pr-2"
-                  style={{ color: 'var(--brand-text-secondary)' }}
-                >
-                  In answer to: "{memory.source_reference.title}"
-                </p>
-              )}
-
-              {memory.triage?.bridge_insight && (
-                <p
-                  className="mb-5 text-sm italic leading-relaxed pr-2"
-                  style={{
-                    color: 'var(--brand-text-secondary)',
-                    fontFamily: 'var(--brand-font-body)',
-                  }}
-                >
-                  {memory.triage.bridge_insight}
-                </p>
-              )}
-
-              {/* One state toggle and one overflow, not a six-button toolbar.
-                  You open a thought to READ it — edit / copy / share / delete
-                  / analyse are all things you do occasionally and afterwards,
-                  and parking them in a row between the title and the first
-                  line meant stepping over a toolbar to reach the writing.
-                  Pin stays out because it is a state you can SEE, and the
-                  kebab matches the one on the project page. */}
-              <div className="absolute top-3 right-[3.75rem] z-20 flex items-center">
-                <div className="relative">
-                  <button
-                    onClick={() => setMenuOpen(v => !v)}
-                    className="h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] transition-colors text-[var(--brand-text-secondary)]"
-                    aria-label="More options"
-                    aria-expanded={menuOpen}
-                  >
-                    <MoreVertical className="h-5 w-5" />
-                  </button>
-
-                  {menuOpen && (
-                    <>
-                      <div className="fixed inset-0 z-[60]" onClick={() => setMenuOpen(false)} />
-                      <div
-                        className="dialog-surface absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-3rem)] p-1.5 z-[70]"
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setMenuOpen(v => !v)}
+                        className="h-11 w-11 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] transition-colors text-[var(--brand-text-secondary)]"
+                        aria-label="More options"
+                        aria-expanded={menuOpen}
                       >
-                        {/* "What connects here" used to live in this menu,
-                            opening the Context Engine sidebar — removed
-                            from main entirely, so there's nowhere left for
-                            it to open to. */}
-                        {[
-                          { label: 'Edit', icon: Edit, run: () => setEditDialogOpen(true) },
-                          { label: 'Copy text', icon: Copy, run: handleCopyText },
-                          { label: 'Share', icon: Share2, run: handleShare },
-                        ].map(({ label, icon: Icon, run }) => (
-                          <button
-                            key={label}
-                            onClick={() => { setMenuOpen(false); run() }}
-                            className="w-full px-3.5 py-3 text-left text-[14px] font-medium transition-colors hover:bg-white/[0.05] rounded-xl flex items-center gap-2.5 min-h-[44px]"
-                            style={{ color: 'var(--brand-text-primary)', opacity: 0.9 }}
+                        <MoreVertical className="h-5 w-5" />
+                      </button>
+
+                      {menuOpen && (
+                        <>
+                          <div className="fixed inset-0 z-[60]" onClick={() => setMenuOpen(false)} />
+                          <div
+                            className="dialog-surface absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-3rem)] p-1.5 z-[70]"
                           >
-                            <Icon className="h-4 w-4 flex-shrink-0" /> {label}
-                          </button>
-                        ))}
-                        <button
-                          onClick={() => { setMenuOpen(false); handleDelete() }}
-                          className="w-full px-3.5 py-3 text-left text-[14px] font-medium transition-colors hover:bg-red-500/10 rounded-xl flex items-center gap-2.5 min-h-[44px] text-red-400"
-                        >
-                          <Trash2 className="h-4 w-4 flex-shrink-0" /> Delete
-                        </button>
-                      </div>
-                    </>
-                  )}
+                            {[
+                              { label: 'Copy text', icon: Copy, run: handleCopyText },
+                              { label: 'Share', icon: Share2, run: handleShare },
+                            ].map(({ label, icon: Icon, run }) => (
+                              <button
+                                key={label}
+                                onClick={() => { setMenuOpen(false); run() }}
+                                className="w-full px-3.5 py-3 text-left text-[14px] font-medium transition-colors hover:bg-white/[0.05] rounded-xl flex items-center gap-2.5 min-h-[44px]"
+                                style={{ color: 'var(--brand-text-primary)', opacity: 0.9 }}
+                              >
+                                <Icon className="h-4 w-4 flex-shrink-0" /> {label}
+                              </button>
+                            ))}
+                            <button
+                              onClick={() => { setMenuOpen(false); handleDelete() }}
+                              className="w-full px-3.5 py-3 text-left text-[14px] font-medium transition-colors hover:bg-red-500/10 rounded-xl flex items-center gap-2.5 min-h-[44px] text-red-400"
+                            >
+                              <Trash2 className="h-4 w-4 flex-shrink-0" /> Delete
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="h-11 w-11 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] bg-[var(--raised-2)] transition-colors"
+                      style={{ color: 'var(--brand-text-primary)' }}
+                      aria-label="Close"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
+
+                {memory.source_reference?.type === 'spark' && memory.source_reference.title && (
+                  <p
+                    className="mb-4 text-sm italic leading-relaxed pr-2"
+                    style={{ color: 'var(--brand-text-secondary)' }}
+                  >
+                    In answer to: "{memory.source_reference.title}"
+                  </p>
+                )}
+
+                {memory.triage?.bridge_insight && (
+                  <p
+                    className="mb-5 text-sm italic leading-relaxed pr-2"
+                    style={{
+                      color: 'var(--brand-text-secondary)',
+                      fontFamily: 'var(--brand-font-body)',
+                    }}
+                  >
+                    {memory.triage.bridge_insight}
+                  </p>
+                )}
 
               {/* AI Insight banner removed — the placeholder copy
                   ("No connections yet — this thought is still finding
@@ -394,7 +399,9 @@ const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+        document.body
+      )}
 
       {/* Confirm dialog rendered outside AnimatePresence so it survives modal close */}
       {confirmDialog}

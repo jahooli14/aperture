@@ -9,13 +9,13 @@
 
 import { useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowDown, ArrowRight, ArrowUp } from 'lucide-react'
+import { ArrowRight, ArrowUp } from 'lucide-react'
 import type { Project } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 import { api } from '../../lib/apiClient'
-import { groupByStage, ideaLine, noteProjectId, projectStage, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
+import { groupByStage, ideaLine, projectStage, thumbnailsByProject, waitingLine } from '../../lib/projectStage'
 import { nextPart } from '../../lib/projectShape'
 import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
@@ -216,275 +216,163 @@ function ActiveCard({ project, thumb, onPutOnToday }: { project: Project; thumb:
   )
 }
 
-function BuildUpNextCard({
+function BuildCard({
   project,
   thumb,
-  noteCount,
-  index,
-  total,
-  onMove,
+  pinned = false,
   onToggleUpNext,
   onPutOnToday,
 }: {
   project: Project
   thumb: Thumb
-  noteCount: number
-  index: number
-  total: number
-  onMove: (index: number, delta: -1 | 1) => void
+  pinned?: boolean
   onToggleUpNext: (projectId: string) => void
-  onPutOnToday: (projectId: string) => void
+  onPutOnToday?: (projectId: string) => void
 }) {
   const cover = useProjectCover(project, thumb)
   const waiting = waitingLine(project)
   const line = ideaLine(project)
   const medium = inferProjectMedium(project)
-  const metaLabel = noteCount > 0 ? `${medium.label} · ${noteCount} ${noteCount === 1 ? 'NOTE' : 'NOTES'}` : medium.label
 
   return (
-    <Pastel project={project} thumb={cover} className="">
-      {cover ? (
-        <img
-          src={cover}
-          alt=""
-          loading="lazy"
-          className="w-full aspect-[16/9] object-cover border-b"
-          style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }}
-        />
-      ) : (
-        <MediumRisographMotif medium={medium.kind} label={medium.label} compact />
-      )}
-      <div className="p-4">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span
-            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium uppercase tracking-[0.1em]"
+    <Pastel project={project} thumb={cover} className="flex flex-col h-full">
+      <div className="relative">
+        {cover ? (
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            className="w-full aspect-[4/3] object-cover border-b block"
+            style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }}
+          />
+        ) : (
+          <div
+            className="w-full aspect-[4/3] relative overflow-hidden border-b flex items-center justify-center px-3"
             style={{
-              fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-              background: 'rgba(17, 21, 42, 0.1)',
-              color: 'rgba(17, 21, 42, 0.85)',
+              borderColor: 'rgba(17, 21, 42, 0.2)',
+              background: 'rgba(255, 255, 255, 0.24)',
             }}
-          >
-            {metaLabel}
-          </span>
-          <span
-            className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{ background: '#11152a', color: '#f7f3ea' }}
             aria-hidden="true"
           >
-            <ArrowRight className="w-4 h-4" />
-          </span>
-        </div>
-
-        <h3 className="card-title text-[20px] leading-snug">{project.title}</h3>
-        {line && <p className="text-[14px] mt-1.5 line-clamp-2">{line}</p>}
-
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {waiting && <span className="quiet-pill" data-on="true">Waiting on {waiting}</span>}
-            {total > 1 && (
-              <div className="inline-flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={index === 0}
-                  onClick={e => {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    onMove(index, -1)
-                  }}
-                  className="w-9 h-9 rounded-full inline-flex items-center justify-center disabled:opacity-30"
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.55)',
-                    color: '#11152a',
-                    border: '1.5px solid #11152a',
-                  }}
-                  aria-label={`Move ${project.title} up`}
-                  title="Move up"
-                >
-                  <ArrowUp className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={index === total - 1}
-                  onClick={e => {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    onMove(index, 1)
-                  }}
-                  className="w-9 h-9 rounded-full inline-flex items-center justify-center disabled:opacity-30"
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.55)',
-                    color: '#11152a',
-                    border: '1.5px solid #11152a',
-                  }}
-                  aria-label={`Move ${project.title} down`}
-                  title="Move down"
-                >
-                  <ArrowDown className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={e => {
-                e.preventDefault()
-                e.stopPropagation()
-                onToggleUpNext(project.id)
-              }}
-              className="px-2.5 min-h-[28px] rounded-full text-[11px] font-medium"
-              style={{
-                background: 'rgba(17, 21, 42, 0.1)',
-                color: '#11152a',
-              }}
-              title="Move to Later"
-            >
-              Later
-            </button>
+            <MediumSvg kind={medium.kind} />
           </div>
-          <button
-            type="button"
-            onClick={e => {
-              e.preventDefault()
-              e.stopPropagation()
-              onPutOnToday(project.id)
-            }}
-            className="inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-full text-[12px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+        )}
+        {pinned && (
+          <span
+            className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-[0.08em]"
             style={{
-              background: 'rgba(255, 255, 255, 0.5)',
-              color: 'var(--ink)',
-              border: '1.5px solid var(--ink)',
-              boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.28)',
+              background: '#11152a',
+              color: '#f7f3ea',
+              boxShadow: '1.5px 1.5px 0 rgba(17, 21, 42, 0.28)',
             }}
-            title="Promote to Making now and focus on Today"
           >
-            Make now
-          </button>
-        </div>
-      </div>
-    </Pastel>
-  )
-}
-
-function BuildLaterCard({
-  project,
-  thumb,
-  onPromote,
-}: {
-  project: Project
-  thumb: Thumb
-  onPromote: (projectId: string) => void
-}) {
-  const waiting = waitingLine(project)
-  const line = ideaLine(project)
-  const medium = inferProjectMedium(project)
-  const cover = useProjectCover(project, thumb)
-  const pastel = useProjectPastel(project, cover)
-
-  return (
-    <Link
-      to={`/projects/${project.id}`}
-      className="rounded-[14px] overflow-hidden flex flex-col justify-between h-full transition-transform duration-150 active:translate-x-[1.5px] active:translate-y-[1.5px]"
-      style={{
-        background: 'var(--raised)',
-        color: 'var(--txt)',
-        border: '1.5px solid var(--edge-bold)',
-        boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.28)',
-      }}
-    >
-      {cover ? (
-        <img
-          src={cover}
-          alt=""
-          loading="lazy"
-          className="w-full aspect-[4/3] object-cover border-b"
-          style={{ borderColor: 'var(--edge-bold)' }}
-        />
-      ) : (
-        <div
-          className="w-full aspect-[16/9] border-b flex items-center justify-center"
-          style={{ background: pastel.bg, borderColor: 'var(--edge-bold)' }}
-          aria-hidden="true"
-        >
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#11152a] opacity-75">
-            {medium.label}
+            Up next
           </span>
-        </div>
-      )}
-      <div className="p-3.5 flex flex-col justify-between gap-2.5 flex-1">
-      <div>
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="inline-flex items-center gap-1.5 min-w-0">
-            <span
-              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-              style={{
-                background: pastel.bg,
-                border: '1px solid rgba(255, 255, 255, 0.28)',
-              }}
-              aria-hidden="true"
-            />
+        )}
+      </div>
+
+      <div className="p-3 flex flex-col justify-between gap-2.5 flex-1">
+        <div>
+          <div className="flex items-center justify-between gap-1.5 mb-1">
             <span
               className="text-[10px] font-medium uppercase tracking-[0.1em] truncate"
               style={{
                 fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                color: 'var(--mut)',
+                color: 'rgba(17, 21, 42, 0.72)',
               }}
             >
               {medium.label}
             </span>
-          </span>
-          <span
-            className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
-            style={{
-              background: 'var(--raised-2)',
-              color: 'var(--txt)',
-              border: '1px solid var(--edge-bold)',
-            }}
-            aria-hidden="true"
-          >
-            <ArrowRight className="w-3 h-3" />
-          </span>
+            <span
+              className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
+              style={{ background: 'rgba(17, 21, 42, 0.12)', color: 'var(--ink)' }}
+              aria-hidden="true"
+            >
+              <ArrowRight className="w-3 h-3" />
+            </span>
+          </div>
+
+          <h3 className="card-title text-[16px] leading-snug line-clamp-2">{project.title}</h3>
+          {line && (
+            <p className="text-[12.5px] mt-1 line-clamp-2 leading-snug opacity-80">
+              {line}
+            </p>
+          )}
         </div>
 
-        <h3 className="card-title text-[16px] leading-snug line-clamp-2">{project.title}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+          {waiting ? (
+            <span
+              className="text-[11px] font-medium px-2 py-0.5 rounded-full truncate max-w-full"
+              style={{ background: 'rgba(17, 21, 42, 0.1)', color: '#11152a' }}
+            >
+              Waiting on {waiting}
+            </span>
+          ) : null}
 
-        {line && (
-          <p
-            className="text-[12.5px] mt-1.5 line-clamp-2 leading-snug"
-            style={{
-              fontFamily: 'var(--brand-font-serif, Georgia, serif)',
-              color: 'var(--brand-text-secondary)',
-            }}
-          >
-            {line}
-          </p>
-        )}
+          <div className="flex items-center gap-1.5 ml-auto">
+            {pinned ? (
+              <>
+                <button
+                  type="button"
+                  onClick={e => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onToggleUpNext(project.id)
+                  }}
+                  className="px-2 min-h-[28px] rounded-full text-[11px] font-medium"
+                  style={{
+                    background: 'rgba(17, 21, 42, 0.1)',
+                    color: '#11152a',
+                  }}
+                  title="Move to Later"
+                >
+                  Later
+                </button>
+                {onPutOnToday && (
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      onPutOnToday(project.id)
+                    }}
+                    className="inline-flex items-center px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.55)',
+                      color: 'var(--ink)',
+                      border: '1.5px solid var(--ink)',
+                      boxShadow: '1.5px 1.5px 0 rgba(17, 21, 42, 0.24)',
+                    }}
+                    title="Promote to Making now and focus on Today"
+                  >
+                    Make now
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={e => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  onToggleUpNext(project.id)
+                }}
+                className="inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold"
+                style={{
+                  background: 'rgba(255, 255, 255, 0.5)',
+                  color: 'var(--ink)',
+                  border: '1px solid rgba(17, 21, 42, 0.35)',
+                }}
+                title="Move to Up next"
+              >
+                <ArrowUp className="w-3 h-3" /> Up next
+              </button>
+            )}
+          </div>
+        </div>
       </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        {waiting ? (
-          <span className="quiet-pill self-start" data-on="true">
-            Waiting on {waiting}
-          </span>
-        ) : <span />}
-        <button
-          type="button"
-          onClick={e => {
-            e.preventDefault()
-            e.stopPropagation()
-            onPromote(project.id)
-          }}
-          className="inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold"
-          style={{
-            background: 'var(--raised-2)',
-            color: 'var(--txt)',
-            border: '1px solid var(--edge-bold)',
-          }}
-          title="Move to Up next"
-        >
-          <ArrowUp className="w-3 h-3" /> Up next
-        </button>
-      </div>
-      </div>
-    </Link>
+    </Pastel>
   )
 }
 
@@ -552,14 +440,6 @@ export function StagedProjects({
   const memories = useMemoryStore(s => s.memories)
   useEffect(() => { void useMemoryStore.getState().fetchMemories() }, [])
   const thumbs = useMemo(() => thumbnailsByProject(memories), [memories])
-  const noteCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const m of memories) {
-      const pid = noteProjectId(m)
-      if (pid) counts.set(pid, (counts.get(pid) ?? 0) + 1)
-    }
-    return counts
-  }, [memories])
   const thumbFor = (p: Project): Thumb => {
     const photos = p.metadata?.photos
     return thumbs.get(p.id) ?? (Array.isArray(photos) && typeof photos[0] === 'string' ? photos[0] : null)
@@ -605,23 +485,6 @@ export function StagedProjects({
   const upNext = groups.build.filter(isBuildUpNext)
   const later = groups.build.filter(p => !isBuildUpNext(p))
 
-  const handleMoveUpNext = async (index: number, delta: -1 | 1) => {
-    const target = index + delta
-    if (target < 0 || target >= upNext.length) return
-    const next = [...upNext]
-    const [item] = next.splice(index, 1)
-    next.splice(target, 0, item)
-    try {
-      await useProjectStore.getState().reorderUpNext(next.slice(0, 3).map(p => p.id))
-    } catch {
-      addToast({
-        title: "Couldn't reorder Up next",
-        description: 'Try again in a moment.',
-        variant: 'destructive',
-      })
-    }
-  }
-
   const handleToggleUpNext = async (projectId: string) => {
     try {
       const target = projects.find(p => p.id === projectId)
@@ -644,22 +507,19 @@ export function StagedProjects({
   }
 
   const renderBuildContent = () => (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {upNext.length > 0 && (
         <div>
           <h3 className="eyebrow mb-2.5">Up next</h3>
-          <div className="space-y-3">
-            {upNext.map((p, i) => (
-              <BuildUpNextCard
+          <div className="grid grid-cols-2 gap-3">
+            {upNext.map(p => (
+              <BuildCard
                 key={p.id}
                 project={p}
                 thumb={thumbFor(p)}
-                noteCount={noteCounts.get(p.id) ?? 0}
-                index={i}
-                total={upNext.length}
-                onMove={handleMoveUpNext}
+                pinned
                 onToggleUpNext={handleToggleUpNext}
-                onPutOnToday={handlePutOnToday}
+                onPutOnToday={id => { void handlePutOnToday(id) }}
               />
             ))}
           </div>
@@ -670,11 +530,11 @@ export function StagedProjects({
           {upNext.length > 0 && <h3 className="eyebrow mb-2.5">Later</h3>}
           <div className="grid grid-cols-2 gap-3">
             {later.map(p => (
-              <BuildLaterCard
+              <BuildCard
                 key={p.id}
                 project={p}
                 thumb={thumbFor(p)}
-                onPromote={handleToggleUpNext}
+                onToggleUpNext={handleToggleUpNext}
               />
             ))}
           </div>
@@ -716,7 +576,9 @@ export function StagedProjects({
     <div className="space-y-7 pb-24">
       {(stageFilter === 'all' || stageFilter === 'active') && groups.active.length > 0 && (
         <Section id="stage-active" title="Making now" note={groups.active.length > 1 ? 'Everything you’re making. One is on Today, the big card on your home page.' : undefined}>
-          <div className="space-y-3">{groups.active.map(p => <ActiveCard key={p.id} project={p} thumb={thumbFor(p)} onPutOnToday={id => { void handlePutOnToday(id) }} />)}</div>
+          <div className={groups.active.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'space-y-3'}>
+            {groups.active.map(p => <ActiveCard key={p.id} project={p} thumb={thumbFor(p)} onPutOnToday={id => { void handlePutOnToday(id) }} />)}
+          </div>
         </Section>
       )}
 
