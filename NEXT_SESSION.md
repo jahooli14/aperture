@@ -63,23 +63,24 @@
 
 ### Scoreboard (read-only SQL, single user)
 
-| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm | 12-06 eve | 12-06 night | 12-06 late | 12-06 20:00 | 12-07 | 12-07 04:00 | 12-07 12:00 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same | same | same | same | same | 22 (5 Making now: the book, Stripes, Abstract Art, petrol stations, Aperture; 17 build list) | same | same |
-| Ideas (dormant) | 18 | 18 | 18 | 18 | same | same | same | same | 18 | same | same |
-| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 | 0 | 0 | 0 | same | 0 | same | 0 |
-| Finished, ever | 4 | 4 | 4 | 4 | 4 | 4 | same | same | 4 | same | same |
-| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same | same | same | same | same | same | same | same |
-| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) | same | same | same | same | same | same | same |
-| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 | 3 / 8 | 4 / 9 | 4 / 9 | same | 3 / 8 | same | 3 / 8 (none since 6 Dec) |
-| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 32 / 7 | 32 / 7 | same | 39 / 7 | same | 39 / 7 |
-| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 | 37 | 37 | same | same | 37 | same | same |
-| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | same | 3 / 3 (petrol stations No 3 on 5 Dec, No 4 on 6 Dec) | same | 3 / 3 |
-| Days the book had a note filed, last 7 / 30 days | — | — | — | — | — | — | 2 / 3 | same | same | same | same |
+| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm | 12-06 eve | 12-06 night | 12-06 late | 12-06 20:00 | 12-07 | 12-07 04:00 | 12-07 12:00 | 12-07 16:00 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same | same | same | same | same | 22 (5 Making now: the book, Stripes, Abstract Art, petrol stations, Aperture; 17 build list) | same | same | same |
+| Ideas (dormant) | 18 | 18 | 18 | 18 | same | same | same | same | 18 | same | same | same |
+| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 | 0 | 0 | 0 | same | 0 | same | 0 | 0 |
+| Finished, ever | 4 | 4 | 4 | 4 | 4 | 4 | same | same | 4 | same | same | same |
+| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same | same | same | same | same | same | same | same | same |
+| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) | same | same | same | same | same | same | same | same |
+| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 | 3 / 8 | 4 / 9 | 4 / 9 | same | 3 / 8 | same | 3 / 8 (none since 6 Dec) | 3 / 8 (none since 6 Dec) |
+| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 32 / 7 | 32 / 7 | same | 39 / 7 | same | 39 / 7 | 40 / 7 (served 6 and 7 Dec: the app is opened) |
+| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 | 37 | 37 | same | same | 37 | same | same | same |
+| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | same | 3 / 3 (petrol stations No 3 on 5 Dec, No 4 on 6 Dec) | same | 3 / 3 | 3 / 3 |
+| Days the book had a note filed, last 7 / 30 days | — | — | — | — | — | — | 2 / 3 | same | same | same | same | same |
 
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-07 (16:00): Main is healthy after three big pushes today (type-check, 1153 tests, lint, build). Scoreboard flat: 0 finished, but takes were served on 6 and 7 Dec, so the app is opened. Found the finish pick hidden on weekdays: today's redesign put it behind a "Small finish" tab that only opens by default at weekends. The tab now names the pick ("Finish: DJ mixes"). Checked tonight's 22:00 move pass survived the audit pushes. The memories/reading_queue security note was stale (both owner-only now, every table has RLS); removed. Next: 8 Dec, check finish moves landed; 13 Dec, finishes.
 - 2026-12-07 (12:00): Slice 11. Scoreboard flat (0 finished in 30 days, no notes since 6 Dec, `CRON_SECRET` still unset, Vercel's nightly still 401s). Rather than wait, the start + finish move pass now rides the GitHub 22:00 job, whose token works. And the move-writer now reads what was made: on real data petrol stations goes from "look at the first two photos" (it has four) to "Take the photo for petrol station No 5". Abstract Art first came back "Log piece 28 in the archive" with the pieces in; relabelled them "already made and done", reran twice, now "piece 28… first mark". Next: 8 Dec check that finish moves landed overnight; 13 Dec check on finishes.
 - 2026-12-07 (04:00): Scoreboard flat (0 finished in 30 days; owner asleep). Slice 6's finish moves never appeared, so I traced it: Vercel's nightly job has been rejected (401) every night, because `CRON_SECRET` isn't set and the code trusted a header Vercel doesn't send. Fixed the code side; the owner needs to set the secret (ask at top). Also: petrol stations' move was rewritten at 22:14 last night from scratch and still says "look at the first two photos" though four exist: the start-move writer doesn't see pieces. Next: that, once the nightly job runs.
 - 2026-12-07: Slice 9. Still 0 finished in 30 days, but real making: petrol stations No 3 and No 4 added from the project page, and the owner moved petrol stations and Aperture into Making now. Their moves stayed stale because only the home card moved a move on after a piece. Now every add-a-piece does it (pieces made this week only; backfills don't). Measured the wording on real data first: "on the shelf" made the writer move a physical shelf, so it says what was saved. Note: the owner's 6 Dec `projectRhythm` marks petrol stations slow burn, so it never reaches the finish card even while being made. Saturday pick-up still off. Next: 13 Dec check.
@@ -94,12 +95,10 @@ Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.
 - 2026-12-05 (late): Slice 4. Finishes now carry an exact `finished_at`. Scoreboard flat (0 finished in 30 days; Stripes is the card's pick). Saturday pick-up is off, so slice 3 waits. Next: slice 2 (a move sized to finish in one sitting), run on the real build list first.
 - 2026-12-05 (owner asked): Making now holds several projects; On Today is the one on the home card. Making a project active no longer evicts the novel to the build list. Build list always open on the Projects tab.
 - 2026-12-05 (owner asked): a piece you made can have its photo replaced ("Replace photo" in the piece sheet).
-- 2026-12-05 (owner asked): search narrowed. Word matches first, meaning only when close (0.6+); "scenic" ~40 → 1. The old 0.3 floor matched all 127 rows.
 
 Done (Oct 2026 simplification): two-sided home card, move say-box replaces Guide, onboarding→first move/question, clutter and dead pages/jobs removed. See CLAUDE.md "What changed in the Oct 2026 simplification".
 
 ## Still open
-- **Security:** `memories` and `reading_queue` readable by any signed-in user on production. Check `select tablename, policyname, qual from pg_policies where tablename in ('memories','reading_queue')`; policies should be `user_id = auth.uid()`.
 - Rotate the Gemini and Supabase service keys pasted in chat.
 - Untested live: onboarding conversation prompts, `startThingsMoving`, `loadFocus` question bias.
 - Not built: contextual "push past your first answer" follow-up; Thought of the day rotating by originality.

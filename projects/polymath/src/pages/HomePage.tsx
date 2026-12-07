@@ -238,13 +238,14 @@ export function HomePage() {
                     role="tab"
                     aria-selected={activeMakingTab === 'finish'}
                     onClick={() => setMakingTab('finish')}
-                    className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors shrink-0 ${
+                    className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors truncate max-w-[180px] ${
                       activeMakingTab === 'finish'
                         ? 'bg-[#11152a] text-[#fdfaf3]'
                         : 'text-[#343a63] hover:text-[#11152a]'
                     }`}
                   >
-                    Small finish
+                    {/* Name the pick: on a weekday this tab is the only place it shows. */}
+                    Finish: {finishCandidate?.project.title ?? 'something small'}
                   </button>
                 </div>
               )}
