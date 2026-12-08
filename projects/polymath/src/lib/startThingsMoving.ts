@@ -2,17 +2,15 @@
  * The bridge between onboarding and the first time home opens.
  *
  * Everything the app does to keep you moving is built from what you've
- * already said and done: a move comes out of your last note, a question out
- * of your corpus, overnight. On day one there is no last note and no night
- * has passed, so the first open used to land on a project with no move and an
- * empty question slot — a capture tool, not something that drives you.
+ * already said and done: a question out of your corpus, overnight. On day one
+ * no night has passed, so the first open used to land on an empty question
+ * slot. (No first move: a move the app writes alone is never shown.)
  *
- * So the moment onboarding has saved what you told it, this does the three
+ * So the moment onboarding has saved what you told it, this does the two
  * things that would otherwise take days:
  *   1. the project you named becomes your live one (you declared it — the app
  *      never picks);
- *   2. its first move is written now, so home opens on Go;
- *   3. the first question is baked now, from your own words, rather than
+ *   2. the first question is baked now, from your own words, rather than
  *      waiting for the nightly run.
  * Best-effort throughout: onboarding has already succeeded by this point, and
  * anything that fails here simply happens the normal way later.
@@ -21,9 +19,6 @@
 import { api } from './apiClient'
 import { useProjectStore } from '../stores/useProjectStore'
 import { chooseLiveStarter } from './liveStarter'
-
-/** At most this many projects get a first move written up front. */
-const MAX_FIRST_MOVES = 2
 
 /** One run per page load: a double-tap on "skip" must not un-live what the
  *  first run just made live (setPriority toggles). */
@@ -68,16 +63,7 @@ export async function startThingsMoving(createdProjectIds: string[]): Promise<vo
     window.dispatchEvent(new Event('sparkBaked'))
   })()
 
-  const moves = (async () => {
-    for (const id of ids.slice(0, MAX_FIRST_MOVES)) {
-      try {
-        await api.post('utilities?resource=move', { project_id: id, action: 'get' }, { timeout: 60_000 })
-      } catch (e) {
-        console.warn('[start-moving] could not write the first move:', e)
-      }
-    }
-    try { await useProjectStore.getState().fetchProjects() } catch { /* home refetches anyway */ }
-  })()
-
-  await Promise.all([bake, moves])
+  // No first move is written: a move the app writes alone is never shown
+  // (8 Dec 2026). The first Update writes the first one.
+  await bake
 }

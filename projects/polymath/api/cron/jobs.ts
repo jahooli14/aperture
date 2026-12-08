@@ -26,7 +26,6 @@ import { identifyRottingProjects } from '../_lib/project-maintenance.js'
 import { backfillProjectTags } from '../_lib/project-tags.js'
 import { linkItemForUser } from '../_lib/link-item.js'
 import { prebakeReadFindIfNeeded } from '../_lib/read-find-routes.js'
-import { runNightlyMoves } from '../_lib/nightly-moves.js'
 import webpush from 'web-push'
 
 // Configure web-push (globally or within the handler if needed per-request)
@@ -265,13 +264,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      // 9. Tomorrow's first moves (next-move-store.ts). A move is normally
-      // written when a session ends; this covers the projects most likely
-      // to be opened that have none yet, or whose move has gone a month
-      // stale. The morning open should never wait on a model call.
-      if (userId) {
-        results.tasks.next_moves = await runNightlyMoves(supabase, userId)
-      }
+      // 9. No overnight moves (8 Dec 2026, owner): a move the app writes
+      // alone is never shown, so writing them is spend for nothing. A move
+      // comes from an Update (move-say.ts).
 
       // `resource=evolve` (and this job's own near-identical copy of it)
       // were removed in 2026: same prompt run twice a day against every
@@ -559,12 +554,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      // The moves ride this job too, on every firing: the GitHub dispatcher's
-      // token works, Vercel's own nightly call doesn't without CRON_SECRET,
-      // and GitHub runs this job too rarely to wait for one hour.
-      if (userId) {
-        results.tasks.nightly_moves = await runNightlyMoves(supabase, userId)
-      }
       return res.status(200).json(results)
 
     } else {

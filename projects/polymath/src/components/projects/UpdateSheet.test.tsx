@@ -95,12 +95,12 @@ describe('UpdateSheet on a one-off project', () => {
   })
 })
 
-describe('UpdateSheet on a project waiting for its first move', () => {
-  it('asks the fork as the question and sends the answer as an answer', async () => {
-    const waiting = { id: 'c2', title: 'Pole lamp', metadata: { next_move: { text: 'The pole, or the wires?', kind: 'fork' } } } as unknown as Project
+describe('UpdateSheet with a fork the app wrote alone', () => {
+  it('never asks it: the sheet is a plain Update', async () => {
+    const waiting = { id: 'c2', title: 'Pole lamp', metadata: { next_move: { text: 'The pole, or the wires?', kind: 'fork', from: 'start' } } } as unknown as Project
     render(<UpdateSheet project={waiting} onClose={() => {}} />)
-    expect(screen.getByText('The pole, or the wires?')).toBeTruthy()
-    expect(screen.getByText('Save answer')).toBeTruthy()
+    expect(screen.queryByText('The pole, or the wires?')).toBeNull()
+    expect(screen.queryByText('Save answer')).toBeNull()
   })
 })
 

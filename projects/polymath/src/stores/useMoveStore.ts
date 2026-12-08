@@ -7,6 +7,7 @@
 
 import { create } from 'zustand'
 import { useProjectStore } from './useProjectStore'
+import { isOwnMove } from '../lib/ownMove'
 
 /** The one next move, as the server stores it (metadata.next_move). */
 export interface SessionMove {
@@ -23,6 +24,7 @@ export type MoveChange =
 export function readStoredMove(metadata: unknown): SessionMove | null {
   const m = (metadata as { next_move?: Partial<SessionMove> } | null | undefined)?.next_move
   if (!m || typeof m.text !== 'string' || !m.text.trim()) return null
+  if (!isOwnMove(m.from)) return null
   return { text: m.text.trim(), kind: m.kind === 'fork' ? 'fork' : 'move', from: m.from, written_at: m.written_at }
 }
 
@@ -56,8 +58,7 @@ interface MoveState {
   moveFor: string | null
   moveBusy: boolean
   error: string | null
-  /** Shows the stored move at once (it's in the cached project), then
-   *  asks the server only if there isn't one. */
+  /** Shows the stored move (it's in the cached project), if it's theirs. */
   loadMove: (projectId: string) => Promise<void>
   /** "Too big" / "wrong thing", their own words, a fork answer, or a move
    *  they wrote themselves -- each comes back as a new move. */
@@ -82,21 +83,8 @@ export const useMoveStore = create<MoveState>((set, get) => ({
   loadMove: async (projectId) => {
     const cached = useProjectStore.getState().allProjects.find(p => p.id === projectId)
     const stored = readStoredMove(cached?.metadata)
+    // Never asks the server to write one: a move comes from an Update.
     set({ move: stored, moveFor: projectId, error: null })
-    if (stored) return
-    set({ moveBusy: true })
-    try {
-      const { move } = await postJson<{ move: SessionMove }>(
-        '/api/utilities?resource=move', { project_id: projectId, action: 'get' },
-      )
-      // Cache it on the project too, so the card and the page can swap in
-      // the move the moment it lands.
-      patchCachedMove(projectId, move)
-      if (get().moveFor === projectId) set({ move, moveBusy: false })
-    } catch (e) {
-      console.error('[move] could not get the next move:', e)
-      set({ moveBusy: false })
-    }
   },
 
   reworkMove: async (projectId, change) => {
