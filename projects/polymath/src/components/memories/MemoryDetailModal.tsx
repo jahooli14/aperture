@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Calendar, Edit, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical, Sparkles, FolderPlus } from 'lucide-react'
+import { X, Calendar, Edit, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical, Lightbulb, FolderPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 const MarkdownRenderer = lazy(() =>
@@ -508,7 +508,7 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                       border: '1.5px solid #11152a',
                     }}
                   >
-                    <Sparkles className="h-3.5 w-3.5 flex-shrink-0" />
+                    <Lightbulb className="h-3.5 w-3.5 flex-shrink-0" />
                     <span>{turningIntoIdea ? 'Creating idea…' : 'Turn into an idea'}</span>
                   </button>
                   <button

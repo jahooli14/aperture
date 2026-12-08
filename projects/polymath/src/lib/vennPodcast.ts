@@ -57,7 +57,7 @@ export function getActiveMakingId(): string | null {
 }
 
 export async function listVennEpisodes(): Promise<{ available: boolean; episodes: VennEpisode[] }> {
-  const res = await api.get(BASE) as { available?: boolean; episodes?: VennEpisode[] }
+  const res = await api.get(`${BASE}&_t=${Date.now()}`) as { available?: boolean; episodes?: VennEpisode[] }
   return {
     available: res?.available !== false,
     episodes: Array.isArray(res?.episodes) ? res.episodes : [],

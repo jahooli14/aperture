@@ -1,7 +1,7 @@
 /** One piece, big: the photo, the player or the link, and its title, words and day, all editable. */
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ExternalLink, Image as ImageIcon, Loader2, RotateCcw, RotateCw, Sparkles } from 'lucide-react'
+import { Check, ExternalLink, Image as ImageIcon, Loader2, RotateCcw, RotateCw } from 'lucide-react'
 import { editOutput, listOutputs, removeOutput, replaceOutputImage, rotateOutputImage, type ProjectOutput } from '../../lib/projectOutputs'
 import { pieceLabel, pieceName } from '../../lib/projectOutputsOps'
 import { Sheet, PieceFieldsForm } from './Sheet'
@@ -224,7 +224,7 @@ export function PieceSheet({
                   }}
                   className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  {coverBusy ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                  {coverBusy ? <Loader2 size={12} className="animate-spin" /> : <ImageIcon size={12} />}
                   Use AI cartoon cover
                 </button>
               )}
@@ -270,7 +270,7 @@ export function PieceSheet({
                   }}
                   className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  <Sparkles size={12} /> Use AI cover
+                  <ImageIcon size={12} /> Use illustrated cover
                 </button>
               )}
             </>

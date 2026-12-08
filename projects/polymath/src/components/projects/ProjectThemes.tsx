@@ -9,7 +9,7 @@
  */
 
 import { useState } from 'react'
-import { Loader2, Mic, Sparkles } from 'lucide-react'
+import { FileText, Loader2, Mic } from 'lucide-react'
 import { VoiceInput } from '../VoiceInput'
 import { api } from '../../lib/apiClient'
 import { useProjectStore } from '../../stores/useProjectStore'
@@ -119,7 +119,7 @@ export function ProjectThemes({ project, onGo, quiet }: { project: Project; onGo
             className="flex items-center gap-1.5 text-[13px] py-2"
             style={{ color: 'rgb(var(--brand-primary-rgb))' }}
           >
-            {drafting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+            {drafting ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />}
             {drafting ? 'Reading your notes…' : 'Draft from my notes'}
           </button>
           <VoiceInput variant="icon" onTranscript={fromSpeech} maxDuration={60} />
@@ -168,7 +168,7 @@ export function ProjectThemes({ project, onGo, quiet }: { project: Project; onGo
                 className="flex items-center gap-1.5 text-[13px] py-2 whitespace-nowrap"
                 style={{ color: 'var(--brand-text-secondary)' }}
               >
-                {drafting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                {drafting ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />}
                 {drafting ? 'Reading your notes…' : 'Draft from my notes'}
               </button>
             )}

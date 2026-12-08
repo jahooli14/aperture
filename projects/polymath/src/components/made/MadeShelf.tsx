@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpDown, Check, Plus, Sparkles } from 'lucide-react'
+import { ArrowUpDown, Check, Image as ImageIcon, Plus } from 'lucide-react'
 import { listOutputs, type ProjectOutput } from '../../lib/projectOutputs'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { setProjectCoverFromOutput, resetProjectCoverToAI } from '../../hooks/useProjectCover'
@@ -231,7 +231,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
             style={{ color: 'var(--brand-text-secondary)' }}
             onClick={() => { void handleResetCoverToAI() }}
           >
-            <Sparkles size={13} /> Use AI cartoon cover
+            <ImageIcon size={13} /> Use illustrated cover
           </button>
         )}
         {items.length > 0 && (

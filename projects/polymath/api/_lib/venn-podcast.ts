@@ -102,7 +102,7 @@ interface CorpusBundle {
   olderNotes: { title: string; body: string; created_at: string }[]
   taste: string[]
   reading: string[]
-  pastEpisodes: string[]
+  pastEpisodes: { title: string; threads: string[]; carry: string | null; outside_lens: string | null }[]
 }
 
 async function gatherCorpus(
@@ -153,11 +153,11 @@ async function gatherCorpus(
       .limit(6),
     supabase
       .from('venn_episodes')
-      .select('title, threads')
+      .select('title, threads, carry, outside_lens')
       .eq('user_id', userId)
       .eq('status', 'ready')
       .order('created_at', { ascending: false })
-      .limit(6),
+      .limit(10),
   ])
 
   const rawProjects = (projectsRes.data ?? []) as {
@@ -243,9 +243,19 @@ async function gatherCorpus(
     .filter(r => typeof r.title === 'string' && r.title.trim())
     .map(r => `${r.title!.trim()}${r.excerpt ? ` — ${r.excerpt.slice(0, 140)}` : ''}`)
 
-  const pastEpisodes = ((pastRes.data ?? []) as { title?: string | null; threads?: string[] | null }[])
-    .filter(e => e.title)
-    .map(e => `"${e.title}" (${(e.threads ?? []).join(', ')})`)
+  const pastEpisodes = ((pastRes.data ?? []) as {
+    title?: string | null
+    threads?: string[] | null
+    carry?: string | null
+    outside_lens?: string | null
+  }[])
+    .filter(e => e.title || e.carry)
+    .map(e => ({
+      title: e.title ?? 'Untitled',
+      threads: Array.isArray(e.threads) ? e.threads : [],
+      carry: e.carry?.trim() || null,
+      outside_lens: e.outside_lens?.trim() || null,
+    }))
 
   return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes }
 }
@@ -286,7 +296,10 @@ function buildVennPrompt(
 
   const tasteBlock = corpus.taste.map(t => `- ${t}`).join('\n')
   const readingBlock = corpus.reading.map(r => `- ${r}`).join('\n')
-  const pastBlock = corpus.pastEpisodes.map(e => `- ${e}`).join('\n')
+  const pastBlock = corpus.pastEpisodes
+    .map(e => `- "${e.title}"${e.threads.length ? ` (${e.threads.join(', ')})` : ''}${e.outside_lens ? ` | lens: ${e.outside_lens}` : ''}${e.carry ? ` | takeaway already used: "${e.carry}"` : ''}`)
+    .join('\n')
+  const pastCarries = corpus.pastEpisodes.map(e => e.carry).filter((c): c is string => !!c)
 
   return `Write a sharp ${minutesLabel} two-voice audio episode. It is a WINDOW INTO ONE MAKER'S WORLD, made so a curious stranger would enjoy it as much as the maker would. The maker will listen, and so might their friends. Two hosts, ${HOSTS.A} and ${HOSTS.B}, use this one person's real projects, notes and taste as the case study for a question anyone who makes things has run into.
 
@@ -298,7 +311,7 @@ ${recentNotesBlock ? `RECENT THOUGHTS & NOTES:\n${recentNotesBlock}\n` : ''}
 ${olderNotesBlock ? `OLDER NOTES (use to challenge or contrast with their current self):\n${olderNotesBlock}\n` : ''}
 ${tasteBlock ? `4–5★ TASTE (books, films, music, art they love):\n${tasteBlock}\n` : ''}
 ${readingBlock ? `RECENT READING:\n${readingBlock}\n` : ''}
-${pastBlock ? `PAST EPISODES ALREADY MADE (do NOT repeat these angles):\n${pastBlock}\n` : ''}
+${pastBlock ? `PAST EPISODES ALREADY MADE (do NOT repeat these angles, lenses, OR takeaway formats):\n${pastBlock}\n` : ''}
 
 WHO IT'S FOR — A STRANGER CAN FOLLOW IT:
 - Talk to the audience, not just the maker. Call the maker "they" or "our maker" (never invent a name). Only now and then turn to them directly as "you".
@@ -325,7 +338,9 @@ EPISODE ARC (${turnRange}, target ~${targetWords} words total):
 2. THE WINDOW: Say in plain lines what they're making and what keeps coming back in their notes and taste, so a stranger is caught up.
 3. THE FRICTION: ${HOSTS.B} names the tension; ${HOSTS.A} pushes back with something physical.
 4. THE OUTSIDE LENS: The real practice from another field, and what it does to the question. Try it on their actual project.${isDeep ? '\n5. GOING DEEPER: What breaks if they actually try this? What would they have to give up? Where does the outside lens stop fitting?' : ''}
-${isDeep ? '6' : '5'}. THE TAKEAWAY (final 2–4 turns): ONE concrete thing to try in under 15 minutes (under 22 words), said so any listener could try their own version.
+${isDeep ? '6' : '5'}. THE TAKEAWAY (final 2–4 turns): ONE concrete thing to try or notice in under 15 minutes (under 22 words), said so any listener could try their own version.
+   - VARIETY RULE FOR THE TAKEAWAY: Pick a genuinely fresh sensory or physical format — e.g. take one photo of a specific texture or shadow, record a 30-second voice rant, sketch one rough shape with zero words, listen to one track with a specific question in mind, notice one physical detail on your walk, rearrange an object on your desk, ask a friend one unexpected question, or deliberately leave one thing unfinished.
+   - NEVER default to "write three sentences on a scrap of paper" or repeat any medium/action already used in PAST EPISODES${pastCarries.length ? ` (already used: ${pastCarries.slice(0, 5).map(c => `"${c}"`).join('; ')})` : ''}.
 
 DELIVERY RULES:
 - Natural speech with contractions, mostly 14 to 30 words a turn.

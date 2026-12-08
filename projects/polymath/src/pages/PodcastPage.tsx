@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Headphones, Loader2, Radio, RefreshCw, Sparkles } from 'lucide-react'
+import { Headphones, Loader2, Radio, RefreshCw } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
@@ -270,13 +270,13 @@ function PodcastStudioInner() {
               <p className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
                 What should Ana &amp; Cal unpack?
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {MODES.map(m => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setMode(m)}
-                    className="quiet-pill min-h-[38px]"
+                    className="quiet-pill min-h-[40px] justify-center text-center"
                     data-on={mode === m ? 'true' : undefined}
                   >
                     {MODE_LABELS[m].label}
@@ -391,7 +391,7 @@ function PodcastStudioInner() {
                   </>
                 ) : (
                   <>
-                    <Sparkles size={15} />
+                    <Radio size={15} />
                     Make episode
                   </>
                 )}
@@ -400,8 +400,33 @@ function PodcastStudioInner() {
           </section>
         )}
 
-        {/* Active brewing card */}
-        {makingEpisode && <BrewingStage episode={makingEpisode} />}
+        {/* Active brewing card — appears immediately on tap, even before first poll */}
+        {(makingEpisode || submitting) && (
+          <BrewingStage
+            episode={
+              makingEpisode ?? {
+                id: 'pending',
+                mode,
+                length,
+                status: 'making',
+                stage: 'gathering',
+                title: null,
+                summary: null,
+                threads: [],
+                outside_lens: null,
+                carry: null,
+                project_id: null,
+                prompt: null,
+                seconds: null,
+                url: null,
+                audio_expired: false,
+                error: null,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              }
+            }
+          />
+        )}
 
         {/* Episodes shelf */}
         <section className="space-y-4">
