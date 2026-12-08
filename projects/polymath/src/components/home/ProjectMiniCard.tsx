@@ -21,6 +21,7 @@ import { haptic } from '../../utils/haptics'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 import { MediumRisographMotif } from '../ui/MediumRisographMotif'
 import type { Project } from '../../types'
+import type { RowLine } from '../../lib/rowLine'
 
 export type MiniCardVariant = 'glass' | 'ghost'
 
@@ -32,6 +33,9 @@ interface ProjectMiniCardProps {
   variant?: MiniCardVariant
   /** The one next move, for something being made now. Shown under the title. */
   move?: string | null
+  /** Making now only: the line under the title opens Update for this project. */
+  line?: RowLine | null
+  onUpdate?: () => void
 }
 
 export function ProjectMiniCard({
@@ -39,6 +43,8 @@ export function ProjectMiniCard({
   meta,
   variant = 'glass',
   move,
+  line,
+  onUpdate,
 }: ProjectMiniCardProps) {
   const navigate = useNavigate()
   const showOnHome = useHomeAnswerStore(s => s.showOnHome)
@@ -110,8 +116,20 @@ export function ProjectMiniCard({
         )}
 
         {/* What to do next, so the row says it without a tap. */}
-        {move && !blocked && (
+        {move && !blocked && !line && (
           <p className="text-[13px] leading-snug line-clamp-3 mt-0.5">{move}</p>
+        )}
+
+        {/* Their words, or the one quiet ask. Tap = Update, without leaving Home. */}
+        {line && onUpdate && !blocked && (
+          <button
+            type="button"
+            onClick={() => { haptic.light(); onUpdate() }}
+            aria-label={line.kind === 'ask' ? `Update ${project.title}` : `Update ${project.title}: ${line.text}`}
+            className={`relative z-20 pointer-events-auto text-left text-[13px] leading-snug line-clamp-3 mt-0.5 min-h-[32px] ${line.kind === 'ask' ? 'underline underline-offset-2 font-semibold' : ''}`}
+          >
+            {line.text}
+          </button>
         )}
 
         {/* Bottom row: the project's first label on the left, promote arrow right. */}
