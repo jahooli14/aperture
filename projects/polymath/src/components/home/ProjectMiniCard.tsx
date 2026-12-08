@@ -30,12 +30,15 @@ interface ProjectMiniCardProps {
   meta?: string
   /** Visual weight. Glass = filled (recent). Ghost = outline (soon). */
   variant?: MiniCardVariant
+  /** The one next move, for something being made now. Shown under the title. */
+  move?: string | null
 }
 
 export function ProjectMiniCard({
   project,
   meta,
   variant = 'glass',
+  move,
 }: ProjectMiniCardProps) {
   const navigate = useNavigate()
   const showOnHome = useHomeAnswerStore(s => s.showOnHome)
@@ -104,6 +107,11 @@ export function ProjectMiniCard({
           >
             {shownMeta}
           </span>
+        )}
+
+        {/* What to do next, so the row says it without a tap. */}
+        {move && !blocked && (
+          <p className="text-[13px] leading-snug line-clamp-3 mt-0.5">{move}</p>
         )}
 
         {/* Bottom row: the project's first label on the left, promote arrow right. */}

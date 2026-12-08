@@ -26,7 +26,7 @@ import { identifyRottingProjects } from '../_lib/project-maintenance.js'
 import { backfillProjectTags } from '../_lib/project-tags.js'
 import { linkItemForUser } from '../_lib/link-item.js'
 import { prebakeReadFindIfNeeded } from '../_lib/read-find-routes.js'
-import { isMovesHour, runNightlyMoves } from '../_lib/nightly-moves.js'
+import { runNightlyMoves } from '../_lib/nightly-moves.js'
 import webpush from 'web-push'
 
 // Configure web-push (globally or within the handler if needed per-request)
@@ -578,9 +578,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      // Tonight's moves ride this job too: the GitHub dispatcher's token
-      // works, Vercel's own nightly call doesn't without CRON_SECRET.
-      if (userId && isMovesHour(new Date())) {
+      // The moves ride this job too, on every firing: the GitHub dispatcher's
+      // token works, Vercel's own nightly call doesn't without CRON_SECRET,
+      // and GitHub runs this job too rarely to wait for one hour.
+      if (userId) {
         results.tasks.nightly_moves = await runNightlyMoves(supabase, userId)
       }
       return res.status(200).json(results)

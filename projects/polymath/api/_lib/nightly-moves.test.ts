@@ -1,19 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { isMovesHour } from './nightly-moves'
 import { needsNightlyMove, latestMade } from './next-move-store'
 import { stageFor, buildEvidence, type MoveInput, type NextMove } from './next-move'
 
 const now = new Date('2026-12-07T22:10:00Z')
 const move = (from: NextMove['from'], written_at: string): NextMove => ({ text: 'x', kind: 'move', from, written_at })
-
-describe('isMovesHour', () => {
-  it('runs on the 22:00 UTC firing, even late, and not otherwise', () => {
-    expect(isMovesHour(new Date('2026-12-07T22:00:00Z'))).toBe(true)
-    expect(isMovesHour(new Date('2026-12-07T23:40:00Z'))).toBe(true)
-    expect(isMovesHour(new Date('2026-12-07T20:30:00Z'))).toBe(false)
-    expect(isMovesHour(new Date('2026-12-08T00:05:00Z'))).toBe(false)
-  })
-})
 
 describe('needsNightlyMove', () => {
   it('writes a missing or month-old move', () => {
