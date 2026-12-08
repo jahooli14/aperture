@@ -27,6 +27,7 @@ import { PLAIN_ENGLISH_RULES, CLEAR_STEP_RULES, CREATIVE_MOVE_RULES, FIRST_MOVE_
 import { evidenceHaystack, hasOnlyKnownSpecifics } from './session-grounding.js'
 import { isAdminItem, stripDoneWhen } from './session-items.js'
 import { stripCitationTagsDeep } from './citation-tags.js'
+import { situationFor, repeatsStaleMove } from './move-situation.js'
 
 export const RETURNING_AFTER_DAYS = 28
 export const FEEDBACK_LIMIT = 12
@@ -61,6 +62,8 @@ export interface MoveInput {
   did: string[]
   /** The move they were last given. */
   lastMove: string | null
+  /** A move the app wrote alone that is being replaced: never written again. */
+  staleMove?: string | null
   /** Recently finished work, newest first. */
   log: string[]
   /** Earlier notes, newest first. */
@@ -83,9 +86,10 @@ export interface MoveInput {
 
 // ── Stage ──────────────────────────────────────────────────────────────
 
-export function stageFor(opts: { sessionsEver: number; doneCount: number; daysAway: number; madeCount?: number }): MoveStage {
+export function stageFor(opts: { sessionsEver: number; doneCount: number; daysAway: number; madeCount?: number; makingNow?: boolean }): MoveStage {
   if (opts.sessionsEver === 0 && opts.doneCount === 0 && !opts.madeCount) return 'new'
-  if (opts.daysAway >= RETURNING_AFTER_DAYS) return 'returning'
+  // In Making now means they're making it: never "go and look at it again".
+  if (opts.daysAway >= RETURNING_AFTER_DAYS && !opts.makingNow) return 'returning'
   return 'going'
 }
 
@@ -156,17 +160,7 @@ const forkAllowed = (input: MoveInput) => input.stage === 'new' && !input.said &
 export function buildMovePrompt(input: MoveInput, evidence: Ev[]): string {
   const canFork = forkAllowed(input)
   const finishing = input.aim === 'finish'
-  const situation = finishing
-    ? 'They want to call this finished on a free evening. Write the move that finishes it, from wherever the notes say it has got to.'
-    : input.answering
-    ? `They were asked "${input.answering}" and answered (see "what they just said"). Write the first move from that answer.`
-    : input.said
-      ? 'They looked at the move on screen and said what was off with it (see "what they just said"). Write a different move that answers that.'
-      : input.stage === 'returning'
-        ? `Nobody has worked on this for about ${Math.round(input.daysAway / 7)} weeks. The old plan is cold. The move meets the work again first: play, read, look at or run the last thing that exists, then say one sentence about what it needs.`
-        : input.stage === 'new'
-          ? 'Nothing has been made yet.'
-          : 'They just stopped a session. The next move comes out of where they stopped.'
+  const situation = situationFor(input)
 
   return `Write the ONE next move for "${input.title}".
 
@@ -256,6 +250,7 @@ export function parseMove(raw: unknown, input: MoveInput, evidence: Ev[], from: 
   const norm = (t: string) => stripDoneWhen(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
   const turnedDown = input.feedback.slice(-4).map(x => norm(x.move))
   if (turnedDown.includes(norm(move))) return { move: null, finish, rejected: `repeat of a turned-down move: ${move}` }
+  if (repeatsStaleMove(move, input.staleMove)) return { move: null, finish, rejected: `repeat of the stale move: ${move}` }
 
   const doneWhenRaw = clean(obj.done_when, 110)?.replace(/^done when\s*/i, '').replace(/[.]*$/, '')
   const doneWhen = doneWhenRaw && known(doneWhenRaw) ? doneWhenRaw : null

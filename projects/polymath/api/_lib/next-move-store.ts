@@ -34,7 +34,7 @@ export async function loadMoveContext(
   projectId: string,
   overrides: Overrides = {},
 ): Promise<MoveContext | null> {
-  const [projectRes, sessionsRes, fragmentsRes, madeRes] = await Promise.all([
+  const [projectRes, sessionsRes, fragmentsRes, madeRes, triagedRes, pinnedRes] = await Promise.all([
     supabase
       .from('projects')
       .select('title, description, metadata, last_closeout_text, last_session_ended_at, created_at')
@@ -59,6 +59,17 @@ export async function loadMoveContext(
       .select('kind, title, note, link_meta, made_on, created_at')
       .eq('project_id', projectId).eq('user_id', userId)
       .limit(500),
+    // The newest note filed under it (an Update is one). Sessions are gone,
+    // so without this the book, Updated two days ago, read as seven weeks
+    // away (last session 17 Oct).
+    supabase
+      .from('memories').select('created_at')
+      .eq('user_id', userId).filter('triage->>project_id', 'eq', projectId)
+      .order('created_at', { ascending: false }).limit(1),
+    supabase
+      .from('memories').select('created_at')
+      .eq('user_id', userId).filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
+      .order('created_at', { ascending: false }).limit(1),
   ])
   if (projectRes.error || !projectRes.data) {
     console.error('[next-move] project load failed:', projectRes.error?.message)
@@ -84,7 +95,9 @@ export async function loadMoveContext(
 
   // A piece made counts as work, so a project with a photo from last week
   // isn't treated as a month away.
-  const lastWorked = [project.last_session_ended_at || project.created_at, latestMade(made)]
+  const lastNote = [...(triagedRes.data ?? []), ...(pinnedRes.data ?? [])]
+    .map(r => String((r as { created_at: string }).created_at)).sort().pop() ?? null
+  const lastWorked = [project.last_session_ended_at || project.created_at, latestMade(made), lastNote]
     .filter((d): d is string => !!d).sort().pop() ?? null
   const daysAway = overrides.daysAway ?? (lastWorked
     ? Math.floor((Date.now() - new Date(lastWorked).getTime()) / 86_400_000)
@@ -96,7 +109,10 @@ export async function loadMoveContext(
     title: project.title,
     description: project.description ?? null,
     endGoal,
-    stage: stageFor({ sessionsEver: sessions.length, doneCount: done.length, daysAway, madeCount: made.length }),
+    stage: stageFor({
+      sessionsEver: sessions.length, doneCount: done.length, daysAway, madeCount: made.length,
+      makingNow: readStage(metadata) === 'active',
+    }),
     daysAway,
     note: note?.trim() || null,
     did: overrides.did ?? [],
@@ -147,6 +163,9 @@ export async function saveMove(
   if (saveErr) console.error('[next-move] save failed:', saveErr.message)
 }
 
+/** When the nightly writer was fixed (see replacingStale, move-situation.ts). */
+export const MOVE_WRITER_FIXED = '2026-12-08T09:00:00Z'
+
 /**
  * Whether tonight's pass should write this project a move: none yet, a
  * month stale, or one the app wrote alone before the latest piece was
@@ -157,7 +176,21 @@ export function needsNightlyMove(current: NextMove | null, now: Date, pieceAdded
   const written = new Date(current.written_at).getTime()
   if ((now.getTime() - written) / 86_400_000 >= 28) return true
   const appWrote = current.from === 'start' || current.from === 'fallback'
+  // Written before the writer stopped copying the move it replaced and
+  // stopped sending Making now projects to "look at it again": once more.
+  if (appWrote && written < new Date(MOVE_WRITER_FIXED).getTime()) return true
   return appWrote && !!pieceAddedAt && new Date(pieceAddedAt).getTime() > written
+}
+
+/**
+ * A move the app wrote alone is being replaced because it went stale, so
+ * it isn't handed back as "the move they were last given": given it, the
+ * writer copied it two times in three (petrol stations, 8 Dec). It's kept
+ * as `staleMove` so the gate can refuse a reworded copy. Pure.
+ */
+export function replacingStale(input: MoveInput, current: NextMove | null): MoveInput {
+  if (!current || current.kind !== 'move' || (current.from !== 'start' && current.from !== 'fallback')) return input
+  return { ...input, lastMove: null, staleMove: current.text }
 }
 
 /** How many projects the nightly pass looks at: the ones most likely to be
@@ -217,7 +250,7 @@ export async function ensureMovesForUser(
     if (!needsNightlyMove(readMove(p.metadata), now, added.get(p.id) ?? null)) continue
     const ctx = await loadMoveContext(supabase, userId, p.id)
     if (!ctx) continue
-    const { move } = await writeNextMove(ctx.input, 'start')
+    const { move } = await writeNextMove(replacingStale(ctx.input, ctx.current), 'start')
     await saveMove(supabase, userId, p.id, move)
     written++
   }

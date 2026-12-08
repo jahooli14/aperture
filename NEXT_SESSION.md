@@ -55,7 +55,8 @@
 **Slices**
 1. ✅ The move pass actually runs. GitHub ran 4 of ~16 scheduled jobs on 7 Dec, hours late (the 08:00 bake at 21:09, the 09:00 digest at 22:42), so the 22:00-only move pass never fired. It now runs on every `voice-reminder` firing (writes only what's missing or stale). (2026-12-08 00:00)
 2. ✅ Each Making now card in the Home row shows its one next move under the title. Up next cards don't (build list isn't nagged). (2026-12-08 00:00)
-3. Next: check on 8 Dec that petrol stations and Abstract Art got fresh moves. Then make the moves on these four cards earn a tap: Aperture's ("Open Aperture, look at the main screen, write down one sentence") is busywork; run the writer on all five on real data and fix what reads weak.
+3. ✅ The moves on the Making now cards earn a tap. Checked 8 Dec: the pass did run (petrol stations rewritten 01:10), but came back as the same "look at the first two photos". Three causes, all fixed: the stale move was handed back as "the move they were last given" and copied (2 of 3 runs); with no note the prompt said "they just stopped a session"; and with sessions gone, Making now projects read as months away and got "go look at it again, write one sentence" (Aperture, the book). On real data, 3 runs each: petrol "Take photo No 5 of a scenic petrol station" 3/3; Aperture "Copy one personal project from Capacities into Aperture" 3/3; Abstract Art "Set up a blank canvas… first mark for piece 28". App-written moves from before the fix are rewritten once on the next pass. (2026-12-08 08:00)
+3b. Next: confirm on the next firing that petrol stations, Aperture and Abstract Art got the new moves (`metadata->'next_move'->>'written_at'` after 09:00 8 Dec).
 4. Later: a tap on the move (not the card) opens Update for that project, so "did it" is one step from Home for all five, not just the live one.
 
 ### Closed bet: finish small things (2026-12-05 to 12-07)
@@ -81,24 +82,25 @@
 
 ### Scoreboard (read-only SQL, single user)
 
-| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm | 12-06 eve | 12-06 night | 12-06 late | 12-06 20:00 | 12-07 | 12-07 04:00 | 12-07 12:00 | 12-07 16:00 | 12-07 20:00 | 12-08 00:00 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same | same | same | same | same | 22 (5 Making now: the book, Stripes, Abstract Art, petrol stations, Aperture; 17 build list) | same | same | same | 22 (5 Making now, 17 build list) | 22 (5 Making now, 17 build list) |
-| Ideas (dormant) | 18 | 18 | 18 | 18 | same | same | same | same | 18 | same | same | same | 18 | 18 |
-| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 | 0 | 0 | 0 | same | 0 | same | 0 | 0 | 0 | 0 |
-| Finished, ever | 4 | 4 | 4 | 4 | 4 | 4 | same | same | 4 | same | same | same | 4 | 4 |
-| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same | same | same | same | same | same | same | same | same | same | same |
-| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) | same | same | same | same | same | same | same | same | same | same |
-| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 | 3 / 8 | 4 / 9 | 4 / 9 | same | 3 / 8 | same | 3 / 8 (none since 6 Dec) | 3 / 8 (none since 6 Dec) | 3 / 8 (none since 6 Dec) | 3 / 8 (none since 6 Dec) |
-| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 32 / 7 | 32 / 7 | same | 39 / 7 | same | 39 / 7 | 40 / 7 (served 6 and 7 Dec: the app is opened) | 41 / 7 | 41 / 7 |
-| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 | 37 | 37 | same | same | 37 | same | same | same | 37 | 37 |
-| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | same | 3 / 3 (petrol stations No 3 on 5 Dec, No 4 on 6 Dec) | same | 3 / 3 | 3 / 3 | 3 / 3 | 3 / 3 |
-| Making now with a note/Update/piece, last 7 days | — | — | — | — | — | — | — | — | — | — | — | — | — | 2 of 5 (book, petrol stations) |
-| Days the book had a note filed, last 7 / 30 days | — | — | — | — | — | — | 2 / 3 | same | same | same | same | same | same | same |
+| | 2026-12-05 | 12-05 late | 12-06 | 12-06 pm | 12-06 eve | 12-06 night | 12-06 late | 12-06 20:00 | 12-07 | 12-07 04:00 | 12-07 12:00 | 12-07 16:00 | 12-07 20:00 | 12-08 00:00 | 12-08 08:00 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | 22 (same) | same | same | same | same | same | same | 22 (5 Making now: the book, Stripes, Abstract Art, petrol stations, Aperture; 17 build list) | same | same | same | 22 (5 Making now, 17 build list) | 22 (5 Making now, 17 build list) | 22 (same) |
+| Ideas (dormant) | 18 | 18 | 18 | 18 | same | same | same | same | 18 | same | same | same | 18 | 18 | 18 |
+| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | 0 | 0 | 0 | 0 | 0 | 0 | same | 0 | same | 0 | 0 | 0 | 0 | 0 |
+| Finished, ever | 4 | 4 | 4 | 4 | 4 | 4 | same | same | 4 | same | same | same | 4 | 4 | 4 |
+| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | — | — | same | same | same | same | same | same | same | same | same | same | same | same |
+| Build-list projects with a note, last 30 days | 0 of 19 | 0 of 19 | 0 of 19 (petrol stations touched 5 Dec, no note) | 1 of 19 (a 5 Dec note triaged to petrol stations, "Graham in Bosnia", likely misfiled) | same | same | same | same | same | same | same | same | same | same | same |
+| Notes captured, last 7 / 30 days | 2 / 7 | 3 / 8 | 3 / 8 | 3 / 8 | 3 / 8 | 4 / 9 | 4 / 9 | same | 3 / 8 | same | 3 / 8 (none since 6 Dec) | 3 / 8 (none since 6 Dec) | 3 / 8 (none since 6 Dec) | 3 / 8 (none since 6 Dec) | 3 / 8 (none since 6 Dec) |
+| Takes shown / answered, last 14 days | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 30 / 7 | 32 / 7 | 32 / 7 | same | 39 / 7 | same | 39 / 7 | 40 / 7 (served 6 and 7 Dec: the app is opened) | 41 / 7 | 41 / 7 | 41 / 7 |
+| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | — | 37 | 37 | 37 | 37 | same | same | 37 | same | same | same | 37 | 37 | 37 |
+| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | — | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | 2 / 3 | same | 3 / 3 (petrol stations No 3 on 5 Dec, No 4 on 6 Dec) | same | 3 / 3 | 3 / 3 | 3 / 3 | 3 / 3 | 3 / 3 |
+| Making now with a note/Update/piece, last 7 days | — | — | — | — | — | — | — | — | — | — | — | — | — | 2 of 5 (book, petrol stations) | 2 of 5 |
+| Days the book had a note filed, last 7 / 30 days | — | — | — | — | — | — | 2 / 3 | same | same | same | same | same | same | same | same |
 
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-08 (08:00): Slice 3. Scoreboard flat (0 finished in 30 days, no notes since 6 Dec). The overnight pass did fire this time, but petrol stations' new move was the old one again: the writer was handed the stale move and copied it. Fixed that, the false "just stopped a session" line, and Making now projects being treated as months away (sessions are gone, so notes and pieces now count as work). Ran on real data before shipping: petrol "Take photo No 5", Aperture a real step from its plan, the book unchanged. Next: check the moves landed; then slice 4.
 - 2026-12-08 (00:00): New bet. The owner removed the Finish next card last night and built a podcast studio instead (two episodes made); the finish bet lost its surface, so it's closed. Found the overnight moves never ran: GitHub fired 4 of ~16 scheduled jobs on 7 Dec, hours late, so the 22:00-only pass missed. It now runs on every firing. Home's row now shows each Making now project's move (screenshot checked). Scoreboard flat: 0 finished in 30 days, no notes since 6 Dec. Next: confirm fresh moves on petrol stations and Abstract Art; fix weak moves (Aperture's).
 - 2026-12-07 (20:00): Slice 12. Scoreboard flat (0 finished in 30 days, no notes since 6 Dec, Saturday pick-up off, `CRON_SECRET` unset). The owner reworked the finish card this afternoon so they can pick what to finish, but the pick vanished on the next open and never reached the overnight move or the Saturday push. It's now kept on the project for 21 days and leads all of them (tested). Not screenshotted: the only visible change is the eyebrow "your pick to finish" after a pick. Next: 8 Dec, check finish moves landed from the 22:00 pass; 13 Dec, finishes.
 - 2026-12-07 (16:00): Main is healthy after three big pushes today (type-check, 1153 tests, lint, build). Scoreboard flat: 0 finished, but takes were served on 6 and 7 Dec, so the app is opened. Found the finish pick hidden on weekdays: today's redesign put it behind a "Small finish" tab that only opens by default at weekends. The tab now names the pick ("Finish: DJ mixes"). Checked tonight's 22:00 move pass survived the audit pushes. The memories/reading_queue security note was stale (both owner-only now, every table has RLS); removed. Next: 8 Dec, check finish moves landed; 13 Dec, finishes.
@@ -113,7 +115,6 @@ Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.
 - 2026-12-06 (eve): Slice 3. With no season, the Saturday push now names one thing to finish and quotes its move (on real data: Stripes, then Abstract Art). The toggle is off, so it waits on the owner (ask at top). Scoreboard flat: no app use since 5 Dec evening. Noticed: screenshots show a cream "paper" theme and a bottom dock, while CLAUDE.md still says ink navy and no tab bar; worth reconciling. Next: slice 5 (tidy long-dead build-list one-offs).
 - 2026-12-06 (pm): Slice 2. The finish card's move now finishes the thing in a sitting instead of a five-minute first step; read on 10 real projects before shipping. Scoreboard flat (0 finished in 30 days; the card still picks Stripes first). Next: slice 5 (tidy long-dead one-offs off the build list), or slice 3 once the Saturday pick-up is on.
 - 2026-12-06: Slice 1b. A finished mix now counts: the finish card says "up next: Mix 8" and has "Made mix 8" (adds the piece, moves the move on). Scoreboard flat; new row for pieces made (2 in 30 days). Also fixed a duplicate import that failed lint. Next: slice 2.
-- 2026-12-05 (late): Slice 4. Finishes now carry an exact `finished_at`. Scoreboard flat (0 finished in 30 days; Stripes is the card's pick). Saturday pick-up is off, so slice 3 waits. Next: slice 2 (a move sized to finish in one sitting), run on the real build list first.
 
 Done (Oct 2026 simplification): two-sided home card, move say-box replaces Guide, onboarding→first move/question, clutter and dead pages/jobs removed. See CLAUDE.md "What changed in the Oct 2026 simplification".
 
