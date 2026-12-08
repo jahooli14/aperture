@@ -127,7 +127,10 @@ export function AppHeader() {
           )}
 
           <div className="flex items-center gap-2 flex-shrink-0">
-            {pathname !== '/podcast' && (
+            {/* Listen lives on Today, where takes become episodes, and
+                anywhere while one is being made (8 Dec 2026): not on every
+                page's header. */}
+            {pathname !== '/podcast' && (state.place === 'today' || making) && (
               <button
                 type="button"
                 className="masthead-action"

@@ -72,6 +72,9 @@ export function ProjectNotes({ projectId, notesDoc, embedded }: ProjectNotesProp
     if (savedFlash.current) clearTimeout(savedFlash.current)
   }, [])
 
+  // Empty, it's one line, not a big blank box (8 Dec 2026); it grows as you write.
+  const boxHeight = embedded ? (notesDoc?.trim() ? '6rem' : '2.75rem') : '8rem'
+
   return (
     <div>
       {/* Header */}
@@ -83,7 +86,7 @@ export function ProjectNotes({ projectId, notesDoc, embedded }: ProjectNotesProp
         </span>
       </div>
 
-      <Suspense fallback={<div style={{ minHeight: embedded ? '6rem' : '8rem' }} />}>
+      <Suspense fallback={<div style={{ minHeight: boxHeight }} />}>
         <RichTextEditor
           value={notesDoc ?? ''}
           onChange={onChange}
@@ -91,7 +94,7 @@ export function ProjectNotes({ projectId, notesDoc, embedded }: ProjectNotesProp
           placeholder={embedded ? "Write about it in your own words…" : "Drop text, links, or images for this project…"}
           enableImages
           variant={embedded ? 'bare' : 'bordered'}
-          minHeight={embedded ? '6rem' : '8rem'}
+          minHeight={boxHeight}
         />
       </Suspense>
     </div>

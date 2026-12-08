@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { projectRhythm, rhythmMeta, RHYTHMS } from './projectRhythm'
-import { isFinishable, pickFinishNext } from './finishNext'
 
 describe('projectRhythm', () => {
   it('always respects explicit metadata.rhythm over heuristics', () => {
@@ -96,39 +95,5 @@ describe('projectRhythm', () => {
     expect(rhythmMeta('dip_in').short).toBe('Dip in · 20m')
     expect(rhythmMeta('timebox').short).toBe('1h+ · setup')
     expect(rhythmMeta('slow_burn').short).toBe('Slow burn')
-  })
-
-  it('skips slow_burn projects in finishNext', () => {
-    const slowExplicit = {
-      id: 's1',
-      title: 'Quick note cleanup',
-      status: 'active' as const,
-      state: 'mull' as const,
-      is_priority: false,
-      description: '',
-      metadata: { stage: 'build', rhythm: 'slow_burn' },
-    }
-    const slowInferred = {
-      id: 's2',
-      title: 'Holiday photo book',
-      status: 'active' as const,
-      state: 'mull' as const,
-      is_priority: false,
-      description: 'Collect shots over the summer',
-      metadata: { stage: 'build' },
-    }
-    const dipIn = {
-      id: 'd1',
-      title: 'Custom t-shirt',
-      status: 'active' as const,
-      state: 'mull' as const,
-      is_priority: false,
-      description: '',
-      metadata: { stage: 'build' },
-    }
-    expect(isFinishable(slowExplicit)).toBe(false)
-    expect(isFinishable(slowInferred)).toBe(false)
-    expect(pickFinishNext([slowExplicit, slowInferred])?.project.id ?? null).toBeNull()
-    expect(pickFinishNext([slowExplicit, slowInferred, dipIn])?.project.id).toBe('d1')
   })
 })

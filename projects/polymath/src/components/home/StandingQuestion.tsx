@@ -27,7 +27,7 @@ import { newIdeaInput, projectStage } from '../../lib/projectStage'
 import type { Project } from '../../types'
 import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
 import { CarryFullScreen } from './CarryFullScreen'
-import { CarryExtras, readCarrying, setCarrying } from './CarryExtras'
+import { setCarrying } from '../../lib/carrying'
 
 const FORM_LABELS: Record<string, string> = {
   thought_experiment: 'A question',
@@ -93,8 +93,6 @@ export function StandingQuestion() {
   const [spark, setSpark] = useState<StandingQuestionSpark | null>(null)
   const [answering, setAnswering] = useState(false)
   const [fullScreen, setFullScreen] = useState(false)
-  const [carryTick, setCarryTick] = useState(0)
-  const [moreOpen, setMoreOpen] = useState(false)
   const [text, setText] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [rerolling, setRerolling] = useState(false)
@@ -124,10 +122,6 @@ export function StandingQuestion() {
   const [foldError, setFoldError] = useState<string | null>(null)
   const allProjects = useProjectStore(st => st.allProjects) ?? []
   const keptProject = allProjects.find(p => p.id === spark?.project_id)
-
-  useEffect(() => {
-    setMoreOpen(!!spark && readCarrying() === spark.id)
-  }, [spark?.id, carryTick])
 
   const [shown, setShown] = useState(false)
   useEffect(() => {
@@ -550,7 +544,7 @@ export function StandingQuestion() {
         <div className="mt-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
-              className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] inline-flex items-center gap-2 disabled:opacity-75"
+              className="whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] inline-flex items-center gap-2 disabled:opacity-75"
               disabled={furthering}
               onClick={() => { void further(lastAnswer || undefined) }}
             >
@@ -590,25 +584,11 @@ export function StandingQuestion() {
   const linkedProjectTitle = spark.project_id ? projectTitle : null
   const origin = (spark.sources ?? []).filter(x => x.kind !== 'link')
   const link = (spark.sources ?? []).find(x => x.kind === 'link' && x.url)
-  const hasVennCollision = origin.length >= 2 || (!!projectTitle && origin.some(s => s.title !== projectTitle))
   const freshNote = freshNoteLabel(spark.sources)
   const fromLine = carryFromLine(origin, projectTitle)
   const rawFormLabel = spark.form ? FORM_LABELS[spark.form] : undefined
   const formLabel = rawFormLabel && rawFormLabel.length <= 16 ? rawFormLabel : undefined
 
-  const vennMotif = hasVennCollision ? (
-    <svg
-      width="22"
-      height="14"
-      viewBox="0 0 22 14"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <circle cx="8" cy="7" r="5" fill="var(--peach)" fillOpacity="0.65" stroke="#11152a" strokeWidth="1.25" />
-      <circle cx="14" cy="7" r="5" fill="var(--mint)" fillOpacity="0.55" stroke="#11152a" strokeWidth="1.25" />
-    </svg>
-  ) : null
 
   return reveal(
     <div className="riso-ticket on-pastel rounded-[16px] p-4 sm:p-5 border-[1.5px] border-[#11152a]" style={ticketSurfaceStyle}>
@@ -619,20 +599,10 @@ export function StandingQuestion() {
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
               ONE THING TO CARRY{formLabel ? ` · ${formLabel}` : ''}
             </p>
-            {!projectTitle && vennMotif}
           </div>
-          {typeof spark.score === 'number' && (
-            <span
-              className="font-mono text-[11px] font-medium shrink-0 tabular-nums text-[#343a63]"
-              title="How strongly the check backed this one"
-            >
-              {spark.score}%
-            </span>
-          )}
         </div>
         {projectTitle && (
           <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-            {vennMotif}
             <p className="text-[12px] font-semibold truncate text-[#1d2243]">
               {projectTitle}
             </p>
@@ -702,18 +672,22 @@ export function StandingQuestion() {
       {/* Dashed ticket tear-line */}
       <div className="my-3.5 border-t-2 border-dashed border-[#11152a]/25" aria-hidden="true" />
 
-      <MakeEpisodeLink
-        request={{ mode: 'custom', prompt: spark.text, project_ids: spark.project_id ? [spark.project_id] : [] }}
-        label="Make this an episode"
-      />
+      {/* The episode sits behind "go further" (owner, 8 Dec 2026): once a
+          thread is pulled there's enough to make one from. */}
+      {(spark.earlier?.length ?? 0) > 0 && (
+        <MakeEpisodeLink
+          request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
+          label="Make this an episode"
+        />
+      )}
 
       {/* Tactile action controls */}
       {!answering && (
         <div className="mt-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
-                className="min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"
+                className="whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"
                 disabled={furthering || rerolling}
                 onClick={() => { haptic.light(); void further() }}
               >
@@ -727,7 +701,7 @@ export function StandingQuestion() {
                 <span>{furthering ? 'following the thread…' : 'go further'}</span>
               </button>
               <button
-                className="min-h-[42px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors disabled:opacity-45"
+                className="whitespace-nowrap min-h-[42px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors disabled:opacity-45"
                 disabled={furthering || rerolling}
                 onClick={() => { setStance(null); setAnswering(true) }}
               >
@@ -736,11 +710,11 @@ export function StandingQuestion() {
             </div>
             <button
               type="button"
-              aria-expanded={moreOpen}
-              className="min-h-[42px] px-3 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors shrink-0 inline-flex items-center gap-1"
-              onClick={() => setMoreOpen(o => !o)}
+              className="whitespace-nowrap min-h-[42px] px-2 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors shrink-0 disabled:opacity-75"
+              disabled={rerolling || furthering}
+              onClick={() => { haptic.light(); void reroll() }}
             >
-              {moreOpen ? 'Less ▴' : 'More ▾'}
+              {rerolling ? 'finding another…' : 'something else'}
             </button>
           </div>
 
@@ -784,40 +758,6 @@ export function StandingQuestion() {
             </div>
           )}
 
-          {moreOpen && !followUp && (
-            <div className="pt-2 border-t border-[#11152a]/15 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 inline-flex items-center gap-1.5"
-                  disabled={rerolling || furthering}
-                  onClick={() => { haptic.light(); void reroll() }}
-                >
-                  {rerolling && (
-                    <span className="inline-flex items-center gap-1" aria-hidden="true">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '140ms' }} />
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#11152a] animate-bounce" style={{ animationDelay: '280ms' }} />
-                    </span>
-                  )}
-                  <span>{rerolling ? 'finding another…' : 'something else'}</span>
-                </button>
-                {(spark.earlier?.length ?? 0) === 0 && (
-                  <button
-                    type="button"
-                    aria-expanded={foldOpen}
-                    className="min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors disabled:opacity-75 inline-flex items-center gap-1.5"
-                    disabled={rerolling || furthering || folding}
-                    onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
-                  >
-                    Fold into an idea
-                  </button>
-                )}
-              </div>
-              <CarryExtras sparkId={spark.id} carrying={readCarrying() === spark.id} />
-            </div>
-          )}
-
           {foldPicker}
           {foldReceipt}
         </div>
@@ -830,7 +770,7 @@ export function StandingQuestion() {
           label={`one thing to carry · ${FORM_LABELS[spark.form ?? ''] ?? 'to mull'}`}
           from={origin.map(x => x.title).filter(Boolean).join(' + ')}
           onClose={() => setFullScreen(false)}
-          onCarry={() => { setCarrying(spark.id); setFullScreen(false); setCarryTick(t => t + 1) }}
+          onCarry={() => { setCarrying(spark.id); setFullScreen(false) }}
         />
       )}
 

@@ -21,11 +21,16 @@ import { isFreshPick } from './finish-pick.js'
 /** A move older than this was written for a different moment. */
 export const MOVE_FRESH_DAYS = 60
 
-interface Move { text?: unknown; kind?: unknown; written_at?: unknown }
+interface Move { text?: unknown; kind?: unknown; from?: unknown; written_at?: unknown }
+
+/** Only a move their own words started is ever quoted (8 Dec 2026, same
+ *  list as src/lib/ownMove.ts): an app-written one is never shown. */
+const OWN_MOVE_FROM = ['closeout', 'reshape', 'answer', 'user']
 
 function moveOf(p: NudgeProject): { text: string; at: number } | null {
   const m = (p.metadata as { next_move?: Move } | null | undefined)?.next_move
   if (!m || typeof m.text !== 'string' || !m.text.trim() || m.kind === 'fork') return null
+  if (!OWN_MOVE_FROM.includes(String(m.from ?? ''))) return null
   const at = typeof m.written_at === 'string' ? new Date(m.written_at).getTime() : NaN
   return { text: m.text.trim(), at: Number.isFinite(at) ? at : 0 }
 }

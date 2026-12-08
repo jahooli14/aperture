@@ -4,7 +4,7 @@ import type { NudgeProject } from './weekend-nudge'
 
 const now = new Date('2026-12-12T10:30:00Z') // a Saturday
 const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString()
-const move = (text: string, days = 3, extra: Record<string, unknown> = {}) => ({ text, kind: 'move', written_at: daysAgo(days), ...extra })
+const move = (text: string, days = 3, extra: Record<string, unknown> = {}) => ({ text, kind: 'move', from: 'reshape', written_at: daysAgo(days), ...extra })
 const p = (id: string, metadata: Record<string, unknown>, over: Partial<NudgeProject> = {}): NudgeProject => ({
   id, title: id, status: 'active', state: 'on-deck', is_priority: false, last_active: daysAgo(10), metadata, ...over,
 })
@@ -29,6 +29,11 @@ describe('pickWeekendFinish', () => {
     ]
     expect(pickWeekendFinish(list, null, now)?.project.id).toBe('mike')
     expect(pickWeekendFinish(list, 'mike', now)?.project.id).toBe('mix')
+  })
+
+  it('never quotes a move the app wrote alone', () => {
+    const list = [p('mix', { stage: 'active', next_move: move('Record mix 8.', 1, { from: 'start' }) })]
+    expect(pickWeekendFinish(list, null, now)).toBeNull()
   })
 
   it('never names the live one, an idea, a finished one, a waiting one, a fork, or a stale move', () => {

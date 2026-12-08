@@ -32,7 +32,7 @@ import { splitDoneWhen } from '../../lib/moveText'
 import { haptic } from '../../utils/haptics'
 import { readThemes } from '../../lib/projectThemes'
 import { projectShape, nextPart } from '../../lib/projectShape'
-import { projectRhythm, rhythmMeta } from '../../lib/projectRhythm'
+import { projectRhythm } from '../../lib/projectRhythm'
 import { mayNag } from '../../lib/projectStage'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
@@ -261,7 +261,6 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
               </div>
               <p className="font-mono text-[11px] mt-1 mb-3.5 text-[#343a63]">
                 {formatRelativeTime(focusProject.last_active || focusProject.updated_at)}
-                {` · ${rhythmMeta(rhythm).short}`}
               </p>
 
               {readout && <div className="mb-4">{readout}</div>}

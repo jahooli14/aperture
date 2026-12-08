@@ -91,10 +91,11 @@ describe('when the reroll comes back empty', () => {
 })
 
 describe('the score', () => {
-  it('shows quietly beside the label when there is one', async () => {
+  it('is never shown on the card (8 Dec 2026: noise)', async () => {
     get.mockResolvedValue({ spark: { id: 's3', type: 'mull', text: TAKE, project_id: 'p1', projects: { title: 'The book' }, score: 82 } })
     render(<MemoryRouter><StandingQuestion /></MemoryRouter>)
-    expect(await screen.findByText('82%')).toBeTruthy()
+    await screen.findByText(/one slow sitting/)
+    expect(screen.queryByText('82%')).toBeNull()
   })
 })
 

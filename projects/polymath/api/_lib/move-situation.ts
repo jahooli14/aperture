@@ -32,19 +32,3 @@ export function situationFor(input: MoveInput): string {
   }
   return 'They are working on this now, but left no note on where they stopped. Pick the next real bit of making from what is known.'
 }
-
-/**
- * Whether a written move is just the stale one again, reworded a little.
- * Word overlap, not exact match: "look at the first two petrol station
- * photos and write one sentence" vs "...together and write one sentence on
- * what they need". Pure.
- */
-export function repeatsStaleMove(move: string, stale: string | null | undefined): boolean {
-  if (!stale) return false
-  const words = (t: string) => new Set(t.toLowerCase().replace(/\bdone when\b.*$/, '').match(/[a-z0-9]+/g) ?? [])
-  const a = words(move), b = words(stale)
-  if (!a.size || !b.size) return false
-  let shared = 0
-  for (const w of a) if (b.has(w)) shared++
-  return shared / (a.size + b.size - shared) >= 0.6
-}

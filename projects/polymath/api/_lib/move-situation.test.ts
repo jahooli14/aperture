@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { situationFor, repeatsStaleMove } from './move-situation'
-import { parseMove, buildEvidence, type MoveInput } from './next-move'
+import { situationFor } from './move-situation'
+import { latestMade } from './next-move-store'
+import { stageFor, type MoveInput } from './next-move'
 
 const base = { title: 'Petrol stations', description: null, endGoal: null, stage: 'going', daysAway: 1, note: null, did: [], lastMove: null, log: [], pastNotes: [], heading: [], captures: [], feedback: [], said: null, answering: null } as MoveInput
 
@@ -19,19 +20,16 @@ describe('situationFor', () => {
   })
 })
 
-describe('repeatsStaleMove', () => {
-  const stale = 'Look at the first two petrol station photos together and write one sentence on what they need. Done when one sentence is written down.'
-  it('catches the live copy, reworded a little', () => {
-    expect(repeatsStaleMove('Look at the first two petrol station photos and write one sentence on what they need.', stale)).toBe(true)
+describe('stage and recency', () => {
+  it('a Making now project is never sent back to look at it again', () => {
+    expect(stageFor({ sessionsEver: 0, doneCount: 3, daysAway: 400 })).toBe('returning')
+    expect(stageFor({ sessionsEver: 0, doneCount: 3, daysAway: 400, makingNow: true })).toBe('going')
   })
-  it('lets a real new move through', () => {
-    expect(repeatsStaleMove('Take photo No 5 of a scenic petrol station.', stale)).toBe(false)
-    expect(repeatsStaleMove('anything', null)).toBe(false)
+  it('a project with pieces is never "nothing made yet"', () => {
+    expect(stageFor({ sessionsEver: 0, doneCount: 0, daysAway: 0, madeCount: 4 })).toBe('going')
   })
-  it('the gate refuses the copy', () => {
-    const input = { ...base, staleMove: stale }
-    const out = parseMove({ kind: 'move', move: 'Look at the first two petrol station photos and write one sentence on what they need', done_when: 'one sentence is written' }, input, buildEvidence(input), 'start')
-    expect(out.move).toBeNull()
-    expect(out.rejected).toMatch(/stale/)
+  it('latestMade takes made_on, else the day it was added', () => {
+    expect(latestMade([{ made_on: '2026-03-23', created_at: '2026-11-29T20:53:16Z' }, { made_on: null, created_at: '2026-12-06T22:16:56Z' }])).toBe('2026-12-06')
+    expect(latestMade([])).toBeNull()
   })
 })

@@ -194,9 +194,9 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
           >
             {text}
           </p>
-          {!open && text.length > 170 && (
+          {!open && (
             <span className="inline-block mt-1 text-[12px] font-semibold" style={{ color: 'var(--brand-text-muted)' }}>
-              Read all of it →
+              {text.length > 170 ? 'Read all of it →' : 'Change it →'}
             </span>
           )}
         </button>
@@ -258,6 +258,9 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
           )}
         </div>
       )}
+      {/* Only once it's open (or empty): a button under every paragraph
+          was one more thing between the title and Update (8 Dec 2026). */}
+      {(!text || open) && (
       <div className={text ? 'mt-2' : ''}>
         <button
           type="button"
@@ -270,9 +273,10 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
           }}
           onClick={() => { setDraft(text); setEditing(true) }}
         >
-          {summary?.by === 'you' ? 'Change what it is' : text ? 'Not quite? Say what it is' : 'Say what it is'}
+          {text ? 'Change what it is' : 'Say what it is'}
         </button>
       </div>
+      )}
     </div>
   )
 }

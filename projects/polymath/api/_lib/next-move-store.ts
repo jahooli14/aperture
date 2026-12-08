@@ -5,11 +5,10 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { mayHaveMove } from './project-stage.js'
 import { readStage } from './project-state.js'
 import { madeSummary } from './made.js'
 import {
-  stageFor, readMove, readFeedback, writeNextMove,
+  stageFor, readMove, readFeedback,
   type MoveInput, type NextMove, type MoveFeedback,
 } from './next-move.js'
 
@@ -161,98 +160,4 @@ export async function saveMove(
     .update({ metadata: { ...metadata, next_move: move, ...(feedback ? { move_feedback: feedback } : {}) } })
     .eq('id', projectId).eq('user_id', userId)
   if (saveErr) console.error('[next-move] save failed:', saveErr.message)
-}
-
-/** When the nightly writer was fixed (see replacingStale, move-situation.ts). */
-export const MOVE_WRITER_FIXED = '2026-12-08T09:00:00Z'
-
-/**
- * Whether tonight's pass should write this project a move: none yet, a
- * month stale, or one the app wrote alone before the latest piece was
- * added (a move from their own words stays: they said it after). Pure.
- */
-export function needsNightlyMove(current: NextMove | null, now: Date, pieceAddedAt: string | null): boolean {
-  if (!current) return true
-  const written = new Date(current.written_at).getTime()
-  if ((now.getTime() - written) / 86_400_000 >= 28) return true
-  const appWrote = current.from === 'start' || current.from === 'fallback'
-  // Written before the writer stopped copying the move it replaced and
-  // stopped sending Making now projects to "look at it again": once more.
-  if (appWrote && written < new Date(MOVE_WRITER_FIXED).getTime()) return true
-  return appWrote && !!pieceAddedAt && new Date(pieceAddedAt).getTime() > written
-}
-
-/**
- * A move the app wrote alone is being replaced because it went stale, so
- * it isn't handed back as "the move they were last given": given it, the
- * writer copied it two times in three (petrol stations, 8 Dec). It's kept
- * as `staleMove` so the gate can refuse a reworded copy. Pure.
- */
-export function replacingStale(input: MoveInput, current: NextMove | null): MoveInput {
-  if (!current || current.kind !== 'move' || (current.from !== 'start' && current.from !== 'fallback')) return input
-  return { ...input, lastMove: null, staleMove: current.text }
-}
-
-/** How many projects the nightly pass looks at: the ones most likely to be
- *  opened tomorrow. A move for every project nobody opens is spend for
- *  nothing. */
-export const NIGHTLY_MOVE_LIMIT = 4
-
-/**
- * Nightly, so the morning open is instant: projects most likely to be
- * opened get a move if they have none (a new project, or one from before
- * moves existed), and a move that's sat a month becomes a way back in --
- * the plan it was written against is cold by now.
- */
-export async function ensureMovesForUser(
-  supabase: SupabaseClient,
-  userId: string,
-  now = new Date(),
-): Promise<{ considered: number; written: number }> {
-  const { data, error } = await supabase
-    .from('projects')
-    .select('id, metadata, is_priority, up_next_position, last_active, status')
-    .eq('user_id', userId)
-    .not('status', 'in', '(completed,graveyard)')
-    .order('is_priority', { ascending: false })
-    .order('last_active', { ascending: false })
-    .limit(20)
-  if (error) {
-    console.error('[next-move] nightly project load failed:', error.message)
-    return { considered: 0, written: 0 }
-  }
-  const candidates = (data ?? [])
-    // An idea is a building block: never a next move (project-stage.ts).
-    .filter(p => mayHaveMove(p.metadata))
-    // Making now first: those are the ones opened tomorrow.
-    .sort((a, b) => Number(!!b.is_priority) - Number(!!a.is_priority)
-      || Number(readStage(b.metadata) === 'active') - Number(readStage(a.metadata) === 'active')
-      || (a.up_next_position ?? 99) - (b.up_next_position ?? 99))
-    .slice(0, NIGHTLY_MOVE_LIMIT)
-
-  // When each candidate last had a piece added (made this month: a
-  // backfill of old photos moves nothing, same as pieceMovesOn).
-  const added = new Map<string, string>()
-  if (candidates.length) {
-    const since = new Date(now.getTime() - 30 * 86_400_000).toISOString().slice(0, 10)
-    const { data: pieces, error: piecesErr } = await supabase
-      .from('project_outputs').select('project_id, created_at')
-      .eq('user_id', userId).in('project_id', candidates.map(p => p.id)).gte('made_on', since)
-    if (piecesErr) console.warn('[next-move] pieces load failed:', piecesErr.message)
-    for (const r of pieces ?? []) {
-      const prev = added.get(r.project_id as string)
-      if (!prev || String(r.created_at) > prev) added.set(r.project_id as string, String(r.created_at))
-    }
-  }
-
-  let written = 0
-  for (const p of candidates) {
-    if (!needsNightlyMove(readMove(p.metadata), now, added.get(p.id) ?? null)) continue
-    const ctx = await loadMoveContext(supabase, userId, p.id)
-    if (!ctx) continue
-    const { move } = await writeNextMove(replacingStale(ctx.input, ctx.current), 'start')
-    await saveMove(supabase, userId, p.id, move)
-    written++
-  }
-  return { considered: candidates.length, written }
 }

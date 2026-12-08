@@ -23,11 +23,10 @@ import { ProjectBrief } from '../components/projects/ProjectBrief'
 import { WhatItIs } from '../components/projects/WhatItIs'
 import { ProjectParts } from '../components/projects/ProjectParts'
 import { ProjectSpace } from '../components/projects/ProjectSpace'
-import { PullThreadCard } from '../components/projects/PullThreadCard'
 import { photosOf } from '../lib/projectSpaceOps'
 import { ProjectThemes } from '../components/projects/ProjectThemes'
 import { UpdateSheet } from '../components/projects/UpdateSheet'
-import { ProjectUpdates, useProjectUpdates } from '../components/projects/ProjectUpdates'
+import { useProjectUpdates } from '../components/projects/ProjectUpdates'
 import { isActivelyWorked, readThemes } from '../lib/projectThemes'
 import { projectShape, SHAPES } from '../lib/projectShape'
 import { projectRhythm, RHYTHMS } from '../lib/projectRhythm'
@@ -161,6 +160,9 @@ export function ProjectDetailPage() {
   const [updateOpen, setUpdateOpen] = useState(false)
   const [addingMade, setAddingMade] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  // Where it is (Making now, Up next…) is one pill; tap it to move it.
+  // One tap away, not in a menu, but not five pills above the page.
+  const [stageOpen, setStageOpen] = useState(false)
 
   const project = useProjectStore(state => state.allProjects.find(p => p.id === id))
   const updates = useProjectUpdates(project)
@@ -336,7 +338,8 @@ export function ProjectDetailPage() {
   const hideMove = steering || !!blockedReason(project) || isIdea
   const isActive = stage === 'active'
   const showThemes = (isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried
-  const hasDetailsAndHistory = showThemes || updates.length > 0 || sparkedByMemories.length > 0
+  const hasDetailsAndHistory = showThemes || sparkedByMemories.length > 0
+  const detailsLabel = showThemes ? 'Threads' : 'Sparked by'
   const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} />
 
   return (
@@ -639,27 +642,36 @@ export function ProjectDetailPage() {
             </div>
           </div>
 
-          {/* 1. Hero & Stage: stage pills + single quiet shape/pace edit chip */}
-          <div className="h1-stage-row flex flex-wrap items-center justify-between gap-2 mt-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {!buried && <StagePicker project={project} />}
-              {buried && <span className="quiet-pill">In the graveyard</span>}
-            </div>
-            {!buried && project.status !== 'completed' && (
+          {/* 1. Where it is: one pill, opens the choices in place */}
+          <div className="h1-stage-row mt-3 space-y-2">
+            {buried ? (
+              <span className="quiet-pill">In the graveyard</span>
+            ) : (
               <button
                 type="button"
-                onClick={() => setShowEditDialog(true)}
-                className="inline-flex items-center gap-1.5 px-3 min-h-[32px] rounded-full text-[12px] font-medium transition-colors"
-                style={{
-                  background: 'transparent',
-                  color: 'var(--brand-text-muted)',
-                  border: '1px solid var(--edge-bold)',
-                }}
-                title="Edit project shape, pace and details"
+                className="quiet-pill"
+                aria-expanded={stageOpen}
+                onClick={() => setStageOpen(o => !o)}
               >
-                <span>{shapeLabel} · {paceLabel} ·</span>
-                <span style={{ color: 'var(--txt)', fontWeight: 600 }}>Edit</span>
+                {stage === 'build' ? (isUpNext(project) ? 'Up next' : 'Later') : stage === 'active' ? 'Making now' : stageLabel}
+                {project.status !== 'completed' && ` · ${shapeLabel}`} {stageOpen ? '▴' : '▾'}
               </button>
+            )}
+            {stageOpen && !buried && (
+              <div className="flex flex-wrap items-center gap-2">
+                <StagePicker project={project} />
+                {project.status !== 'completed' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowEditDialog(true)}
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-[12px] font-medium"
+                    style={{ background: 'transparent', color: 'var(--brand-text-muted)', border: '1px solid var(--edge-bold)' }}
+                  >
+                    <span>{shapeLabel} · {paceLabel} ·</span>
+                    <span style={{ color: 'var(--txt)', fontWeight: 600 }}>Edit</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -724,9 +736,6 @@ export function ProjectDetailPage() {
                 </div>
               )}
 
-              {project.status !== 'completed' && (
-                <PullThreadCard project={project} />
-              )}
             </>
           )}
         </section>
@@ -737,7 +746,7 @@ export function ProjectDetailPage() {
         {/* 4. Details & history (collapsible / quiet) */}
         {hasDetailsAndHistory && (
           <section
-            aria-label="Threads and history"
+            aria-label={detailsLabel}
             className="pt-2 border-t"
             style={{ borderColor: 'var(--edge)' }}
           >
@@ -748,7 +757,7 @@ export function ProjectDetailPage() {
               className="w-full flex items-center justify-between py-2.5 text-left transition-colors"
               style={{ color: 'var(--brand-text-muted)' }}
             >
-              <span className="eyebrow">Threads &amp; history</span>
+              <span className="eyebrow">{detailsLabel}</span>
               <ChevronDown
                 className="h-4 w-4 transition-transform duration-200"
                 style={{ transform: detailsOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
@@ -764,7 +773,8 @@ export function ProjectDetailPage() {
                   </div>
                 )}
 
-                <ProjectUpdates items={updates} />
+                {/* No list of notes here: they're all in "Your notes, photos
+                    and links" above (8 Dec 2026, owner: it showed twice). */}
 
                 {sparkedByMemories.length > 0 && (
                   <div className="pt-1 space-y-1.5">

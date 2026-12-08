@@ -88,7 +88,6 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
 
   const photos = photosOf(data)
   const entries = entriesOf(data)
-  const empty = loaded && photos.length === 0 && entries.length === 0
   const shownPhotos = allPhotos ? photos : photos.slice(0, PHOTOS_SHOWN)
   const shownEntries = allEntries ? entries : entries.slice(0, ENTRIES_SHOWN)
 
@@ -117,12 +116,6 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
           onChange={e => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) { setFiles(f); setAdding('photo') } }}
         />
       </div>
-
-      {empty && (
-        <p className="text-[13px] leading-relaxed" style={{ color: 'var(--brand-text-muted)' }}>
-          No photos or links yet. Add one and it stays with this project.
-        </p>
-      )}
 
       {shownPhotos.length > 0 && (
         <div className="grid grid-cols-3 gap-2">

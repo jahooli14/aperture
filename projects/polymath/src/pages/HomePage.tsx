@@ -23,7 +23,6 @@ import { useAuthContext } from '../contexts/AuthContext'
 import { SubtleBackground } from '../components/SubtleBackground'
 import { TodaysAnswerCard } from '../components/home/TodaysAnswerCard'
 import { StandingQuestion } from '../components/home/StandingQuestion'
-import { WelcomeStrip } from '../components/home/WelcomeStrip'
 import { EverythingElseMini } from '../components/home/EverythingElseMini'
 import { isOnboardingSkipped } from '../lib/breadcrumbs'
 import { clearSampleStudio } from '../lib/sampleStudio'
@@ -33,12 +32,6 @@ import { DeferMount } from '../components/DeferMount'
 import { UnauthHome } from '../components/onboarding/UnauthHome'
 import { ease, stagger } from '../lib/motion'
 import { AlertCircle } from 'lucide-react'
-
-function studioGreeting(hour: number): string {
-  if (hour < 12) return 'Morning · one thing to carry, one thing to make'
-  if (hour < 17) return 'Afternoon · your threads are right where you left them'
-  return 'Evening · quiet time to mull or make'
-}
 
 export function HomePage() {
   const { isAuthenticated } = useAuthContext()
@@ -116,7 +109,6 @@ export function HomePage() {
     return <Navigate to="/onboarding" replace />
   }
 
-  const isBrandNewEmpty = allProjects.length === 0 && memories.length === 0
   const hasSample = allProjects.some(
     p => (p.metadata as Record<string, unknown> | undefined)?.source === 'sample'
   )
@@ -167,13 +159,11 @@ export function HomePage() {
           {/* Section 1 — Today's answer. One statement, one action, one
               redirect. */}
           <motion.div {...stackTransition(0)}>
-            <div className="flex items-center justify-between gap-2 mb-2.5">
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--mut)]">
-                {isBrandNewEmpty
-                  ? 'Welcome · start with one thing'
-                  : studioGreeting(new Date().getHours())}
-              </p>
-              {hasSample && (
+            {/* No greeting line and no "how this works" card (8 Dec 2026):
+                both were words between opening the app and the take. */}
+            {hasSample && (
+            <div className="flex items-center justify-end gap-2 mb-2.5">
+              {(
                 <button
                   type="button"
                   disabled={clearingSample}
@@ -187,8 +177,8 @@ export function HomePage() {
                 </button>
               )}
             </div>
+            )}
             <div className="space-y-4">
-              <WelcomeStrip />
               <StandingQuestion />
               <TodaysAnswerCard hideStandingQuestion />
             </div>

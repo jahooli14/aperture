@@ -27,7 +27,7 @@ import { PLAIN_ENGLISH_RULES, CLEAR_STEP_RULES, CREATIVE_MOVE_RULES, FIRST_MOVE_
 import { evidenceHaystack, hasOnlyKnownSpecifics } from './session-grounding.js'
 import { isAdminItem, stripDoneWhen } from './session-items.js'
 import { stripCitationTagsDeep } from './citation-tags.js'
-import { situationFor, repeatsStaleMove } from './move-situation.js'
+import { situationFor } from './move-situation.js'
 
 export const RETURNING_AFTER_DAYS = 28
 export const FEEDBACK_LIMIT = 12
@@ -62,8 +62,6 @@ export interface MoveInput {
   did: string[]
   /** The move they were last given. */
   lastMove: string | null
-  /** A move the app wrote alone that is being replaced: never written again. */
-  staleMove?: string | null
   /** Recently finished work, newest first. */
   log: string[]
   /** Earlier notes, newest first. */
@@ -250,7 +248,6 @@ export function parseMove(raw: unknown, input: MoveInput, evidence: Ev[], from: 
   const norm = (t: string) => stripDoneWhen(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
   const turnedDown = input.feedback.slice(-4).map(x => norm(x.move))
   if (turnedDown.includes(norm(move))) return { move: null, finish, rejected: `repeat of a turned-down move: ${move}` }
-  if (repeatsStaleMove(move, input.staleMove)) return { move: null, finish, rejected: `repeat of the stale move: ${move}` }
 
   const doneWhenRaw = clean(obj.done_when, 110)?.replace(/^done when\s*/i, '').replace(/[.]*$/, '')
   const doneWhen = doneWhenRaw && known(doneWhenRaw) ? doneWhenRaw : null
