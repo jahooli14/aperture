@@ -7,6 +7,11 @@
  * unprocessed from September to December, two of them about the live book.
  * It now also rides the GitHub-dispatched `job=voice-reminder`, whose token
  * works. Small and time-boxed so it never crowds out the push it rides on.
+ *
+ * GitHub fires that job erratically (no run from 00:30 to 08:00 on 9 Dec),
+ * so opening the app heals too: Home's `today` call hands one or two of the
+ * owner's stuck notes to `waitUntil` (`healStuckOnOpen`), throttled per warm
+ * instance. A note no longer waits on any scheduler.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -30,15 +35,19 @@ export interface StuckOptions {
   minAgeMs?: number
   process?: (id: string) => Promise<void>
   now?: () => number
+  /** Only this person's notes (the open-the-app path). */
+  userId?: string
 }
 
 export async function processStuckMemories(supabase: SupabaseClient, opts: StuckOptions): Promise<StuckRun> {
   const now = opts.now ?? Date.now
   const minAgeMs = opts.minAgeMs ?? 5 * 60 * 1000
-  const { data, error } = await supabase
+  let query = supabase
     .from('memories')
     .select('id, title, created_at, process_attempts')
     .eq('processed', false)
+  if (opts.userId) query = query.eq('user_id', opts.userId)
+  const { data, error } = await query
     .or(`process_attempts.is.null,process_attempts.lt.${MAX_ATTEMPTS}`)
     .lt('created_at', new Date(now() - minAgeMs).toISOString())
     .order('created_at', { ascending: true })
@@ -67,4 +76,34 @@ export async function processStuckMemories(supabase: SupabaseClient, opts: Stuck
     }
   }
   return { success: true, found: rows.length, processed, failed: failures.length, failures }
+}
+
+/** Opening the app heals at most this often per warm instance. */
+export const HEAL_EVERY_MS = 10 * 60 * 1000
+
+const lastHealByUser = new Map<string, number>()
+
+/** Pure: has enough time passed since this person's last heal? */
+export function shouldHeal(lastAt: number | undefined, now: number): boolean {
+  return lastAt === undefined || now - lastAt >= HEAL_EVERY_MS
+}
+
+/**
+ * Retry up to two of this person's stuck notes, in the background of an app
+ * open. Returns null when throttled. Never throws.
+ */
+export async function healStuckOnOpen(
+  supabase: SupabaseClient,
+  userId: string,
+  opts: Pick<StuckOptions, 'process' | 'now'> = {},
+): Promise<StuckRun | null> {
+  const now = (opts.now ?? Date.now)()
+  if (!shouldHeal(lastHealByUser.get(userId), now)) return null
+  lastHealByUser.set(userId, now)
+  try {
+    return await processStuckMemories(supabase, { limit: 2, budgetMs: 40_000, userId, ...opts })
+  } catch (e) {
+    console.warn('[stuck-memories] heal on open failed:', e)
+    return null
+  }
 }

@@ -1948,6 +1948,14 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     const userId = await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
 
+    // Opening the app heals notes that never finished processing, so they
+    // don't wait on GitHub's erratic schedule (stuck-memories.ts).
+    {
+      const { healStuckOnOpen } = await import('./_lib/stuck-memories.js')
+      const { waitUntil } = await import('@vercel/functions')
+      waitUntil(healStuckOnOpen(supabase, userId))
+    }
+
     // `sources` arrives with 20261003_spark_sources.sql; until it's run the
     // select fails whole on 42703, so retry without it rather than lose the
     // question itself.
