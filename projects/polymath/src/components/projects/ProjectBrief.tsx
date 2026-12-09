@@ -12,7 +12,9 @@
  *   This is what a walk note is for: it's waiting here when you sit down.
  * - Next move: a one-off's move always; an ongoing project's only when it
  *   doesn't repeat one of your own threads.
- * - One Update button.
+ * - One Update button. With nothing of theirs yet it asks the same one
+ *   question Home's row asks ("Where did you get to?"), so the page never
+ *   opens on a blank box or an app-written guess.
  */
 
 import { isGraveyard } from '../../utils/projectStatus'
@@ -24,6 +26,7 @@ import { splitDoneWhen } from '../../lib/moveText'
 import { daysQuiet, isLiveStatus, readThemes, UP_TO_SPEED_AFTER_DAYS, type UpToSpeed } from '../../lib/projectThemes'
 import { moveRepeatsAThread, pickWhere, sinceLastTime, spokenPart, type Dated } from '../../lib/projectBrief'
 import { MoveTweak } from '../home/MoveTweak'
+import { ROW_ASK } from '../../lib/rowLine'
 import type { Project } from '../../types'
 
 const muted = { color: 'var(--brand-text-muted)' }
@@ -72,7 +75,7 @@ export function ProjectBrief({ project, updates, onUpdate, oneOff, hideMove }: {
 
   const moveBusy = useMoveStore(s => s.moveBusy)
   const [tweaking, setTweaking] = useState(false)
-  // A project with no move yet gets one written when you open it.
+  // Puts any stored move of theirs in the move store; never writes one.
   useEffect(() => {
     if (!live || stored || hideMove) return
     void useMoveStore.getState().loadMove(project.id)
@@ -154,7 +157,7 @@ export function ProjectBrief({ project, updates, onUpdate, oneOff, hideMove }: {
           className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2"
         >
           <Mic className="h-4 w-4" />
-          {fork && showMove ? 'Answer it' : 'Update'}
+          {fork && showMove ? 'Answer it' : hasContent ? 'Update' : ROW_ASK}
         </button>
         {move && showMove && (
           <>
