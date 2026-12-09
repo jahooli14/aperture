@@ -576,7 +576,7 @@ export function ProjectDetailPage() {
             {/* Cover photo or Risograph print motif */}
             {heroPhoto ? (
               <div className="relative border-b-[1.5px] border-[#11152a] overflow-hidden rounded-t-[16.5px]">
-                <img src={heroPhoto} alt="" fetchPriority="high" decoding="async" className="w-full aspect-[16/9] object-cover block" />
+                <img src={heroPhoto} alt="" {...{ fetchpriority: 'high' }} decoding="async" className="w-full aspect-[16/9] object-cover block" />
                 {regeneratingCover && (
                   <div className="absolute inset-0 bg-[#11152a]/55 flex items-center justify-center gap-2 text-[#f7f3ea] text-[13px] font-semibold">
                     <Loader2 className="h-4 w-4 animate-spin" />
