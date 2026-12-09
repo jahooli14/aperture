@@ -6,10 +6,10 @@ name: Relay Cron
 # own tiny workflow means a mistake here can't touch Polymath's or Pupils'
 # schedules, and Relay's domain only needs hardcoding once, here.
 #
-# Runs hourly rather than at one fixed time because "6pm" means a different
+# Runs hourly rather than at one fixed time because "8pm" means a different
 # UTC hour depending on the writer's own timezone and the time of year
 # (BST/GMT); the endpoint itself decides, per writer, whether it's currently
-# their 6pm.
+# their 8pm and today's door is still empty.
 
 on:
   schedule:

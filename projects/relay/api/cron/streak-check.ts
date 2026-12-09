@@ -1,21 +1,17 @@
 /**
- * The streak-loss nudge — fired hourly, from a GitHub Actions schedule
- * rather than Relay's own Vercel cron (that slot is spent on the daily
- * turn-gone-cold nudge, and Hobby allows one). Each firing checks whether
- * it's currently 6pm in any writer's own saved timezone, and if the story's
- * streak is alive but nothing has been written today, sends them one push.
+ * The evening door reminder, fired hourly from a GitHub Actions schedule
+ * (Relay's one Vercel cron slot is spent on the turn-gone-cold nudge). From
+ * 8pm in each writer's own timezone, if it's their turn and today's door is
+ * still empty, they get one push. Once a day at most.
  *
  * Only fires for someone who can actually act: whoever's turn it is in a
- * rotation story, or anyone but the last writer in an open one. Nudging
- * someone who isn't allowed to write yet would just be noise.
+ * rotation story, or anyone but the last writer in an open one.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getSupabaseClient } from '../_lib/supabase.js'
-import { computeStreak, localDateKey, localHour } from '../_lib/streaks.js'
+import { computeStreak, doorReminderDue, localDateKey } from '../_lib/streaks.js'
 import { canWrite } from '../_lib/turns.js'
 import { notifyUser } from '../_lib/notify.js'
-
-const NUDGE_HOUR = 18
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const secret = process.env.CRON_SECRET
@@ -50,21 +46,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!lines || lines.length === 0) continue
 
       const lastAuthorId = lines[lines.length - 1].author_id
-      const streak = computeStreak(lines.map((l) => l.created_at))
-      if (streak.activeToday || streak.current < 1) continue
+      const stamps = lines.map((l) => l.created_at)
+      const streak = computeStreak(stamps)
 
       for (const member of members) {
         if (!member.timezone) continue
-        // GitHub's scheduled workflow doesn't actually fire hourly on the
-        // dot — free-tier cron runs get delayed by several hours under
-        // load, so an exact-hour match against NUDGE_HOUR can miss someone's
-        // 6pm entirely. ">=" instead catches them on the next run that day,
-        // however late it lands. Safe to widen because the streak check
-        // above re-evaluates from scratch each run: if the streak already
-        // lapsed by the time a delayed run fires, it skips on its own, and
-        // `last_streak_alert_sent_on` still caps this at one nudge per
-        // person per local day.
-        if (localHour(now, member.timezone) < NUDGE_HOUR) continue
+        if (!doorReminderDue(stamps, now, member.timezone)) continue
 
         const today = localDateKey(now, member.timezone)
         if (member.last_streak_alert_sent_on === today) continue
@@ -79,11 +66,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!eligible) continue
 
         const { sent } = await notifyUser(supabase, member.user_id, {
-          title: `Keep the streak going — ${story.title}`,
+          title: `Your turn — ${story.title}`,
           body:
-            streak.current === 1
-              ? "You've written today for the first day running. Add a line to make it two."
-              : `${streak.current} days running. Add a line before midnight to keep it going.`,
+            streak.current >= 2
+              ? `Nothing behind today's door yet. ${streak.current} days running, so add a line before midnight.`
+              : "Nothing behind today's door yet. Add a line before midnight.",
           url: `/story/${story.id}`,
           tag: `streak-${story.id}`,
         })
@@ -100,7 +87,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({ nudged })
   } catch (e) {
-    const message = e instanceof Error ? e.message : 'Streak check failed'
+    const message = e instanceof Error ? e.message : 'Door reminder failed'
     console.error('[relay/cron/streak-check]', message, e)
     return res.status(500).json({ error: message })
   }

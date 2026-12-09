@@ -99,3 +99,24 @@ export function localHour(now: Date, timeZone: string): number {
 export function localDateKey(now: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 }
+
+/** Evening reminder hour, in each writer's own clock. */
+export const DOOR_REMINDER_HOUR = 20
+
+/**
+ * Whether tonight's "today's door is still empty" push is due for one writer.
+ * Today means their own calendar day, the same day the Doors calendar files a
+ * line under, so a line written at 23:30 UTC by someone an hour ahead counts
+ * for the right door. Fires from 8pm local to midnight (GitHub's hourly
+ * schedule runs late, so ">=" catches a delayed run); the caller caps it at
+ * once a day. Whose turn it is is the caller's check.
+ */
+export function doorReminderDue(
+  lineTimestamps: string[],
+  now: Date,
+  timeZone: string
+): boolean {
+  if (localHour(now, timeZone) < DOOR_REMINDER_HOUR) return false
+  const today = localDateKey(now, timeZone)
+  return !lineTimestamps.some((t) => localDateKey(new Date(t), timeZone) === today)
+}

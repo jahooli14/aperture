@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeStreak, localDateKey, localHour, streakHoursLeft } from './streaks.js'
+import { computeStreak, doorReminderDue, localDateKey, localHour, streakHoursLeft } from './streaks.js'
 
 const at = (day: string, time = '12:00:00') => `${day}T${time}.000Z`
 
@@ -105,5 +105,27 @@ describe('localDateKey', () => {
     // 23:30 UTC on the 14th is already the 15th in Auckland (UTC+12).
     expect(localDateKey(new Date('2026-08-14T23:30:00Z'), 'Pacific/Auckland')).toBe('2026-08-15')
     expect(localDateKey(new Date('2026-08-14T23:30:00Z'), 'UTC')).toBe('2026-08-14')
+  })
+})
+
+describe('doorReminderDue', () => {
+  const now = (iso: string) => new Date(iso)
+
+  it('waits until 8pm local', () => {
+    expect(doorReminderDue([], now('2026-12-09T19:59:00Z'), 'Europe/London')).toBe(false)
+    expect(doorReminderDue([], now('2026-12-09T20:00:00Z'), 'Europe/London')).toBe(true)
+  })
+
+  it('stays quiet once a line is in today', () => {
+    expect(doorReminderDue([at('2026-12-09', '08:00:00')], now('2026-12-09T20:30:00Z'), 'Europe/London')).toBe(false)
+  })
+
+  it("counts yesterday's line as nothing written today", () => {
+    expect(doorReminderDue([at('2026-12-08', '22:00:00')], now('2026-12-09T21:00:00Z'), 'Europe/London')).toBe(true)
+  })
+
+  it("uses the writer's own day, not UTC", () => {
+    // 23:30 UTC on the 8th is already the 9th in Athens.
+    expect(doorReminderDue([at('2026-12-08', '23:30:00')], now('2026-12-09T18:30:00Z'), 'Europe/Athens')).toBe(false)
   })
 })

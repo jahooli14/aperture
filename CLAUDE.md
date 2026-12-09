@@ -461,22 +461,20 @@ other feature is downstream of that working.
   read in the *viewer's own* local clock instead — a display aid, not
   something the streak or turn logic depends on, and it deliberately doesn't
   need to agree with the streak's UTC framing.
-  - **The 6pm streak-loss nudge** is a genuinely different cron from the
-    turn-gone-cold one: it has to fire at each writer's own local 6pm, which
-    is a different UTC hour per person and per season (BST/GMT). Relay's one
-    Vercel Hobby cron slot is already spent on the daily nudge, so this one is
-    dispatched hourly from `.github/workflows/relay-cron.yml` — a separate
-    file from the shared `cron.yml`, on purpose: that workflow hardcodes one
-    `BASE` domain for every job it dispatches, and Relay deploys to a
-    different domain, so folding it in would mean threading a second domain
-    through code that was deliberately hardened against exactly that kind of
-    fragility. `api/cron/streak-check.ts` decides per writer, per firing,
-    whether it's currently their 6pm (needs `timezone` on `story_members`,
-    captured from the browser via `useTimezoneSync` and never assumed) and
-    whether they're actually the one who can currently write — nudging
-    someone who isn't eligible yet would just be noise. Fires once per writer
-    per local day (`last_streak_alert_sent_on`), and never claims a streak is
-    at risk if it isn't (`current < 1` skips it entirely).
+  - **The 8pm door reminder** (Dec 2026, for the Doors/advent calendar; was
+    a 6pm streak-loss nudge). From 8pm in each writer's own clock, if it's
+    their turn and nothing has been written today, one push: "Nothing behind
+    today's door yet". Today is their own calendar day, the same day the
+    Doors calendar files a line under (`doorReminderDue`, `streaks.ts`, pure
+    + tested). Fires whether or not a streak is running. It has to fire at a
+    different UTC hour per person and season, and Relay's one Vercel Hobby
+    cron slot is spent on the daily nudge, so it's dispatched hourly from
+    `.github/workflows/relay-cron.yml` — a separate file from the shared
+    `cron.yml`, because that hardcodes one `BASE` domain and Relay deploys to
+    another. `api/cron/streak-check.ts` needs `timezone` on `story_members`
+    (from the browser via `useTimezoneSync`, never assumed), only nudges
+    someone who can write now, and fires once per writer per local day
+    (`last_streak_alert_sent_on`).
 
 ### Setup
 
