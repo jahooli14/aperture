@@ -16,10 +16,9 @@
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { generateText } from './gemini-chat.js'
-import { MODELS } from './models.js'
 import { PLAIN_ENGLISH_RULES } from './plain-english.js'
-import { cleanLine, HOSTS, type WalkTurn, type Who } from './walk-script.js'
+import { HOSTS } from './walk-script.js'
+import { draftCheckedScript } from './venn-script.js'
 import { speakScript } from './walk-tts.js'
 import { userSaid } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
@@ -95,7 +94,7 @@ async function toView(supabase: SupabaseClient, row: EpisodeRow) {
   }
 }
 
-interface CorpusBundle {
+export interface CorpusBundle {
   focusProjects: { id: string; title: string; stage: string; description: string; waiting: string | null; lastCloseout: string | null }[]
   otherProjects: { id: string; title: string; stage: string; description: string }[]
   recentNotes: { title: string; body: string; created_at: string }[]
@@ -105,7 +104,7 @@ interface CorpusBundle {
   pastEpisodes: { title: string; threads: string[]; carry: string | null; outside_lens: string | null }[]
 }
 
-async function gatherCorpus(
+export async function gatherCorpus(
   supabase: SupabaseClient,
   userId: string,
   mode: VennMode,
@@ -260,7 +259,7 @@ async function gatherCorpus(
   return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes }
 }
 
-function buildVennPrompt(
+export function buildVennPrompt(
   mode: VennMode,
   length: VennLength,
   corpus: CorpusBundle,
@@ -324,6 +323,7 @@ NOT AN ECHO CHAMBER:
 - Say plainly when something is ordinary, when a habit looks like avoidance, or when an idea has been done before. Then say what would make it theirs.
 - The hosts disagree for real at least twice, and one of them wins at least once.
 - Treat the maker's taste as evidence, not as a mirror to admire.
+- Never say what they feel, fear or want inside, or why they do something. A pattern in what they did is fair; the reason is theirs to say. Bad: "They're terrified the moment didn't count unless it's filed." Good: "Three of their projects come with a second thing attached: a painting, a QR code, a video."
 
 HOST VOICES:
 - ${HOSTS.A}: the tactile maker. Concrete, physical, impatient with theory. "Okay, but what does the ten-minute version look like tonight?"
@@ -331,7 +331,9 @@ HOST VOICES:
 
 OUTSIDE LENS:
 - Bring in ONE real, well-known practice, person or work from a different field (printmaking, film editing, jazz, cooking, sport, architecture) that a stranger could look up. It should make the question bigger than this one person.
-- Never invent studies, statistics, quotes or dates.
+- It will be checked on the web before anyone hears it. Say it like an encyclopedia: only what a reference page plainly says, nothing bigger. Bad: "Museum registrars have a strict rule: if cataloguing takes three times longer than the object, isolate it." (no such rule) Bad: "Peter Saville numbered every poster before it existed." (overstated) Good: "Factory Records gave catalogue numbers to things that weren't records, like posters and their nightclub, the Haçienda."
+- The hosts say nothing about the lens beyond that one fact. Their opinions about it are fine.
+- Never invent studies, statistics, quotes, dates or rules.
 
 EPISODE ARC (${turnRange}, target ~${targetWords} words total):
 1. THE HOOK: Open on the question everyone recognises, shown through one concrete thing from this person's world. No welcome, no show name, no "today we're talking about".
@@ -340,6 +342,7 @@ EPISODE ARC (${turnRange}, target ~${targetWords} words total):
 4. THE OUTSIDE LENS: The real practice from another field, and what it does to the question. Try it on their actual project.${isDeep ? '\n5. GOING DEEPER: What breaks if they actually try this? What would they have to give up? Where does the outside lens stop fitting?' : ''}
 ${isDeep ? '6' : '5'}. THE TAKEAWAY (final 2–4 turns): ONE concrete thing to try or notice in under 15 minutes (under 22 words), said so any listener could try their own version.
    - VARIETY RULE FOR THE TAKEAWAY: Pick a genuinely fresh sensory or physical format — e.g. take one photo of a specific texture or shadow, record a 30-second voice rant, sketch one rough shape with zero words, listen to one track with a specific question in mind, notice one physical detail on your walk, rearrange an object on your desk, ask a friend one unexpected question, or deliberately leave one thing unfinished.
+   - Never tell them to strip out, stop or undo part of something they're making.
    - NEVER default to "write three sentences on a scrap of paper" or repeat any medium/action already used in PAST EPISODES${pastCarries.length ? ` (already used: ${pastCarries.slice(0, 5).map(c => `"${c}"`).join('; ')})` : ''}.
 
 DELIVERY RULES:
@@ -356,81 +359,10 @@ Reply with JSON only:
   "summary": "1–2 plain sentences a stranger could read: whose world, and the question everyone has",
   "threads": ["2 to 4 short labels of the exact projects/taste/notes connected"],
   "outside_lens": "One plain-English sentence naming the outside craft principle brought in",
+  "outside_fact": "The one claim about the outside lens the hosts make, as one plain encyclopedia sentence: who or what, and what actually happened",
   "carry": "The one thing to try (under 22 words), matching the final turn, doable by any listener",
   "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]
 }`
-}
-
-interface ParsedVennScript {
-  title: string
-  summary: string
-  threads: string[]
-  outside_lens: string | null
-  carry: string
-  turns: WalkTurn[]
-}
-
-const WORDS = (s: string) => s.split(/\s+/).filter(Boolean).length
-
-function parseVennJson(rawText: string, maxTurns: number): ParsedVennScript | null {
-  const stripped = rawText.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '').trim()
-  let parsed: Record<string, unknown> | null = null
-  try {
-    parsed = JSON.parse(stripped) as Record<string, unknown>
-  } catch {
-    const m = stripped.match(/\{[\s\S]*\}/)
-    if (m) {
-      try {
-        parsed = JSON.parse(m[0]) as Record<string, unknown>
-      } catch {
-        return null
-      }
-    }
-  }
-  if (!parsed || !Array.isArray(parsed.turns)) return null
-
-  const rawTurns: WalkTurn[] = []
-  for (const t of (parsed.turns as unknown[]).slice(0, maxTurns)) {
-    const o = (t ?? {}) as { who?: unknown; line?: unknown; speaker?: unknown; text?: unknown }
-    const whoRaw = String(o.who ?? o.speaker ?? '').trim().toUpperCase()
-    const who: Who | null =
-      whoRaw === 'A' || whoRaw === HOSTS.A.toUpperCase()
-        ? 'A'
-        : whoRaw === 'B' || whoRaw === HOSTS.B.toUpperCase()
-          ? 'B'
-          : null
-    const line = typeof (o.line ?? o.text) === 'string' ? cleanLine(String(o.line ?? o.text)) : ''
-    if (!who || !line) continue
-    const clipped = WORDS(line) > 75 ? line.split(/\s+/).slice(0, 75).join(' ') : line
-    rawTurns.push({ who, line: clipped })
-  }
-
-  // Repair consecutive same-speaker turns so voices always alternate cleanly
-  const turns: WalkTurn[] = []
-  for (const t of rawTurns) {
-    const prev = turns[turns.length - 1]
-    const who: Who = prev && prev.who === t.who ? (prev.who === 'A' ? 'B' : 'A') : t.who
-    turns.push({ who, line: t.line })
-  }
-
-  if (turns.length < 10) return null
-
-  const title = typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim().slice(0, 120) : 'From the middle of your Venn'
-  const summary = typeof parsed.summary === 'string' ? parsed.summary.trim().slice(0, 320) : ''
-  const threads = Array.isArray(parsed.threads)
-    ? parsed.threads.filter((x): x is string => typeof x === 'string' && !!x.trim()).map(x => x.trim().slice(0, 60)).slice(0, 5)
-    : []
-  const outside_lens = typeof parsed.outside_lens === 'string' && parsed.outside_lens.trim() ? parsed.outside_lens.trim().slice(0, 220) : null
-  const carry = typeof parsed.carry === 'string' && parsed.carry.trim()
-    ? cleanLine(parsed.carry).slice(0, 200)
-    : turns[turns.length - 1].line
-
-  const last = turns[turns.length - 1]
-  if (!last.line.toLowerCase().includes(carry.toLowerCase().slice(0, 24))) {
-    turns.push({ who: last.who === 'A' ? 'B' : 'A', line: carry })
-  }
-
-  return { title, summary, threads, outside_lens, carry, turns }
 }
 
 async function pruneOldAudio(supabase: SupabaseClient, userId: string) {
@@ -584,22 +516,13 @@ export async function handleVennPodcast(
     const prompt = buildVennPrompt(mode, length, corpus, customPrompt)
     const maxTurns = length === 'deep' ? 74 : 44
 
-    let parsed: ParsedVennScript | null = null
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const left = deadline - Date.now()
-      if (left < 50_000) break
-      const raw = await generateText(prompt, {
-        model: MODELS.FLASH,
-        responseFormat: 'json',
-        thinkingLevel: 'minimal',
-        maxTokens: length === 'deep' ? 8192 : 4096,
-        timeoutMs: Math.min(45_000, left - 35_000),
-      })
-      parsed = parseVennJson(raw, maxTurns)
-      if (parsed) break
-      trace.push(`script attempt ${attempt} unreadable`)
-    }
-    if (!parsed) throw new Error('Could not shape a clean script — try again in a moment.')
+    const parsed = await draftCheckedScript(prompt, {
+      maxTurns,
+      maxTokens: length === 'deep' ? 8192 : 4096,
+      deadline,
+      hasTaste: corpus.taste.length > 0,
+      trace,
+    })
 
     await updateRow({
       stage: 'recording',

@@ -1,0 +1,171 @@
+/**
+ * The podcast's script: drafted, read, and its one outside fact checked on
+ * the web before a word of it is recorded.
+ *
+ * Why: spoken aloud, an invented fact sounds true. Checked on the owner's
+ * first four episodes (9 Dec 2026), three outside lenses failed a web check:
+ * a museum registrars' "strict rule" that doesn't exist, Peter Saville
+ * numbering things "before they existed", Sans Soleil as "still photos of
+ * withdrawal". Only imprimatura held up. The takes already ship only checked
+ * facts (fact-check.ts); the episode now does too.
+ *
+ * Flow: the draft names its one outside fact as a plain encyclopedia line
+ * (`outside_fact`). It is checked. A fact that isn't plainly true gets one
+ * redraft told why; if that fails too, a last draft uses one of their own
+ * favourites as the lens, which needs no outside fact at all.
+ */
+
+import { generateText } from './gemini-chat.js'
+import { MODELS } from './models.js'
+import { cleanLine, HOSTS, type WalkTurn, type Who } from './walk-script.js'
+import { checkFactSafely, type FactCheck } from './fact-check.js'
+
+export interface ParsedVennScript {
+  title: string
+  summary: string
+  threads: string[]
+  outside_lens: string | null
+  /** The one claim about the outside world the hosts make. Empty when the lens is their own favourite. */
+  outside_fact: string
+  carry: string
+  turns: WalkTurn[]
+}
+
+const WORDS = (s: string) => s.split(/\s+/).filter(Boolean).length
+const CHECK_MS = 20_000
+/** A draft needs this much left behind it for recording and upload. */
+const LEAVE_FOR_AUDIO_MS = 35_000
+
+/** Reads the model's script. Null when it can't be turned into a clean episode. Pure. */
+export function parseVennJson(rawText: string, maxTurns: number): ParsedVennScript | null {
+  const stripped = rawText.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '').trim()
+  let parsed: Record<string, unknown> | null = null
+  try {
+    parsed = JSON.parse(stripped) as Record<string, unknown>
+  } catch {
+    const m = stripped.match(/\{[\s\S]*\}/)
+    if (m) {
+      try {
+        parsed = JSON.parse(m[0]) as Record<string, unknown>
+      } catch {
+        return null
+      }
+    }
+  }
+  if (!parsed || !Array.isArray(parsed.turns)) return null
+
+  const rawTurns: WalkTurn[] = []
+  for (const t of (parsed.turns as unknown[]).slice(0, maxTurns)) {
+    const o = (t ?? {}) as { who?: unknown; line?: unknown; speaker?: unknown; text?: unknown }
+    const whoRaw = String(o.who ?? o.speaker ?? '').trim().toUpperCase()
+    const who: Who | null =
+      whoRaw === 'A' || whoRaw === HOSTS.A.toUpperCase()
+        ? 'A'
+        : whoRaw === 'B' || whoRaw === HOSTS.B.toUpperCase()
+          ? 'B'
+          : null
+    const line = typeof (o.line ?? o.text) === 'string' ? cleanLine(String(o.line ?? o.text)) : ''
+    if (!who || !line) continue
+    const clipped = WORDS(line) > 75 ? line.split(/\s+/).slice(0, 75).join(' ') : line
+    rawTurns.push({ who, line: clipped })
+  }
+
+  // Repair consecutive same-speaker turns so voices always alternate cleanly
+  const turns: WalkTurn[] = []
+  for (const t of rawTurns) {
+    const prev = turns[turns.length - 1]
+    const who: Who = prev && prev.who === t.who ? (prev.who === 'A' ? 'B' : 'A') : t.who
+    turns.push({ who, line: t.line })
+  }
+
+  if (turns.length < 10) return null
+
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  const title = str(parsed.title) ? str(parsed.title).slice(0, 120) : 'From the middle of your Venn'
+  const summary = str(parsed.summary).slice(0, 320)
+  const threads = Array.isArray(parsed.threads)
+    ? parsed.threads.filter((x): x is string => typeof x === 'string' && !!x.trim()).map(x => x.trim().slice(0, 60)).slice(0, 5)
+    : []
+  const outside_lens = str(parsed.outside_lens) ? str(parsed.outside_lens).slice(0, 220) : null
+  const outside_fact = str(parsed.outside_fact).slice(0, 300)
+  const carry = str(parsed.carry) ? cleanLine(str(parsed.carry)).slice(0, 200) : turns[turns.length - 1].line
+
+  const last = turns[turns.length - 1]
+  if (!last.line.toLowerCase().includes(carry.toLowerCase().slice(0, 24))) {
+    turns.push({ who: last.who === 'A' ? 'B' : 'A', line: carry })
+  }
+
+  return { title, summary, threads, outside_lens, outside_fact, carry, turns }
+}
+
+/** Told to the redraft when its fact failed the check. Pure. */
+export function failedFactNote(fact: string, why: string | undefined): string {
+  return `\n\nYOUR LAST DRAFT'S OUTSIDE FACT FAILED A WEB CHECK: "${fact}"${why ? ` (${why})` : ''}. Pick a different outside lens you are sure of, or say this one only as plainly as a reference page does. Same rules as above.`
+}
+
+/** The last resort: their own favourite is the lens, so nothing from outside needs checking. Pure. */
+export const OWN_LENS_NOTE = `\n\nNO OUTSIDE FACT THIS TIME. Two outside lenses failed a web check. Use one of their 4–5★ favourites above as the lens instead, and say nothing about it beyond its title, what kind of thing it is, and why it fits. Leave "outside_fact" as "".`
+
+/** What a draft must clear before it's recorded. Pure. */
+export function lensVerdict(script: ParsedVennScript, check: FactCheck | null): 'ship' | 'redraft' {
+  if (!script.outside_fact) return 'ship'
+  return check?.verdict === 'true' ? 'ship' : 'redraft'
+}
+
+export interface DraftDeps {
+  draft: (prompt: string, timeoutMs: number) => Promise<string>
+  check: (claim: string, timeoutMs: number) => Promise<FactCheck>
+}
+
+const liveDeps = (maxTokens: number): DraftDeps => ({
+  draft: (prompt, timeoutMs) =>
+    generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens, timeoutMs }),
+  check: checkFactSafely,
+})
+
+/**
+ * Drafts until a script's outside fact checks out: the draft, one redraft
+ * told why, then their own favourite as the lens. Throws only when no
+ * readable script could be drafted, or nothing passed and time ran out.
+ */
+export async function draftCheckedScript(
+  prompt: string,
+  opts: { maxTurns: number; maxTokens: number; deadline: number; hasTaste: boolean; trace: string[] },
+  deps: DraftDeps = liveDeps(opts.maxTokens),
+): Promise<ParsedVennScript> {
+  const { maxTurns, deadline, hasTaste, trace } = opts
+  let note = ''
+  let fails = 0
+  let unreadable = 0
+
+  while (unreadable < 2) {
+    const left = deadline - Date.now()
+    if (left < 50_000) break
+    const raw = await deps.draft(prompt + note, Math.min(45_000, left - LEAVE_FOR_AUDIO_MS))
+    const script = parseVennJson(raw, maxTurns)
+    if (!script) {
+      unreadable++
+      trace.push(`script unreadable (${unreadable})`)
+      continue
+    }
+    if (!script.outside_fact) {
+      trace.push('lens: their own, nothing to check')
+      return script
+    }
+    const check = await deps.check(script.outside_fact, Math.min(CHECK_MS, deadline - Date.now() - LEAVE_FOR_AUDIO_MS))
+    trace.push(`fact ${check.verdict}: ${script.outside_fact.slice(0, 80)}${check.why ? ` (${check.why})` : ''}`)
+    if (lensVerdict(script, check) === 'ship') {
+      // What the card shows is the line that was checked, not a looser summary.
+      return { ...script, outside_lens: script.outside_fact }
+    }
+    fails++
+    if (fails >= 2 && !hasTaste) break
+    if (fails >= 3) break
+    note = fails === 1 ? failedFactNote(script.outside_fact, check.why) : OWN_LENS_NOTE
+  }
+  throw new Error(
+    fails > 0
+      ? "Couldn't check the outside facts in time — try again in a moment."
+      : 'Could not shape a clean script — try again in a moment.',
+  )
+}
