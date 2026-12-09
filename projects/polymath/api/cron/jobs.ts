@@ -18,7 +18,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getSupabaseClient } from '../_lib/supabase.js'
 import { getUserId } from '../_lib/auth.js'
 import { runSynthesis } from '../_lib/synthesis.js'
-import { processMemory } from '../_lib/process-memory.js'
+import { processStuckMemories } from '../_lib/stuck-memories.js'
 import { maintainEmbeddings } from '../_lib/embeddings-maintenance.js'
 import { backfillFragments } from '../_lib/fragments.js'
 import { extractCapabilities } from '../_lib/capabilities-extraction.js'
@@ -100,62 +100,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         tasks: {}
       }
 
-      // 1. Process stuck memories (including retrying failed ones, but only
-      // up to MAX_PROCESS_ATTEMPTS — see process-memory.ts).
-      try {
-        const { data: stuckMemories, error: fetchError } = await supabase
-          .from('memories')
-          .select('id, title, created_at, process_attempts')
-          .eq('processed', false)
-          .or('process_attempts.is.null,process_attempts.lt.5')
-          .lt('created_at', new Date(Date.now() - 5 * 60 * 1000).toISOString())
-          .order('created_at', { ascending: true })
-          // Oldest first, and each one is a Gemini extract plus an embed, so
-          // this is most of the job's time budget. Kept small on purpose:
-          // the nine tasks after it never ran when this overran, which is
-          // how a 53-note backlog stayed invisible -- task 6 backfills
-          // embeddings and would have flagged it.
-          .limit(6)
-
-        if (fetchError) throw fetchError
-
-        const processed = []
-        const failed = []
-
-        // Leave time for the eight tasks after this one.
-        const stuckBudgetMs = 35_000
-        const stuckStartedAt = Date.now()
-
-        for (const memory of stuckMemories || []) {
-          if (Date.now() - stuckStartedAt > stuckBudgetMs) {
-            console.warn('[cron/jobs/daily] stuck-memory budget spent; the rest wait for tomorrow')
-            break
-          }
-          try {
-            console.log(`[cron/jobs/daily] Processing stuck memory: ${memory.id} - ${memory.title}`)
-            await processMemory(memory.id)
-            processed.push(memory.id)
-          } catch (error) {
-            console.error(`[cron/jobs/daily] Failed to process memory ${memory.id}:`, error)
-            failed.push({ id: memory.id, error: error instanceof Error ? error.message : 'Unknown error' })
-          }
-        }
-
-        results.tasks.process_stuck = {
-          success: true,
-          found: stuckMemories?.length || 0,
-          processed: processed.length,
-          failed: failed.length,
-          failures: failed
-        }
-        console.log(`[cron/jobs/daily] Processed ${processed.length}/${stuckMemories?.length || 0} stuck memories`)
-      } catch (error) {
-        results.tasks.process_stuck = {
-          success: false,
-          error: error instanceof Error ? error.message : 'Unknown error'
-        }
-        console.error('[cron/jobs/daily] Process stuck failed:', error)
-      }
+      // 1. Process stuck memories (stuck-memories.ts). Small on purpose:
+      // the tasks after it never ran when this overran.
+      results.tasks.process_stuck = await processStuckMemories(supabase, { limit: 6, budgetMs: 35_000 })
 
       // 2. Run synthesis on Mondays
       if (isMonday) {
@@ -369,45 +316,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ? 30 * 1000  // 30 seconds
         : 5 * 60 * 1000  // 5 minutes
 
-      // Cap matches MAX_PROCESS_ATTEMPTS in process-memory.ts. Filtering here
-      // keeps the query cheap and stops us even selecting rows that would be
-      // skipped downstream.
-      const { data: stuckMemories, error: fetchError } = await supabase
-        .from('memories')
-        .select('id, title, created_at, process_attempts')
-        .eq('processed', false)
-        .or('process_attempts.is.null,process_attempts.lt.5')
-        .lt('created_at', new Date(Date.now() - ageThreshold).toISOString())
-        .order('created_at', { ascending: true })
-        .limit(10)
-
-      if (fetchError) {
-        throw new Error(`Failed to fetch stuck memories: ${fetchError.message}`)
-      }
-
-      const processed = []
-      const failed = []
-
-      for (const memory of stuckMemories || []) {
-        try {
-          console.log(`[cron/jobs] Processing memory: ${memory.id} - ${memory.title}`)
-          await processMemory(memory.id)
-          processed.push(memory.id)
-        } catch (error) {
-          console.error(`[cron/jobs] Failed to process memory ${memory.id}:`, error)
-          failed.push({ id: memory.id, error: error instanceof Error ? error.message : 'Unknown error' })
-        }
-      }
-
-      return res.status(200).json({
-        success: true,
-        job,
-        found: stuckMemories?.length || 0,
-        processed: processed.length,
-        failed: failed.length,
-        failures: failed,
-        timestamp: new Date().toISOString()
-      })
+      const run = await processStuckMemories(supabase, { limit: 10, budgetMs: 240_000, minAgeMs: ageThreshold })
+      if (!run.success) throw new Error(`Failed to fetch stuck memories: ${run.error}`)
+      return res.status(200).json({ ...run, job, timestamp: new Date().toISOString() })
 
     } else if (job === 'voice-reminder') {
       // Daily "record a voice note" push reminder. Runs every 2h (see
@@ -428,6 +339,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         skipped_hour_mismatch: 0,
         tasks: {},
       }
+
+      // Notes that never finished processing. Vercel's nightly job 401s
+      // (CRON_SECRET unset), so this is the retry that actually runs.
+      results.tasks.process_stuck = await processStuckMemories(supabase, { limit: 3, budgetMs: 30_000 })
+        .catch(e => ({ success: false, error: e instanceof Error ? e.message : String(e) }))
 
       if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
         results.success = false
