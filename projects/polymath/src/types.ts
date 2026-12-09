@@ -24,10 +24,10 @@ export interface TriageInfo {
 }
 
 export interface SourceReference {
-  type: 'article' | 'project' | 'suggestion' | 'list_item' | 'spark'
+  type: 'article' | 'project' | 'suggestion' | 'list_item' | 'spark' | 'episode'
   id: string
   /** For spark: the question text itself, so a saved answer can show what
-   *  it was answering. */
+   *  it was answering. For episode: the line it was a reaction to. */
   title?: string
   url?: string
   /** For list_item: the list type (film, book, etc.) for icon rendering */

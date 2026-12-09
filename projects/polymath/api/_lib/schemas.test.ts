@@ -25,6 +25,14 @@ describe('CaptureMemoryBody', () => {
     expect(result.success).toBe(true)
   })
 
+  it('accepts a reaction to an episode, with the line it answered kept apart', () => {
+    const result = CaptureMemoryBody.safeParse({
+      body: 'No, the scrap of paper misses the point.',
+      source_reference: { type: 'episode', id: 'ep-1', title: 'Write three sentences on scrap paper.' },
+    })
+    expect(result.success).toBe(true)
+  })
+
   it('rejects a payload with no content at all', () => {
     const result = CaptureMemoryBody.safeParse({})
     expect(result.success).toBe(false)

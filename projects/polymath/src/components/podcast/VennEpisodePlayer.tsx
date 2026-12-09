@@ -170,7 +170,10 @@ export function VennEpisodePlayer({
     try {
       await useMemoryStore.getState().createMemory({
         title: `Reaction to "${episode.title ?? 'Venn episode'}"`,
-        body: `${trimmed}\n\n(Triggered by carry question: ${episode.carry ?? 'Venn episode'})`,
+        // Only their words go in the body: the app's carry line rides in
+        // source_reference, so no take can quote it back as theirs.
+        body: trimmed,
+        source_reference: { type: 'episode', id: episode.id, title: (episode.carry ?? episode.title ?? 'Venn episode').slice(0, 500) },
         tags: ['podcast-reaction', ...episode.threads.slice(0, 3).map(t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28))],
       })
       setTalkText('')

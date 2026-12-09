@@ -351,7 +351,7 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                   </div>
                 </div>
 
-                {memory.source_reference?.type === 'spark' && memory.source_reference.title && (
+                {(memory.source_reference?.type === 'spark' || memory.source_reference?.type === 'episode') && memory.source_reference.title && (
                   <p
                     className="mb-4 text-sm italic leading-relaxed pr-2"
                     style={{ color: 'var(--brand-text-secondary)' }}
