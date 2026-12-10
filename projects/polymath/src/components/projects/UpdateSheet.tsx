@@ -9,6 +9,11 @@
  * the card becomes your own words, and the day counts on the monthly mirror.
  * api/_lib/project-update.ts.
  *
+ * Saving closes the sheet at once: the reading (ticks, threads, the move)
+ * runs behind it and a toast says what changed (lib/updateInBackground.ts).
+ * Owner, 10 Dec 2026: "This screen takes too long and should be handed off
+ * and done in the background."
+ *
  * The same sheet answers a fork ("the pole, or the wires?") on a project that
  * is waiting for its first move.
  */
@@ -16,26 +21,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
-import { Check, Loader2, X } from 'lucide-react'
+import { Loader2, X } from 'lucide-react'
 import { api } from '../../lib/apiClient'
+import { saveUpdateInBackground, type UpdateReply } from '../../lib/updateInBackground'
+import { useToast } from '../ui/toast'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
 import { InFieldMic } from '../VoiceInput'
 import { useKeyboardInset } from '../../hooks/useKeyboardInset'
-import { ThemeList } from './ProjectThemes'
 import { splitDoneWhen } from '../../lib/moveText'
-import { readThemes, type ProjectTheme } from '../../lib/projectThemes'
 import { projectShape } from '../../lib/projectShape'
 import type { Project } from '../../types'
 
 interface Result {
-  themes: ProjectTheme[]
-  changed: boolean
-  previous?: string[]
   move?: { text: string; kind: 'move' | 'fork' }
-  logged?: string
-  projectDone?: boolean
-  ticked?: string[]
 }
 
 export function UpdateSheet({ project, onClose, onAddMade }: {
@@ -71,9 +70,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<Result | null>(null)
-  const [undone, setUndone] = useState(false)
-  const [finishing, setFinishing] = useState(false)
-  const [finishError, setFinishError] = useState<string | null>(null)
+  const { addToast } = useToast()
   const online = typeof navigator === 'undefined' || navigator.onLine
   // The keyboard overlays the page (resizes-visual), so lift the sheet above it.
   const keyboardInset = useKeyboardInset()
@@ -101,20 +98,11 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
         await useMoveStore.getState().reworkMove(project.id, { action: 'answer', text: text.trim() })
         const s = useMoveStore.getState()
         if (s.error || !s.move) throw new Error(s.error ?? 'no move')
-        setResult({ themes: [], changed: false, move: { text: s.move.text, kind: s.move.kind } })
+        setResult({ move: { text: s.move.text, kind: s.move.kind } })
         useProjectStore.getState().fetchProjects().catch(() => {})
       } else {
-        const r = await api.post('utilities?resource=project-update', { project_id: project.id, text: text.trim() }, { timeout: 60_000 }) as {
-          themes?: ProjectTheme[]; changed?: boolean; previous?: string[]
-          move?: { text: string; kind: 'move' | 'fork' }; logged?: string; project_done?: boolean; ticked?: string[]
-        }
-        setResult({
-          themes: Array.isArray(r.themes) ? r.themes : readThemes(project.metadata),
-          changed: !!r.changed, previous: r.previous, move: r.move, logged: r.logged, projectDone: !!r.project_done,
-          ticked: Array.isArray(r.ticked) ? r.ticked : [],
-        })
-        // Saved by now: a failed refresh must not read as "couldn't save".
-        useProjectStore.getState().fetchProjects().catch(() => {})
+        handOff()
+        return
       }
     } catch (e) {
       // Say what actually went wrong, so a repeat failure can be diagnosed from the screen.
@@ -127,41 +115,28 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
     }
   }
 
-  const undo = async () => {
-    if (!result?.previous) return
-    setBusy(true)
-    try {
-      await api.post('utilities?resource=themes', { project_id: project.id, action: 'set', themes: result.previous })
-      await useProjectStore.getState().fetchProjects()
-      setUndone(true)
-    } catch { /* leave it as it is */ } finally { setBusy(false) }
-  }
-
-  const finish = async () => {
-    if (finishing) return
-    setFinishing(true)
-    setFinishError(null)
-    try {
-      if (repeating) {
-        // startNextCycle reports failure by returning false, not throwing.
-        if (!(await useMoveStore.getState().startNextCycle(project.id))) throw new Error('next cycle failed')
-      } else await useProjectStore.getState().updateProject(project.id, { status: 'completed' })
-      onClose()
-    } catch {
-      // Don't close as if it worked: say so and leave the button to try again.
-      setFinishError("Couldn't do that just now. Try again.")
-    } finally { setFinishing(false) }
+  // Close now; the server saves the note first, then reads it behind the sheet.
+  const handOff = () => {
+    const said = text.trim()
+    const { id, title } = project
+    void saveUpdateInBackground(said, title, repeating, {
+      post: t => api.post('utilities?resource=project-update', { project_id: id, text: t }, { timeout: 60_000 }) as Promise<UpdateReply>,
+      keepDraft: t => { try { localStorage.setItem(draftKey, t) } catch { /* private window */ } },
+      clearDraft: () => { try { localStorage.removeItem(draftKey) } catch { /* private window */ } },
+      refresh: () => { void Promise.resolve(useProjectStore.getState().fetchProjects()).catch(() => {}) },
+      toast: t => addToast({
+        title: t.title,
+        description: t.description,
+        variant: t.variant,
+        action: t.offerDone
+          ? { label: 'Mark it done', onClick: () => { void useProjectStore.getState().updateProject(id, { status: 'completed' }) } }
+          : t.variant === 'success' && onAddMade ? { label: 'Add a photo', onClick: onAddMade } : undefined,
+      }),
+    })
+    onClose()
   }
 
   const nextMove = result?.move?.kind === 'move' ? splitDoneWhen(result.move.text) : null
-  const showLines = !!result && result.changed && !undone
-  const parts = Array.isArray((project.metadata as { parts?: unknown } | null | undefined)?.parts)
-    ? ((project.metadata as { parts: { label?: unknown; done?: unknown }[] }).parts)
-    : []
-  const tickedSet = new Set((result?.ticked ?? []).map(t => t.toLowerCase()))
-  const nextPart = result?.ticked?.length && !nextMove
-    ? (parts.find(p => !p.done && typeof p.label === 'string' && p.label.trim() && !tickedSet.has(p.label.toLowerCase()))?.label as string | undefined)
-    : undefined
 
   // In a portal: opened from the home card, whose glass blurs and clips
   // anything fixed inside it, so the sheet has to live on the body.
@@ -195,63 +170,12 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
 
         {result ? (
           <div className="space-y-4">
-            {((result.ticked?.length ?? 0) > 0 || result.logged) && (
-              <div className="on-pastel rounded-2xl p-4 space-y-1" style={{ background: 'var(--mint)' }}>
-                {(result.ticked?.length ?? 0) > 0 && (
-                  <p className="flex items-start gap-1.5 text-[15px] font-semibold">
-                    <Check size={16} className="mt-0.5 flex-shrink-0" />
-                    Ticked off: {result.ticked!.join(', ')}
-                  </p>
-                )}
-                {result.logged && (
-                  <p className="flex items-start gap-1.5 text-[15px] font-semibold">
-                    <Check size={16} className="mt-0.5 flex-shrink-0" />
-                    Logged as done: {splitDoneWhen(result.logged).move}
-                  </p>
-                )}
-              </div>
-            )}
             {nextMove && (
               <div className="space-y-1">
-                <p className="eyebrow">{result.logged ? 'Next move' : 'Your move now'}</p>
+                <p className="eyebrow">Your move now</p>
                 <p className="type-lead">{nextMove.move}</p>
                 {nextMove.doneWhen && <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>{nextMove.doneWhen}</p>}
               </div>
-            )}
-            {showLines && (
-              <div className="space-y-2">
-                <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>Your threads now read:</p>
-                <ThemeList themes={result.themes} />
-                <button onClick={() => { void undo() }} disabled={busy} className="text-[13px] underline disabled:opacity-40" style={{ color: 'var(--brand-text-secondary)' }}>
-                  {busy ? 'Undoing…' : 'Undo that'}
-                </button>
-              </div>
-            )}
-            {!nextMove && !showLines && !result.logged && (
-              <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
-                {undone ? 'Put your old threads back.' : readThemes(project.metadata).length > 0 ? 'Your threads still hold.' : 'Kept on the project.'}
-              </p>
-            )}
-            {nextPart && (
-              <p className="text-[14px]" style={{ color: 'var(--brand-text-secondary)' }}>
-                Next up: <span className="font-semibold" style={{ color: 'var(--brand-text-primary)' }}>{nextPart}</span>
-              </p>
-            )}
-            {result.projectDone && (
-              <div className="on-pastel rounded-2xl p-4 space-y-3" style={{ background: 'var(--butter)' }}>
-                <p className="text-[15px] font-semibold">
-                  {repeating ? 'Sounds like that one is done.' : `Sounds like the whole thing is finished. Mark ${project.title} as done?`}
-                </p>
-                <button onClick={() => { void finish() }} disabled={finishing} className="neon-button px-4 py-2.5 rounded-xl text-[15px] font-bold disabled:opacity-50">
-                  {finishing ? 'One moment…' : repeating ? 'Line up the next one' : 'Mark it done'}
-                </button>
-                {finishError && <p className="text-[13px]">{finishError}</p>}
-              </div>
-            )}
-            {onAddMade && (
-              <button onClick={() => { onClose(); onAddMade() }} className="text-[13px] min-h-[40px]" style={{ color: 'var(--peach-ink)' }}>
-                Made something? Add a photo or link of it
-              </button>
             )}
             <button onClick={onClose} className="neon-button w-full py-3.5 rounded-2xl font-bold text-[16px]">Done</button>
           </div>

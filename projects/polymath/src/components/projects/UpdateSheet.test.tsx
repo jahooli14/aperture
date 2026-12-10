@@ -6,6 +6,8 @@ vi.mock('../../lib/apiClient', () => ({ api: { post: (...a: unknown[]) => post(.
 const updateProject = vi.fn()
 const startNextCycle = vi.fn()
 vi.mock('../../stores/useProjectStore', () => ({ useProjectStore: { getState: () => ({ fetchProjects: vi.fn(), updateProject, allProjects: [] }), setState: vi.fn() } }))
+const addToast = vi.fn()
+vi.mock('../ui/toast', () => ({ useToast: () => ({ addToast }) }))
 vi.mock('../VoiceInput', () => ({ VoiceInput: () => <button aria-label="mic" />, InFieldMic: () => <button aria-label="mic" /> }))
 
 import { UpdateSheet } from './UpdateSheet'
@@ -14,7 +16,7 @@ import type { Project } from '../../types'
 const project = { id: 'p1', title: 'Going Analogue', metadata: { themes: [{ text: 'Do the full trim', at: '2026-10-01T00:00:00Z' }] } } as unknown as Project
 
 describe('UpdateSheet', () => {
-  beforeEach(() => { try { localStorage.clear() } catch { /* */ } post.mockReset(); updateProject.mockReset(); startNextCycle.mockReset() })
+  beforeEach(() => { try { localStorage.clear() } catch { /* */ } post.mockReset(); updateProject.mockReset(); startNextCycle.mockReset(); addToast.mockReset() })
 
   it('keeps an unsent update for next time, and ignores a tap outside while there is one', () => {
     try { localStorage.removeItem('update-draft:p1') } catch { /* */ }
@@ -29,38 +31,32 @@ describe('UpdateSheet', () => {
     try { localStorage.removeItem('update-draft:p1') } catch { /* */ }
   })
 
-  it('asks how it went and saves what you say to this project', async () => {
-    post.mockResolvedValue({ themes: [{ text: 'Do the full trim', at: 'x' }], changed: false })
-    render(<UpdateSheet project={project} onClose={() => {}} />)
+  it('closes at once and saves what you say to this project behind the sheet', async () => {
+    post.mockResolvedValue({ changed: true, ticked: ['Chapter 2'] })
+    const onClose = vi.fn()
+    render(<UpdateSheet project={project} onClose={onClose} />)
     expect(screen.getByText('How did it go?')).toBeTruthy()
     fireEvent.change(screen.getByPlaceholderText(/slow blend/), { target: { value: 'Pasted the comments into Claude' } })
     fireEvent.click(screen.getByText('Save update'))
-    await waitFor(() => expect(post).toHaveBeenCalledWith(
+    expect(onClose).toHaveBeenCalled()
+    expect(post).toHaveBeenCalledWith(
       'utilities?resource=project-update', { project_id: 'p1', text: 'Pasted the comments into Claude' }, expect.anything(),
-    ))
-    expect(await screen.findByText('Your threads still hold.')).toBeTruthy()
+    )
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Saved to Going Analogue', description: 'Ticked off: Chapter 2. Threads updated.', variant: 'success',
+    })))
+    expect(localStorage.getItem('update-draft:p1')).toBeNull()
   })
 
-  it('shows the new lines when they changed, and Undo puts the old ones back', async () => {
-    post.mockResolvedValueOnce({ themes: [{ text: 'The voice is close now', at: 'x' }], changed: true, previous: ['Do the full trim'] })
-    post.mockResolvedValueOnce({})
-    render(<UpdateSheet project={project} onClose={() => {}} />)
-    fireEvent.change(screen.getByPlaceholderText(/slow blend/), { target: { value: 'Voice is close now' } })
-    fireEvent.click(screen.getByText('Save update'))
-    expect(await screen.findByText('The voice is close now')).toBeTruthy()
-    fireEvent.click(screen.getByText('Undo that'))
-    await waitFor(() => expect(post).toHaveBeenLastCalledWith('utilities?resource=themes', { project_id: 'p1', action: 'set', themes: ['Do the full trim'] }))
-    expect(await screen.findByText('Put your old threads back.')).toBeTruthy()
-  })
-
-  it('keeps what you wrote when saving fails', async () => {
+  it('keeps what you said when the save fails, for the next open', async () => {
     post.mockRejectedValue(new Error('no'))
-    render(<UpdateSheet project={project} onClose={() => {}} />)
-    const box = screen.getByPlaceholderText(/slow blend/) as HTMLTextAreaElement
-    fireEvent.change(box, { target: { value: 'Some words' } })
+    const first = render(<UpdateSheet project={project} onClose={() => {}} />)
+    fireEvent.change(screen.getByPlaceholderText(/slow blend/), { target: { value: 'Some words' } })
     fireEvent.click(screen.getByText('Save update'))
-    expect(await screen.findByText(/What you wrote is still here/)).toBeTruthy()
-    expect(box.value).toBe('Some words')
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' })))
+    first.unmount()
+    render(<UpdateSheet project={project} onClose={() => {}} />)
+    expect((screen.getByPlaceholderText(/slow blend/) as HTMLTextAreaElement).value).toBe('Some words')
   })
 
   it('does not save nothing', () => {
@@ -71,27 +67,19 @@ describe('UpdateSheet', () => {
 
 describe('UpdateSheet on a one-off project', () => {
   const oneOff = { id: 'c1', title: 'Graham coaster', metadata: { next_move: { text: 'Cut the cork square. Done when it sits flat.', kind: 'move' } } } as unknown as Project
-  beforeEach(() => { try { localStorage.clear() } catch { /* */ } post.mockReset(); updateProject.mockReset() })
+  beforeEach(() => { try { localStorage.clear() } catch { /* */ } post.mockReset(); updateProject.mockReset(); addToast.mockReset() })
 
-  it('logs what you did and shows the next move', async () => {
-    post.mockResolvedValue({ themes: [], changed: false, logged: 'Cut the cork square. Done when it sits flat.', move: { text: 'Glue the felt on. Done when it holds.', kind: 'move' } })
+  it('offers to finish in the toast when it sounds finished, and does it in one tap', async () => {
+    post.mockResolvedValue({ changed: false, logged: 'Glue the felt on.', project_done: true })
     render(<UpdateSheet project={oneOff} onClose={() => {}} />)
-    fireEvent.change(screen.getByPlaceholderText(/Trimmed chapter two/), { target: { value: 'Cut the cork' } })
-    fireEvent.click(screen.getByText('Save update'))
-    expect(await screen.findByText(/Logged as done: Cut the cork square\./)).toBeTruthy()
-    expect(screen.getByText('Glue the felt on.')).toBeTruthy()
-    expect(screen.getByText('Done when it holds.')).toBeTruthy()
-  })
-
-  it('offers to finish when it sounds finished, and does it in one tap', async () => {
-    post.mockResolvedValue({ themes: [], changed: false, logged: 'Glue the felt on.', project_done: true })
-    const onClose = vi.fn()
-    render(<UpdateSheet project={oneOff} onClose={onClose} />)
     fireEvent.change(screen.getByPlaceholderText(/Trimmed chapter two/), { target: { value: 'All done, they look great' } })
     fireEvent.click(screen.getByText('Save update'))
-    fireEvent.click(await screen.findByText('Mark it done'))
-    await waitFor(() => expect(updateProject).toHaveBeenCalledWith('c1', { status: 'completed' }))
-    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    await waitFor(() => expect(addToast).toHaveBeenCalled())
+    const t = addToast.mock.calls[0][0] as { description: string; action: { label: string; onClick: () => void } }
+    expect(t.description).toBe('Logged as done. Sounds finished.')
+    expect(t.action.label).toBe('Mark it done')
+    t.action.onClick()
+    expect(updateProject).toHaveBeenCalledWith('c1', { status: 'completed' })
   })
 })
 
@@ -118,29 +106,3 @@ describe('UpdateSheet hints by project shape', () => {
   })
 })
 
-describe('UpdateSheet next part after ticking', () => {
-  beforeEach(() => { try { localStorage.clear() } catch { /* */ } post.mockReset() })
-
-  it('shows Next up: with the next unticked part when parts are ticked and there is no nextMove', async () => {
-    const withParts = {
-      id: 'p-parts',
-      title: 'Going Analogue',
-      metadata: {
-        parts: [
-          { id: '1', label: 'Chapter 1', done: false },
-          { id: '2', label: 'Chapter 2', done: false },
-          { id: '3', label: 'Final pass', done: false },
-        ],
-      },
-    } as unknown as Project
-    post.mockResolvedValue({ themes: [], changed: false, ticked: ['Chapter 1'] })
-    render(<UpdateSheet project={withParts} onClose={() => {}} />)
-    fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: 'Finished chapter 1' },
-    })
-    fireEvent.click(screen.getByText('Save update'))
-    expect(await screen.findByText(/Ticked off: Chapter 1/)).toBeTruthy()
-    expect(screen.getByText(/Next up:/)).toBeTruthy()
-    expect(screen.getByText('Chapter 2')).toBeTruthy()
-  })
-})

@@ -376,13 +376,22 @@ function BuildCard({
   )
 }
 
+// Every tile is the same size (owner, 10 Dec 2026): the same picture box,
+// with or without a photo, and a title area three lines tall.
 function IdeaBlock({ project, thumb }: { project: Project; thumb: Thumb }) {
   const cover = useProjectCover(project, thumb)
+  const medium = inferProjectMedium(project)
   return (
-    <Pastel project={project} thumb={cover} className="">
-      {cover && <img src={cover} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />}
-      <div className="p-3.5 flex items-start justify-between gap-2">
-        <h3 className="card-title text-[17px] leading-snug line-clamp-4">{project.title}</h3>
+    <Pastel project={project} thumb={cover} className="flex flex-col h-full">
+      {cover ? (
+        <img src={cover} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover border-b block" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />
+      ) : (
+        <div className="w-full aspect-[4/3] overflow-hidden border-b flex items-center justify-center px-3" style={{ borderColor: 'rgba(17, 21, 42, 0.15)', background: 'rgba(255, 255, 255, 0.24)' }} aria-hidden="true">
+          <MediumSvg kind={medium.kind} />
+        </div>
+      )}
+      <div className="p-3 flex items-start justify-between gap-2 flex-1">
+        <h3 className="card-title text-[15px] leading-snug line-clamp-3 min-h-[3.9em]">{project.title}</h3>
         <span
           className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
           style={{ background: 'rgba(17, 21, 42, 0.12)', color: 'var(--ink)' }}
@@ -397,10 +406,12 @@ function IdeaBlock({ project, thumb }: { project: Project; thumb: Thumb }) {
 
 function DoneTile({ project, thumb }: { project: Project; thumb: Thumb }) {
   return (
-    <Pastel project={project} thumb={thumb} className="">
-      {thumb && <img src={thumb} alt="" loading="lazy" className="w-full aspect-square object-cover border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />}
-      <div className="p-3 flex items-start justify-between gap-1.5">
-        <h3 className="card-title text-[15px] leading-snug line-clamp-2">{project.title}</h3>
+    <Pastel project={project} thumb={thumb} className="flex flex-col h-full">
+      {thumb
+        ? <img src={thumb} alt="" loading="lazy" className="w-full aspect-square object-cover border-b block" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />
+        : <div className="w-full aspect-square border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.15)', background: 'rgba(255, 255, 255, 0.24)' }} aria-hidden="true" />}
+      <div className="p-3 flex items-start justify-between gap-1.5 flex-1">
+        <h3 className="card-title text-[14px] leading-snug line-clamp-2 min-h-[2.6em]">{project.title}</h3>
         <ArrowRight className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 opacity-60" aria-hidden="true" />
       </div>
     </Pastel>
@@ -546,7 +557,7 @@ export function StagedProjects({
   const renderIdeasContent = () => (
     <div className="space-y-4">
       {groups.idea.length > 0 && (
-        <div className="grid grid-cols-2 gap-2.5 items-start">
+        <div className="grid grid-cols-2 gap-2.5">
           {groups.idea.map(p => <IdeaBlock key={p.id} project={p} thumb={thumbFor(p)} />)}
         </div>
       )}
@@ -560,7 +571,7 @@ export function StagedProjects({
   const renderDoneContent = () => (
     <div className="space-y-6">
       {groups.done.length > 0 && (
-        <div className="grid grid-cols-3 gap-2.5 items-start">
+        <div className="grid grid-cols-3 gap-2.5">
           {groups.done.map(p => <DoneTile key={p.id} project={p} thumb={thumbFor(p)} />)}
         </div>
       )}
