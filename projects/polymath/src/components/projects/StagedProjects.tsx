@@ -320,7 +320,7 @@ function BuildCard({
                     e.stopPropagation()
                     onToggleUpNext(project.id)
                   }}
-                  className="px-2 min-h-[28px] rounded-full text-[11px] font-medium"
+                  className="px-2 min-h-[28px] rounded-full text-[11px] font-medium relative before:absolute before:-inset-2 before:content-['']"
                   style={{
                     background: 'rgba(17, 21, 42, 0.1)',
                     color: '#11152a',
@@ -337,7 +337,7 @@ function BuildCard({
                       e.stopPropagation()
                       onPutOnToday(project.id)
                     }}
-                    className="inline-flex items-center px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+                    className="relative before:absolute before:-inset-2 before:content-[''] inline-flex items-center px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
                     style={{
                       background: 'rgba(255, 255, 255, 0.55)',
                       color: 'var(--ink)',
@@ -358,7 +358,7 @@ function BuildCard({
                   e.stopPropagation()
                   onToggleUpNext(project.id)
                 }}
-                className="inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold"
+                className="relative inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full text-[11px] font-semibold before:absolute before:-inset-2 before:content-['']"
                 style={{
                   background: 'rgba(255, 255, 255, 0.5)',
                   color: 'var(--ink)',

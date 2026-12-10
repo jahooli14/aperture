@@ -126,7 +126,7 @@ export function ProjectMiniCard({
             type="button"
             onClick={() => { haptic.light(); onUpdate() }}
             aria-label={line.kind === 'ask' ? `Update ${project.title}` : `Update ${project.title}: ${line.text}`}
-            className={`relative z-20 pointer-events-auto text-left text-[13px] leading-snug line-clamp-3 mt-0.5 min-h-[32px] ${line.kind === 'ask' ? 'underline underline-offset-2 font-semibold' : ''}`}
+            className={`relative z-20 pointer-events-auto text-left text-[13px] leading-snug line-clamp-3 min-h-[44px] py-1.5 -my-1 ${line.kind === 'ask' ? 'underline underline-offset-2 font-semibold' : ''}`}
           >
             {line.text}
           </button>
