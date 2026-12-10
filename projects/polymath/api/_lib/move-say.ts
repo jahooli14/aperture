@@ -11,8 +11,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateText } from './gemini-chat.js'
 import { MODELS } from './models.js'
 import { logMoveDone, readSaid } from './move-said.js'
-import { writeNextMove, type NextMove } from './next-move.js'
-import { loadMoveContext, saveMove, type MoveContext } from './next-move-store.js'
+import type { NextMove } from './next-move.js'
+import { writeMoveFromSaid } from './move-from-said.js'
+import { loadMoveContext, saveMove, clearMove, type MoveContext } from './next-move-store.js'
 
 export const MAX_SAID_CHARS = 2000
 
@@ -40,19 +41,20 @@ export async function applySaidToMove(
   return { loggedDone, projectDone }
 }
 
-/** For Update: if the project has a stored move, read the update against it,
- *  log it done if it was, and write the next one. A project that only has
- *  "Keep in mind" lines, or a fork still waiting for an answer, has nothing
- *  to do here. */
+/** For Update: read what they said against the move (logged done if it
+ *  was), then keep a next move only if they named one (move-from-said.ts).
+ *  Named nothing → the old move is cleared and the card shows their words.
+ *  A fork still waiting for an answer is left alone. */
 export async function moveFromUpdate(
   supabase: SupabaseClient, userId: string, projectId: string, said: string,
-): Promise<{ move: NextMove; logged: string | null; projectDone: boolean } | null> {
+): Promise<{ move: NextMove | null; logged: string | null; projectDone: boolean } | null> {
   const ctx = await loadMoveContext(supabase, userId, projectId)
-  if (!ctx || ctx.current?.kind !== 'move') return null
+  if (!ctx || ctx.current?.kind === 'fork') return null
   try {
     const { loggedDone, projectDone } = await applySaidToMove(supabase, userId, projectId, ctx, said)
-    const { move } = await writeNextMove(ctx.input, 'reshape')
-    await saveMove(supabase, userId, projectId, move)
+    const move = await writeMoveFromSaid(ctx.input)
+    if (move) await saveMove(supabase, userId, projectId, move)
+    else if (ctx.current) await clearMove(supabase, userId, projectId)
     return { move, logged: loggedDone, projectDone }
   } catch (e) {
     console.warn('[project-update] could not move the move on:', e instanceof Error ? e.message : e)

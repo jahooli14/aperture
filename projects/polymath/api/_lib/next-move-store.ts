@@ -161,3 +161,14 @@ export async function saveMove(
     .eq('id', projectId).eq('user_id', userId)
   if (saveErr) console.error('[next-move] save failed:', saveErr.message)
 }
+
+/** Drops the stored move: after an Update that named no next step, an old
+ *  move left on the card would be the app talking over their words. */
+export async function clearMove(supabase: SupabaseClient, userId: string, projectId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('projects').select('metadata').eq('id', projectId).eq('user_id', userId).single()
+  if (error) return
+  const { next_move: _gone, ...rest } = (data?.metadata as Record<string, unknown>) ?? {}
+  const { error: saveErr } = await supabase.from('projects').update({ metadata: rest }).eq('id', projectId).eq('user_id', userId)
+  if (saveErr) console.error('[next-move] clear failed:', saveErr.message)
+}

@@ -39,7 +39,7 @@ export async function saveProjectUpdate(
       ticked?: string[]
       previous?: string[]
       /** A project with a stored move: the next one, and what it logged as done. */
-      move?: { text: string; kind: 'move' | 'fork' }
+      move?: { text: string; kind: 'move' | 'fork' } | null
       logged?: string
       project_done?: boolean
     }
@@ -120,7 +120,7 @@ export async function saveProjectUpdate(
     themes: refreshed?.themes ?? [],
     changed: !!refreshed?.changed,
     previous: refreshed?.previous,
-    ...(moved ? { move: { text: moved.move.text, kind: moved.move.kind }, ...(moved.logged ? { logged: moved.logged } : {}), ...(moved.projectDone ? { project_done: true } : {}) } : {}),
+    ...(moved ? { move: moved.move ? { text: moved.move.text, kind: moved.move.kind } : null, ...(moved.logged ? { logged: moved.logged } : {}), ...(moved.projectDone ? { project_done: true } : {}) } : {}),
     ...(allTicked ? { project_done: true } : {}),
   }
 }
