@@ -18,3 +18,32 @@ export function servable(row: { form?: string | null; created_at?: string | null
   if (row.created_at && row.created_at < PLAIN_VOICE_SINCE) return false
   return true
 }
+
+/**
+ * Whether the nightly bake should leave things alone. Only a take they have
+ * actually seen, and that could still be shown, is "standing". Measured
+ * 10 Dec 2026: seven stepped-over takes (old "try this" and pre-plain ones,
+ * never shown, banked to 16 Dec) counted as standing, so nothing new would
+ * bake for a week while Home ran down to one weak take. An unshown banked
+ * take doesn't need protecting: a fresh bake only adds to the bank.
+ */
+export function holdsTheBake(rows: { form?: string | null; created_at?: string | null; shown_at?: string | null }[]): boolean {
+  return rows.some(r => !!r.shown_at && servable(r))
+}
+
+type Waiting = { form?: string | null; created_at?: string | null; shown_at?: string | null; score?: number | null; expires_at?: string | null }
+
+/**
+ * Which waiting take Home shows. One they've already seen stays until it
+ * goes (soonest to expire first). Otherwise the best unseen one by the
+ * judge's score, not the oldest: a fresh bake's lead was sorting behind a
+ * week-old 24% take only because the old one expired sooner.
+ */
+export function pickToday<T extends Waiting>(rows: T[]): T | null {
+  const ok = rows.filter(r => servable(r))
+  const byExpiry = (a: T, b: T) => (a.expires_at ?? '').localeCompare(b.expires_at ?? '')
+  const seen = ok.filter(r => !!r.shown_at).sort(byExpiry)
+  if (seen.length) return seen[0]
+  const unseen = ok.slice().sort((a, b) => ((b.score ?? -1) - (a.score ?? -1)) || byExpiry(a, b))
+  return unseen[0] ?? null
+}

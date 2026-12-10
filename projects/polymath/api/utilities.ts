@@ -50,7 +50,7 @@ import { findOutside, handleOutsideFind } from './_lib/outside-find.js'
 import { handleThemes, handleUpToSpeed } from './_lib/project-catchup-routes.js'
 import { handleSeason } from './_lib/season-routes.js'
 import { withErrorLog } from './_lib/error-log.js'
-import { servable } from './_lib/spark-servable.js'
+import { servable, holdsTheBake, pickToday } from './_lib/spark-servable.js'
 
 /** Bearer-token cron auth, duplicated per-file to match this codebase's
  *  existing convention (projects.ts and idea-engine.ts each keep their own
@@ -1848,20 +1848,22 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     const runStandingCheck = async (withDismissed: boolean) => {
       let q = supabase
         .from('sparks')
-        .select('id, type, text, created_at, expires_at')
+        .select('id, type, text, created_at, expires_at, shown_at, form')
         .eq('user_id', userId)
         .eq('type', 'mull')
         .is('answered_at', null)
         .gt('expires_at', new Date().toISOString())
       if (withDismissed) q = q.is('dismissed_at', null)
-      return q.limit(1)
+      return q.limit(50)
     }
     let { data: standing, error: standingErr } = await runStandingCheck(true)
     if (standingErr?.code === '42703') {
       ;({ data: standing } = await runStandingCheck(false))
     }
 
-    const isStanding = !!standing && standing.length > 0
+    // Only a take they've seen that could still be shown holds the bake
+    // (spark-servable.ts): stepped-over and unseen banked ones don't.
+    const isStanding = holdsTheBake((standing ?? []) as { form?: string | null; created_at?: string | null; shown_at?: string | null }[])
     if (isStanding && !explain) {
       return res.status(200).json({ baked: false, reason: 'question still standing' })
     }
@@ -1976,7 +1978,7 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
       // means the queue needs no created_at juggling to stay in order.
       // A few, so an old one still waiting is stepped over rather than
       // shown (spark-servable.ts).
-      return q.order('expires_at', { ascending: true }).limit(12)
+      return q.order('expires_at', { ascending: true }).limit(30)
     }
     const BASE_COLS = 'id, type, text, project_id, shown_at, answered_at, expires_at, created_at, subject_id, subject_kind, projects(title)'
     // `stake` (20260916_spark_stake.sql) rides along so a "yes" can offer to
@@ -1999,7 +2001,8 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: error.message })
     }
 
-    const spark = (data ?? []).find(s => servable(s)) ?? null
+    // One they've seen stays; otherwise the best unseen one (spark-servable.ts).
+    const spark = pickToday(data ?? [])
     if (spark && !spark.shown_at) {
       // Mark shown on first read, not on bake -- shown_at is "the user
       // actually saw this," which the mirror/attention-budget logic and
