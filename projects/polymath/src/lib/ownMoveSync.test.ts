@@ -11,3 +11,11 @@ describe('own-move list in the API', () => {
     expect(copy).toEqual([...OWN_MOVE_FROM])
   })
 })
+
+describe('said-word test in the API', () => {
+  it('uses the same stop words as src/lib/ownMove.ts', () => {
+    const pick = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8')
+      .match(/const STOP = new Set\(\[([^\]]*)\]\)/)?.[1]
+    expect(pick('api/_lib/move-from-said.ts')).toEqual(pick('src/lib/ownMove.ts'))
+  })
+})

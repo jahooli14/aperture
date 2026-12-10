@@ -76,7 +76,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   const askedFor = useRef<string | null>(null)
   useEffect(() => {
     if (!focusProject || askedFor.current === focusProject.id) return
-    if (readThemes(focusProject.metadata).length > 0 || readStoredMove(focusProject.metadata)) return
+    if (readThemes(focusProject.metadata).length > 0 || readStoredMove(focusProject.metadata, focusProject.last_closeout_text)) return
     askedFor.current = focusProject.id
     void loadMove(focusProject.id)
   }, [focusProject, loadMove])
@@ -149,7 +149,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   // (api/_lib/next-move.ts) and cached on the project, so it's on the card
   // the instant the app opens. The same move the session opens with --
   // home never promises one thing and the session another.
-  const storedMove = readStoredMove(focusProject.metadata)
+  const storedMove = readStoredMove(focusProject.metadata, focusProject.last_closeout_text)
   const nextMove = storedMove?.kind === 'move' ? splitDoneWhen(storedMove.text) : null
   const fork = storedMove?.kind === 'fork' ? storedMove.text : null
 

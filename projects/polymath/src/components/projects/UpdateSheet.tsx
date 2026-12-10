@@ -43,7 +43,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
   /** On the project page: offer to add a photo or link of what was made. */
   onAddMade?: () => void
 }) {
-  const stored = readStoredMove(project.metadata)
+  const stored = readStoredMove(project.metadata, project.last_closeout_text)
   const fork = stored?.kind === 'fork' ? stored.text : null
   const repeating = !!(project.metadata as { cycle?: unknown } | undefined)?.cycle
   const shape = projectShape(project)

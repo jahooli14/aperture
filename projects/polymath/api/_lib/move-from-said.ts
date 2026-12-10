@@ -47,7 +47,7 @@ Respond with JSON only:
 { "kind": "move" | "none", "move": "the move, or empty", "done_when": "a small stopping point in lower case that adds something to the move, or empty; never the move said again" }`
 }
 
-const STOP = new Set(['about', 'after', 'again', 'before', 'could', 'doing', 'going', 'just', 'like', 'make', 'maybe', 'more', 'next', 'some', 'that', 'then', 'there', 'thing', 'this', 'what', 'when', 'will', 'with', 'would', 'your', 'done'])
+const STOP = new Set(['about', 'after', 'again', 'before', 'could', 'doing', 'going', 'just', 'like', 'make', 'maybe', 'more', 'next', 'some', 'that', 'then', 'there', 'thing', 'this', 'what', 'when', 'will', 'with', 'would', 'your', 'done', 'from'])
 const stems = (t: string) => new Set(
   t.toLowerCase().match(/[a-z]{4,}|\d+/g)?.filter(w => !STOP.has(w)).map(w => w.slice(0, 5)) ?? [],
 )

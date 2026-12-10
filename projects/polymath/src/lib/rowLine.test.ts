@@ -21,3 +21,13 @@ describe('rowLine', () => {
     expect(rowLine({ metadata: undefined })).toEqual({ kind: 'ask', text: ROW_ASK })
   })
 })
+
+describe('rowLine: an old Update guess gives way to their words', () => {
+  it('shows their words, not a pre-fix move they did not name', () => {
+    const line = rowLine({
+      last_closeout_text: 'the art for each track is stuff I already made',
+      metadata: { next_move: { text: 'Practice the next transition from your mix 8 outline.', kind: 'move', from: 'reshape', written_at: '2026-12-10T08:09:46Z' } },
+    } as Parameters<typeof rowLine>[0])
+    expect(line.kind).toBe('said')
+  })
+})

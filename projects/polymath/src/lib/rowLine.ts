@@ -7,7 +7,7 @@
  * every project being made can carry their words, not just the one on Today.
  */
 
-import { isOwnMove } from './ownMove'
+import { showsAsOwn } from './ownMove'
 import { splitDoneWhen } from './moveText'
 import type { Project } from '../types'
 
@@ -20,10 +20,10 @@ export const ROW_ASK = 'Where did you get to?'
 
 export function rowLine(p: Pick<Project, 'metadata' | 'last_closeout_text'>): RowLine {
   // Same rule as readStoredMove (useMoveStore), kept here so this stays pure.
-  const m = (p.metadata as { next_move?: { text?: unknown; kind?: unknown; from?: string } } | undefined)?.next_move
+  const m = (p.metadata as { next_move?: { text?: unknown; kind?: unknown; from?: string; written_at?: string } } | undefined)?.next_move
   const text = typeof m?.text === 'string' ? m.text.trim() : ''
-  if (text && m?.kind !== 'fork' && isOwnMove(m?.from)) return { kind: 'move', text: splitDoneWhen(text).move }
   const said = p.last_closeout_text?.trim()
+  if (text && m?.kind !== 'fork' && showsAsOwn({ text, from: m?.from, written_at: m?.written_at }, said)) return { kind: 'move', text: splitDoneWhen(text).move }
   if (said) return { kind: 'said', text: `“${said}”` }
   return { kind: 'ask', text: ROW_ASK }
 }

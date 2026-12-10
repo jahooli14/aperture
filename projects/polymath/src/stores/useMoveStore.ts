@@ -7,7 +7,7 @@
 
 import { create } from 'zustand'
 import { useProjectStore } from './useProjectStore'
-import { isOwnMove } from '../lib/ownMove'
+import { showsAsOwn } from '../lib/ownMove'
 
 /** The one next move, as the server stores it (metadata.next_move). */
 export interface SessionMove {
@@ -21,10 +21,11 @@ export type MoveChange =
   | { action: 'feedback'; reason: 'too_big' | 'wrong_thing'; text?: undefined }
   | { action: 'say' | 'answer' | 'set'; text: string; reason?: undefined }
 
-export function readStoredMove(metadata: unknown): SessionMove | null {
+/** `said` is their last Update words (last_closeout_text): an old Update move they don't back is hidden. */
+export function readStoredMove(metadata: unknown, said?: string | null): SessionMove | null {
   const m = (metadata as { next_move?: Partial<SessionMove> } | null | undefined)?.next_move
   if (!m || typeof m.text !== 'string' || !m.text.trim()) return null
-  if (!isOwnMove(m.from)) return null
+  if (!showsAsOwn({ text: m.text, from: m.from, written_at: m.written_at }, said)) return null
   return { text: m.text.trim(), kind: m.kind === 'fork' ? 'fork' : 'move', from: m.from, written_at: m.written_at }
 }
 
@@ -82,7 +83,7 @@ export const useMoveStore = create<MoveState>((set, get) => ({
 
   loadMove: async (projectId) => {
     const cached = useProjectStore.getState().allProjects.find(p => p.id === projectId)
-    const stored = readStoredMove(cached?.metadata)
+    const stored = readStoredMove(cached?.metadata, cached?.last_closeout_text)
     // Never asks the server to write one: a move comes from an Update.
     set({ move: stored, moveFor: projectId, error: null })
   },

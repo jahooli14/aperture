@@ -67,7 +67,7 @@ export function ProjectBrief({ project, updates, onUpdate, oneOff, hideMove }: {
   const live = project.status !== 'completed' && !isGraveyard(project.status)
   const { data: summary, loading } = useUpToSpeed(project)
 
-  const stored = readStoredMove(project.metadata)
+  const stored = readStoredMove(project.metadata, project.last_closeout_text)
   const move = stored?.kind === 'move' ? splitDoneWhen(stored.text) : null
   const fork = stored?.kind === 'fork' ? stored.text : null
   const threads = readThemes(project.metadata).map(t => t.text)
