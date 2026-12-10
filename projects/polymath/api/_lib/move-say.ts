@@ -17,6 +17,9 @@ import { loadMoveContext, saveMove, clearMove, type MoveContext } from './next-m
 
 export const MAX_SAID_CHARS = 2000
 
+/** Mirrors OWN_MOVE_FROM in src/lib/ownMove.ts: the moves they are shown. */
+const SHOWN_FROM = new Set(['closeout', 'reshape', 'answer', 'user'])
+
 /** Reads `said` against the move on the card. Mutates `ctx.input` so the
  *  writer sees what was said and what was done. */
 export async function applySaidToMove(
@@ -32,7 +35,9 @@ export async function applySaidToMove(
     const verdict = await readSaid(ctx.current.text, said, prompt => generateText(prompt, {
       model: MODELS.DEFAULT_CHAT, responseFormat: 'json', temperature: 0, maxTokens: 80, thinkingLevel: 'low',
     }))
-    if (verdict.moveDone) {
+    // Only a move they were shown goes in the done log; a hidden app-written
+    // one was never theirs to do.
+    if (verdict.moveDone && SHOWN_FROM.has(ctx.current.from)) {
       loggedDone = await logMoveDone(supabase, userId, projectId, ctx.current.text)
       if (loggedDone) ctx.input.did = [...ctx.input.did, loggedDone]
     }

@@ -53,3 +53,9 @@ describe('buildSaidMovePrompt', () => {
     expect(p).not.toContain('Plan chapter 3')
   })
 })
+
+describe('comesFromSaid with numbers', () => {
+  it('matches a short step by its number', () => {
+    expect(comesFromSaid('Do mix 9.', 'do mix 9 next')).toBe(true)
+  })
+})

@@ -37,7 +37,8 @@ import { DEFAULT_IDEA_BRIEF } from './_lib/project-ideas/default-prompt.js'
 import { shapeProjectFromDump } from './_lib/project-shaping.js'
 import { generateTaskSpine, toStoredTasks } from './_lib/task-spine.js'
 import { writeNextMove, addFeedback, type NextMove } from './_lib/next-move.js'
-import { loadMoveContext, saveMove } from './_lib/next-move-store.js'
+import { loadMoveContext, saveMove, clearMove } from './_lib/next-move-store.js'
+import { writeMoveFromSaid } from './_lib/move-from-said.js'
 import { plainlyDone } from './_lib/move-said.js'
 import { applySaidToMove } from './_lib/move-say.js'
 import { normalizeTaskOrder } from './_lib/task-order.js'
@@ -1287,6 +1288,17 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       if (!said) return res.status(400).json({ error: 'text required' })
       ctx.input.said = said
       ctx.input.answering = ctx.current?.kind === 'fork' ? ctx.current.text : null
+    }
+
+    // Only their own words make a move they'll see (owner, 8 Dec 2026).
+    // "Wrong thing" with nothing said: the app would only invent another,
+    // so the move goes and the card shows their words. Something said: a
+    // move only if they named a next step (move-from-said.ts).
+    if ((action === 'feedback' && reason === 'wrong_thing') || action === 'say') {
+      const own = action === 'say' ? await writeMoveFromSaid(ctx.input).catch(() => null) : null
+      if (own) await saveMove(supabase, userId, project_id, own)
+      else await clearMove(supabase, userId, project_id, action === 'feedback' ? feedback : undefined)
+      return res.status(200).json({ move: own, ...(loggedDone ? { logged: loggedDone } : {}), ...(projectDone ? { project_done: true } : {}) })
     }
 
     const from = finishing ? 'finish' : action === 'get' ? 'start' : action === 'answer' ? 'answer' : 'reshape'

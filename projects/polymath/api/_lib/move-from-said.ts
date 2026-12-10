@@ -49,7 +49,7 @@ Respond with JSON only:
 
 const STOP = new Set(['about', 'after', 'again', 'before', 'could', 'doing', 'going', 'just', 'like', 'make', 'maybe', 'more', 'next', 'some', 'that', 'then', 'there', 'thing', 'this', 'what', 'when', 'will', 'with', 'would', 'your', 'done'])
 const stems = (t: string) => new Set(
-  t.toLowerCase().match(/[a-z]{4,}/g)?.filter(w => !STOP.has(w)).map(w => w.slice(0, 5)) ?? [],
+  t.toLowerCase().match(/[a-z]{4,}|\d+/g)?.filter(w => !STOP.has(w)).map(w => w.slice(0, 5)) ?? [],
 )
 
 /** A move lifted from what they said shares a real word with it. */

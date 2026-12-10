@@ -91,10 +91,16 @@ export const useMoveStore = create<MoveState>((set, get) => ({
     if (get().moveBusy) return
     set({ moveBusy: true, error: null })
     try {
-      const { move } = await postJson<{ move: SessionMove }>(
+      const { move } = await postJson<{ move: SessionMove | null }>(
         '/api/utilities?resource=move',
         { project_id: projectId, action: change.action, reason: change.reason, text: change.text },
       )
+      // No move back: they named no next step, so the card shows their words.
+      if (!move) {
+        get().forgetMove(projectId)
+        set({ moveBusy: false })
+        return
+      }
       patchCachedMove(projectId, move)
       if (get().moveFor === projectId) {
         set({ move, moveFor: projectId, moveBusy: false })
