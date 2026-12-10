@@ -157,7 +157,26 @@ const made = [
   { id: 'o3', project_id: 'p-toy', kind: 'image', title: 'First cut', note: null, link: null, link_meta: null, made_on: '2026-11-10', created_at: now, number: 1, url: swatch('#5b3a3a', '#d9b38c') },
 ]
 
+const episode = (id, extra) => ({
+  id, mode: 'venn', length: 'quick', status: 'ready', stage: null, prompt: null, seconds: 160, url: null, audio_expired: true, error: null,
+  created_at: new Date(Date.now() - 3600_000).toISOString(), updated_at: new Date(Date.now() - 3600_000).toISOString(), ...extra,
+})
+const episodes = [
+  episode('e1', {
+    title: 'Why every smooth mix needs an abrupt cut', project_id: 'p-mixes', threads: ['DJ mixes', 'The novel'],
+    summary: 'A maker who blends DJ transitions while plotting sharp turns in a novel. Why do we hide the seams?',
+    outside_lens: 'In Breathless (1960), Godard cut frames out of continuous takes, leaving jumps.',
+    carry: 'Practise the first transition of mix 8 by cutting the next track in on beat one, no blend.',
+  }),
+  episode('e2', {
+    title: 'Why petrol stations dislike white canvases', project_id: null, threads: ['Petrol stations'],
+    summary: 'Documenting petrol stations while trying to stop painting on white.', outside_lens: 'Imprimatura: a warm ground laid on the canvas first.',
+    carry: 'Wash one canvas in grey before you think about what to paint.', created_at: new Date(Date.now() - 86400_000 * 2).toISOString(),
+  }),
+]
+
 const routes = {
+  'utilities?resource=venn-podcast': { available: true, episodes },
   'utilities?resource=outputs': { items: made },
   'push?resource=weekend': { available: true, enabled: false },
   'lists?scope=items&resource=active-items&limit=3': activeItems,

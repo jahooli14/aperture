@@ -30,6 +30,18 @@ describe('parseVennJson', () => {
     expect(s.outside_fact).toBe('Imprimatura is a stain laid on a canvas first.')
     expect(s.turns.every((t, i) => i === 0 || t.who !== s.turns[i - 1].who)).toBe(true)
   })
+  it('reads the project the takeaway is tried on', () => {
+    const raw = JSON.parse(script('A fact.'))
+    expect(parseVennJson(JSON.stringify({ ...raw, carry_project: 'Going Analogue' }), 44)!.carry_project).toBe('Going Analogue')
+    expect(parseVennJson(script('A fact.'), 44)!.carry_project).toBe('')
+  })
+  it('says the takeaway once, even when the listener line follows it', () => {
+    const raw = JSON.parse(script('A fact.'))
+    const closing = [...turns, { who: 'A', line: 'Look at one thing.' }, { who: 'B', line: 'And anyone else can try their own.' }]
+    const s = parseVennJson(JSON.stringify({ ...raw, turns: closing }), 44)!
+    expect(s.turns.filter(t => t.line === 'Look at one thing.')).toHaveLength(1)
+    expect(parseVennJson(script('A fact.'), 44)!.turns.at(-1)!.line).toBe('Look at one thing.')
+  })
   it('refuses a script too short to be an episode', () => {
     expect(parseVennJson(JSON.stringify({ turns: turns.slice(0, 4) }), 44)).toBeNull()
   })

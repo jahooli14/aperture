@@ -14,7 +14,9 @@ import {
   type VennEpisode,
 } from '../../lib/vennPodcast'
 import { useMemoryStore } from '../../stores/useMemoryStore'
+import { useProjectStore } from '../../stores/useProjectStore'
 import { InFieldMic } from '../VoiceInput'
+import { UpdateSheet } from '../projects/UpdateSheet'
 
 const SPEEDS = [1, 1.25, 1.5] as const
 const BAR_COUNT = 38
@@ -79,6 +81,12 @@ export function VennEpisodePlayer({
   const [talkText, setTalkText] = useState('')
   const [savingTalk, setSavingTalk] = useState(false)
   const [talkSaved, setTalkSaved] = useState(false)
+  const [updateOpen, setUpdateOpen] = useState(false)
+  // The takeaway is tried on one thing they're making: saying how it went is
+  // an Update on that project, not a loose reaction.
+  const carryProject = useProjectStore(s =>
+    episode.project_id ? (s.allProjects ?? []).find(p => p.id === episode.project_id) ?? null : null,
+  )
 
   const bars = useMemo(() => makeBars(episode.id), [episode.id])
   const rate = SPEEDS[speedIdx]
@@ -372,14 +380,22 @@ export function VennEpisodePlayer({
           }}
         >
           <p className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
-            Try or notice on your walk
+            {carryProject ? `Try it on ${carryProject.title}` : 'Try or notice on your walk'}
           </p>
           <p className="font-serif text-[15px] leading-snug" style={{ color: 'var(--txt)' }}>
             {episode.carry}
           </p>
 
           <div className="pt-1 flex items-center gap-2">
-            {talkSaved ? (
+            {carryProject ? (
+              <button
+                type="button"
+                onClick={() => setUpdateOpen(true)}
+                className="inline-flex items-center gap-1.5 text-[13px] font-semibold px-3 py-1.5 rounded-full border border-[#11152a]/20 bg-[var(--raised)] text-[var(--txt)] hover:bg-black/5"
+              >
+                <PenLine size={13} /> Tried it? Say how it went
+              </button>
+            ) : talkSaved ? (
               <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-emerald-700">
                 <Check size={14} /> Saved to your thoughts — future episodes will build on it
               </span>
@@ -394,7 +410,9 @@ export function VennEpisodePlayer({
             )}
           </div>
 
-          {talkOpen && !talkSaved && (
+          {updateOpen && carryProject && <UpdateSheet project={carryProject} onClose={() => setUpdateOpen(false)} />}
+
+          {!carryProject && talkOpen && !talkSaved && (
             <div className="pt-1 space-y-2">
               <div className="relative">
                 <textarea

@@ -30,6 +30,7 @@ const OVERLAYS = {
   'ov-space-note': { url: '/projects/p-house', go: async p => { await p.getByRole('button', { name: /stairs creak/i }).first().click(); await p.waitForTimeout(900) } },
   'search-results': { url: '/search', go: async p => { await p.locator('input[type=search], input').first().fill('petrol'); await p.waitForTimeout(1500) } },
   'ov-piece': { url: '/projects/p-zine', go: async p => { await p.locator('.grid.grid-cols-3 button').first().click(); await p.waitForTimeout(900) } },
+  'ov-podcast-update': { url: '/podcast', go: async p => { const b = p.getByRole('button', { name: /tried it\?/i }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800) } },
   'ov-row-update': { url: '/', go: async p => { const b = p.getByRole('button', { name: /^update /i }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800) } },
   'ov-toast': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: 'Saved', description: 'Kept on Going Analogue.', variant: 'success', duration: 0 })); await p.waitForTimeout(600) } },
   'ov-toast-error': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive', duration: 0 })); await p.waitForTimeout(600) } },
@@ -37,7 +38,7 @@ const OVERLAYS = {
 const PAGES = {
   home: '/', projects: '/projects', 'project-big': '/projects/p-book', 'project-quick': '/projects/p-toy',
   'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-sleeves', 'project-done': '/projects/p-zine', thoughts: '/memories', 'notes-made': '/memories?tab=made', 'notes-year': '/memories?tab=year', reading: '/reading', lists: '/lists',
-  settings: '/settings', search: '/search', you: '/you', 'capture-menu': '/', 'taste-find': '/lists',
+  settings: '/settings', podcast: '/podcast', search: '/search', you: '/you', 'capture-menu': '/', 'taste-find': '/lists',
   ...Object.fromEntries(Object.keys(OVERLAYS).map(k => [k, OVERLAYS[k].url])),
   onboarding: '/onboarding', 'onboarding-2': '/onboarding', 'carry-full': '/', 'carry-card': '/', 'login': '/login', 'login-code': '/login',
 }

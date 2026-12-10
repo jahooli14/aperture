@@ -16,16 +16,14 @@
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { PLAIN_ENGLISH_RULES } from './plain-english.js'
-import { HOSTS } from './walk-script.js'
 import { draftCheckedScript } from './venn-script.js'
 import { speakScript } from './walk-tts.js'
-import { userSaid } from './corpus-provenance.js'
-import { isSensitive } from './sensitive.js'
 import { VOICE_BUCKET } from './voice-audio.js'
+import { gatherCorpus, type VennMode } from './venn-corpus.js'
+import { buildVennPrompt, type VennLength } from './venn-prompt.js'
+import { matchCarryProject } from './venn-carry.js'
 
-export type VennMode = 'venn' | 'project' | 'weekly' | 'custom'
-export type VennLength = 'quick' | 'deep'
+export type { VennMode, VennLength }
 export type VennStatus = 'making' | 'ready' | 'failed'
 
 interface EpisodeRow {
@@ -92,277 +90,6 @@ async function toView(supabase: SupabaseClient, row: EpisodeRow) {
     created_at: row.created_at,
     updated_at: row.updated_at,
   }
-}
-
-export interface CorpusBundle {
-  focusProjects: { id: string; title: string; stage: string; description: string; waiting: string | null; lastCloseout: string | null }[]
-  otherProjects: { id: string; title: string; stage: string; description: string }[]
-  recentNotes: { title: string; body: string; created_at: string }[]
-  olderNotes: { title: string; body: string; created_at: string }[]
-  taste: string[]
-  reading: string[]
-  pastEpisodes: { title: string; threads: string[]; carry: string | null; outside_lens: string | null }[]
-}
-
-export async function gatherCorpus(
-  supabase: SupabaseClient,
-  userId: string,
-  mode: VennMode,
-  projectId: string | null,
-  projectIds: string[],
-): Promise<CorpusBundle> {
-  const twoWeeksAgo = new Date(Date.now() - 14 * 86_400_000).toISOString()
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 86_400_000).toISOString()
-
-  const [projectsRes, recentNotesRes, olderNotesRes, tasteRes, readingRes, pastRes] = await Promise.all([
-    supabase
-      .from('projects')
-      .select('id, title, description, status, state, up_next_position, last_closeout_text, metadata, last_active')
-      .eq('user_id', userId)
-      .not('status', 'in', '("abandoned","graveyard","archived")')
-      .order('last_active', { ascending: false, nullsFirst: false })
-      .limit(24),
-    supabase
-      .from('memories')
-      .select('title, body, tags, created_at')
-      .eq('user_id', userId)
-      .gte('created_at', twoWeeksAgo)
-      .order('created_at', { ascending: false })
-      .limit(18),
-    supabase
-      .from('memories')
-      .select('title, body, tags, created_at')
-      .eq('user_id', userId)
-      .lt('created_at', thirtyDaysAgo)
-      .order('created_at', { ascending: false })
-      .limit(25),
-    supabase
-      .from('list_items')
-      .select('content, user_rating, lists(title, type)')
-      .eq('user_id', userId)
-      .gte('user_rating', 4)
-      .order('user_rating', { ascending: false })
-      .limit(20),
-    supabase
-      .from('reading_queue')
-      .select('title, excerpt, status')
-      .eq('user_id', userId)
-      .in('status', ['reading', 'completed'])
-      .order('updated_at', { ascending: false })
-      .limit(6),
-    supabase
-      .from('venn_episodes')
-      .select('title, threads, carry, outside_lens')
-      .eq('user_id', userId)
-      .eq('status', 'ready')
-      .order('created_at', { ascending: false })
-      .limit(10),
-  ])
-
-  const rawProjects = (projectsRes.data ?? []) as {
-    id: string
-    title: string
-    description?: string | null
-    status?: string
-    state?: string
-    up_next_position?: number | null
-    last_closeout_text?: string | null
-    metadata?: Record<string, unknown> | null
-  }[]
-
-  const targetIds = new Set<string>([...(projectId ? [projectId] : []), ...projectIds])
-
-  const formatProj = (p: (typeof rawProjects)[number]) => {
-    const meta = (p.metadata ?? {}) as Record<string, unknown>
-    const stage = typeof meta.stage === 'string' ? meta.stage : (p.status === 'completed' ? 'done' : 'build')
-    const waiting = typeof meta.waiting === 'string' && meta.waiting.trim() ? meta.waiting.trim() : null
-    return {
-      id: p.id,
-      title: p.title,
-      stage,
-      description: (p.description ?? '').slice(0, 260),
-      waiting,
-      lastCloseout: p.last_closeout_text ? p.last_closeout_text.slice(0, 180) : null,
-    }
-  }
-
-  const formatted = rawProjects.map(formatProj)
-  const focusProjects = targetIds.size > 0
-    ? formatted.filter(p => targetIds.has(p.id))
-    : formatted.filter(p => p.stage === 'active' || p.stage === 'build').slice(0, 6)
-
-  const focusIdSet = new Set(focusProjects.map(p => p.id))
-  const otherProjects = formatted
-    .filter(p => !focusIdSet.has(p.id))
-    .slice(0, 8)
-    .map(({ id, title, stage, description }) => ({ id, title, stage, description }))
-
-  const cleanNotes = (rows: unknown[]) =>
-    userSaid(rows as { title: string; body: string; tags: string[] | null; created_at?: string }[])
-      .filter(n => n.body && n.body.trim().length > 20 && !isSensitive(n.body))
-      .map(n => ({
-        title: (n.title || 'Note').slice(0, 80),
-        body: n.body.slice(0, 500),
-        created_at: (n as { created_at?: string }).created_at ?? '',
-      }))
-
-  const recentNotes = cleanNotes(recentNotesRes.data ?? []).slice(0, mode === 'weekly' ? 10 : 6)
-  // Sample 3 older notes spread across the archive to collide past-self vs present-self.
-  const allOlder = cleanNotes(olderNotesRes.data ?? [])
-  const olderNotes: typeof allOlder = []
-  if (allOlder.length > 0) {
-    const step = Math.max(1, Math.floor(allOlder.length / 3))
-    for (let i = 0; i < allOlder.length && olderNotes.length < 3; i += step) {
-      olderNotes.push(allOlder[i])
-    }
-  }
-
-  // Spread taste items across different list types (books, films, music, etc.)
-  const rawTaste = (tasteRes.data ?? []) as {
-    content?: string
-    user_rating?: number
-    lists?: { title?: string; type?: string } | null
-  }[]
-  const byList = new Map<string, string[]>()
-  for (const t of rawTaste) {
-    if (typeof t.content !== 'string' || !t.content.trim()) continue
-    const listTitle = t.lists?.title ?? 'Favourites'
-    const entry = `${t.content.trim()} (${listTitle}, ${t.user_rating}★)`
-    byList.set(listTitle, [...(byList.get(listTitle) ?? []), entry])
-  }
-  const taste: string[] = []
-  const buckets = [...byList.values()]
-  for (let round = 0; round < 3 && taste.length < 9; round++) {
-    for (const bucket of buckets) {
-      if (bucket[round] && taste.length < 9) taste.push(bucket[round])
-    }
-  }
-
-  const reading = ((readingRes.data ?? []) as { title?: string; excerpt?: string | null }[])
-    .filter(r => typeof r.title === 'string' && r.title.trim())
-    .map(r => `${r.title!.trim()}${r.excerpt ? ` — ${r.excerpt.slice(0, 140)}` : ''}`)
-
-  const pastEpisodes = ((pastRes.data ?? []) as {
-    title?: string | null
-    threads?: string[] | null
-    carry?: string | null
-    outside_lens?: string | null
-  }[])
-    .filter(e => e.title || e.carry)
-    .map(e => ({
-      title: e.title ?? 'Untitled',
-      threads: Array.isArray(e.threads) ? e.threads : [],
-      carry: e.carry?.trim() || null,
-      outside_lens: e.outside_lens?.trim() || null,
-    }))
-
-  return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes }
-}
-
-export function buildVennPrompt(
-  mode: VennMode,
-  length: VennLength,
-  corpus: CorpusBundle,
-  customPrompt: string | null,
-): string {
-  const isDeep = length === 'deep'
-  const targetWords = isDeep ? 1350 : 720
-  const turnRange = isDeep ? '50 to 66 turns' : '26 to 36 turns'
-  const minutesLabel = isDeep ? '7-to-9-minute deep dive' : '4-to-5-minute walk'
-
-  const modeDirective: Record<VennMode, string> = {
-    venn: `MODE: MIDDLE OF THE VENN. Find the sharpest, non-obvious thread linking 2 to 3 seemingly unrelated things from their projects, notes, and taste. Do NOT pick the most obvious pairing — surface a hidden pattern they haven't named yet.`,
-    project: `MODE: UNSTICK A PROJECT. Focus squarely on the FOCUS PROJECT below. Collide it with 1–2 unrelated pieces of their taste or older notes, and attack the real-world friction honestly (time, mess, setup, perfectionism) to find a surprising, low-friction way forward.`,
-    weekly: `MODE: THIS WEEK'S SYNTHESIS. Weave together what they captured, worked on, and read recently. Spot the recurring question or contradiction they've been circling without realising it, and test it against an older note or favourite.`,
-    custom: `MODE: BUILT AROUND ONE IDEA. Start from this: "${customPrompt ?? 'Connect the selected projects'}". It may be a request, or a thought the app showed them. Build the episode around it, pulling in their notes and taste for concrete friction.`,
-  }
-
-  const focusBlock = corpus.focusProjects
-    .map(p => `- ${p.title} [${p.stage}]${p.description ? `: ${p.description}` : ''}${p.waiting ? ` (waiting on: ${p.waiting})` : ''}${p.lastCloseout ? ` | last stopped at: ${p.lastCloseout}` : ''}`)
-    .join('\n')
-
-  const otherBlock = corpus.otherProjects
-    .map(p => `- ${p.title} [${p.stage}]${p.description ? `: ${p.description}` : ''}`)
-    .join('\n')
-
-  const recentNotesBlock = corpus.recentNotes
-    .map(n => `- "${n.title}": ${n.body}`)
-    .join('\n')
-
-  const olderNotesBlock = corpus.olderNotes
-    .map(n => `- "${n.title}" (earlier): ${n.body}`)
-    .join('\n')
-
-  const tasteBlock = corpus.taste.map(t => `- ${t}`).join('\n')
-  const readingBlock = corpus.reading.map(r => `- ${r}`).join('\n')
-  const pastBlock = corpus.pastEpisodes
-    .map(e => `- "${e.title}"${e.threads.length ? ` (${e.threads.join(', ')})` : ''}${e.outside_lens ? ` | lens: ${e.outside_lens}` : ''}${e.carry ? ` | takeaway already used: "${e.carry}"` : ''}`)
-    .join('\n')
-  const pastCarries = corpus.pastEpisodes.map(e => e.carry).filter((c): c is string => !!c)
-
-  return `Write a sharp ${minutesLabel} two-voice audio episode. It is a WINDOW INTO ONE MAKER'S WORLD, made so a curious stranger would enjoy it as much as the maker would. The maker will listen, and so might their friends. Two hosts, ${HOSTS.A} and ${HOSTS.B}, use this one person's real projects, notes and taste as the case study for a question anyone who makes things has run into.
-
-${modeDirective[mode]}
-
-${focusBlock ? `FOCUS PROJECTS:\n${focusBlock}\n` : ''}
-${otherBlock ? `OTHER PROJECTS IN THEIR WORLD:\n${otherBlock}\n` : ''}
-${recentNotesBlock ? `RECENT THOUGHTS & NOTES:\n${recentNotesBlock}\n` : ''}
-${olderNotesBlock ? `OLDER NOTES (use to challenge or contrast with their current self):\n${olderNotesBlock}\n` : ''}
-${tasteBlock ? `4–5★ TASTE (books, films, music, art they love):\n${tasteBlock}\n` : ''}
-${readingBlock ? `RECENT READING:\n${readingBlock}\n` : ''}
-${pastBlock ? `PAST EPISODES ALREADY MADE (do NOT repeat these angles, lenses, OR takeaway formats):\n${pastBlock}\n` : ''}
-
-WHO IT'S FOR — A STRANGER CAN FOLLOW IT:
-- Talk to the audience, not just the maker. Call the maker "they" or "our maker" (never invent a name). Only now and then turn to them directly as "you".
-- Assume the listener has never heard of any of these projects. The first time a project, note or favourite comes up, say what it is in one plain line ("they're writing a novel about a man who gets off the internet").
-- Every specific needs a door out. Tie each one to something most people have felt: putting off the thing you care about most, loving work you'd never make yourself, a hobby that quietly became a chore. The specific is the window; the shared feeling is why a stranger keeps listening.
-- Pick the angle a friend would tell someone else about at dinner, not the one that only makes sense from inside their head.
-
-NOT AN ECHO CHAMBER:
-- No flattery, no wonder at how interesting they are. Bad: "What a fascinating mind — the way they connect things is incredible." Good: "Honestly, this is the most normal thing in the world. Everyone has a project they only talk about."
-- Say plainly when something is ordinary, when a habit looks like avoidance, or when an idea has been done before. Then say what would make it theirs.
-- The hosts disagree for real at least twice, and one of them wins at least once.
-- Treat the maker's taste as evidence, not as a mirror to admire.
-- Never say what they feel, fear or want inside, or why they do something. A pattern in what they did is fair; the reason is theirs to say. Bad: "They're terrified the moment didn't count unless it's filed." Good: "Three of their projects come with a second thing attached: a painting, a QR code, a video."
-
-HOST VOICES:
-- ${HOSTS.A}: the tactile maker. Concrete, physical, impatient with theory. "Okay, but what does the ten-minute version look like tonight?"
-- ${HOSTS.B}: the friendly skeptic and pattern-spotter. Finds where what they love and what they avoid don't match. "Wait, why does it need X before it can start?"
-
-OUTSIDE LENS:
-- Bring in ONE real, well-known practice, person or work from a different field (printmaking, film editing, jazz, cooking, sport, architecture) that a stranger could look up. It should make the question bigger than this one person.
-- It will be checked on the web before anyone hears it. Say it like an encyclopedia: only what a reference page plainly says, nothing bigger. Bad: "Museum registrars have a strict rule: if cataloguing takes three times longer than the object, isolate it." (no such rule) Bad: "Peter Saville numbered every poster before it existed." (overstated) Good: "Factory Records gave catalogue numbers to things that weren't records, like posters and their nightclub, the Haçienda."
-- The hosts say nothing about the lens beyond that one fact. Their opinions about it are fine.
-- Never invent studies, statistics, quotes, dates or rules.
-
-EPISODE ARC (${turnRange}, target ~${targetWords} words total):
-1. THE HOOK: Open on the question everyone recognises, shown through one concrete thing from this person's world. No welcome, no show name, no "today we're talking about".
-2. THE WINDOW: Say in plain lines what they're making and what keeps coming back in their notes and taste, so a stranger is caught up.
-3. THE FRICTION: ${HOSTS.B} names the tension; ${HOSTS.A} pushes back with something physical.
-4. THE OUTSIDE LENS: The real practice from another field, and what it does to the question. Try it on their actual project.${isDeep ? '\n5. GOING DEEPER: What breaks if they actually try this? What would they have to give up? Where does the outside lens stop fitting?' : ''}
-${isDeep ? '6' : '5'}. THE TAKEAWAY (final 2–4 turns): ONE concrete thing to try or notice in under 15 minutes (under 22 words), said so any listener could try their own version.
-   - VARIETY RULE FOR THE TAKEAWAY: Pick a genuinely fresh sensory or physical format — e.g. take one photo of a specific texture or shadow, record a 30-second voice rant, sketch one rough shape with zero words, listen to one track with a specific question in mind, notice one physical detail on your walk, rearrange an object on your desk, ask a friend one unexpected question, or deliberately leave one thing unfinished.
-   - Never tell them to strip out, stop or undo part of something they're making.
-   - NEVER default to "write three sentences on a scrap of paper" or repeat any medium/action already used in PAST EPISODES${pastCarries.length ? ` (already used: ${pastCarries.slice(0, 5).map(c => `"${c}"`).join('; ')})` : ''}.
-
-DELIVERY RULES:
-- Natural speech with contractions, mostly 14 to 30 words a turn.
-- Never say "the app", "the corpus", "this episode", "the Venn" or "notes app".
-- No stage directions, no sound effects, no brackets.
-- For anything about the maker's life, projects or notes, ONLY use what is written above. Never invent notes or projects.
-
-${PLAIN_ENGLISH_RULES}
-
-Reply with JSON only:
-{
-  "title": "5–9 word title a stranger would click on, about the shared question, not a project name",
-  "summary": "1–2 plain sentences a stranger could read: whose world, and the question everyone has",
-  "threads": ["2 to 4 short labels of the exact projects/taste/notes connected"],
-  "outside_lens": "One plain-English sentence naming the outside craft principle brought in",
-  "outside_fact": "The one claim about the outside lens the hosts make, as one plain encyclopedia sentence: who or what, and what actually happened",
-  "carry": "The one thing to try (under 22 words), matching the final turn, doable by any listener",
-  "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]
-}`
 }
 
 async function pruneOldAudio(supabase: SupabaseClient, userId: string) {
@@ -531,6 +258,8 @@ export async function handleVennPodcast(
       threads: parsed.threads,
       outside_lens: parsed.outside_lens,
       carry: parsed.carry,
+      // The project the takeaway is tried on, so Talk back can be an Update on it.
+      project_id: projectId ?? matchCarryProject(parsed.carry_project, corpus.making),
     })
 
     const { wav, seconds, model } = await speakScript(parsed.turns, deadline - Date.now(), trace)

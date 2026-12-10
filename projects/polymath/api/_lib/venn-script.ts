@@ -28,6 +28,8 @@ export interface ParsedVennScript {
   /** The one claim about the outside world the hosts make. Empty when the lens is their own favourite. */
   outside_fact: string
   carry: string
+  /** The title of the project the takeaway is tried on, as the model wrote it. */
+  carry_project: string
   turns: WalkTurn[]
 }
 
@@ -90,12 +92,15 @@ export function parseVennJson(rawText: string, maxTurns: number): ParsedVennScri
   const outside_fact = str(parsed.outside_fact).slice(0, 300)
   const carry = str(parsed.carry) ? cleanLine(str(parsed.carry)).slice(0, 200) : turns[turns.length - 1].line
 
+  // Said in the closing turns already (the listener's version may follow it): don't say it twice.
   const last = turns[turns.length - 1]
-  if (!last.line.toLowerCase().includes(carry.toLowerCase().slice(0, 24))) {
+  const said = turns.slice(-3).some(t => t.line.toLowerCase().includes(carry.toLowerCase().slice(0, 24)))
+  if (!said) {
     turns.push({ who: last.who === 'A' ? 'B' : 'A', line: carry })
   }
 
-  return { title, summary, threads, outside_lens, outside_fact, carry, turns }
+  const carry_project = str(parsed.carry_project).slice(0, 120)
+  return { title, summary, threads, outside_lens, outside_fact, carry, carry_project, turns }
 }
 
 /** Told to the redraft when its fact failed the check. Pure. */
