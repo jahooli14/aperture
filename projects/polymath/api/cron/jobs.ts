@@ -345,6 +345,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       results.tasks.process_stuck = await processStuckMemories(supabase, { limit: 3, budgetMs: 30_000 })
         .catch(e => ({ success: false, error: e instanceof Error ? e.message : String(e) }))
 
+      // Takes, when the bank runs dry: GitHub rarely fires the 08:00 bake
+      // (once between 8 and 11 Dec), and this job fires more often.
+      results.tasks.restock_takes = await import('../_lib/spark-bank.js')
+        .then(m => m.restockDryBanks(supabase))
+        .catch(e => ({ error: e instanceof Error ? e.message : String(e) }))
+
       if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
         results.success = false
         results.error = 'VAPID keys not configured'
