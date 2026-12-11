@@ -46,6 +46,20 @@ export interface ThreadPromptContext {
   portrait?: string
   corpusAnchors?: string
   tasteSignals?: string
+  /** The project the thread is filed under, as one line (title, what it is, their last words). */
+  project?: string
+}
+
+/**
+ * Pure: should this press come back to their own world? Every second line:
+ * one out into the world, one back to what they make.
+ * Left alone, the thread walks away for good: on 11 Dec a thread filed under
+ * the DJ series "Zebra Crossing — Stripes" went dazzle ships → striped cows →
+ * the Road Research Laboratory → James Callaghan naming the road crossing.
+ */
+export function comesBack(chain: string[], answer?: string): boolean {
+  if (answer?.trim()) return false // what they said steers it already
+  return chain.length >= 2 && chain.length % 2 === 0
 }
 
 export const THREAD_SYSTEM_INSTRUCTION = `You are a curious, well-read friend following one thread with someone, a line at a time.
@@ -105,7 +119,9 @@ export function threadPrompt(chain: string[], answer?: string, retryNote?: strin
     context?.portrait ? `<portrait>\n${context.portrait}\n</portrait>` : '',
     context?.corpusAnchors ? `<corpus_anchors>\n${context.corpusAnchors}\n</corpus_anchors>` : '',
     context?.tasteSignals ? `<taste_signals>\n${context.tasteSignals}\n</taste_signals>` : '',
+    context?.project ? `<their_project>\n${context.project}\n</their_project>\nThe thread is filed under this project. Its title is a name they chose, not a subject: never follow the words of the title (a mix series called "Zebra Crossing" is not about roads).` : '',
   ].filter(Boolean).join('\n\n')
+  const back = comesBack(chain, answer)
 
   return `A curious friend is following one thread with someone, a line at a time. It started from something they said, in line 1.
 ${contextBlocks ? `\n${contextBlocks}\n` : ''}
@@ -123,8 +139,9 @@ Write THREE different candidates for the NEXT LINE, best first. Each is one plai
 - Only facts you are certain are true; each is checked against the web. Encyclopedia wording, no absolutes ("halved", not "stopped").
 - Never clever: no big ideas, no debunking. A fact about the thing itself.
 - Never a fact already in the thread, in new words. Each line must tell them something the lines above did not.
-- Every few lines, one may land back on something of theirs -- a note, project, or taste anchor from <corpus_anchors> / <taste_signals> -- in one plain line. Never force it.
-- No advice, no tasks, nothing about their health or family.
+${back
+    ? `- THIS LINE COMES BACK. The thread has been away for a while. The FIRST candidate must be a true, named case about the kind of thing they make${context?.project ? ' in <their_project>' : ''} or one of their notes (for a DJ mix: a real mix, record, DJ or cover; for a book: a real book or writer), that sits next to where the thread has got to. Still a fact about the world, still no "you". The other two may go on.\n`
+    : '- Every few lines, one may land back on something of theirs -- a note, project, or taste anchor from <corpus_anchors> / <taste_signals> -- in one plain line. Never force it.\n'}- No advice, no tasks, nothing about their health or family.
 ${retryNote ? `- ${retryNote}\n` : ''}${PLAIN_ENGLISH_RULES}
 
 JSON only: {"steps": [{"take": "the line", "outside": "the same fact, said plainly enough to check"}, {...}, {...}]}`
@@ -469,7 +486,7 @@ export async function startProjectThread(
     focusNote,
   })
   const chain = [seedLine]
-  const threadContext = mergeProjectNotesIntoContext(fastContext, project.title, projectNotes)
+  const threadContext = { ...mergeProjectNotesIntoContext(fastContext, project.title, projectNotes), project: seedLine }
 
   const generated = await generateGroundedStep(chain, undefined, threadContext, deadline, trace, shown)
   if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
@@ -781,7 +798,8 @@ export async function goFurther(
     fetchShownSparkTexts(supabase, userId),
   ])
 
-  let effectiveChain = chain
+  // The project rides beside the thread, never as its first line: as line 1
+  // its title was read as the subject ("Zebra Crossing" → road history).
   let threadContext = fastContext
   if (projectData?.project) {
     const seedLine = buildProjectSeedLine({
@@ -789,13 +807,13 @@ export async function goFurther(
       description: projectData.project.description,
       metadata: projectData.project.metadata,
     })
-    if (seedLine && !effectiveChain.some(c => c === seedLine || c.startsWith(`${seedLine} — `))) {
-      effectiveChain = [seedLine, ...effectiveChain]
+    threadContext = {
+      ...mergeProjectNotesIntoContext(fastContext, projectData.project.title, projectData.notes),
+      project: seedLine || undefined,
     }
-    threadContext = mergeProjectNotesIntoContext(fastContext, projectData.project.title, projectData.notes)
   }
 
-  const generated = await generateGroundedStep(effectiveChain, answer, threadContext, deadline, trace, shown)
+  const generated = await generateGroundedStep(chain, answer, threadContext, deadline, trace, shown)
   if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
   const { step, link } = generated
 
