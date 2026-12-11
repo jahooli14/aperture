@@ -175,7 +175,36 @@ const episodes = [
   }),
 ]
 
+const listItem = (id, list_id, content, metadata) => ({
+  id, list_id, user_id: 'u1', content, status: 'pending', enrichment_status: 'completed', user_rating: null,
+  sort_order: 0, created_at: daysAgo(3), metadata: { enrich_v: 2, ...metadata },
+})
+const filmItems = [
+  listItem('f1', 'l1', 'La haine', {
+    image: swatch('#2b2b2b', '#bdbdbd'), thumbnail: swatch('#2b2b2b', '#bdbdbd'),
+    subtitle: '1995 film by Mathieu Kassovitz', director: 'Mathieu Kassovitz', specs: { Year: '1995', Runtime: '96 min' },
+    description: 'La Haine is a 1995 French social thriller film written, co-edited, and directed by Mathieu Kassovitz.',
+    about: 'La Haine is a 1995 French social thriller film written, co-edited, and directed by Mathieu Kassovitz. Starring Vincent Cassel, Hubert Koundé and Saïd Taghmaoui, the film chronicles a day and night in the lives of three friends from a poor immigrant neighbourhood in the suburbs of Paris.',
+    tags: ['Drama', 'Crime'], source: 'wikipedia',
+    links: [{ label: 'Letterboxd', href: 'https://letterboxd.com/film/la-haine/' }, { label: 'IMDb', href: 'https://www.imdb.com/title/tt0113247/' }, { label: 'Wikipedia', href: 'https://en.wikipedia.org/wiki/La_Haine' }],
+  }),
+  listItem('f2', 'l1', 'The Pitt', {
+    image: swatch('#1f3a4a', '#8fc1d6'), subtitle: 'American medical television drama series', creator: 'R. Scott Gemmill', specs: { Year: '2025–' },
+    about: 'In the first season, attending physician Dr. Michael "Robby" Robinavitch starts a shift at the Pittsburgh Trauma Medical Center\'s emergency room, nicknamed "the Pitt". Four trainee doctors join the team.',
+    tags: ['Medical drama'], links: [{ label: 'IMDb', href: 'https://www.imdb.com/title/tt31938062/' }, { label: 'Wikipedia', href: 'https://en.wikipedia.org/wiki/The_Pitt' }],
+  }),
+]
+const bookItems = [
+  listItem('b1', 'l2', 'The last house on needless street', {
+    image: swatch('#16302b', '#c7d98b'), subtitle: 'by Catriona Ward', author: 'Catriona Ward', specs: { Year: '2021', pages: 352 },
+    about: 'In a boarded-up house on a dead-end street at the edge of the wild Washington woods lives a family of three.\n\nA teenage girl who isn’t allowed outside, not after last time.\nA man who drinks alone in front of his TV, trying to ignore the gaps in his memory.\nAnd a house cat who loves napping and reading the Bible.',
+    tags: ['Horror', 'Thriller', 'Gothic'], links: [{ label: 'Goodreads', href: 'https://www.goodreads.com/book/isbn/9781788166171' }],
+  }),
+]
+
 const routes = {
+  'lists?scope=items&listId=l1': filmItems,
+  'lists?scope=items&listId=l2': bookItems,
   'utilities?resource=venn-podcast': { available: true, episodes },
   'utilities?resource=outputs': { items: made },
   'push?resource=weekend': { available: true, enabled: false },

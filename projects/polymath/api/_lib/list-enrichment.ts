@@ -5,7 +5,10 @@
 
 import { generateText } from './gemini-chat.js'
 import { getSupabaseClient } from './supabase.js'
-import { enrichFilm, enrichFromWikipedia } from './enrichment-apis.js'
+import { enrichMedia, searchLinks, ENRICH_VERSION } from './media-enrichment.js'
+
+const LOOKUP_KEYS = ['image', 'thumbnail', 'subtitle', 'description', 'about', 'tags', 'link', 'links', 'specs',
+    'director', 'creator', 'artist', 'developer', 'country', 'media', 'author', 'isbn', 'source', 'book_v', 'enrich_v']
 import { enrichBookItem } from './book-enrichment.js'
 import { generateEmbedding } from './gemini-embeddings.js'
 import { updateItemConnections } from './connection-logic.js'
@@ -33,6 +36,9 @@ export async function enrichListItem(userId: string, listId: string, itemId: str
         // re-enriching an item must only replace what the lookup owns.
         const existingMetadata: Record<string, unknown> = { ...(existingRow?.metadata || {}) }
         delete existingMetadata.enrichment_error
+        // Everything the lookup writes is replaced, not kept: an old wrong match
+        // (a Verve album cover on a film) must not outlive a lookup that finds nothing.
+        for (const k of LOOKUP_KEYS) delete existingMetadata[k]
 
         // 1. Resolve List Type if not provided
         let category = listType
@@ -62,52 +68,15 @@ export async function enrichListItem(userId: string, listId: string, itemId: str
             console.log(`[Enrichment] Using quote-specific enrichment for: ${content}`)
             metadata = await enrichQuote(content)
         }
-        // Try category-specific API first
-        else if (category === 'film' || category === 'tv' || category === 'movie' || category === 'show') {
-            console.log(`[Enrichment] Trying OMDb for film: ${content}`)
-            metadata = await enrichFilm(content)
-        } else if (category === 'book') {
+        else if (category === 'book') {
             console.log(`[Enrichment] Looking up book: ${content}`)
             metadata = await enrichBookItem(content)
         }
-
-        // Fallback to Wikipedia if category API didn't work, or returned metadata with no image.
-        // Never for books: Wikipedia's top hit is often the author, not the book.
-        if (category !== 'book' && (!metadata || !metadata.image)) {
-            console.log(`[Enrichment] Trying Wikipedia for: ${content}`)
-
-            let wikiData = null
-
-            // For film/TV, try multiple search strategies in order of likelihood
-            if (category === 'film' || category === 'tv' || category === 'movie' || category === 'show') {
-                // Try exact title first (works for most content)
-                wikiData = await enrichFromWikipedia(content)
-
-                // If no result, try with "(TV series)" suffix (for shows/miniseries)
-                if (!wikiData) {
-                    console.log(`[Enrichment] Trying Wikipedia with TV series suffix for: ${content}`)
-                    wikiData = await enrichFromWikipedia(`${content} (TV series)`)
-                }
-
-                // If still no result, try with "(film)" suffix
-                if (!wikiData) {
-                    console.log(`[Enrichment] Trying Wikipedia with film suffix for: ${content}`)
-                    wikiData = await enrichFromWikipedia(`${content} (film)`)
-                }
-            } else {
-                wikiData = await enrichFromWikipedia(content)
-            }
-
-            if (wikiData) {
-                if (!metadata) {
-                    // No metadata yet — use Wikipedia's fully
-                    metadata = wikiData
-                } else if (wikiData.image) {
-                    // Keep the richer OMDb/Books metadata but fill in the missing image
-                    metadata.image = wikiData.image
-                    metadata.thumbnail = wikiData.thumbnail
-                }
-            }
+        // Films, TV, music, places, games and the rest: the right Wikipedia
+        // page (checked for kind and title), facts and links from Wikidata.
+        else {
+            console.log(`[Enrichment] Looking up ${category}: ${content}`)
+            metadata = await enrichMedia(content, category || 'generic')
         }
 
         // Final fallback to Gemini if all APIs failed
@@ -141,6 +110,18 @@ export async function enrichListItem(userId: string, listId: string, itemId: str
             }
             console.log(`[Enrichment] Created minimal metadata for: ${content}`)
         }
+
+        // Nothing found on Wikipedia: still offer a search where people go for it.
+        if (metadata && category !== 'book' && category !== 'quote' && !(metadata as any).links?.length) {
+            const links = searchLinks(content, category || 'generic')
+            if (links.length) {
+                ;(metadata as any).links = links
+                ;(metadata as any).link = links[0].href
+            }
+        }
+
+        // Stamp the lookup version so the shelf doesn't look this item up again.
+        if (metadata && category !== 'quote') (metadata as any).enrich_v = ENRICH_VERSION
 
         // 3. Generate embedding for semantic connections
         // This enables the "Rothko article → paint pouring project" cross-pollination

@@ -41,6 +41,7 @@ import { useToast } from '../components/ui/toast'
 import { BottomSheet, BottomSheetContent, BottomSheetHeader, BottomSheetTitle } from '../components/ui/bottom-sheet'
 import { ListIcon, ListColor } from '../lib/listTheme'
 import { haptic } from '../utils/haptics'
+import { itemLinks, needsReEnrich, isLookedUp } from '../lib/itemLinks'
 import { useKeyboardInset } from '../hooks/useKeyboardInset'
 
 // ============================================================================
@@ -617,21 +618,6 @@ const QuoteCard = memo(({
 
 const INTERNAL_SPEC_KEYS = new Set(['type', 'lastModified', 'source', 'Type'])
 
-/** Matches BOOK_ENRICH_VERSION in api/_lib/book-enrichment.ts. */
-const BOOK_ENRICH_VERSION = 2
-
-/** Books go to Goodreads; everything else keeps its own link. */
-function itemDetailsLink(item: ListItem, listType: string): { href: string; label: string } | null {
-    const m = item.metadata as Record<string, any> | undefined
-    const link: string | undefined = m?.link
-    if (listType === 'book') {
-        if (link?.includes('goodreads.com')) return { href: link, label: 'Goodreads' }
-        const q = [item.content, m?.author].filter(Boolean).join(' ')
-        return { href: `https://www.goodreads.com/search?q=${encodeURIComponent(q)}`, label: 'Goodreads' }
-    }
-    return link ? { href: link, label: 'Details' } : null
-}
-
 function getMetaLine(item: ListItem, listType: string): string[] {
     const m = item.metadata
     if (!m) return []
@@ -642,6 +628,7 @@ function getMetaLine(item: ListItem, listType: string): string[] {
             if (m.specs?.Year || m.year) parts.push(m.specs?.Year || m.year)
             if (m.specs?.Runtime) parts.push(m.specs.Runtime)
             if (m.director) parts.push(`dir. ${m.director}`)
+            if (m.creator) parts.push(`by ${m.creator}`)
             if (m.specs?.Rating) parts.push(`${m.specs.Rating}`)
             break
         case 'book':
@@ -651,7 +638,8 @@ function getMetaLine(item: ListItem, listType: string): string[] {
             if (m.specs?.publisher) parts.push(m.specs.publisher)
             break
         case 'music':
-            if (m.subtitle && !m.subtitle.startsWith('Director')) parts.push(m.subtitle)
+            if (m.artist) parts.push(m.artist)
+            else if (m.subtitle && !m.subtitle.startsWith('Director')) parts.push(m.subtitle)
             if (m.specs?.Year) parts.push(m.specs.Year)
             if (m.genre || m.specs?.Genre) parts.push(m.genre || m.specs?.Genre)
             break
@@ -916,7 +904,13 @@ function ItemDetailSheet({
     const meta = item.metadata as any
     const imageUrl = coverOverride || meta?.image || meta?.cover_url || meta?.poster_url
     const metaLine = getMetaLine(item, listType)
-    const detailsLink = itemDetailsLink(item, listType)
+    const links = itemLinks(item.content, meta, listType)
+    const tags: string[] = Array.isArray(meta?.tags) ? meta.tags.filter((t: unknown) => typeof t === 'string').slice(0, 4) : []
+    // "American medical drama series" says something; "1995 film by X" just repeats the line above.
+    const rawKind: string | undefined = meta?.enrich_v && listType !== 'book' && listType !== 'quote' ? meta?.subtitle : undefined
+    const metaText = metaLine.join(' ').toLowerCase()
+    const kindLine = rawKind && !(metaText && rawKind.toLowerCase().split(/[^a-z0-9]+/).filter((w: string) => w.length > 3 && !['film', 'series', 'song', 'single', 'album'].includes(w)).every((w: string) => metaText.includes(w)))
+        ? rawKind : undefined
     const blurb: string | undefined = meta?.about || meta?.description
     const currentReaction = meta?.reaction as ItemReaction | undefined
     const currentStatus = sectionForItem(item.status)
@@ -953,16 +947,26 @@ function ItemDetailSheet({
                                     {metaLine.join(' · ')}
                                 </p>
                             )}
-                            {detailsLink && (
-                                <a
-                                    href={detailsLink.href}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest underline mt-1.5"
-                                    style={{ color: 'var(--txt)' }}
-                                >
-                                    {detailsLink.label} →
-                                </a>
+                            {kindLine && kindLine !== item.content && (
+                                <p className="text-[13px] mt-0.5" style={{ color: 'var(--brand-text-secondary)' }}>
+                                    {kindLine}
+                                </p>
+                            )}
+                            {links.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2">
+                                    {links.map((l) => (
+                                        <a
+                                            key={l.href}
+                                            href={l.href}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest underline"
+                                            style={{ color: 'var(--txt)' }}
+                                        >
+                                            {l.label} →
+                                        </a>
+                                    ))}
+                                </div>
                             )}
                         </div>
                     </div>
@@ -1012,6 +1016,20 @@ function ItemDetailSheet({
                         <p className="text-sm leading-relaxed whitespace-pre-line" style={{ color: 'var(--brand-text-secondary)' }}>
                             {blurb}
                         </p>
+                    )}
+
+                    {tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                            {tags.map((t) => (
+                                <span
+                                    key={t}
+                                    className="text-[12px] px-2.5 py-0.5 rounded-full"
+                                    style={{ border: '1px solid var(--edge-bold)', color: 'var(--brand-text-secondary)' }}
+                                >
+                                    {t}
+                                </span>
+                            ))}
+                        </div>
                     )}
 
                     {/* Status */}
@@ -1471,15 +1489,16 @@ export default function ListDetailPage() {
         }
     }, [displayItems, list?.type])
 
-    // Book items saved by the old lookup (Wikipedia, often the author's page)
-    // are looked up again, a few per visit, so the shelf heals without a button.
+    // Items saved by the old lookup (first Wikipedia hit: a book's author, the
+    // afterlife for a film) are looked up again, a few per visit, so the shelf
+    // heals without a button.
     const reEnriched = useRef(new Set<string>())
     useEffect(() => {
-        if (!id || !list || list.type !== 'book' || !navigator.onLine) return
+        if (!id || !list || !isLookedUp(list.type) || !navigator.onLine) return
         const stale = displayItems
             .filter(item =>
                 item.enrichment_status !== 'pending' &&
-                (item.metadata as Record<string, unknown> | undefined)?.book_v !== BOOK_ENRICH_VERSION &&
+                needsReEnrich(item.metadata as Record<string, unknown> | undefined, list.type) &&
                 !reEnriched.current.has(item.id))
             .slice(0, 6)
         if (stale.length === 0) return

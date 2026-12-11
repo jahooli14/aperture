@@ -17,9 +17,11 @@ export interface BookMetadata {
     isbn?: string
     tags: string[]
     link: string
+    links: { label: string; href: string }[]
     specs: Record<string, string | number>
     source: 'open-library' | 'google-books'
     book_v: number
+    enrich_v: number
 }
 
 /** Bump to re-enrich book items saved by an older lookup. */
@@ -245,6 +247,7 @@ export async function enrichBookItem(raw: string): Promise<BookMetadata | null> 
     if (pick('pages')) specs.pages = pick('pages') as number
     if (pick('publisher')) specs.publisher = pick('publisher') as string
 
+    const link = goodreadsLink(pick('title') || title, bookAuthor, isbn)
     return {
         image: pick('cover'),
         thumbnail: pick('thumb') || pick('cover'),
@@ -254,9 +257,11 @@ export async function enrichBookItem(raw: string): Promise<BookMetadata | null> 
         author: bookAuthor,
         isbn,
         tags: subjects,
-        link: goodreadsLink(pick('title') || title, bookAuthor, isbn),
+        link,
+        links: [{ label: 'Goodreads', href: link }],
         specs,
         source: primary === ol ? 'open-library' : 'google-books',
         book_v: BOOK_ENRICH_VERSION,
+        enrich_v: BOOK_ENRICH_VERSION,
     }
 }

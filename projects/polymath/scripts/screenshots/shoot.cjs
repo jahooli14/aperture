@@ -33,12 +33,15 @@ const OVERLAYS = {
   'ov-ideas-stack': { url: '/projects', go: async p => { const b = p.locator('#stage-idea button').first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(900) } },
   'ov-podcast-update': { url: '/podcast', go: async p => { const b = p.getByRole('button', { name: /tried it\?/i }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800) } },
   'ov-row-update': { url: '/', go: async p => { const b = p.getByRole('button', { name: /^update /i }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800) } },
+  'ov-film-item': { url: '/lists/l1', go: async p => { await p.getByText('La haine').first().click(); await p.waitForTimeout(900) } },
+  'ov-tv-item': { url: '/lists/l1', go: async p => { await p.getByText('The Pitt').first().click(); await p.waitForTimeout(900) } },
+  'ov-book-item': { url: '/lists/l2', go: async p => { await p.getByText('The last house on needless street').first().click(); await p.waitForTimeout(900) } },
   'ov-toast': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: 'Saved', description: 'Kept on Going Analogue.', variant: 'success', duration: 0 })); await p.waitForTimeout(600) } },
   'ov-toast-error': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive', duration: 0 })); await p.waitForTimeout(600) } },
 }
 const PAGES = {
   home: '/', projects: '/projects', 'project-big': '/projects/p-book', 'project-quick': '/projects/p-toy',
-  'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-sleeves', 'project-done': '/projects/p-zine', thoughts: '/memories', 'notes-made': '/memories?tab=made', 'notes-year': '/memories?tab=year', reading: '/reading', lists: '/lists',
+  'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-sleeves', 'project-done': '/projects/p-zine', thoughts: '/memories', 'notes-made': '/memories?tab=made', 'notes-year': '/memories?tab=year', reading: '/reading', lists: '/lists', 'list-films': '/lists/l1', 'list-books': '/lists/l2',
   settings: '/settings', podcast: '/podcast', search: '/search', you: '/you', 'capture-menu': '/', 'taste-find': '/lists',
   ...Object.fromEntries(Object.keys(OVERLAYS).map(k => [k, OVERLAYS[k].url])),
   onboarding: '/onboarding', 'onboarding-2': '/onboarding', 'carry-full': '/', 'carry-card': '/', 'login': '/login', 'login-code': '/login',
