@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { servable, holdsTheBake, pickToday, PLAIN_VOICE_SINCE } from './spark-servable'
+import { servable, holdsTheBake, pickToday, bankNeedsTakes, PLAIN_VOICE_SINCE } from './spark-servable'
 
 describe('servable', () => {
   const after = '2026-12-07T08:00:00Z'
@@ -48,5 +48,32 @@ describe('pickToday', () => {
     const a = { id: 'a', created_at: after, expires_at: '2026-12-14' }
     const b = { id: 'b', created_at: after, expires_at: '2026-12-13' }
     expect(pickToday([a, b])?.id).toBe('b')
+  })
+})
+
+describe('bankNeedsTakes', () => {
+  const now = Date.parse('2026-12-11T09:00:00Z')
+  const fresh = '2026-12-08T10:00:00Z'
+  const old = '2026-12-02T22:55:00Z'
+  it('bakes when only stepped-over takes and one weak one wait (11 Dec)', () => {
+    const rows = [
+      { form: 'fact', created_at: '2026-12-07T08:00:00Z', shown_at: '2026-12-07T18:00:00Z' },
+      { form: 'thought_experiment', created_at: '2026-12-07T08:00:00Z', shown_at: null },
+      { form: 'idea', created_at: old, shown_at: null },
+      { form: 'constraint', created_at: old, shown_at: null },
+    ]
+    expect(bankNeedsTakes(rows, Date.parse(fresh), now)).toBe(true)
+    expect(bankNeedsTakes([], null, now)).toBe(true)
+  })
+  it('waits while two showable takes are banked', () => {
+    const rows = [
+      { form: 'fact', created_at: fresh, shown_at: null },
+      { form: 'idea', created_at: fresh, shown_at: null },
+    ]
+    expect(bankNeedsTakes(rows, Date.parse(fresh), now)).toBe(false)
+  })
+  it('bakes at most once in 20 hours', () => {
+    expect(bankNeedsTakes([], now - 3600_000, now)).toBe(false)
+    expect(bankNeedsTakes([], now - 21 * 3600_000, now)).toBe(true)
   })
 })

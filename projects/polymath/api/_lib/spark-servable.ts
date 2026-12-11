@@ -47,3 +47,25 @@ export function pickToday<T extends Waiting>(rows: T[]): T | null {
   const unseen = ok.slice().sort((a, b) => ((b.score ?? -1) - (a.score ?? -1)) || byExpiry(a, b))
   return unseen[0] ?? null
 }
+
+/** Takes Home should have ready behind the one showing. */
+export const BANK_LOW = 2
+/** At most one bake from opening the app in this long. */
+export const BAKE_ON_OPEN_EVERY_MS = 20 * 3600_000
+
+/**
+ * Whether opening the app should bake more takes in the background.
+ * Measured 11 Dec 2026: the bake only ran when GitHub fired its 08:00 slot,
+ * which it did once in four days (7 Dec), so the bank ran down to one 24%
+ * take with nothing behind it. Due when fewer than `BANK_LOW` showable
+ * takes are waiting unseen and nothing was baked in the last 20 hours.
+ * `lastBakedAt` is the newest take written, or this instance's last try.
+ */
+export function bankNeedsTakes(
+  rows: { form?: string | null; created_at?: string | null; shown_at?: string | null }[],
+  lastBakedAt: number | null,
+  now: number,
+): boolean {
+  if (lastBakedAt !== null && now - lastBakedAt < BAKE_ON_OPEN_EVERY_MS) return false
+  return rows.filter(r => !r.shown_at && servable(r)).length < BANK_LOW
+}

@@ -51,7 +51,7 @@ import { findOutside, handleOutsideFind } from './_lib/outside-find.js'
 import { handleThemes, handleUpToSpeed } from './_lib/project-catchup-routes.js'
 import { handleSeason } from './_lib/season-routes.js'
 import { withErrorLog } from './_lib/error-log.js'
-import { servable, holdsTheBake, pickToday } from './_lib/spark-servable.js'
+import { servable, holdsTheBake, pickToday, bankNeedsTakes } from './_lib/spark-servable.js'
 
 /** Bearer-token cron auth, duplicated per-file to match this codebase's
  *  existing convention (projects.ts and idea-engine.ts each keep their own
@@ -1754,6 +1754,8 @@ async function retireAndRebake(
  * takes are waiting.
  */
 const BANK_TARGET = 4
+/** This instance's last bake from an app open, per person. */
+const lastBakeOnOpen = new Map<string, number>()
 async function topUpBank(
   supabase: ReturnType<typeof getSupabaseClient>, userId: string,
 ): Promise<{ added: number; waiting: number; reason?: string }> {
@@ -1761,7 +1763,7 @@ async function topUpBank(
   const runWaiting = async (withDismissed: boolean) => {
     let q = supabase
       .from('sparks')
-      .select('id, expires_at')
+      .select('id, expires_at, form, created_at')
       .eq('user_id', userId)
       .eq('type', 'mull')
       .is('answered_at', null)
@@ -1774,7 +1776,9 @@ async function topUpBank(
   if (waitingErr?.code === '42703') {
     ;({ data: waitingRows } = await runWaiting(false))
   }
-  const waiting = waitingRows?.length ?? 0
+  // Only takes that could still be shown count: a bank of stepped-over old
+  // ones (spark-servable.ts) had stopped every top-up since 6 Dec.
+  const waiting = (waitingRows ?? []).filter((r: { form?: string | null; created_at?: string | null }) => servable(r)).length
   if (waiting >= BANK_TARGET) return { added: 0, waiting }
 
   const trace: string[] = []
@@ -2015,6 +2019,22 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
 
     // One they've seen stays; otherwise the best unseen one (spark-servable.ts).
     const spark = pickToday(data ?? [])
+
+    // Opening the app restocks the bank when it's running dry, so takes
+    // don't wait on GitHub firing the 08:00 bake (spark-servable.ts).
+    {
+      const rows = (data ?? []) as { form?: string | null; created_at?: string | null; shown_at?: string | null }[]
+      const newest = Math.max(0, ...rows.map(r => (r.created_at ? Date.parse(r.created_at) : 0)))
+      const last = Math.max(newest, lastBakeOnOpen.get(userId) ?? 0) || null
+      if (bankNeedsTakes(rows, last, Date.now())) {
+        lastBakeOnOpen.set(userId, Date.now())
+        const { waitUntil } = await import('@vercel/functions')
+        waitUntil(topUpBank(supabase, userId).catch(e => {
+          console.warn('[utilities/sparks] bake on open failed:', e)
+          return null
+        }))
+      }
+    }
     if (spark && !spark.shown_at) {
       // Mark shown on first read, not on bake -- shown_at is "the user
       // actually saw this," which the mirror/attention-budget logic and
