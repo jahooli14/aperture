@@ -617,6 +617,21 @@ const QuoteCard = memo(({
 
 const INTERNAL_SPEC_KEYS = new Set(['type', 'lastModified', 'source', 'Type'])
 
+/** Matches BOOK_ENRICH_VERSION in api/_lib/book-enrichment.ts. */
+const BOOK_ENRICH_VERSION = 2
+
+/** Books go to Goodreads; everything else keeps its own link. */
+function itemDetailsLink(item: ListItem, listType: string): { href: string; label: string } | null {
+    const m = item.metadata as Record<string, any> | undefined
+    const link: string | undefined = m?.link
+    if (listType === 'book') {
+        if (link?.includes('goodreads.com')) return { href: link, label: 'Goodreads' }
+        const q = [item.content, m?.author].filter(Boolean).join(' ')
+        return { href: `https://www.goodreads.com/search?q=${encodeURIComponent(q)}`, label: 'Goodreads' }
+    }
+    return link ? { href: link, label: 'Details' } : null
+}
+
 function getMetaLine(item: ListItem, listType: string): string[] {
     const m = item.metadata
     if (!m) return []
@@ -901,6 +916,8 @@ function ItemDetailSheet({
     const meta = item.metadata as any
     const imageUrl = coverOverride || meta?.image || meta?.cover_url || meta?.poster_url
     const metaLine = getMetaLine(item, listType)
+    const detailsLink = itemDetailsLink(item, listType)
+    const blurb: string | undefined = meta?.about || meta?.description
     const currentReaction = meta?.reaction as ItemReaction | undefined
     const currentStatus = sectionForItem(item.status)
 
@@ -936,15 +953,15 @@ function ItemDetailSheet({
                                     {metaLine.join(' · ')}
                                 </p>
                             )}
-                            {meta?.link && (
+                            {detailsLink && (
                                 <a
-                                    href={meta.link}
+                                    href={detailsLink.href}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-widest underline mt-1.5"
                                     style={{ color: 'var(--txt)' }}
                                 >
-                                    Details →
+                                    {detailsLink.label} →
                                 </a>
                             )}
                         </div>
@@ -991,9 +1008,9 @@ function ItemDetailSheet({
                         </div>
                     )}
 
-                    {meta?.description && (
-                        <p className="text-sm leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-                            {meta.description}
+                    {blurb && blurb !== item.content && (
+                        <p className="text-sm leading-relaxed whitespace-pre-line" style={{ color: 'var(--brand-text-secondary)' }}>
+                            {blurb}
                         </p>
                     )}
 
@@ -1453,6 +1470,38 @@ export default function ListDetailPage() {
             controller.abort()
         }
     }, [displayItems, list?.type])
+
+    // Book items saved by the old lookup (Wikipedia, often the author's page)
+    // are looked up again, a few per visit, so the shelf heals without a button.
+    const reEnriched = useRef(new Set<string>())
+    useEffect(() => {
+        if (!id || !list || list.type !== 'book' || !navigator.onLine) return
+        const stale = displayItems
+            .filter(item =>
+                item.enrichment_status !== 'pending' &&
+                (item.metadata as Record<string, unknown> | undefined)?.book_v !== BOOK_ENRICH_VERSION &&
+                !reEnriched.current.has(item.id))
+            .slice(0, 6)
+        if (stale.length === 0) return
+        stale.forEach(item => reEnriched.current.add(item.id))
+        let cancelled = false
+        void (async () => {
+            let changed = false
+            for (const item of stale) {
+                if (cancelled) return
+                try {
+                    const res = await fetch(`/api/lists?scope=items&resource=enrich&listId=${id}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ itemId: item.id, content: item.content }),
+                    })
+                    if (res.ok) changed = true
+                } catch { /* try again next visit */ }
+            }
+            if (changed && !cancelled) fetchListItems(id)
+        })()
+        return () => { cancelled = true }
+    }, [displayItems, list?.type, id])
 
     // Close sort/filter menus on outside click
     useEffect(() => {

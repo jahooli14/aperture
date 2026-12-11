@@ -5,7 +5,8 @@
 
 import { generateText } from './gemini-chat.js'
 import { getSupabaseClient } from './supabase.js'
-import { enrichFilm, enrichBook, enrichFromWikipedia, fetchOpenLibraryCover } from './enrichment-apis.js'
+import { enrichFilm, enrichFromWikipedia } from './enrichment-apis.js'
+import { enrichBookItem } from './book-enrichment.js'
 import { generateEmbedding } from './gemini-embeddings.js'
 import { updateItemConnections } from './connection-logic.js'
 
@@ -28,7 +29,10 @@ export async function enrichListItem(userId: string, listId: string, itemId: str
             .eq('id', itemId)
             .eq('user_id', userId)
             .single()
-        const preservedOrigin = existingRow?.metadata?.origin
+        // Keep what the person added (note, reaction, origin, put-down reason):
+        // re-enriching an item must only replace what the lookup owns.
+        const existingMetadata: Record<string, unknown> = { ...(existingRow?.metadata || {}) }
+        delete existingMetadata.enrichment_error
 
         // 1. Resolve List Type if not provided
         let category = listType
@@ -63,12 +67,13 @@ export async function enrichListItem(userId: string, listId: string, itemId: str
             console.log(`[Enrichment] Trying OMDb for film: ${content}`)
             metadata = await enrichFilm(content)
         } else if (category === 'book') {
-            console.log(`[Enrichment] Trying Google Books for book: ${content}`)
-            metadata = await enrichBook(content)
+            console.log(`[Enrichment] Looking up book: ${content}`)
+            metadata = await enrichBookItem(content)
         }
 
-        // Fallback to Wikipedia if category API didn't work, or returned metadata with no image
-        if (!metadata || !metadata.image) {
+        // Fallback to Wikipedia if category API didn't work, or returned metadata with no image.
+        // Never for books: Wikipedia's top hit is often the author, not the book.
+        if (category !== 'book' && (!metadata || !metadata.image)) {
             console.log(`[Enrichment] Trying Wikipedia for: ${content}`)
 
             let wikiData = null
@@ -102,16 +107,6 @@ export async function enrichListItem(userId: string, listId: string, itemId: str
                     metadata.image = wikiData.image
                     metadata.thumbnail = wikiData.thumbnail
                 }
-            }
-        }
-
-        // For books still missing an image, try Open Library covers (no key required)
-        if (metadata && !metadata.image && category === 'book') {
-            console.log(`[Enrichment] Trying Open Library cover for: ${content}`)
-            const olCover = await fetchOpenLibraryCover(content)
-            if (olCover) {
-                metadata.image = olCover
-                metadata.thumbnail = olCover
             }
         }
 
@@ -161,9 +156,7 @@ export async function enrichListItem(userId: string, listId: string, itemId: str
         }
 
         // 4. Update the item in Supabase (with embedding if available)
-        if (preservedOrigin && metadata && !metadata.origin) {
-            metadata.origin = preservedOrigin
-        }
+        metadata = { ...existingMetadata, ...metadata }
         const updateData: any = {
             metadata,
             enrichment_status: 'completed'
