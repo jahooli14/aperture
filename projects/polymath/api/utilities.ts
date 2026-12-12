@@ -899,14 +899,29 @@ async function handleGenerateProjectIdeas(req: VercelRequest, res: VercelRespons
     // — the "no new idea for a month" deadlock. force=true lets cron fall
     // back to permissive (then a template floor) so each run produces
     // something to refresh the queue. fast stays cron/user-specific.
-    const result = await generateProjectIdeas(gathered, {
-      force: true,
-      fast: !viaCron,
-      feeling,
-      brief,
-      scope,
-    })
+    const genOpts = { force: true, fast: !viaCron, feeling, brief, scope }
+    let result = await generateProjectIdeas(gathered, genOpts)
     console.log(`[generate-project-ideas] generation finished in ${Date.now() - tLlmStart}ms: ${result.ideas.length} ideas, reason=${result.reason ?? 'ok'}`)
+
+    // Never the same idea again in new words (project-ideas/idea-repeat.ts).
+    // One retry told what was dropped; if that only repeats too, nothing is
+    // saved and the button says nothing's ripe, rather than offering
+    // "a vocal take over track two" for the sixteenth time.
+    {
+      const { dropRepeatedIdeas } = await import('./_lib/project-ideas/idea-repeat.js')
+      let check = await dropRepeatedIdeas(supabase, userId, result.ideas)
+      for (const d of check.dropped) console.log(`[generate-project-ideas] dropped repeat "${d.title}" ~ "${d.like}" (${d.sim.toFixed(3)})`)
+      if (result.ideas.length && !check.kept.length) {
+        const usedAt = new Date().toISOString()
+        const told = check.dropped.flatMap(d => [d.title, d.like]).map(title => ({ title, used_at: usedAt }))
+        result = await generateProjectIdeas({ ...gathered, recent_titles: [...told, ...gathered.recent_titles] }, genOpts)
+        check = await dropRepeatedIdeas(supabase, userId, result.ideas)
+        for (const d of check.dropped) console.log(`[generate-project-ideas] retry dropped repeat "${d.title}" ~ "${d.like}" (${d.sim.toFixed(3)})`)
+      }
+      if (check.dropped.length) {
+        result = { ...result, ideas: check.kept.map((idea, i) => ({ ...idea, rank: i + 1 })), ...(check.kept.length ? {} : { reason: 'only_repeats' }) }
+      }
+    }
 
     if (!result.ideas.length) {
       return res.status(200).json({

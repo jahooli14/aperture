@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, type DraftDeps } from './venn-script'
+import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, type DraftDeps } from './venn-script'
 import type { FactCheck } from './fact-check'
 
 const turns = Array.from({ length: 12 }, (_, i) => ({ who: i % 2 ? 'B' : 'A', line: `Line number ${i} about the work.` }))
@@ -96,5 +96,37 @@ describe('draftCheckedScript', () => {
     const { d, prompts } = deps([script('A')], ['true'])
     await expect(draftCheckedScript('P', { ...opts(), deadline: Date.now() + 10_000 }, d)).rejects.toThrow()
     expect(prompts).toHaveLength(0)
+  })
+})
+
+describe('the same question as a past episode', () => {
+  const past = [{ title: 'Why every project wants its own container', summary: null }, { title: 'When logging off needs an audience', summary: null }]
+
+  it('names the past episode at or above the line, closest first', () => {
+    expect(sameQuestionAs([0.81, 0.71], past)).toBe('Why every project wants its own container')
+    expect(sameQuestionAs([0.80, 0.85], past)).toBe('When logging off needs an audience')
+    expect(sameQuestionAs([SAME_EPISODE_SIM - 0.01, 0.6], past)).toBeNull()
+  })
+
+  it('redrafts once when it repeats, telling the model which one', async () => {
+    const { d, prompts } = deps([script(''), script('')], [])
+    let asked = 0
+    d.repeats = async () => (asked++ === 0 ? 'Why every project wants its own container' : null)
+    const s = await draftCheckedScript('P', opts(), d)
+    expect(s.title).toBe('T')
+    expect(prompts).toHaveLength(2)
+    expect(prompts[1]).toContain('SAME QUESTION AS A PAST EPISODE: "Why every project wants its own container"')
+  })
+
+  it('never redrafts twice for a repeat, and records rather than run out of time', async () => {
+    const { d, prompts } = deps([script(''), script('')], [])
+    d.repeats = async () => 'Why every project wants its own container'
+    await draftCheckedScript('P', opts(), d)
+    expect(prompts).toHaveLength(2)
+
+    const tight = deps([script('')], [])
+    tight.d.repeats = async () => 'Why every project wants its own container'
+    await draftCheckedScript('P', { ...opts(), deadline: Date.now() + 100_000 }, tight.d)
+    expect(tight.prompts).toHaveLength(1)
   })
 })
