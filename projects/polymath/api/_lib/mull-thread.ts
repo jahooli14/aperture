@@ -23,7 +23,8 @@ import { SchemaType, type ResponseSchema } from '@google/generative-ai'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { parseModelJson } from './schemas.js'
 import { PLAIN_ENGLISH_RULES, findVoiceViolations } from './plain-english.js'
-import { extractGroundingCitations } from './fact-check.js'
+import { checkFactSafely } from './fact-check.js'
+import { pickCheckedStep } from './thread-check.js'
 import { SHELF_LIFE_HOURS } from './mull-generator.js'
 import { loadPortrait, type Portrait } from './portrait.js'
 import { filedProjectId, summaryText, type Corpus } from './mull-corpus.js'
@@ -37,8 +38,10 @@ import { repeatsAFact, fetchShownSparkTexts } from './fact-repeat.js'
 const MODEL = MODELS.FLASH
 /** How many steps back the prompt sees. Enough to not repeat itself. */
 export const THREAD_MEMORY = 6
-/** One press, whole. Fast enough to feel responsive on mobile. */
-const BUDGET_MS = 16_000
+/** One press, whole: a grounded draft (~3-8s) plus an independent check of its candidates (~4-8s, in parallel). */
+const BUDGET_MS = 24_000
+/** The check needs at least this long to be worth starting. */
+const CHECK_MIN_MS = 3_000
 
 export interface ThreadStep { text: string }
 
@@ -312,7 +315,7 @@ async function loadFastThreadContext(
 }
 
 /** Single Google-Search-grounded generation call shared by goFurther and startProjectThread. */
-async function generateGroundedStep(
+export async function generateGroundedStep(
   chain: string[],
   answer: string | undefined,
   threadContext: ThreadPromptContext,
@@ -325,10 +328,11 @@ async function generateGroundedStep(
   let link: { title: string; url: string } | undefined
   let retryNote: string | undefined
 
-  // Single Google-Search-grounded generation call: drafts and verifies against
-  // live web search in ONE round-trip (~2.5-4s) instead of separate draft + N fact-checks.
-  for (let attempt = 0; attempt < 2 && !step && deadline - Date.now() > 3_500; attempt++) {
-    const left = Math.max(3_000, deadline - Date.now() - 1_000)
+  // A search-grounded draft finds the facts; a second, independent call
+  // checks them (thread-check.ts): live, the draft's own "verify" let a
+  // false step through. An unchecked fact never ships.
+  for (let attempt = 0; attempt < 2 && !step && deadline - Date.now() > 3_500 + CHECK_MIN_MS; attempt++) {
+    const left = Math.max(3_000, deadline - Date.now() - 1_000 - CHECK_MIN_MS)
     try {
       const prompt = `${THREAD_SYSTEM_INSTRUCTION}\n\n${threadPrompt(chain, answer?.trim() || undefined, retryNote, threadContext)}\n\nUse Google Search right now to verify your best candidate fact before writing the JSON.`
       const response = await ai.models.generateContent({
@@ -359,12 +363,20 @@ async function generateGroundedStep(
         retryNote = `These were already shown, find something new: ${candidates.map(c => c.take).join(' / ')}`
         continue
       }
-      step = fresh[0]
-      const citations = extractGroundingCitations(response.candidates?.[0]?.groundingMetadata?.groundingChunks)
-      if (citations.length > 0) {
-        link = { title: citations[0].title || 'Source', url: citations[0].url }
+      const checkMs = Math.min(10_000, deadline - Date.now() - 500)
+      if (checkMs < CHECK_MIN_MS) {
+        trace.push('no time left to check the facts')
+        break
       }
-      trace.push(`grounded step in 1 call (${citations.length} citations)`)
+      const outcome = await pickCheckedStep(fresh, checkFactSafely, checkMs)
+      if (!outcome.checked) {
+        trace.push(`all ${fresh.length} failed the check: ${outcome.failed.join(' / ')}`)
+        retryNote = `These failed a fact check, write different, plainly true facts: ${outcome.failed.join(' / ')}`
+        continue
+      }
+      step = outcome.checked.step
+      link = outcome.checked.link
+      trace.push(`checked step${outcome.failed.length ? ` after ${outcome.failed.length} failed: ${outcome.failed.join(' / ')}` : ''}`)
     } catch (e) {
       trace.push(`draft failed: ${e instanceof Error ? e.message : String(e)}`)
       continue
