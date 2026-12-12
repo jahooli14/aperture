@@ -92,3 +92,15 @@ describe('withoutLatestUpdate', () => {
     expect(withoutLatestUpdate(data)).toBe(data)
   })
 })
+
+describe('withoutLatestUpdate with a double save', () => {
+  const n = (id: string, at: string, text: string, update?: true) => ({ id, text, at, images: [], links: [], voice: true, ...(update ? { update } : {}) })
+  it('drops both copies of one update saved twice, keeps older updates', () => {
+    const data = { notes: [
+      n('a', '2026-12-12T08:10:10Z', 'Rewriting each line that reads as AI, page 3 of 17', true),
+      n('b', '2026-12-12T08:10:01Z', 'Rewriting each line that reads as AI, page 3 of 17', true),
+      n('c', '2026-12-09T08:00:00Z', 'Finished chapter one', true),
+    ], made: [], made_available: false }
+    expect(withoutLatestUpdate(data).notes.map(x => x.id)).toEqual(['c'])
+  })
+})

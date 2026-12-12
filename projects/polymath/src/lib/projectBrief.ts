@@ -41,14 +41,29 @@ export function pickWhere(input: {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 
+/**
+ * The same words, give or take tidying. An Update is saved as said, then
+ * processing tidies the note ("page 3 out of 1_7" came back "17"), so an
+ * exact match missed it and the one update showed twice on the page.
+ */
+export function sameWords(a: string, b: string): boolean {
+  const wa = norm(a).split(' ').filter(Boolean)
+  const wb = new Set(norm(b).split(' ').filter(Boolean))
+  if (wa.length === 0 || wb.size === 0) return false
+  const shared = new Set(wa.filter(w => wb.has(w))).size
+  return shared / Math.min(new Set(wa).size, wb.size) >= 0.8
+}
+
+/** An Update's note is saved a moment around the time it stamps, so allow this much. */
+const SAME_SAVE_MS = 2 * 60 * 1000
+
 /** Notes said after the "where you are" line, minus that line itself. */
 export function sinceLastTime(updates: Dated[], whereAt: string | null, whereText: string | null): Dated[] {
   const cutoff = whereAt ? Date.parse(whereAt) : NaN
-  const key = whereText ? norm(whereText).slice(0, 60) : null
   return updates.filter(u => {
-    if (key && norm(u.text).slice(0, 60) === key) return false
+    if (whereText && sameWords(u.text, whereText)) return false
     if (Number.isNaN(cutoff)) return false
-    return Date.parse(u.at) > cutoff
+    return Date.parse(u.at) > cutoff + SAME_SAVE_MS
   })
 }
 

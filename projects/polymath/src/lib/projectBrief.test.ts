@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isOwnWords, pickWhere, sinceLastTime, moveRepeatsAThread, spokenPart } from './projectBrief'
+import { isOwnWords, pickWhere, sinceLastTime, moveRepeatsAThread, spokenPart, sameWords } from './projectBrief'
 
 describe('isOwnWords', () => {
   it('refuses the old close-out log the app wrote', () => {
@@ -61,5 +61,22 @@ describe('spokenPart', () => {
     expect(spokenPart('Novel editing progress — Did some more trimming today')).toBe('Did some more trimming today')
     expect(spokenPart('Insomnia twist — Spark response, I am moving it to him not sleeping')).toBe('I am moving it to him not sleeping')
     expect(spokenPart('Just a note')).toBe('Just a note')
+  })
+})
+
+describe('the last update is not shown again under "since then"', () => {
+  const said = "I've gone back to the start and am rewriting each line that comes across as AI, on page 3 out of 1_7 currently."
+  const tidied = "I've gone back to the start and am rewriting each line that comes across as AI, on page 3 out of 17 currently."
+  it('matches the tidied note to the words as said', () => {
+    expect(sameWords(tidied, said)).toBe(true)
+    expect(sameWords('Shot No 5 at the Esso on the A30', said)).toBe(false)
+  })
+  it('drops it even when saved a moment after the stamp', () => {
+    const updates = [{ text: tidied, at: '2026-12-12T08:10:10.738Z' }, { text: tidied, at: '2026-12-12T08:10:01.720Z' }]
+    expect(sinceLastTime(updates, '2026-12-12T08:10:10.663Z', said)).toEqual([])
+  })
+  it('keeps a real note said later', () => {
+    const later = { text: 'The landlord should leave in chapter two, not five', at: '2026-12-12T12:00:00Z' }
+    expect(sinceLastTime([later], '2026-12-12T08:10:10.663Z', said)).toEqual([later])
   })
 })

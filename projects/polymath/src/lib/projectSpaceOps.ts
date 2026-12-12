@@ -5,6 +5,7 @@
  */
 
 import type { ProjectOutput } from './projectOutputsOps'
+import { sameWords } from './projectBrief'
 
 /** A photo added from the project page with no words of its own (mirrors api/_lib/project-space-ops.ts). */
 export const PHOTO_ONLY_BODY = '(photo)'
@@ -115,11 +116,16 @@ export function withoutPhoto(note: Pick<SpaceNote, 'text' | 'images' | 'links'>,
 }
 
 /**
- * The space without the newest Update's note. On an active project that
- * Update already shows at the top as "where you are" (ProjectBrief), in the
- * words they said; the space showed it again, reworded by processing.
+ * The space without the newest Update's note, or any copy of it. On an
+ * active project that Update already shows at the top as "where you are"
+ * (ProjectBrief), in the words they said; the space showed it again,
+ * reworded by processing. A save that went through twice (12 Dec: two
+ * notes 9s apart) left a second copy, so near-identical Update notes from
+ * around the same time go too.
  */
 export function withoutLatestUpdate(data: SpaceData): SpaceData {
   const latest = data.notes.filter(n => n.update).sort((a, b) => b.at.localeCompare(a.at))[0]
-  return latest ? { ...data, notes: data.notes.filter(n => n !== latest) } : data
+  if (!latest) return data
+  const near = (n: SpaceNote) => Math.abs(Date.parse(n.at) - Date.parse(latest.at)) < 60 * 60 * 1000
+  return { ...data, notes: data.notes.filter(n => n !== latest && !(n.update && near(n) && sameWords(n.text, latest.text))) }
 }

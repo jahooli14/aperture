@@ -5,11 +5,12 @@ vi.mock('./project-catchup-routes.js', () => ({ refreshThemes: () => new Promise
 vi.mock('./move-say.js', () => ({ moveFromUpdate: () => new Promise(() => {}) }))
 vi.mock('./project-parts.js', () => ({ tickFromSaid: async () => [], readParts: () => [] }))
 
-import { saveProjectUpdate } from './project-update.js'
+import { isRepeatSend, saveProjectUpdate } from './project-update.js'
 
 function fakeSupabase() {
   const chain: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'update', 'insert']) chain[m] = () => chain
+  for (const m of ['select', 'eq', 'update', 'insert', 'filter', 'like', 'gte', 'order']) chain[m] = () => chain
+  chain.limit = async () => ({ data: [], error: null })
   chain.single = async () => ({ data: { id: 'p1' }, error: null })
   return { from: () => chain } as never
 }
@@ -22,5 +23,15 @@ describe('saveProjectUpdate', () => {
     const out = await done
     vi.useRealTimers()
     expect(out.ok).toBe(true)
+  })
+})
+
+describe('isRepeatSend', () => {
+  it('the same words sent twice are one update', () => {
+    expect(isRepeatSend('On page 3 of 17.  ', 'on page 3 of 17.')).toBe(true)
+  })
+  it('different words are a new update', () => {
+    expect(isRepeatSend('On page 3 of 17.', 'On page 4 of 17.')).toBe(false)
+    expect(isRepeatSend(null, 'On page 4 of 17.')).toBe(false)
   })
 })

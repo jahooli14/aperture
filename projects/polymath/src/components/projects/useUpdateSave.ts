@@ -44,6 +44,8 @@ export function useUpdateSave(project: Project, onAddMade?: () => void) {
   const draftKey = `update-draft:${project.id}`
   const [text, setText] = useState(() => { try { return localStorage.getItem(draftKey) ?? '' } catch { return '' } })
   const inFlight = useRef(0)
+  // A second tap before the box has emptied must not send it again.
+  const lastSent = useRef<{ text: string; at: number } | null>(null)
   const mounted = useRef(true)
   const { addToast } = useToast()
   const repeating = !!(project.metadata as { cycle?: unknown } | undefined)?.cycle
@@ -60,6 +62,8 @@ export function useUpdateSave(project: Project, onAddMade?: () => void) {
   const handOff = (): boolean => {
     const said = text.trim()
     if (!said) return false
+    if (lastSent.current && lastSent.current.text === said && Date.now() - lastSent.current.at < 10_000) return false
+    lastSent.current = { text: said, at: Date.now() }
     const { id, title } = project
     const keep = (t: string) => { try { localStorage.setItem(draftKey, t) } catch { /* private window */ } }
     inFlight.current++

@@ -16,6 +16,16 @@ import { refreshThemes } from './project-catchup-routes.js'
 import { moveFromUpdate } from './move-say.js'
 
 export const MAX_UPDATE_CHARS = 2000
+
+/** A second send of the same words inside this window is the same update. */
+export const REPEAT_WINDOW_MS = 10 * 60 * 1000
+
+/** The words already saved, as sent (orig_transcript is never tidied). Pure. */
+export function isRepeatSend(saved: string | null | undefined, clean: string): boolean {
+  if (!saved) return false
+  const k = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase()
+  return k(saved) === k(clean)
+}
 /** The note is saved first; the rest (reading it, re-reading the lines, the next move) gets this long in total, so the request answers before the phone gives up and the function is cut off. */
 export const UPDATE_BUDGET_MS = 45_000
 
@@ -54,6 +64,22 @@ export async function saveProjectUpdate(
 
   const deadline = Date.now() + UPDATE_BUDGET_MS
   const now = new Date().toISOString()
+
+  // The same words again within minutes is a repeat send (a double tap, or a
+  // retry after a slow reply), not a second update: 12 Dec, the book got two
+  // identical notes 9s apart and the page showed them both. Keep the first.
+  const { data: recent } = await supabase
+    .from('memories').select('id, orig_transcript')
+    .eq('user_id', userId)
+    .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
+    .like('audiopen_id', 'update_%')
+    .gte('created_at', new Date(Date.now() - REPEAT_WINDOW_MS).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(5)
+  if (((recent ?? []) as { orig_transcript: string | null }[]).some(r => isRepeatSend(r.orig_transcript, clean))) {
+    return { ok: true, themes: [], changed: false }
+  }
+
   const { data: memory, error: insertErr } = await supabase
     .from('memories')
     .insert({
