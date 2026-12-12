@@ -61,7 +61,7 @@
 **Slices**
 1. ✅ Takeaway lands on one Making now project, built from their own last words; past episodes' summaries handed back so the question isn't repeated; the takeaway is no longer spoken twice; reading only when voted good (was silently empty: ordered by a missing column). On real data 4 of 4 drafts on mix 8, all facts checked. (2026-12-10 00:00)
 2. ✅ The card says "Try it on <project>" and "Tried it? Say how it went" opens Update for that project (screenshot checked). (2026-12-10 00:00)
-3. Next (still waiting, 10 Dec 04:00: no episode since): after the owner's next 2–3 episodes, check `project_id` is set and whether an Update followed. Check the takeaway spreads across projects (all 4 test drafts picked mix 8: good now, the owner's stated next thing, but watch for a rut). The podcast page is still on the light cream look, not Ink & Pastel: decide whether that's deliberate before touching it.
+3. Next (still waiting, 10 Dec 04:00: no episode since): after the owner's next 2–3 episodes, check `project_id` is set and whether an Update followed. Check the takeaway spreads across projects (all 4 test drafts picked mix 8: good now, the owner's stated next thing, but watch for a rut). The podcast page's cream look is deliberate: it's the Warm Paper theme, the app's default since 7 Dec (checked 12 Dec 08:00, whole app matches).
 
 ### Bet: their own words on everything being made (2026-12-08 20:00)
 
@@ -112,26 +112,27 @@
 
 ### Scoreboard (read-only SQL, single user)
 
-| | 2026-12-05 | 12-10 20:00 | 12-11 00:00 | 12-11 04:00 | 12-11 08:00 | 12-11 12:00 | 12-11 16:00 | 12-12 04:00 |
+| | 2026-12-05 | 12-11 00:00 | 12-11 04:00 | 12-11 08:00 | 12-11 12:00 | 12-11 16:00 | 12-12 04:00 | 12-12 08:00 |
 |---|---|---|---|---|---|---|---|---|
-| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | same | same | same | 21 (5 Making now, 16 build list) | same | same | same |
-| Ideas (dormant) | 18 | same | same | same | 18 | same | same | same |
-| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | same | same | same | 1 (Pupils) | same | same | same |
-| Finished, ever | 4 | same | same | same | 5 | same | same | same |
-| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | same | same | same | 2 / 4 (corrected: book, Stripes; 30 days adds two painting ideas. Earlier "same" cells were stale) | same | same | same |
-| Build-list projects with a note, last 30 days | 0 of 19 | same | same | same | 0 of 16 | same | same | same |
-| Notes captured, last 7 / 30 days | 2 / 7 | same | same | same | 3 / 10 (none since 10 Dec 08:09) | same | same | 3 / 10 (none since 10 Dec 08:09) |
-| Takes shown / answered, last 14 days | 30 / 7 | same | 42 / 8 (no bake since 7 Dec; bank of showable takes down to one 24% take) | 40 / 7 (window slid; none shown since 8 Dec, app not opened since the restock fix deployed) | 40 / 7 (none shown since 8 Dec; app not opened since 10 Dec 21:54, so the restock-on-open fix hasn't fired yet) | 40 / 7 (none shown since 8 Dec; last bake 8 Dec; 08:00 bake never fired since. Now the 2-hourly job restocks) | 40 / 7 (unchanged; no cron firing since 02:29, so the 12:00 restock fix has not run yet) | restock worked: 4 takes baked 11 Dec 17:34 by the 2-hourly job (best 77%). Opened 19:51: pulled the 8 Dec zebra take twice (cows → zebra crossings in Slough → Callaghan named them). The Callaghan step now stands to 15 Dec |
-| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | same | same | same | 38 | same | same | same |
-| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | same | same | same | 4 / 4 | same | same | same |
-| Making now with a note/Update/piece, last 7 days | — | same | same | same | 3 of 5 (own-word line: 2 of 5) | same | same | same |
+| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | same | same | 21 (5 Making now, 16 build list) | same | same | same | same |
+| Ideas (dormant) | 18 | same | same | 18 | same | same | same | same |
+| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | same | same | 1 (Pupils) | same | same | same | 1 (Pupils) |
+| Finished, ever | 4 | same | same | 5 | same | same | same | same |
+| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | same | same | 2 / 4 (corrected: book, Stripes; 30 days adds two painting ideas. Earlier "same" cells were stale) | same | same | same | same |
+| Build-list projects with a note, last 30 days | 0 of 19 | same | same | 0 of 16 | same | same | same | same |
+| Notes captured, last 7 / 30 days | 2 / 7 | same | same | 3 / 10 (none since 10 Dec 08:09) | same | same | 3 / 10 (none since 10 Dec 08:09) | 3 / 10 (none since 10 Dec 08:09) |
+| Takes shown / answered, last 14 days | 30 / 7 | 42 / 8 (no bake since 7 Dec; bank of showable takes down to one 24% take) | 40 / 7 (window slid; none shown since 8 Dec, app not opened since the restock fix deployed) | 40 / 7 (none shown since 8 Dec; app not opened since 10 Dec 21:54, so the restock-on-open fix hasn't fired yet) | 40 / 7 (none shown since 8 Dec; last bake 8 Dec; 08:00 bake never fired since. Now the 2-hourly job restocks) | 40 / 7 (unchanged; no cron firing since 02:29, so the 12:00 restock fix has not run yet) | restock worked: 4 takes baked 11 Dec 17:34 by the 2-hourly job (best 77%). Opened 19:51: pulled the 8 Dec zebra take twice (cows → zebra crossings in Slough → Callaghan named them). The Callaghan step now stands to 15 Dec | unchanged since 11 Dec 19:52 (Callaghan step stands to 15 Dec; best unseen bank take 77%) |
+| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | same | same | 38 | same | same | same | same |
+| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | same | same | 4 / 4 | same | same | same | 4 / 4 |
+| Making now with a note/Update/piece, last 7 days | — | same | same | 3 of 5 (own-word line: 2 of 5) | same | same | same | same (own-word line: 2 of 5, book and Stripes) |
 | Days the book had a note filed, last 7 / 30 days | — | same | same | same | same | same | same | same |
-| Notes stuck unprocessed (no title, triage or project) | — | same | same | same | 0 | same | same | 0 |
-| Podcast episodes made / takeaway on a Making now project | — | same | same | same | 4 / 0 (none since 9 Dec 19:43) | same | same | 4 / 0 (none since 9 Dec) |
+| Notes stuck unprocessed (no title, triage or project) | — | same | same | 0 | same | same | 0 | 0 |
+| Podcast episodes made / takeaway on a Making now project | — | same | same | 4 / 0 (none since 9 Dec 19:43) | same | same | 4 / 0 (none since 9 Dec) | 4 / 0 (none since 9 Dec) |
 
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-12 (08:00): Quiet run. Scoreboard flat (no note, piece, episode or Update since 10 Dec; last open 11 Dec 19:52). The 07:50 repeat fix is live on theseus. Today's pending idea ("Voice note beat over track two") is a repeat made before that fix; the next run of the generator should drop it. Closed the podcast-look question: the cream is the Warm Paper theme, default since 7 Dec; CLAUDE.md still said ink navy, fixed. Nothing shipped to the app.
 - 2026-12-11 (20:00, pushed 12 Dec): "Go further" on the dazzle thread (filed under Stripes) gave road-crossing trivia twice (Slough 1951, Callaghan), because the project's title was line 1 of the thread. Now the project rides beside the thread ("the title is a name") and every second press comes back to what they make (`comesBack`). On the real thread: road crossings 2 of 3 runs → 0; step 2 led with Saville's *Dazzle Ships* sleeve 3 of 3.
 - 2026-12-12 (owner's ask: fix this class across the app): Suggest a project repeated itself most: of 93 ideas in 90 days, "Logic Pro drum loop batch" 15 times and "a vocal take over track two" about 15 times in 30 days, today's pending one included. Now a new idea that embeds at 0.86+ against any idea from the last 90 days (rejected: 180) is dropped, with one retry; on the real history it would have dropped 52 of 93. Podcast: an episode asking a past episode's question (container vs archive scored 0.81, others ≤ 0.71) gets one redraft. Read finds: a page found before never comes back under a new title. Thought of the day already cycles through every note. Tested (1226), type-check, lint, build.
 - 2026-12-12 (04:00): Quiet run. The 11 Dec 12:00 restock fix works: the 2-hourly job baked four takes at 17:34 (first bake since 8 Dec, best 77%). The owner opened the app at 19:51 and pulled the zebra thread twice; no note, piece, episode or Update since 10 Dec. Nothing shipped: both bets wait on their 22 Dec check.
@@ -146,7 +147,6 @@ Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.
 - 2026-12-10 (12:00): The real number moved: mix 8 is finished (link on the shelf, two Updates this morning) and Pupils was marked done, so finished in 30 days went 0 → 1 and pieces 3 → 4. But the Update about mix 8 ("no rush to do mix nine, just planning and thinking") left Home reading "Practice the next transition from your mix 8 outline", labelled as their words. Fixed: after an Update a move is kept only if they named a next step (`move-from-said.ts`), else it's cleared and their words show. On real Updates 24 of 24 runs right. Tested (1176), type-check, lint, build.
 - 2026-12-10 (08:00): Quiet run. Scoreboard flat (0 finished in 30 days, no notes since 6 Dec, no episode or take since 9 Dec), so both bets are still waiting on the owner. Measured tap targets on Home and the project pages at phone width: the "~12px buttons" note was stale; only the row's Update line (32px) and the "Up next" pills on Projects (28px) sit under 36px. Nothing shipped: no change was worth a deploy.
 - 2026-12-10 (04:00): Scoreboard flat (0 finished in 30 days, no notes since 6 Dec, no episode since the 00:00 change). Found the takes stalling: no bake since 7 Dec, because seven never-shown old takes (retired "try this" and pre-plain ones, banked to 16 Dec) counted as "still standing". From 12 Dec Home would have run down to one 24% take, then nothing. Now only a seen, showable take holds the bake (`holdsTheBake`), and with none seen `today` shows the best unseen take by score (`pickToday`). Today's take unchanged; first fresh bake after 12 Dec 10:47. Tested (1166), type-check, lint, build.
-- 2026-12-10 (00:00): New bet: episodes end in work on a real project. Scoreboard flat (0 finished in 30 days, no notes since 6 Dec), but 4 podcast episodes in 3 days. Their takeaways touched a real project once and 3 of 4 asked the same question. Now the takeaway is real work on one Making now project from their own last words, past questions are handed back, and the card's button opens Update for that project. On real data 4 of 4 landed on mix 8 with a checked fact. Also fixed: the takeaway spoken twice, and reading never reaching episodes. Tested (1161), type-check, lint, build, screenshots.
 
 Done (Oct 2026 simplification): two-sided home card, move say-box replaces Guide, onboarding→first move/question, clutter and dead pages/jobs removed. See CLAUDE.md "What changed in the Oct 2026 simplification".
 
