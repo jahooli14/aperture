@@ -12,6 +12,7 @@
  * a decorative glyph repeating it.
  */
 
+import { CoverImg } from '../projects/CoverImg'
 import { useNavigate } from 'react-router-dom'
 import { ArrowUp } from 'lucide-react'
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
@@ -86,16 +87,11 @@ export function ProjectMiniCard({
         className="absolute inset-0 z-0 rounded-[14px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#11152a]"
       />
       {coverUrl ? (
-        <div className="relative z-10 pointer-events-none w-full h-24 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#11152a] shrink-0">
-          <img
-            src={coverUrl}
-            alt={project.title}
-            loading="lazy"
-            className="h-24 w-full object-cover"
-          />
+        <div className="relative z-10 pointer-events-none w-full border-b-[1.5px] border-[#11152a] overflow-hidden shrink-0">
+          <CoverImg src={coverUrl} alt={project.title} frame={16 / 9} />
         </div>
       ) : (
-        <div className="relative z-10 pointer-events-none w-full h-24 border-b-[1.5px] border-[#11152a]/20 overflow-hidden shrink-0">
+        <div className="relative z-10 pointer-events-none w-full aspect-[16/9] border-b-[1.5px] border-[#11152a]/20 overflow-hidden shrink-0">
           <MediumRisographMotif project={project} compact />
         </div>
       )}

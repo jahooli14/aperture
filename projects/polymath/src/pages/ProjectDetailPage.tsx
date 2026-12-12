@@ -14,6 +14,7 @@
  * too; each answered "what next?" a little differently from the card above it.
  */
 
+import { CoverImg } from '../components/projects/CoverImg'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ChevronDown, Loader2, MoreVertical, Sprout } from 'lucide-react'
@@ -579,7 +580,7 @@ export function ProjectDetailPage() {
             {/* Cover photo or Risograph print motif */}
             {heroPhoto ? (
               <div className="relative border-b-[1.5px] border-[#11152a] overflow-hidden rounded-t-[16.5px]">
-                <img src={heroPhoto} alt="" {...{ fetchpriority: 'high' }} decoding="async" className="w-full aspect-[16/9] object-cover block" />
+                <CoverImg src={heroPhoto} frame={16 / 9} priority />
                 {regeneratingCover && (
                   <div className="absolute inset-0 bg-[#11152a]/55 flex items-center justify-center gap-2 text-[#f7f3ea] text-[13px] font-semibold">
                     <Loader2 className="h-4 w-4 animate-spin" />

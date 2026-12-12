@@ -7,6 +7,7 @@
  * left-edge colour stripes.
  */
 
+import { CoverImg } from './CoverImg'
 import { useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, ArrowUp } from 'lucide-react'
@@ -175,7 +176,7 @@ function ActiveCard({ project, thumb, onPutOnToday }: { project: Project; thumb:
   return (
     <Pastel project={project} thumb={cover} className="">
       {cover ? (
-        <img src={cover} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />
+        <CoverImg src={cover} frame={16 / 9} className="border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />
       ) : (
         <MediumRisographMotif medium={medium.kind} label={medium.label} />
       )}
@@ -238,13 +239,7 @@ function BuildCard({
     <Pastel project={project} thumb={cover} className="flex flex-col h-full">
       <div className="relative">
         {cover ? (
-          <img
-            src={cover}
-            alt=""
-            loading="lazy"
-            className="w-full aspect-[4/3] object-cover border-b block"
-            style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }}
-          />
+          <CoverImg src={cover} frame={4 / 3} className="border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />
         ) : (
           <div
             className="w-full aspect-[4/3] relative overflow-hidden border-b flex items-center justify-center px-3"
@@ -384,7 +379,7 @@ function IdeaBlock({ project, thumb }: { project: Project; thumb: Thumb }) {
   return (
     <Pastel project={project} thumb={cover} className="flex flex-col h-full">
       {cover ? (
-        <img src={cover} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover border-b block" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />
+        <CoverImg src={cover} frame={4 / 3} className="border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />
       ) : (
         <div className="w-full aspect-[4/3] overflow-hidden border-b flex items-center justify-center px-3" style={{ borderColor: 'rgba(17, 21, 42, 0.15)', background: 'rgba(255, 255, 255, 0.24)' }} aria-hidden="true">
           <MediumSvg kind={medium.kind} />

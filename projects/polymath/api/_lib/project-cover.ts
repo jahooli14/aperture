@@ -65,6 +65,8 @@ async function generateRisographCover(
       contents: prompt,
       config: {
         responseModalities: ['IMAGE'],
+        // Without this the model draws a square, and every frame is wide.
+        imageConfig: { aspectRatio: '16:9' },
       },
     })
 

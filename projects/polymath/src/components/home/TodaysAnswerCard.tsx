@@ -14,6 +14,7 @@
  * at the end of that row.
  */
 
+import { CoverImg } from '../projects/CoverImg'
 import { useEffect, useRef, useState } from 'react'
 import { Mic } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -233,13 +234,8 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
             />
             {/* Framed photo header or risograph Venn/wave SVG print */}
             {photoUrl ? (
-              <div className="relative z-10 pointer-events-none w-full h-48 sm:h-56 border-b-[1.5px] border-[#11152a] overflow-hidden bg-[#11152a]">
-                <img
-                  src={photoUrl}
-                  alt={focusProject.title}
-                  loading="lazy"
-                  className="w-full h-full object-cover"
-                />
+              <div className="relative z-10 pointer-events-none w-full border-b-[1.5px] border-[#11152a] overflow-hidden">
+                <CoverImg src={photoUrl} alt={focusProject.title} frame={16 / 9} />
               </div>
             ) : (
               <div className="relative z-10 pointer-events-none w-full h-32 sm:h-36 border-b-[1.5px] border-[#11152a]/20 overflow-hidden">
