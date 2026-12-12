@@ -39,6 +39,7 @@ const projects = [
       themes: [{ text: 'Every chapter in the new voice', at: daysAgo(3) }, { text: 'Keep the town small', at: daysAgo(3) }],
       parts: [{ id: 'c1', label: 'Chapter 1', done: true }, { id: 'c2', label: 'Chapter 2', done: false }, { id: 'c3', label: 'Chapter 3', done: false }],
       summary: 'He leaves the city for a town with no signal. The twist is that he is the unnamed man.',
+      update_insight: { text: 'You did 8 pages today, and the book got 12 pages shorter.', at: daysAgo(3), for: 'Finished chapter 1, chapter 2 next.' },
     },
     last_closeout_text: 'Finished chapter 1, chapter 2 next.',
   },

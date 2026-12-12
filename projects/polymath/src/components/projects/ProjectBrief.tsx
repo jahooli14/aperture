@@ -12,9 +12,11 @@
  *   This is what a walk note is for: it's waiting here when you sit down.
  * - Next move: a one-off's move always; an ongoing project's only when it
  *   doesn't repeat one of your own threads.
- * - One Update box: type, or tap the mic and say it (UpdateBox.tsx). With
- *   nothing of theirs yet it asks the same one question Home's row asks
- *   ("Where did you get to?"). Their last Update is edited in place: tap it.
+ * - One Update box, first (owner, 12 Dec 2026: "I have to scroll through too
+ *   much stuff to update"): type, or tap the mic (UpdateBox.tsx). With
+ *   nothing of theirs yet it asks Home's row question ("Where did you get
+ *   to?"). Their last Update is edited in place: tap it. Under it, one
+ *   thing noticed beside earlier updates (update-insight.ts), never a replay.
  */
 
 import { isGraveyard } from '../../utils/projectStatus'
@@ -24,7 +26,7 @@ import { api } from '../../lib/apiClient'
 import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
 import { splitDoneWhen } from '../../lib/moveText'
 import { daysQuiet, isLiveStatus, readThemes, UP_TO_SPEED_AFTER_DAYS, type UpToSpeed } from '../../lib/projectThemes'
-import { moveRepeatsAThread, pickWhere, sinceLastTime, spokenPart, type Dated } from '../../lib/projectBrief'
+import { moveRepeatsAThread, noticedFor, pickWhere, sinceLastTime, spokenPart, type Dated } from '../../lib/projectBrief'
 import { MoveTweak } from '../home/MoveTweak'
 import { ROW_ASK } from '../../lib/rowLine'
 import { UpdateBox } from './UpdateBox'
@@ -93,12 +95,21 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   })
   const since = sinceLastTime(updates, where?.at ?? null, where?.own ? where.text : null).slice(0, 3)
   const open = summary?.open ?? []
+  const noticed = where?.own ? noticedFor(project.metadata, project.last_closeout_text) : null
 
   // With nothing to say yet it is just the button, not a box around it.
   const hasContent = (loading && !where) || !!where || open.length > 0 || since.length > 0 || (showMove && !!(move || fork || moveBusy))
 
   return (
     <section aria-label="Where this project is" className={hasContent ? 'glass-card p-5 space-y-5' : ''}>
+      <div>
+        {fork && showMove ? (
+          <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">Answer it</button>
+        ) : (
+          <UpdateBox project={project} onAddMade={onAddMade} label={hasContent ? undefined : ROW_ASK} />
+        )}
+      </div>
+
       {loading && !where && (
         <p className="flex items-center gap-2 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
           <Loader2 size={14} className="animate-spin" /> Reading your notes on this…
@@ -109,7 +120,15 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
         <div className="space-y-1">
           <p className="eyebrow">Where you are</p>
           {where.own ? (
-            <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
+            <>
+              <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
+              {noticed && (
+                <p className="text-[15px] leading-snug pt-2" style={{ color: 'var(--brand-text-primary)' }}>
+                  <span className="eyebrow block mb-0.5">Noticed</span>
+                  {noticed}
+                </p>
+              )}
+            </>
           ) : (
             <>
               <p className="type-lead">{where.text}</p>
@@ -156,24 +175,17 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
               {move.doneWhen}
             </p>
           )}
+          {move && (
+            <>
+              <button onClick={() => setTweaking(t => !t)} className="w-full text-[13px] min-h-[44px]" style={muted}>
+                {tweaking ? 'Keep this one' : 'Not this — change it'}
+              </button>
+              {tweaking && <MoveTweak projectId={project.id} onClose={() => setTweaking(false)} />}
+            </>
+          )}
         </div>
       )}
 
-      <div className="space-y-1">
-        {fork && showMove ? (
-          <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">Answer it</button>
-        ) : (
-          <UpdateBox project={project} onAddMade={onAddMade} label={hasContent ? undefined : ROW_ASK} />
-        )}
-        {move && showMove && (
-          <>
-            <button onClick={() => setTweaking(t => !t)} className="w-full text-[13px] min-h-[44px]" style={muted}>
-              {tweaking ? 'Keep this one' : 'Not this — change it'}
-            </button>
-            {tweaking && <MoveTweak projectId={project.id} onClose={() => setTweaking(false)} />}
-          </>
-        )}
-      </div>
     </section>
   )
 }

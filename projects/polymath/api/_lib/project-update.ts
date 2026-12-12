@@ -9,7 +9,8 @@
  * the days you touched it.
  */
 
-import { tickFromSaid, readParts } from './project-parts.js'
+import { tickFromSaid, readParts, partsLine } from './project-parts.js'
+import { writeUpdateInsight, type EarlierUpdate } from './update-insight.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { processMemory } from './process-memory.js'
 import { refreshThemes } from './project-catchup-routes.js'
@@ -52,6 +53,8 @@ export async function saveProjectUpdate(
       move?: { text: string; kind: 'move' | 'fork' } | null
       logged?: string
       project_done?: boolean
+      /** One thing their words show side by side with earlier ones (update-insight.ts). */
+      noticed?: string
     }
   | { ok: false; status: number; error: string }
 > {
@@ -59,7 +62,7 @@ export async function saveProjectUpdate(
   if (!clean) return { ok: false, status: 400, error: 'Say or type something first.' }
 
   const { data: project, error: projErr } = await supabase
-    .from('projects').select('id').eq('id', projectId).eq('user_id', userId).single()
+    .from('projects').select('id, title, metadata').eq('id', projectId).eq('user_id', userId).single()
   if (projErr || !project) return { ok: false, status: 404, error: 'project not found' }
 
   const deadline = Date.now() + UPDATE_BUDGET_MS
@@ -79,6 +82,18 @@ export async function saveProjectUpdate(
   if (((recent ?? []) as { orig_transcript: string | null }[]).some(r => isRepeatSend(r.orig_transcript, clean))) {
     return { ok: true, themes: [], changed: false }
   }
+
+  // Their earlier updates, for the one thing worth noticing.
+  const { data: earlierRows } = await supabase
+    .from('memories').select('orig_transcript, body, created_at')
+    .eq('user_id', userId)
+    .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
+    .gte('created_at', new Date(Date.now() - 60 * 86_400_000).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(6)
+  const earlier: EarlierUpdate[] = ((earlierRows ?? []) as { orig_transcript: string | null; body: string | null; created_at: string }[])
+    .map(r => ({ text: (r.orig_transcript || r.body || '').trim(), at: r.created_at }))
+    .filter(e => e.text)
 
   const { data: memory, error: insertErr } = await supabase
     .from('memories')
@@ -103,6 +118,17 @@ export async function saveProjectUpdate(
     console.error('[project-update] could not save the note:', insertErr?.message)
     return { ok: false, status: 500, error: "Couldn't save that. What you wrote is still here." }
   }
+
+  // Starts now, beside the reading below: it only needs their words.
+  const parts = readParts((project as { metadata?: unknown }).metadata)
+  const insight = writeUpdateInsight({
+    title: String((project as { title?: string }).title ?? ''),
+    said: clean, earlier, now,
+    parts: parts.length ? partsLine(parts) : null,
+  }).catch((e: unknown) => {
+    console.warn('[project-update] nothing noticed:', e instanceof Error ? e.message : e)
+    return null
+  })
 
   // Inside the request: a note that is only "saved" and not yet read changes
   // nothing the person can see. A failed read is retried by the daily job.
@@ -140,8 +166,20 @@ export async function saveProjectUpdate(
     console.warn('[project-update] move not rewritten:', e instanceof Error ? e.message : e)
     return null
   }), deadline, null)
+  const noticed = await within(insight, deadline, null)
+  // Kept on the project so the page shows it under their words until the next Update.
+  {
+    const { data: fresh } = await supabase.from('projects').select('metadata').eq('id', projectId).eq('user_id', userId).single()
+    const meta = (fresh?.metadata ?? {}) as Record<string, unknown>
+    const { update_insight: _old, ...rest } = meta
+    void _old
+    await supabase.from('projects')
+      .update({ metadata: noticed ? { ...rest, update_insight: { text: noticed, at: new Date().toISOString(), for: clean.slice(0, 1000) } } : rest })
+      .eq('id', projectId).eq('user_id', userId)
+  }
   return {
     ok: true,
+    ...(noticed ? { noticed } : {}),
     ...(ticked.length ? { ticked } : {}),
     themes: refreshed?.themes ?? [],
     changed: !!refreshed?.changed,

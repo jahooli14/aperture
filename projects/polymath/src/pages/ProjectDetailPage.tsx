@@ -705,6 +705,18 @@ export function ProjectDetailPage() {
             </div>
           ) : (
             <>
+              {/* Update first: the one thing you come here to do (owner, 12 Dec 2026). */}
+              {isActive && (
+                <ProjectBrief
+                  project={project}
+                  updates={updates}
+                  oneOff={oneOff}
+                  hideMove={hideMove}
+                  onUpdate={() => setUpdateOpen(true)}
+                  onAddMade={() => setAddingMade(true)}
+                />
+              )}
+
               {isActive ? (
                 shape === 'quick' ? (
                   project.description?.trim() ? (
@@ -722,17 +734,6 @@ export function ProjectDetailPage() {
                   {project.description}
                 </p>
               ) : null}
-
-              {isActive && (
-                <ProjectBrief
-                  project={project}
-                  updates={updates}
-                  oneOff={oneOff}
-                  hideMove={hideMove}
-                  onUpdate={() => setUpdateOpen(true)}
-                  onAddMade={() => setAddingMade(true)}
-                />
-              )}
 
               {isActive && shape === 'big' && (
                 <div className="h1-parts-wrap">

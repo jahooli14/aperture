@@ -14,6 +14,8 @@ export interface UpdateReply {
   logged?: string
   project_done?: boolean
   ticked?: string[]
+  /** One thing their words show beside earlier ones (api/_lib/update-insight.ts). */
+  noticed?: string
 }
 
 export interface UpdateToast {
@@ -25,8 +27,10 @@ export interface UpdateToast {
 }
 
 /** What the toast says once the server has read the update. Pure. */
-export function updateToast(title: string, r: UpdateReply, repeating: boolean): UpdateToast {
+export function updateToast(title: string, r: UpdateReply, repeating: boolean, shownInPlace = false): UpdateToast {
   const bits: string[] = []
+  // Where the page shows it under their words, the toast doesn't say it twice.
+  if (r.noticed && !shownInPlace) bits.push(r.noticed)
   if (r.ticked?.length) bits.push(`Ticked off: ${r.ticked.join(', ')}.`)
   if (r.logged) bits.push('Logged as done.')
   if (r.changed) bits.push('Threads updated.')
@@ -57,6 +61,8 @@ export interface BackgroundDeps {
   clearDraft: () => void
   refresh: () => void
   toast: (t: UpdateToast) => void
+  /** The page shows the noticed line itself (the project page's brief). */
+  shownInPlace?: boolean
 }
 
 /** Saves and reads an Update with nobody waiting on it. Never throws. */
@@ -78,5 +84,5 @@ export async function saveUpdateInBackground(
   // Saved by now: nothing after this may read as "couldn't save".
   deps.clearDraft()
   try { deps.refresh() } catch { /* the next open refreshes */ }
-  deps.toast(updateToast(title, r ?? {}, repeating))
+  deps.toast(updateToast(title, r ?? {}, repeating, deps.shownInPlace))
 }

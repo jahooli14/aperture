@@ -26,6 +26,7 @@ export const SERVER_OWNED_KEYS = [
   'cover_path',
   'last_promoted',
   'cycle',
+  'update_insight',
 ] as const
 
 export function preserveServerOwned(
