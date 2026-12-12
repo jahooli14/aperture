@@ -52,6 +52,7 @@ import { handleThemes, handleUpToSpeed } from './_lib/project-catchup-routes.js'
 import { handleSeason } from './_lib/season-routes.js'
 import { withErrorLog } from './_lib/error-log.js'
 import { servable, holdsTheBake, pickToday, bankNeedsTakes } from './_lib/spark-servable.js'
+import { repeatsAFact, fetchShownSparkTexts } from './_lib/fact-repeat.js'
 import { insertSparks, topUpBank, lastBakeOnOpen } from './_lib/spark-bank.js'
 
 /** Bearer-token cron auth, duplicated per-file to match this codebase's
@@ -898,14 +899,29 @@ async function handleGenerateProjectIdeas(req: VercelRequest, res: VercelRespons
     // — the "no new idea for a month" deadlock. force=true lets cron fall
     // back to permissive (then a template floor) so each run produces
     // something to refresh the queue. fast stays cron/user-specific.
-    const result = await generateProjectIdeas(gathered, {
-      force: true,
-      fast: !viaCron,
-      feeling,
-      brief,
-      scope,
-    })
+    const genOpts = { force: true, fast: !viaCron, feeling, brief, scope }
+    let result = await generateProjectIdeas(gathered, genOpts)
     console.log(`[generate-project-ideas] generation finished in ${Date.now() - tLlmStart}ms: ${result.ideas.length} ideas, reason=${result.reason ?? 'ok'}`)
+
+    // Never the same idea again in new words (project-ideas/idea-repeat.ts).
+    // One retry told what was dropped; if that only repeats too, nothing is
+    // saved and the button says nothing's ripe, rather than offering
+    // "a vocal take over track two" for the sixteenth time.
+    {
+      const { dropRepeatedIdeas } = await import('./_lib/project-ideas/idea-repeat.js')
+      let check = await dropRepeatedIdeas(supabase, userId, result.ideas)
+      for (const d of check.dropped) console.log(`[generate-project-ideas] dropped repeat "${d.title}" ~ "${d.like}" (${d.sim.toFixed(3)})`)
+      if (result.ideas.length && !check.kept.length) {
+        const usedAt = new Date().toISOString()
+        const told = check.dropped.flatMap(d => [d.title, d.like]).map(title => ({ title, used_at: usedAt }))
+        result = await generateProjectIdeas({ ...gathered, recent_titles: [...told, ...gathered.recent_titles] }, genOpts)
+        check = await dropRepeatedIdeas(supabase, userId, result.ideas)
+        for (const d of check.dropped) console.log(`[generate-project-ideas] retry dropped repeat "${d.title}" ~ "${d.like}" (${d.sim.toFixed(3)})`)
+      }
+      if (check.dropped.length) {
+        result = { ...result, ideas: check.kept.map((idea, i) => ({ ...idea, rank: i + 1 })), ...(check.kept.length ? {} : { reason: 'only_repeats' }) }
+      }
+    }
 
     if (!result.ideas.length) {
       return res.status(200).json({
@@ -1556,23 +1572,29 @@ async function retireAndRebake(
   }
   let bankedRows: any[] | null = null
   {
-    let withScore = await bankQuery('id, score, expires_at, created_at, form', true)
+    let withScore = await bankQuery('id, text, score, expires_at, created_at, form', true)
     if (withScore.error?.code === '42703') {
-      withScore = await bankQuery('id, score, expires_at, created_at, form', false)
+      withScore = await bankQuery('id, text, score, expires_at, created_at, form', false)
     }
     if (!withScore.error) {
       bankedRows = ((withScore.data ?? []) as any[]).filter(r => servable(r)).sort((a, b) =>
         (b.score ?? -1) - (a.score ?? -1) || new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
     } else {
-      let plain = await bankQuery('id, expires_at, created_at', true)
+      let plain = await bankQuery('id, text, expires_at, created_at', true)
       if (plain.error?.code === '42703') {
-        plain = await bankQuery('id, expires_at, created_at', false)
+        plain = await bankQuery('id, text, expires_at, created_at', false)
       }
       bankedRows = ((plain.data ?? []) as any[]).filter(r => servable(r)).sort((a, b) =>
         new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
     }
   }
 
+  // A banked take telling a fact they've already been shown is skipped
+  // (fact-repeat.ts): banked before the check, or shown since it was banked.
+  if (bankedRows?.length) {
+    const shown = await fetchShownSparkTexts(supabase, userId)
+    bankedRows = bankedRows.filter(r => typeof r.text !== 'string' || !repeatsAFact(r.text, shown))
+  }
   const fromBank = bankedRows?.[0] ?? null
   if (fromBank) {
     const bankUpdate = {
@@ -1896,7 +1918,13 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     }
 
     // One they've seen stays; otherwise the best unseen one (spark-servable.ts).
-    const spark = pickToday(data ?? [])
+    let spark = pickToday(data ?? [])
+    // An unseen take whose fact they've already been shown is stepped over
+    // (fact-repeat.ts). Only checked when the pick is unseen: one query.
+    if (spark && !spark.shown_at) {
+      const shown = await fetchShownSparkTexts(supabase, userId)
+      if (shown.length) spark = pickToday((data ?? []).filter((r: any) => r.shown_at || !repeatsAFact(String(r.text ?? ''), shown)))
+    }
 
     // Opening the app restocks the bank when it's running dry, so takes
     // don't wait on GitHub firing the 08:00 bake (spark-servable.ts).

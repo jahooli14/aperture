@@ -19,6 +19,7 @@ import { generateText } from './gemini-chat.js'
 import { MODELS } from './models.js'
 import { cleanLine, HOSTS, type WalkTurn, type Who } from './walk-script.js'
 import { checkFactSafely, type FactCheck } from './fact-check.js'
+import { batchGenerateEmbeddings, cosineSimilarity } from './gemini-embeddings.js'
 
 export interface ParsedVennScript {
   title: string
@@ -120,13 +121,51 @@ export function lensVerdict(script: ParsedVennScript, check: FactCheck | null): 
 export interface DraftDeps {
   draft: (prompt: string, timeoutMs: number) => Promise<string>
   check: (claim: string, timeoutMs: number) => Promise<FactCheck>
+  /** The past episode this script asks the same question as, or null. */
+  repeats?: (script: ParsedVennScript) => Promise<string | null>
 }
 
-const liveDeps = (maxTokens: number): DraftDeps => ({
+/**
+ * At or above this, two episodes ask the same question. Measured on the
+ * first four (Dec 2026), title + summary embedded: "Why every project wants
+ * its own container" vs "…gets forced to carry an archive" 0.81; every
+ * other pair 0.57-0.71. The prompt already lists past episodes; this checks.
+ */
+export const SAME_EPISODE_SIM = 0.78
+
+export interface PastEpisode { title: string; summary: string | null }
+
+/** Pure: the closest past episode at or above the line, by similarity. */
+export function sameQuestionAs(sims: number[], past: PastEpisode[]): string | null {
+  let best = -1
+  sims.forEach((s, i) => { if (s >= SAME_EPISODE_SIM && (best < 0 || s > sims[best])) best = i })
+  return best >= 0 ? past[best].title : null
+}
+
+/** Told to the redraft when it asked a past episode's question again. Pure. */
+export function repeatedQuestionNote(title: string): string {
+  return `\n\nYOUR LAST DRAFT ASKED THE SAME QUESTION AS A PAST EPISODE: "${title}". Ask a different question, from a different part of their world. Same rules as above.`
+}
+
+const episodeText = (e: { title: string; summary: string | null }) => `${e.title}. ${e.summary ?? ''}`
+
+const liveDeps = (maxTokens: number, past: PastEpisode[]): DraftDeps => ({
   draft: (prompt, timeoutMs) =>
     generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens, timeoutMs }),
   check: checkFactSafely,
+  repeats: async script => {
+    if (!past.length) return null
+    try {
+      const [mine, ...theirs] = await batchGenerateEmbeddings([episodeText(script), ...past.map(episodeText)])
+      return sameQuestionAs(theirs.map(v => cosineSimilarity(mine, v)), past)
+    } catch {
+      return null // a check that can't run never costs the episode
+    }
+  },
 })
+
+/** A repeat only gets a redraft while there's room for a whole new draft. */
+const REDRAFT_ROOM_MS = 120_000
 
 /**
  * Drafts until a script's outside fact checks out: the draft, one redraft
@@ -135,13 +174,14 @@ const liveDeps = (maxTokens: number): DraftDeps => ({
  */
 export async function draftCheckedScript(
   prompt: string,
-  opts: { maxTurns: number; maxTokens: number; deadline: number; hasTaste: boolean; trace: string[] },
-  deps: DraftDeps = liveDeps(opts.maxTokens),
+  opts: { maxTurns: number; maxTokens: number; deadline: number; hasTaste: boolean; trace: string[]; past?: PastEpisode[] },
+  deps: DraftDeps = liveDeps(opts.maxTokens, opts.past ?? []),
 ): Promise<ParsedVennScript> {
   const { maxTurns, deadline, hasTaste, trace } = opts
   let note = ''
   let fails = 0
   let unreadable = 0
+  let redraftedForRepeat = false
 
   while (unreadable < 2) {
     const left = deadline - Date.now()
@@ -152,6 +192,16 @@ export async function draftCheckedScript(
       unreadable++
       trace.push(`script unreadable (${unreadable})`)
       continue
+    }
+    // The same question as a past episode gets one redraft, if there's time.
+    if (!redraftedForRepeat && deps.repeats && deadline - Date.now() > REDRAFT_ROOM_MS) {
+      const like = await deps.repeats(script)
+      if (like) {
+        redraftedForRepeat = true
+        trace.push(`same question as "${like}": redrafting`)
+        note = repeatedQuestionNote(like)
+        continue
+      }
     }
     if (!script.outside_fact) {
       trace.push('lens: their own, nothing to check')

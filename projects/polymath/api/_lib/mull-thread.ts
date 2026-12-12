@@ -32,6 +32,7 @@ import { userSaid, isElicitedAnswer } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
 import { generateText } from './gemini-chat.js'
 import { MODELS } from './models.js'
+import { repeatsAFact, fetchShownSparkTexts } from './fact-repeat.js'
 
 const MODEL = MODELS.FLASH
 /** How many steps back the prompt sees. Enough to not repeat itself. */
@@ -45,6 +46,20 @@ export interface ThreadPromptContext {
   portrait?: string
   corpusAnchors?: string
   tasteSignals?: string
+  /** The project the thread is filed under, as one line (title, what it is, their last words). */
+  project?: string
+}
+
+/**
+ * Pure: should this press come back to their own world? Every second line:
+ * one out into the world, one back to what they make.
+ * Left alone, the thread walks away for good: on 11 Dec a thread filed under
+ * the DJ series "Zebra Crossing — Stripes" went dazzle ships → striped cows →
+ * the Road Research Laboratory → James Callaghan naming the road crossing.
+ */
+export function comesBack(chain: string[], answer?: string): boolean {
+  if (answer?.trim()) return false // what they said steers it already
+  return chain.length >= 2 && chain.length % 2 === 0
 }
 
 export const THREAD_SYSTEM_INSTRUCTION = `You are a curious, well-read friend following one thread with someone, a line at a time.
@@ -104,7 +119,9 @@ export function threadPrompt(chain: string[], answer?: string, retryNote?: strin
     context?.portrait ? `<portrait>\n${context.portrait}\n</portrait>` : '',
     context?.corpusAnchors ? `<corpus_anchors>\n${context.corpusAnchors}\n</corpus_anchors>` : '',
     context?.tasteSignals ? `<taste_signals>\n${context.tasteSignals}\n</taste_signals>` : '',
+    context?.project ? `<their_project>\n${context.project}\n</their_project>\nThe thread is filed under this project. Its title is a name they chose, not a subject: never follow the words of the title (a mix series called "Zebra Crossing" is not about roads).` : '',
   ].filter(Boolean).join('\n\n')
+  const back = comesBack(chain, answer)
 
   return `A curious friend is following one thread with someone, a line at a time. It started from something they said, in line 1.
 ${contextBlocks ? `\n${contextBlocks}\n` : ''}
@@ -121,8 +138,10 @@ Write THREE different candidates for the NEXT LINE, best first. Each is one plai
 - No question. No "you". No moral, no wondering, no "what if".
 - Only facts you are certain are true; each is checked against the web. Encyclopedia wording, no absolutes ("halved", not "stopped").
 - Never clever: no big ideas, no debunking. A fact about the thing itself.
-- Every few lines, one may land back on something of theirs -- a note, project, or taste anchor from <corpus_anchors> / <taste_signals> -- in one plain line. Never force it.
-- No advice, no tasks, nothing about their health or family.
+- Never a fact already in the thread, in new words. Each line must tell them something the lines above did not.
+${back
+    ? `- THIS LINE COMES BACK. The thread has been away for a while. The FIRST candidate must be a true, named case about the kind of thing they make${context?.project ? ' in <their_project>' : ''} or one of their notes (for a DJ mix: a real mix, record, DJ or cover; for a book: a real book or writer), that sits next to where the thread has got to. Still a fact about the world, still no "you". The other two may go on.\n`
+    : '- Every few lines, one may land back on something of theirs -- a note, project, or taste anchor from <corpus_anchors> / <taste_signals> -- in one plain line. Never force it.\n'}- No advice, no tasks, nothing about their health or family.
 ${retryNote ? `- ${retryNote}\n` : ''}${PLAIN_ENGLISH_RULES}
 
 JSON only: {"steps": [{"take": "the line", "outside": "the same fact, said plainly enough to check"}, {...}, {...}]}`
@@ -299,6 +318,7 @@ async function generateGroundedStep(
   threadContext: ThreadPromptContext,
   deadline: number,
   trace: string[],
+  shown: string[] = [],
 ): Promise<{ step: { take: string; outside: string }; link?: { title: string; url: string } } | null> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   let step: { take: string; outside: string } | null = null
@@ -329,7 +349,17 @@ async function generateGroundedStep(
         retryNote = 'Keep each under 28 words and in plain words.'
         continue
       }
-      step = candidates[0]
+      // A fact the thread or a recent take already told is not a next step
+      // (fact-repeat.ts): live, af Klint and the Black Square X-ray each came
+      // back one press after they were shown.
+      const avoid = [...chain, ...shown]
+      const fresh = candidates.filter(c => !repeatsAFact(c.take, avoid))
+      if (!fresh.length) {
+        trace.push(`all ${candidates.length} candidates repeat a fact already shown`)
+        retryNote = `These were already shown, find something new: ${candidates.map(c => c.take).join(' / ')}`
+        continue
+      }
+      step = fresh[0]
       const citations = extractGroundingCitations(response.candidates?.[0]?.groundingMetadata?.groundingChunks)
       if (citations.length > 0) {
         link = { title: citations[0].title || 'Source', url: citations[0].url }
@@ -440,9 +470,10 @@ export async function startProjectThread(
   trace: string[] = [],
 ): Promise<FurtherResult> {
   const deadline = Date.now() + BUDGET_MS
-  const [{ project, error: projectErr, notes: projectNotes }, fastContext] = await Promise.all([
+  const [{ project, error: projectErr, notes: projectNotes }, fastContext, shown] = await Promise.all([
     loadProjectWithNotes(supabase, userId, projectId),
     loadFastThreadContext(supabase, userId),
+    fetchShownSparkTexts(supabase, userId),
   ])
 
   if (projectErr) return { ok: false, status: 500, error: projectErr.message }
@@ -455,9 +486,9 @@ export async function startProjectThread(
     focusNote,
   })
   const chain = [seedLine]
-  const threadContext = mergeProjectNotesIntoContext(fastContext, project.title, projectNotes)
+  const threadContext = { ...mergeProjectNotesIntoContext(fastContext, project.title, projectNotes), project: seedLine }
 
-  const generated = await generateGroundedStep(chain, undefined, threadContext, deadline, trace)
+  const generated = await generateGroundedStep(chain, undefined, threadContext, deadline, trace, shown)
   if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
   const { step, link } = generated
 
@@ -760,13 +791,15 @@ export async function goFurther(
   const spark = (data as SparkRow[] | null)?.[0]
   if (!spark) return { ok: false, status: 404, error: 'take not found' }
 
-  const [chain, fastContext, projectData] = await Promise.all([
+  const [chain, fastContext, projectData, shown] = await Promise.all([
     loadChain(supabase, userId, spark),
     loadFastThreadContext(supabase, userId),
     spark.project_id ? loadProjectWithNotes(supabase, userId, spark.project_id) : Promise.resolve(null),
+    fetchShownSparkTexts(supabase, userId),
   ])
 
-  let effectiveChain = chain
+  // The project rides beside the thread, never as its first line: as line 1
+  // its title was read as the subject ("Zebra Crossing" → road history).
   let threadContext = fastContext
   if (projectData?.project) {
     const seedLine = buildProjectSeedLine({
@@ -774,13 +807,13 @@ export async function goFurther(
       description: projectData.project.description,
       metadata: projectData.project.metadata,
     })
-    if (seedLine && !effectiveChain.some(c => c === seedLine || c.startsWith(`${seedLine} — `))) {
-      effectiveChain = [seedLine, ...effectiveChain]
+    threadContext = {
+      ...mergeProjectNotesIntoContext(fastContext, projectData.project.title, projectData.notes),
+      project: seedLine || undefined,
     }
-    threadContext = mergeProjectNotesIntoContext(fastContext, projectData.project.title, projectData.notes)
   }
 
-  const generated = await generateGroundedStep(effectiveChain, answer, threadContext, deadline, trace)
+  const generated = await generateGroundedStep(chain, answer, threadContext, deadline, trace, shown)
   if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
   const { step, link } = generated
 

@@ -249,6 +249,7 @@ export async function handleVennPodcast(
       deadline,
       hasTaste: corpus.taste.length > 0,
       trace,
+      past: corpus.pastEpisodes.map(e => ({ title: e.title, summary: e.summary })),
     })
 
     await updateRow({

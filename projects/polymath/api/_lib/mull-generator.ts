@@ -34,6 +34,7 @@ import { readSeason, leadsWithFun, tellsToStartNow, type Season, type SeasonProj
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateText } from './gemini-chat.js'
 import { parseModelJson } from './schemas.js'
+import { repeatsAFact, fetchShownSparkTexts } from './fact-repeat.js'
 import { echoesRecent, fetchRecentSparkTexts, fetchRecentSparkProjectIds, fetchRecentSparkSubjectIds, fetchLastShownProjectId } from './spark-echo.js'
 import { SPARK_CORRECTION_TAG, isAppAuthored, isElicitedAnswer } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
@@ -141,6 +142,8 @@ export type MullTrace = string[]
 
 export interface EchoContext {
   recentTexts: string[]
+  /** Every take shown in the last month, for the repeated-fact check. */
+  shownTexts?: string[]
   /** Projects a recent question was already about, by id. */
   recentProjectIds?: Set<string>
   /** The project of the last take shown (spark-echo.ts); the live one
@@ -494,7 +497,7 @@ export function buildDraftPrompt(
 export async function loadEchoContext(
   supabase: SupabaseClient, userId: string,
 ): Promise<EchoContext> {
-  const [recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, season, brief, saidNo, portrait, spotlight, lastShownProjectId] = await Promise.all([
+  const [recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, season, brief, saidNo, portrait, spotlight, lastShownProjectId, shownTexts] = await Promise.all([
     fetchRecentSparkTexts(supabase, userId),
     fetchRecentSparkProjectIds(supabase, userId),
     fetchRecentSparkSubjectIds(supabase, userId),
@@ -507,9 +510,10 @@ export async function loadEchoContext(
     loadPortrait(supabase, userId).catch(() => null),
     loadSpotlight(supabase, userId, new Date(), { withCollision: false }),
     fetchLastShownProjectId(supabase, userId),
+    fetchShownSparkTexts(supabase, userId),
   ])
   const lines = portrait ? linesFrom(portrait) : undefined
-  return { recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, brief, saidNo, lines, live: season?.main ?? null, season, spotlight, lastShownProjectId }
+  return { recentTexts, recentProjectIds, recentSubjectIds, resonance, corrections, focus, brief, saidNo, lines, live: season?.main ?? null, season, spotlight, lastShownProjectId, shownTexts }
 }
 
 function expiresAt(hours: number): string {
@@ -726,6 +730,13 @@ export async function generateMull(
     // "book", which killed every take on the book they're writing.
     if (echoesRecent(claimSentence(g.question), recentTexts.map(claimSentence))) {
       trace.push(`dropped: echoes a recent question -- ${label(g)}`)
+      continue
+    }
+    // The same fact they were shown in the last month, in new words
+    // (fact-repeat.ts). Wilkinson's dazzle ships came back banked five days
+    // after they'd answered it, outside the six-row echo window.
+    if (!creative && repeatsAFact(g.question, echo.shownTexts ?? [])) {
+      trace.push(`dropped: a fact they were already shown -- ${label(g)}`)
       continue
     }
     grounded.push(g)

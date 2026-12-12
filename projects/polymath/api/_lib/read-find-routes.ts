@@ -34,7 +34,7 @@ const MODEL_MS = 22_000
 const PAGE_MS = 6_000
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
-interface Past { title: string; verdict: string | null; seed_text: string | null; seed_kind: string | null }
+interface Past { title: string; url?: string | null; verdict: string | null; seed_text: string | null; seed_kind: string | null }
 interface NoteRow { title: string | null; body: string | null; tags: string[] | null; source_reference?: { type?: string } | string | null }
 interface ItemRow { content: string; lists: { title?: string } | { title?: string }[] | null }
 interface ProjectRow { title?: string; description?: string | null; state?: string | null; metadata?: unknown }
@@ -102,8 +102,8 @@ async function loadSeeds(supabase: SupabaseClient, userId: string): Promise<{ se
 
 async function loadPast(supabase: SupabaseClient, userId: string): Promise<Past[]> {
   const { data, error } = await supabase.from('read_finds')
-    .select('title, verdict, seed_text, seed_kind').eq('user_id', userId)
-    .order('created_at', { ascending: false }).limit(30)
+    .select('title, url, verdict, seed_text, seed_kind').eq('user_id', userId)
+    .order('created_at', { ascending: false }).limit(100)
   return error ? [] : ((data ?? []) as Past[])
 }
 
@@ -165,10 +165,10 @@ async function startSearch(supabase: SupabaseClient, userId: string, avoid: stri
     loadSeeds(supabase, userId), loadPast(supabase, userId), savedUrls(supabase, userId),
   ])
   const pastForPrompt = [
-    ...past.map(p => ({ title: p.title, verdict: p.verdict })),
+    ...past.slice(0, 30).map(p => ({ title: p.title, verdict: p.verdict })),
     ...avoid.map(title => ({ title, verdict: 'dismissed' as string | null })),
   ]
-  const used = past.map(p => p.seed_text ?? '').filter(Boolean)
+  const used = past.slice(0, 30).map(p => p.seed_text ?? '').filter(Boolean)
   let lastKind = (past[0]?.seed_kind as SeedKind | undefined) ?? null
   const picked: Seed[] = []
   for (let i = 0; i < attempts; i++) {
@@ -184,7 +184,9 @@ async function startSearch(supabase: SupabaseClient, userId: string, avoid: stri
   const tasks = picked.map(async (seed): Promise<Candidate | null> => {
     const { find, reason } = parseReadFind(await askModel(buildReadFindPrompt(seed, pastForPrompt, taste), MODEL_MS))
     if (!find) { console.warn('[read-find] dropped:', reason, { seed: seed.text }); return null }
-    if (saved.some(u => sameLink(u, find.url)) || pastForPrompt.some(p => p.title.toLowerCase() === find.title.toLowerCase())) return null
+    // A page already found once (saved, waved off or still waiting) is never
+    // found again under a new title.
+    if (saved.some(u => sameLink(u, find.url)) || past.some(p => p.url && sameLink(p.url, find.url)) || pastForPrompt.some(p => p.title.toLowerCase() === find.title.toLowerCase())) return null
     const problem = await checkPage(find, PAGE_MS)
     if (!problem) return { seed, find, verified: true }
     console.warn('[read-find] page check:', problem, { url: find.url })
