@@ -298,7 +298,9 @@ export const useListStore = create<ListStore>()(
                                    newItem.id !== oldItem.id ||
                                    newItem.status !== oldItem.status ||
                                    newItem.enrichment_status !== oldItem.enrichment_status ||
-                                   newItem.updated_at !== oldItem.updated_at
+                                   newItem.updated_at !== oldItem.updated_at ||
+                                   // A lookup rewrites metadata without always moving updated_at.
+                                   JSON.stringify(newItem.metadata ?? null) !== JSON.stringify(oldItem.metadata ?? null)
                         })
                     }
 

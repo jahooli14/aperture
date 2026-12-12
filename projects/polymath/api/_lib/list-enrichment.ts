@@ -140,7 +140,8 @@ export async function enrichListItem(userId: string, listId: string, itemId: str
         metadata = { ...existingMetadata, ...metadata }
         const updateData: any = {
             metadata,
-            enrichment_status: 'completed'
+            enrichment_status: 'completed',
+            updated_at: new Date().toISOString(),
         }
         if (embedding) {
             updateData.embedding = embedding
