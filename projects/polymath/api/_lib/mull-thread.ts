@@ -32,6 +32,7 @@ import { userSaid, isElicitedAnswer } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
 import { generateText } from './gemini-chat.js'
 import { MODELS } from './models.js'
+import { repeatsAFact, fetchShownSparkTexts } from './fact-repeat.js'
 
 const MODEL = MODELS.FLASH
 /** How many steps back the prompt sees. Enough to not repeat itself. */
@@ -121,6 +122,7 @@ Write THREE different candidates for the NEXT LINE, best first. Each is one plai
 - No question. No "you". No moral, no wondering, no "what if".
 - Only facts you are certain are true; each is checked against the web. Encyclopedia wording, no absolutes ("halved", not "stopped").
 - Never clever: no big ideas, no debunking. A fact about the thing itself.
+- Never a fact already in the thread, in new words. Each line must tell them something the lines above did not.
 - Every few lines, one may land back on something of theirs -- a note, project, or taste anchor from <corpus_anchors> / <taste_signals> -- in one plain line. Never force it.
 - No advice, no tasks, nothing about their health or family.
 ${retryNote ? `- ${retryNote}\n` : ''}${PLAIN_ENGLISH_RULES}
@@ -299,6 +301,7 @@ async function generateGroundedStep(
   threadContext: ThreadPromptContext,
   deadline: number,
   trace: string[],
+  shown: string[] = [],
 ): Promise<{ step: { take: string; outside: string }; link?: { title: string; url: string } } | null> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   let step: { take: string; outside: string } | null = null
@@ -329,7 +332,17 @@ async function generateGroundedStep(
         retryNote = 'Keep each under 28 words and in plain words.'
         continue
       }
-      step = candidates[0]
+      // A fact the thread or a recent take already told is not a next step
+      // (fact-repeat.ts): live, af Klint and the Black Square X-ray each came
+      // back one press after they were shown.
+      const avoid = [...chain, ...shown]
+      const fresh = candidates.filter(c => !repeatsAFact(c.take, avoid))
+      if (!fresh.length) {
+        trace.push(`all ${candidates.length} candidates repeat a fact already shown`)
+        retryNote = `These were already shown, find something new: ${candidates.map(c => c.take).join(' / ')}`
+        continue
+      }
+      step = fresh[0]
       const citations = extractGroundingCitations(response.candidates?.[0]?.groundingMetadata?.groundingChunks)
       if (citations.length > 0) {
         link = { title: citations[0].title || 'Source', url: citations[0].url }
@@ -440,9 +453,10 @@ export async function startProjectThread(
   trace: string[] = [],
 ): Promise<FurtherResult> {
   const deadline = Date.now() + BUDGET_MS
-  const [{ project, error: projectErr, notes: projectNotes }, fastContext] = await Promise.all([
+  const [{ project, error: projectErr, notes: projectNotes }, fastContext, shown] = await Promise.all([
     loadProjectWithNotes(supabase, userId, projectId),
     loadFastThreadContext(supabase, userId),
+    fetchShownSparkTexts(supabase, userId),
   ])
 
   if (projectErr) return { ok: false, status: 500, error: projectErr.message }
@@ -457,7 +471,7 @@ export async function startProjectThread(
   const chain = [seedLine]
   const threadContext = mergeProjectNotesIntoContext(fastContext, project.title, projectNotes)
 
-  const generated = await generateGroundedStep(chain, undefined, threadContext, deadline, trace)
+  const generated = await generateGroundedStep(chain, undefined, threadContext, deadline, trace, shown)
   if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
   const { step, link } = generated
 
@@ -760,10 +774,11 @@ export async function goFurther(
   const spark = (data as SparkRow[] | null)?.[0]
   if (!spark) return { ok: false, status: 404, error: 'take not found' }
 
-  const [chain, fastContext, projectData] = await Promise.all([
+  const [chain, fastContext, projectData, shown] = await Promise.all([
     loadChain(supabase, userId, spark),
     loadFastThreadContext(supabase, userId),
     spark.project_id ? loadProjectWithNotes(supabase, userId, spark.project_id) : Promise.resolve(null),
+    fetchShownSparkTexts(supabase, userId),
   ])
 
   let effectiveChain = chain
@@ -780,7 +795,7 @@ export async function goFurther(
     threadContext = mergeProjectNotesIntoContext(fastContext, projectData.project.title, projectData.notes)
   }
 
-  const generated = await generateGroundedStep(effectiveChain, answer, threadContext, deadline, trace)
+  const generated = await generateGroundedStep(effectiveChain, answer, threadContext, deadline, trace, shown)
   if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
   const { step, link } = generated
 

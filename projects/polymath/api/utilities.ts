@@ -52,6 +52,7 @@ import { handleThemes, handleUpToSpeed } from './_lib/project-catchup-routes.js'
 import { handleSeason } from './_lib/season-routes.js'
 import { withErrorLog } from './_lib/error-log.js'
 import { servable, holdsTheBake, pickToday, bankNeedsTakes } from './_lib/spark-servable.js'
+import { repeatsAFact, fetchShownSparkTexts } from './_lib/fact-repeat.js'
 import { insertSparks, topUpBank, lastBakeOnOpen } from './_lib/spark-bank.js'
 
 /** Bearer-token cron auth, duplicated per-file to match this codebase's
@@ -1556,23 +1557,29 @@ async function retireAndRebake(
   }
   let bankedRows: any[] | null = null
   {
-    let withScore = await bankQuery('id, score, expires_at, created_at, form', true)
+    let withScore = await bankQuery('id, text, score, expires_at, created_at, form', true)
     if (withScore.error?.code === '42703') {
-      withScore = await bankQuery('id, score, expires_at, created_at, form', false)
+      withScore = await bankQuery('id, text, score, expires_at, created_at, form', false)
     }
     if (!withScore.error) {
       bankedRows = ((withScore.data ?? []) as any[]).filter(r => servable(r)).sort((a, b) =>
         (b.score ?? -1) - (a.score ?? -1) || new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
     } else {
-      let plain = await bankQuery('id, expires_at, created_at', true)
+      let plain = await bankQuery('id, text, expires_at, created_at', true)
       if (plain.error?.code === '42703') {
-        plain = await bankQuery('id, expires_at, created_at', false)
+        plain = await bankQuery('id, text, expires_at, created_at', false)
       }
       bankedRows = ((plain.data ?? []) as any[]).filter(r => servable(r)).sort((a, b) =>
         new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime())
     }
   }
 
+  // A banked take telling a fact they've already been shown is skipped
+  // (fact-repeat.ts): banked before the check, or shown since it was banked.
+  if (bankedRows?.length) {
+    const shown = await fetchShownSparkTexts(supabase, userId)
+    bankedRows = bankedRows.filter(r => typeof r.text !== 'string' || !repeatsAFact(r.text, shown))
+  }
   const fromBank = bankedRows?.[0] ?? null
   if (fromBank) {
     const bankUpdate = {
@@ -1896,7 +1903,13 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     }
 
     // One they've seen stays; otherwise the best unseen one (spark-servable.ts).
-    const spark = pickToday(data ?? [])
+    let spark = pickToday(data ?? [])
+    // An unseen take whose fact they've already been shown is stepped over
+    // (fact-repeat.ts). Only checked when the pick is unseen: one query.
+    if (spark && !spark.shown_at) {
+      const shown = await fetchShownSparkTexts(supabase, userId)
+      if (shown.length) spark = pickToday((data ?? []).filter((r: any) => r.shown_at || !repeatsAFact(String(r.text ?? ''), shown)))
+    }
 
     // Opening the app restocks the bank when it's running dry, so takes
     // don't wait on GitHub firing the 08:00 bake (spark-servable.ts).
