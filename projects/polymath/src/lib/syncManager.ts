@@ -15,6 +15,7 @@ import {
   persistOperationData,
   type QueuedOperation,
 } from './offlineQueue'
+import { appendVoiceVocab } from './voiceVocabForm'
 
 const MAX_RETRIES = 3
 let isSyncing = false
@@ -317,6 +318,7 @@ async function processOperation(operation: QueuedOperation): Promise<ProcessResu
         // 2. Transcribe
         const formData = new FormData()
         formData.append('audio', pending.audio_blob, 'recording.webm')
+        appendVoiceVocab(formData)
 
         const transcribeRes = await fetch('/api/memories?action=transcribe', {
           method: 'POST',

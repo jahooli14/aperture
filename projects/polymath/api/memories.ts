@@ -1,3 +1,4 @@
+import { readVocab, transcribePrompt } from './_lib/transcribe-prompt.js'
 import { narrowResults, FLOOR as SEARCH_FLOOR } from './_lib/search-narrow.js'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { waitUntil } from '@vercel/functions'
@@ -2142,10 +2143,10 @@ async function handleMediaAnalysis(req: VercelRequest, res: VercelResponse) {
       maxFileSize: 25 * 1024 * 1024, // 25MB max
     })
 
-    const { files } = await new Promise<{ files: formidable.Files }>((resolve, reject) => {
+    const { files, fields } = await new Promise<{ files: formidable.Files; fields: formidable.Fields }>((resolve, reject) => {
       form.parse(req as any, (err, fields, files) => {
         if (err) reject(err)
-        else resolve({ files })
+        else resolve({ files, fields })
       })
     })
 
@@ -2186,13 +2187,8 @@ async function handleMediaAnalysis(req: VercelRequest, res: VercelResponse) {
     if (isImage) {
       prompt = 'Describe this image in detail for a personal knowledge base. Capture text, key objects, diagram structures, and the overall context. If it is a whiteboard sketch, explain the concepts drawn. Return plain text.'
     } else {
-      prompt = `Transcribe this voice recording word for word. It is one person talking to themselves, usually about their own projects.
-- Write all of it, start to finish. Never stop early or summarise.
-- Leave out filler sounds (um, uh, er) and false starts. Keep every real word, repeated or not.
-- Add normal punctuation and paragraph breaks where they pause to change subject.
-- Names, titles and jargon: use the spelling that makes sense in context.
-- If a stretch is silent or unclear, skip it. Never invent words.
-Return only the transcript. No intro, no quotes, no notes.`
+      // Their own project names, so a title isn't misheard (transcribe-prompt.ts).
+      prompt = transcribePrompt(readVocab(fields.vocab))
     }
 
     console.log('[media-analysis] Sending to Gemini...')

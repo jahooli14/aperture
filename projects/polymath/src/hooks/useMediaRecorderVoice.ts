@@ -8,6 +8,7 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { VoiceRecorder } from 'capacitor-voice-recorder'
 import { isNative, base64ToBlob } from '../lib/platform'
 import { holdRecording } from '../lib/voiceAudio'
+import { appendVoiceVocab } from '../lib/voiceVocabForm'
 
 interface UseMediaRecorderVoiceOptions {
   onTranscript: (text: string) => void
@@ -110,6 +111,7 @@ export function useMediaRecorderVoice({
     }
 
     formData.append('audio', audioBlob, fileName)
+    appendVoiceVocab(formData)
 
     console.log('[Transcribe] Sending to API:', fileName)
 
