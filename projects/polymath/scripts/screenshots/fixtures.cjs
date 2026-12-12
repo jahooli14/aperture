@@ -127,6 +127,18 @@ const spark = {
   form: 'thought_experiment', score: 84, sources: [{ kind: 'memory', title: 'Dazzle ships and zebras' }, { kind: 'list_item', title: 'The Rings of Saturn' }],
 }
 
+// A thread pulled four times, for the trail on the take card (ov-thread).
+const threadSpark = {
+  id: 's5', type: 'mull', project_id: 'p-mixes', projects: { title: 'DJ mixes' },
+  text: 'Future prime minister James Callaghan visited the laboratory in 1948 and suggested calling them zebra crossings.',
+  sources: [{ kind: 'memory', title: 'Zebra stripe evolutionary camouflage' }],
+  earlier: [
+    'Norman Wilkinson designed naval dazzle camouflage in 1917 not to hide ships, but to throw off enemy calculations of their speed and heading.',
+    'In 2019, Tomoki Kojima painted white zebra stripes on black cattle in Japan, halving biting fly attacks.',
+    "Britain's Road Research Laboratory tested blue-and-yellow stripes before laying the first zebra crossing in Slough in 1951.",
+  ],
+}
+
 const lists = [
   { id: 'l1', user_id: 'u1', title: 'Films', type: 'film', created_at: daysAgo(100), updated_at: now, item_count: 2 },
   { id: 'l2', user_id: 'u1', title: 'Books', type: 'book', created_at: daysAgo(90), updated_at: now, item_count: 1 },
@@ -216,6 +228,7 @@ const routes = {
   projects,
   memories: { memories },
   'utilities?resource=today': { spark },
+  'utilities?resource=spark-further': { spark: threadSpark },
   'utilities?resource=mirror&span=year&tz=0': { year: yearFixture() },
   'memories?q=petrol&semantic=true&no_answer=true': {
     query: 'petrol', semantic: true, answer: null, total: 2,

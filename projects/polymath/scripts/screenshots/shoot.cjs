@@ -37,6 +37,8 @@ const OVERLAYS = {
   'ov-film-item': { url: '/lists/l1', go: async p => { await p.getByText('La haine').first().click(); await p.waitForTimeout(900) } },
   'ov-tv-item': { url: '/lists/l1', go: async p => { await p.getByText('The Pitt').first().click(); await p.waitForTimeout(900) } },
   'ov-book-item': { url: '/lists/l2', go: async p => { await p.getByText('The last house on needless street').first().click(); await p.waitForTimeout(900) } },
+  'ov-thread': { url: '/', go: async p => { await p.getByRole('button', { name: /^go further/i }).first().click(); await p.waitForTimeout(1200) } },
+  'ov-thread-open': { url: '/', go: async p => { await p.getByRole('button', { name: /^go further/i }).first().click(); await p.waitForTimeout(1200); await p.getByRole('button', { name: /more step/i }).first().click(); await p.waitForTimeout(400) } },
   'ov-toast': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: 'Saved', description: 'Kept on Going Analogue.', variant: 'success', duration: 0 })); await p.waitForTimeout(600) } },
   'ov-toast-error': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive', duration: 0 })); await p.waitForTimeout(600) } },
 }

@@ -12,6 +12,8 @@
  * dictaphone player, and tactile stance/action controls.
  */
 
+import { ThreadTrail } from './ThreadTrail'
+import { Lightbulb } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { VoiceInput } from '../VoiceInput'
@@ -588,6 +590,7 @@ export function StandingQuestion() {
   const fromLine = carryFromLine(origin, projectTitle)
   const rawFormLabel = spark.form ? FORM_LABELS[spark.form] : undefined
   const formLabel = rawFormLabel && rawFormLabel.length <= 16 ? rawFormLabel : undefined
+  const steps = (spark.earlier?.length ?? 0) + 1
 
 
   return reveal(
@@ -597,28 +600,51 @@ export function StandingQuestion() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
-              ONE THING TO CARRY{formLabel ? ` · ${formLabel}` : ''}
+              {steps > 1 ? `Following a thread · step ${steps}` : `ONE THING TO CARRY${formLabel ? ` · ${formLabel}` : ''}`}
             </p>
           </div>
         </div>
         {projectTitle && (
           <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-            <p className="text-[12px] font-semibold truncate text-[#1d2243]">
-              {projectTitle}
-            </p>
+            {spark.project_id && linkedProjectTitle ? (
+              <ProjectChipLink
+                to={`/projects/${spark.project_id}`}
+                className="inline-flex items-center gap-1 max-w-full min-h-[32px] text-[13px] font-semibold text-[#1d2243] underline underline-offset-2 decoration-[#11152a]/30 hover:decoration-[#11152a]"
+              >
+                <span className="truncate">{linkedProjectTitle}</span>
+                <span aria-hidden="true">↗</span>
+              </ProjectChipLink>
+            ) : (
+              <p className="text-[13px] font-semibold truncate text-[#1d2243]">{projectTitle}</p>
+            )}
           </div>
         )}
       </div>
 
-      {/* Earlier thread lines, quiet */}
-      {(spark.earlier?.length ?? 0) > 0 && (
-        <div className="mt-1 mb-2 space-y-1">
-          {spark.earlier!.slice(-4).map((line, i) => (
-            <p key={i} className="text-[13px] leading-snug text-[#343a63]">{line}</p>
-          ))}
-        </div>
-      )}
+      {/* The thread so far: numbered steps on one rail, this one last */}
+      {steps > 1 ? (
+        <ThreadTrail earlier={spark.earlier!}>
+      {/* Literata question text */}
+      <p
+        key={spark.id}
+        className="mull-text text-[17px] leading-[1.5] cursor-pointer text-[#11152a]"
+        style={{ fontFamily: 'var(--brand-font-reading)', fontWeight: 500 }}
+        role="button"
+        tabIndex={0}
+        aria-label="Read it full screen"
+        onClick={() => setFullScreen(true)}
+        onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFullScreen(true) } }}
+      >
+        {splitSentences(spark.text).map((line, i) => (
+          <span key={i} className="mull-line" style={{ animationDelay: `${0.05 + i * 0.12}s` }}>
+            {line}{' '}
+          </span>
+        ))}
+      </p>
 
+        </ThreadTrail>
+      ) : (
+        <>
       {/* Literata question text */}
       <p
         key={spark.id}
@@ -637,22 +663,12 @@ export function StandingQuestion() {
         ))}
       </p>
 
+        </>
+      )}
+
       {/* Why this one: what it was built from (carryFrom.ts) + clickable project chip */}
-      {(fromLine || (spark.project_id && linkedProjectTitle)) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          {fromLine && (
-            <p className="text-[13px] leading-snug text-[#343a63]">{fromLine}</p>
-          )}
-          {spark.project_id && linkedProjectTitle && (
-            <ProjectChipLink
-              to={`/projects/${spark.project_id}`}
-              className="inline-flex items-center gap-1 max-w-full min-h-[40px] px-3 py-1.5 rounded-full text-[12px] font-semibold bg-white/60 text-[#11152a] border border-[#11152a]/25 hover:border-[#11152a] hover:bg-white/85 transition-colors"
-            >
-              <span aria-hidden="true">↗</span>
-              <span className="truncate">{linkedProjectTitle}</span>
-            </ProjectChipLink>
-          )}
-        </div>
+      {fromLine && (
+        <p className={`mt-2 text-[13px] leading-snug text-[#343a63] ${steps > 1 ? 'pl-[32px]' : ''}`}>{fromLine}</p>
       )}
       {freshNote && (
         <p className="text-[13px] mt-1.5 text-[#1d2243]">{freshNote}</p>
@@ -674,12 +690,6 @@ export function StandingQuestion() {
 
       {/* The episode sits behind "go further" (owner, 8 Dec 2026): once a
           thread is pulled there's enough to make one from. */}
-      {(spark.earlier?.length ?? 0) > 0 && (
-        <MakeEpisodeLink
-          request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
-          label="Make this an episode"
-        />
-      )}
 
       {/* Tactile action controls */}
       {!answering && (
@@ -745,16 +755,21 @@ export function StandingQuestion() {
           ) : null}
 
           {(spark.earlier?.length ?? 0) > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-0.5">
               <button
                 type="button"
                 aria-expanded={foldOpen}
                 disabled={furthering || rerolling || folding}
-                className="min-h-[40px] px-3.5 py-1 rounded-full text-[12px] font-semibold bg-white/70 text-[#11152a] border-[1.5px] border-[#11152a]/40 hover:border-[#11152a] transition-colors disabled:opacity-45"
+                className="min-h-[40px] inline-flex items-center gap-1.5 text-[13px] font-semibold underline underline-offset-2 text-[#11152a] hover:opacity-80 disabled:opacity-45"
                 onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
               >
+                <Lightbulb size={14} aria-hidden />
                 Fold into an idea
               </button>
+              <MakeEpisodeLink
+                request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
+                label="Make an episode"
+              />
             </div>
           )}
 
