@@ -112,26 +112,27 @@
 
 ### Scoreboard (read-only SQL, single user)
 
-| | 2026-12-05 | 12-10 16:00 | 12-10 20:00 | 12-11 00:00 | 12-11 04:00 | 12-11 08:00 | 12-11 12:00 | 12-11 16:00 |
+| | 2026-12-05 | 12-10 20:00 | 12-11 00:00 | 12-11 04:00 | 12-11 08:00 | 12-11 12:00 | 12-11 16:00 | 12-12 04:00 |
 |---|---|---|---|---|---|---|---|---|
-| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | same | same | same | same | 21 (5 Making now, 16 build list) | same | same |
-| Ideas (dormant) | 18 | same | same | same | same | 18 | same | same |
-| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | same | same | same | same | 1 (Pupils) | same | same |
-| Finished, ever | 4 | same | same | same | same | 5 | same | same |
-| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | same | same | same | same | 2 / 4 (corrected: book, Stripes; 30 days adds two painting ideas. Earlier "same" cells were stale) | same | same |
-| Build-list projects with a note, last 30 days | 0 of 19 | same | same | same | same | 0 of 16 | same | same |
-| Notes captured, last 7 / 30 days | 2 / 7 | same | same | same | same | 3 / 10 (none since 10 Dec 08:09) | same | same |
-| Takes shown / answered, last 14 days | 30 / 7 | same | same | 42 / 8 (no bake since 7 Dec; bank of showable takes down to one 24% take) | 40 / 7 (window slid; none shown since 8 Dec, app not opened since the restock fix deployed) | 40 / 7 (none shown since 8 Dec; app not opened since 10 Dec 21:54, so the restock-on-open fix hasn't fired yet) | 40 / 7 (none shown since 8 Dec; last bake 8 Dec; 08:00 bake never fired since. Now the 2-hourly job restocks) | 40 / 7 (unchanged; no cron firing since 02:29, so the 12:00 restock fix has not run yet) |
-| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | same | same | same | same | 38 | same | same |
-| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | same | same | same | same | 4 / 4 | same | same |
-| Making now with a note/Update/piece, last 7 days | — | same | same | same | same | 3 of 5 (own-word line: 2 of 5) | same | same |
+| Projects on the go (active) | 22 (1 live, 2 kept at, 19 on the build list; 15 of those the picker can offer) | same | same | same | 21 (5 Making now, 16 build list) | same | same | same |
+| Ideas (dormant) | 18 | same | same | same | 18 | same | same | same |
+| Finished, last 30 days | 0 real (3 marked done 28 Nov, last touched May) | same | same | same | 1 (Pupils) | same | same | same |
+| Finished, ever | 4 | same | same | same | 5 | same | same | same |
+| Projects with a note/Update, last 7 / 30 days | 1 / 1 (Going Analogue) | same | same | same | 2 / 4 (corrected: book, Stripes; 30 days adds two painting ideas. Earlier "same" cells were stale) | same | same | same |
+| Build-list projects with a note, last 30 days | 0 of 19 | same | same | same | 0 of 16 | same | same | same |
+| Notes captured, last 7 / 30 days | 2 / 7 | same | same | same | 3 / 10 (none since 10 Dec 08:09) | same | same | 3 / 10 (none since 10 Dec 08:09) |
+| Takes shown / answered, last 14 days | 30 / 7 | same | 42 / 8 (no bake since 7 Dec; bank of showable takes down to one 24% take) | 40 / 7 (window slid; none shown since 8 Dec, app not opened since the restock fix deployed) | 40 / 7 (none shown since 8 Dec; app not opened since 10 Dec 21:54, so the restock-on-open fix hasn't fired yet) | 40 / 7 (none shown since 8 Dec; last bake 8 Dec; 08:00 bake never fired since. Now the 2-hourly job restocks) | 40 / 7 (unchanged; no cron firing since 02:29, so the 12:00 restock fix has not run yet) | restock worked: 4 takes baked 11 Dec 17:34 by the 2-hourly job (best 77%). Opened 19:51: pulled the 8 Dec zebra take twice (cows → zebra crossings in Slough → Callaghan named them). The Callaghan step now stands to 15 Dec |
+| Photos of made things (`project_outputs`) | 36 (Abstract Art 27, Stripes 7) | same | same | same | 38 | same | same | same |
+| Pieces made, last 30 / 90 days (`project_outputs.made_on`) | — | same | same | same | 4 / 4 | same | same | same |
+| Making now with a note/Update/piece, last 7 days | — | same | same | same | 3 of 5 (own-word line: 2 of 5) | same | same | same |
 | Days the book had a note filed, last 7 / 30 days | — | same | same | same | same | same | same | same |
-| Notes stuck unprocessed (no title, triage or project) | — | same | same | same | same | 0 | same | same |
-| Podcast episodes made / takeaway on a Making now project | — | same | same | same | same | 4 / 0 (none since 9 Dec 19:43) | same | same |
+| Notes stuck unprocessed (no title, triage or project) | — | same | same | same | 0 | same | same | 0 |
+| Podcast episodes made / takeaway on a Making now project | — | same | same | same | 4 / 0 (none since 9 Dec 19:43) | same | same | 4 / 0 (none since 9 Dec) |
 
 Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.created_at` with `source_reference` or `triage->>'project_id'`; takes = `sparks.shown_at`/`answered_at`.
 
 ### Log (last 15)
+- 2026-12-12 (04:00): Quiet run. The 11 Dec 12:00 restock fix works: the 2-hourly job baked four takes at 17:34 (first bake since 8 Dec, best 77%). The owner opened the app at 19:51 and pulled the zebra thread twice; no note, piece, episode or Update since 10 Dec. Nothing shipped: both bets wait on their 22 Dec check.
 - 2026-12-11 (16:00): Quiet run. Scoreboard flat (no open since 10 Dec 21:54; no note, piece, episode or take). GitHub has not fired the cron since 02:29, so the 12:00 restock fix is still unexercised; the bank still holds a 75% unseen take, so the next open has something to show even after the standing take expires 12 Dec 10:47. Nothing shipped.
 - 2026-12-11 (12:00): Scoreboard flat (no open since 10 Dec 21:54, no note, episode or take). The 08:00 bake still hasn't fired since 8 Dec, and the restock-on-open only helps the open after next: the standing take expires 12 Dec 10:47, so the next open would likely find Home's take slot empty. Now the 2-hourly `voice-reminder` job (which fires 1–3 times a day) restocks the bank by the same rule (`restockDryBanks`, `spark-bank.ts`); on real data the rule says bake (one showable unseen take, last bake 8 Dec). Bake pipeline unchanged. Tested (1191), type-check, lint, build.
 - 2026-12-11 (08:00): Quiet run. Scoreboard flat (no open since 10 Dec 21:54, no note, episode or take). GitHub cron still fires about once a day, so tomorrow's take rests on the restock-on-open path; re-read it end to end (waits under the 300s limit, counts only showable takes) and it holds. Fixed a scoreboard row stuck on "same" since 5 Dec (projects with a note: 2 / 4, not 1 / 1) and trimmed the table to the baseline plus the last seven runs. Nothing shipped to the app.
@@ -146,7 +147,6 @@ Queries: `projects` by `status`/`state`/`metadata->>'stage'`; notes = `memories.
 - 2026-12-09 (20:00): Scoreboard flat (0 finished in 30 days, no notes since 6 Dec), stuck notes now 0. The podcast is what the owner actually uses (4 episodes in 3 days, one tonight), so I checked it: 3 of its 4 outside facts failed a web check (a museum registrars' "strict rule" that doesn't exist, Saville numbering things "before they existed", Sans Soleil as "still photos"). Now the script names its one outside fact, it's checked before recording, a failure gets one redraft told why, then a lens from their own favourites. Also told: never read fears or motives into them, never tell them to strip out part of something they're making. On real data 4 of 4 shipped with a true fact (2 after a redraft), 15–50s; one was about the book ("treat each chapter like an entry", via Flowers for Algernon). Tested; type-check, 1151 tests, lint, build pass. Bet check stays 22 Dec.
 - 2026-12-09 (16:00): Scoreboard flat (0 finished in 30 days, no notes since 6 Dec), but the app was opened twice today and stuck notes fell 5 → 2, so heal-on-open works. No bake has fired since 7 Dec, but none was due: 10 takes still stand. Fixed a leak in the podcast's Talk back: it saved the app's carry line inside the owner's note body, where takes would quote it back as theirs. Now only their words are saved; the line rides in `source_reference` (`episode`) and shows as "In answer to". Tested; type-check, 1141 tests, build pass. Bet check stays 22 Dec.
 - 2026-12-09 (12:00): Scoreboard flat (0 finished in 30 days, no notes since 6 Dec). Heal-on-open works: the app was opened about 11:15 and the two oldest stuck notes processed (7 → 5), one about the book now filed under Going Analogue. No nightly take baked since 7 Dec (GitHub skipped the 08:00 runs); the standing take lasts to 11 Dec, so not urgent. `npm run shots` had been broken since the 7 Dec dock change; fixed it (dock, Reading tab, dropped shots of deleted cards, readable console errors). It caught a real bug: the project hero photo's load-priority hint was dropped by React 18; fixed. Deleted unused `NavSheet`, corrected CLAUDE.md's navigation line. No new surface: the bet waits for its 22 Dec check.
-- 2026-12-09 (08:00): Scoreboard flat (0 finished in 30 days, no notes since 6 Dec, app last opened 8 Dec 10:47). The 7 stuck notes are still stuck: GitHub hasn't fired the cron since 00:30, so the 04:00 fix never ran, and `CRON_SECRET` is still unset. Rather than wait on either scheduler, opening the app now heals them: Home's `today` call retries two of the owner's stuck notes in the background (`waitUntil`, throttled 10 min). Tested; type-check, 1140 tests, build pass. Next: confirm stuck reaches 0 after the next open; bet check stays 22 Dec.
 
 Done (Oct 2026 simplification): two-sided home card, move say-box replaces Guide, onboarding→first move/question, clutter and dead pages/jobs removed. See CLAUDE.md "What changed in the Oct 2026 simplification".
 
