@@ -16,7 +16,12 @@ export interface SpaceNote {
   links: SpaceLink[]
   /** Said out loud rather than typed. */
   voice: boolean
+  /** Saved by Update (project-update.ts). The newest one already shows as "where you are". */
+  update?: true
 }
+
+/** project-update.ts names every Update's note this way. */
+export const UPDATE_ID_PREFIX = 'update_'
 
 /** A photo added from the project page with no words of its own. */
 export const PHOTO_ONLY_BODY = '(photo)'
@@ -55,6 +60,7 @@ export interface MemoryRow {
   id: string
   body?: string | null
   orig_transcript?: string | null
+  audiopen_id?: string | null
   image_urls?: string[] | null
   source_reference?: unknown
   created_at: string
@@ -74,6 +80,7 @@ export function toSpaceNote(m: MemoryRow): SpaceNote {
     images: (m.image_urls ?? []).filter(u => typeof u === 'string' && u.length > 0),
     links: urls.map(url => ({ url, domain: domainOf(url), ...(url === refUrl && refTitle ? { title: refTitle } : {}) })),
     voice: !!m.orig_transcript,
+    ...(typeof m.audiopen_id === 'string' && m.audiopen_id.startsWith(UPDATE_ID_PREFIX) ? { update: true as const } : {}),
   }
 }
 

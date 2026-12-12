@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { stageOf, materialLeads, photosOf, entriesOf, shortDate, editedBody, withoutPhoto, PHOTO_ONLY_BODY, type SpaceData, type SpaceNote } from './projectSpaceOps'
+import { stageOf, materialLeads, photosOf, entriesOf, shortDate, editedBody, withoutPhoto, withoutLatestUpdate, PHOTO_ONLY_BODY, type SpaceData, type SpaceNote } from './projectSpaceOps'
 import type { ProjectOutput } from './projectOutputsOps'
 
 const note = (over: Partial<SpaceNote>): SpaceNote => ({ id: 'n', text: '', at: '2026-11-01T10:00:00Z', images: [], links: [], voice: false, ...over })
@@ -78,5 +78,17 @@ describe('editing a note on the project page', () => {
   })
   it('taking the only photo off a wordless note leaves nothing: delete it', () => {
     expect(withoutPhoto({ text: '', images: ['a'], links: [] }, 'a')).toBeNull()
+  })
+})
+
+describe('withoutLatestUpdate', () => {
+  const upd = (id: string, at: string, update?: true) => ({ id, text: id, at, images: [], links: [], voice: false, ...(update ? { update } : {}) })
+  it('drops only the newest Update note', () => {
+    const data = { notes: [upd('a', '2026-12-01', true), upd('b', '2026-12-05', true), upd('c', '2026-12-06')], made: [], made_available: false }
+    expect(withoutLatestUpdate(data).notes.map(n => n.id)).toEqual(['a', 'c'])
+  })
+  it('leaves a space with no Update alone', () => {
+    const data = { notes: [upd('c', '2026-12-06')], made: [], made_available: false }
+    expect(withoutLatestUpdate(data)).toBe(data)
   })
 })

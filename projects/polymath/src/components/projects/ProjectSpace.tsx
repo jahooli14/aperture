@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Link2, Mic, PenLine, Plus } from 'lucide-react'
 import { loadSpace } from '../../lib/projectSpace'
-import { entriesOf, photosOf, shortDate, stageOf, type Entry, type SpaceData, type SpaceNote } from '../../lib/projectSpaceOps'
+import { entriesOf, photosOf, shortDate, stageOf, withoutLatestUpdate, type Entry, type SpaceData, type SpaceNote } from '../../lib/projectSpaceOps'
 import { projectShape } from '../../lib/projectShape'
 import { MadeTile } from '../made/MadeTile'
 import { AddMadeSheet } from '../made/AddMadeSheet'
@@ -28,13 +28,18 @@ const PHOTOS_SHOWN = 6
 const ENTRIES_SHOWN = 5
 const EMPTY: SpaceData = { notes: [], made: [], made_available: false }
 
-export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
+export function ProjectSpace({ project, addingMade, onAddingMadeChange, updateAbove, lastUpdateAbove }: {
   project: Project
   /** "Made something?" after an Update opens the made sheet from here. */
   addingMade?: boolean
   onAddingMadeChange?: (open: boolean) => void
+  /** The page has an Update box above (an active project): no Note button. */
+  updateAbove?: boolean
+  /** The newest Update already shows above as "where you are": don't repeat it. */
+  lastUpdateAbove?: boolean
 }) {
-  const [data, setData] = useState<SpaceData>(EMPTY)
+  const [raw, setData] = useState<SpaceData>(EMPTY)
+  const data = lastUpdateAbove ? withoutLatestUpdate(raw) : raw
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState<AddMode | null>(null)
   const [files, setFiles] = useState<File[]>([])
@@ -101,7 +106,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange }: {
       <div className="flex flex-wrap gap-2">
         <button className="quiet-pill min-h-[40px]" onClick={() => photoInput.current?.click()}><Camera size={13} /> Photo</button>
         <button className="quiet-pill min-h-[40px]" onClick={() => setAdding('link')}><Link2 size={13} /> Link</button>
-        <button className="quiet-pill min-h-[40px]" onClick={() => setAdding('note')}><PenLine size={13} /> Note</button>
+        {!updateAbove && <button className="quiet-pill min-h-[40px]" onClick={() => setAdding('note')}><PenLine size={13} /> Note</button>}
         {/* An idea has nothing made yet: don't offer it. */}
         {data.made_available && stageOf(project) !== 'idea' && (
           <button className="quiet-pill min-h-[40px]" onClick={() => onAddingMadeChange?.(true)}>

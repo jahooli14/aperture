@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { api } from '../lib/apiClient'
+import { rememberSignedUrl, signedUrlLive, stableSignedUrl } from '../lib/signedUrlCache'
 
 const COVER_CACHE_TTL_MS = 50 * 60 * 1000
 const coverCache = new Map<string, { url: string; timestamp: number }>()
@@ -16,7 +17,28 @@ const coverGen = new Map<string, number>()
 const listeners = new Map<string, Set<(url: string) => void>>()
 const projectQueue: string[] = []
 let projectActiveCount = 0
-const MAX_CONCURRENT_PROJECT_COVERS = 2
+const MAX_CONCURRENT_PROJECT_COVERS = 4
+
+// Covers survive closing the app: on the next open the card shows the cover
+// it had at once (same URL, so the browser's cache answers), and the server
+// is asked again behind it. Before, every open waited on one API call per
+// project, two at a time, before any cover appeared.
+const PERSIST_KEY = 'cover-urls:v1'
+function readPersisted(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(PERSIST_KEY) ?? '{}') as Record<string, string> } catch { return {} }
+}
+function persistCover(projectId: string, url: string) {
+  try { localStorage.setItem(PERSIST_KEY, JSON.stringify({ ...readPersisted(), [projectId]: url })) } catch { /* private window */ }
+}
+
+function storeCover(projectId: string, url: string, changed = false) {
+  if (changed) rememberSignedUrl(url)
+  const shown = changed ? url : stableSignedUrl(url)
+  coverCache.set(projectId, { url: shown, timestamp: Date.now() })
+  persistCover(projectId, shown)
+  notifyListeners(projectId, shown)
+  return shown
+}
 
 function bumpCoverGen(projectId: string): number {
   const next = (coverGen.get(projectId) ?? 0) + 1
@@ -26,8 +48,11 @@ function bumpCoverGen(projectId: string): number {
 
 function getCachedCover(projectId: string): string | null {
   const entry = coverCache.get(projectId)
-  if (!entry) return null
-  if (Date.now() - entry.timestamp >= COVER_CACHE_TTL_MS) {
+  if (!entry) {
+    const persisted = readPersisted()[projectId]
+    return persisted && signedUrlLive(persisted) ? persisted : null
+  }
+  if (Date.now() - entry.timestamp >= COVER_CACHE_TTL_MS || !signedUrlLive(entry.url)) {
     coverCache.delete(projectId)
     attempted.delete(projectId)
     return null
@@ -46,7 +71,7 @@ function notifyListeners(projectId: string, url: string) {
 function drainProjectCoverQueue() {
   while (projectActiveCount < MAX_CONCURRENT_PROJECT_COVERS && projectQueue.length > 0) {
     const projectId = projectQueue.shift()!
-    if (getCachedCover(projectId) || inFlight.has(projectId)) continue
+    if (coverCache.has(projectId) || inFlight.has(projectId)) continue
     const gen = bumpCoverGen(projectId)
     inFlight.add(projectId)
     projectActiveCount++
@@ -55,10 +80,7 @@ function drainProjectCoverQueue() {
       .then(res => {
         if ((coverGen.get(projectId) ?? 0) !== gen) return
         const url = (res as { url?: string | null } | null)?.url
-        if (typeof url === 'string' && url) {
-          coverCache.set(projectId, { url, timestamp: Date.now() })
-          notifyListeners(projectId, url)
-        }
+        if (typeof url === 'string' && url) storeCover(projectId, url)
       })
       .catch(() => {
         // Allow retry on transient failure
@@ -83,11 +105,7 @@ export async function regenerateProjectCover(projectId: string): Promise<string 
       { timeout: 60_000 },
     )) as { url?: string | null }
     if ((coverGen.get(projectId) ?? 0) !== gen) return null
-    if (typeof res?.url === 'string' && res.url) {
-      coverCache.set(projectId, { url: res.url, timestamp: Date.now() })
-      notifyListeners(projectId, res.url)
-      return res.url
-    }
+    if (typeof res?.url === 'string' && res.url) return storeCover(projectId, res.url, true)
     return null
   } finally {
     if ((coverGen.get(projectId) ?? 0) === gen) inFlight.delete(projectId)
@@ -105,11 +123,7 @@ export async function setProjectCoverFromOutput(projectId: string, outputId: str
       { timeout: 30_000 },
     )) as { url?: string | null }
     if ((coverGen.get(projectId) ?? 0) !== gen) return null
-    if (typeof res?.url === 'string' && res.url) {
-      coverCache.set(projectId, { url: res.url, timestamp: Date.now() })
-      notifyListeners(projectId, res.url)
-      return res.url
-    }
+    if (typeof res?.url === 'string' && res.url) return storeCover(projectId, res.url, true)
     return null
   } finally {
     if ((coverGen.get(projectId) ?? 0) === gen) inFlight.delete(projectId)
@@ -127,11 +141,7 @@ export async function resetProjectCoverToAI(projectId: string): Promise<string |
       { timeout: 60_000 },
     )) as { url?: string | null }
     if ((coverGen.get(projectId) ?? 0) !== gen) return null
-    if (typeof res?.url === 'string' && res.url) {
-      coverCache.set(projectId, { url: res.url, timestamp: Date.now() })
-      notifyListeners(projectId, res.url)
-      return res.url
-    }
+    if (typeof res?.url === 'string' && res.url) return storeCover(projectId, res.url, true)
     return null
   } finally {
     if ((coverGen.get(projectId) ?? 0) === gen) inFlight.delete(projectId)
@@ -165,7 +175,8 @@ export function useProjectCover(
     const handleUpdate = (url: string) => setSignedCoverUrl(url)
     subs.add(handleUpdate)
 
-    if ((!noteThumb || preferServerCover) && !getCachedCover(projectId) && !attempted.has(projectId) && !inFlight.has(projectId)) {
+    const wantsServer = !noteThumb || preferServerCover
+    if (wantsServer && !coverCache.has(projectId) && !attempted.has(projectId) && !inFlight.has(projectId)) {
       attempted.add(projectId)
       projectQueue.push(projectId)
       drainProjectCoverQueue()

@@ -10,12 +10,14 @@
  */
 
 import { api } from './apiClient'
+import { stableSignedUrlsIn } from './signedUrlCache'
 import { useMemoryStore } from '../stores/useMemoryStore'
 import { PHOTO_ONLY_BODY, type SpaceData, type SpaceNote } from './projectSpaceOps'
 import type { Memory } from '../types'
 
 export async function loadSpace(projectId: string, fresh = false): Promise<SpaceData> {
-  const r = await api.get(`projects?resource=material&id=${encodeURIComponent(projectId)}${fresh ? `&t=${Date.now()}` : ''}`) as Partial<SpaceData>
+  // Same URL as last time for the same photo, so the browser's cache answers.
+  const r = stableSignedUrlsIn(await api.get(`projects?resource=material&id=${encodeURIComponent(projectId)}${fresh ? `&t=${Date.now()}` : ''}`) as Partial<SpaceData>)
   return {
     notes: Array.isArray(r.notes) ? r.notes : [],
     made: Array.isArray(r.made) ? r.made : [],

@@ -22,9 +22,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { Loader2, X } from 'lucide-react'
-import { api } from '../../lib/apiClient'
-import { saveUpdateInBackground, type UpdateReply } from '../../lib/updateInBackground'
-import { useToast } from '../ui/toast'
+import { updateWords, useUpdateSave } from './useUpdateSave'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
 import { InFieldMic } from '../VoiceInput'
@@ -45,39 +43,16 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
 }) {
   const stored = readStoredMove(project.metadata, project.last_closeout_text)
   const fork = stored?.kind === 'fork' ? stored.text : null
-  const repeating = !!(project.metadata as { cycle?: unknown } | undefined)?.cycle
-  const shape = projectShape(project)
-  // After a session people dump loose thoughts ("this bit works, the
-  // landlord's good, maybe she leaves earlier"), not a report. The sheet
-  // asks for that and does the sorting; only a quick job is read against
-  // its move, so only it asks where they got to.
-  const updateHint =
-    shape === 'big'
-      ? 'Say whatever’s on your mind from the session: what worked, what didn’t, any hunches. It sorts it out.'
-      : shape === 'ongoing'
-      ? 'What you practised, a piece you finished, or anything that struck you.'
-      : 'One sentence on where you got to.'
-  const heading = shape === 'quick' ? 'Where did you get to?' : 'How did it go?'
-  const example = shape === 'big'
-    ? 'This bit works. The landlord’s good. Maybe she leaves earlier.'
-    : shape === 'ongoing'
-    ? 'Tried the slow blend out of the second record. It works.'
-    : 'Trimmed chapter two. Or an idea: open on the pay phone.'
+  const { heading, hint: updateHint, example } = updateWords(projectShape(project))
 
   // An unsent update survives closing the sheet, so a spoken thought is never lost.
-  const draftKey = `update-draft:${project.id}`
-  const [text, setText] = useState(() => { try { return localStorage.getItem(draftKey) ?? '' } catch { return '' } })
+  const { text, setText, handOff: saveInBackground } = useUpdateSave(project, onAddMade)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<Result | null>(null)
-  const { addToast } = useToast()
   const online = typeof navigator === 'undefined' || navigator.onLine
   // The keyboard overlays the page (resizes-visual), so lift the sheet above it.
   const keyboardInset = useKeyboardInset()
-  // Words typed or spoken are never thrown away by a stray tap or Escape.
-  useEffect(() => {
-    try { if (text.trim() && !result) localStorage.setItem(draftKey, text); else localStorage.removeItem(draftKey) } catch { /* private window */ }
-  }, [text, result, draftKey])
   const hasDraft = !result && !!text.trim()
   const dismiss = () => { if (!busy && !hasDraft) onClose() }
   const dismissRef = useRef(dismiss)
@@ -99,7 +74,8 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
         const s = useMoveStore.getState()
         if (s.error || !s.move) throw new Error(s.error ?? 'no move')
         setResult({ move: { text: s.move.text, kind: s.move.kind } })
-        useProjectStore.getState().fetchProjects().catch(() => {})
+        setText('')
+        useProjectStore.getState().fetchProjects(true).catch(() => {})
       } else {
         handOff()
         return
@@ -116,25 +92,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
   }
 
   // Close now; the server saves the note first, then reads it behind the sheet.
-  const handOff = () => {
-    const said = text.trim()
-    const { id, title } = project
-    void saveUpdateInBackground(said, title, repeating, {
-      post: t => api.post('utilities?resource=project-update', { project_id: id, text: t }, { timeout: 60_000 }) as Promise<UpdateReply>,
-      keepDraft: t => { try { localStorage.setItem(draftKey, t) } catch { /* private window */ } },
-      clearDraft: () => { try { localStorage.removeItem(draftKey) } catch { /* private window */ } },
-      refresh: () => { void Promise.resolve(useProjectStore.getState().fetchProjects()).catch(() => {}) },
-      toast: t => addToast({
-        title: t.title,
-        description: t.description,
-        variant: t.variant,
-        action: t.offerDone
-          ? { label: 'Mark it done', onClick: () => { void useProjectStore.getState().updateProject(id, { status: 'completed' }) } }
-          : t.variant === 'success' && onAddMade ? { label: 'Add a photo', onClick: onAddMade } : undefined,
-      }),
-    })
-    onClose()
-  }
+  const handOff = () => { if (saveInBackground()) onClose() }
 
   const nextMove = result?.move?.kind === 'move' ? splitDoneWhen(result.move.text) : null
 
@@ -192,7 +150,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
                 placeholder={fork ? 'Your answer' : example}
                 className="field w-full px-3 py-2.5 pr-12 text-[15px]"
               />
-              <InFieldMic autoStart onTranscript={t => setText(c => (c ? `${c} ${t}` : t))} maxDuration={120} />
+              <InFieldMic onTranscript={t => setText(c => (c ? `${c} ${t}` : t))} maxDuration={120} />
             </div>
             {error && <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{error}</p>}
             <button

@@ -6,8 +6,12 @@
  */
 
 import { api } from './apiClient'
+import { stableSignedUrlsIn } from './signedUrlCache'
 import { fetchWithTimeout } from './network'
 import { exifDate, exifOrientation, fileDate, kindOfFile, rejectReason, scaledSize, type ProjectOutput } from './projectOutputsOps'
+
+// Every upload gets a new path, so a browser may keep the file for good.
+const IMMUTABLE = 'max-age=31536000'
 
 export type { OutputKind, ProjectOutput, LinkMeta } from './projectOutputsOps'
 
@@ -62,7 +66,7 @@ export async function dateOfFile(file: File): Promise<string | null> {
 }
 
 export async function listOutputs(projectId?: string): Promise<{ items: ProjectOutput[]; available: boolean }> {
-  const data = await api.get(`utilities?resource=outputs${projectId ? `&project_id=${projectId}` : ''}`)
+  const data = stableSignedUrlsIn(await api.get(`utilities?resource=outputs${projectId ? `&project_id=${projectId}` : ''}`))
   return { items: data?.items ?? [], available: data?.available !== false }
 }
 
@@ -74,7 +78,7 @@ export async function addFile(projectId: string, file: File, fields: PieceFields
   const { path, signedUrl } = await api.post('utilities?resource=outputs', { action: 'upload-url', fileType: upload.type }) as { path: string; signedUrl: string }
   const put = await fetchWithTimeout(signedUrl, {
     method: 'PUT',
-    headers: { 'Content-Type': upload.type, 'x-upsert': 'false' },
+    headers: { 'Content-Type': upload.type, 'x-upsert': 'false', 'cache-control': IMMUTABLE },
     body: upload,
   }, kind === 'audio' ? 180_000 : 60_000)
   if (!put.ok) throw new Error("Couldn't upload that. Try again.")
@@ -123,7 +127,7 @@ export async function rotateOutputImage(
   }) as { path: string; signedUrl: string }
   const put = await fetchWithTimeout(signedUrl, {
     method: 'PUT',
-    headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'false' },
+    headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'false', 'cache-control': IMMUTABLE },
     body: rotatedBlob,
   }, 60_000)
   if (!put.ok) throw new Error("Couldn't upload rotated image.")
@@ -140,7 +144,7 @@ export async function replaceOutputImage(id: string, file: File): Promise<Projec
   const { path, signedUrl } = await api.post('utilities?resource=outputs', { action: 'upload-url', fileType: upload.type }) as { path: string; signedUrl: string }
   const put = await fetchWithTimeout(signedUrl, {
     method: 'PUT',
-    headers: { 'Content-Type': upload.type, 'x-upsert': 'false' },
+    headers: { 'Content-Type': upload.type, 'x-upsert': 'false', 'cache-control': IMMUTABLE },
     body: upload,
   }, 60_000)
   if (!put.ok) throw new Error("Couldn't upload that. Try again.")

@@ -12,7 +12,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { GoogleGenAI } from '@google/genai'
 import { VOICE_BUCKET } from './voice-audio.js'
 
-const SIGNED_URL_TTL_SECONDS = 3600
+// A day: the app keeps the cover URL between opens (useProjectCover.ts).
+const SIGNED_URL_TTL_SECONDS = 86_400
 
 interface ProjectRow {
   id: string
@@ -128,7 +129,7 @@ async function resolveOutputCoverUrl(
   if (row.kind === 'image' && row.path) {
     const bucket = row.bucket ?? LEGACY_OUTPUT_BUCKET
     if (bucket === MADE_BUCKET) {
-      const { data, error } = await supabase.storage.from(MADE_BUCKET).createSignedUrl(row.path, 3600)
+      const { data, error } = await supabase.storage.from(MADE_BUCKET).createSignedUrl(row.path, SIGNED_URL_TTL_SECONDS)
       if (error || !data?.signedUrl) return null
       return data.signedUrl
     }
@@ -247,6 +248,8 @@ export async function handleProjectCover(
       .upload(storagePath, buffer, {
         contentType: mimeType,
         upsert: true,
+        // Rewritten in place, but every rewrite is read through a new signed URL.
+        cacheControl: '604800',
       })
 
     if (uploadError) {
@@ -351,6 +354,8 @@ export async function handleListCover(
       .upload(storagePath, buffer, {
         contentType: mimeType,
         upsert: true,
+        // Rewritten in place, but every rewrite is read through a new signed URL.
+        cacheControl: '604800',
       })
 
     if (uploadError) {

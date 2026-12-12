@@ -23,6 +23,7 @@ import { ProjectBrief } from '../components/projects/ProjectBrief'
 import { WhatItIs } from '../components/projects/WhatItIs'
 import { ProjectParts } from '../components/projects/ProjectParts'
 import { ProjectSpace } from '../components/projects/ProjectSpace'
+import { isOwnWords } from '../lib/projectBrief'
 import { photosOf } from '../lib/projectSpaceOps'
 import { ProjectThemes } from '../components/projects/ProjectThemes'
 import { UpdateSheet } from '../components/projects/UpdateSheet'
@@ -340,7 +341,9 @@ export function ProjectDetailPage() {
   const showThemes = (isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried
   const hasDetailsAndHistory = showThemes || sparkedByMemories.length > 0
   const detailsLabel = showThemes ? 'Threads' : 'Sparked by'
-  const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} />
+  // On a project being made the Update box above is where words go, and its
+  // newest Update shows there: the space doesn't repeat either.
+  const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} updateAbove={isActive} lastUpdateAbove={isActive && isOwnWords(project.last_closeout_text)} />
 
   return (
     <div className="h1-project-detail min-h-screen page-bottom relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
@@ -727,6 +730,7 @@ export function ProjectDetailPage() {
                   oneOff={oneOff}
                   hideMove={hideMove}
                   onUpdate={() => setUpdateOpen(true)}
+                  onAddMade={() => setAddingMade(true)}
                 />
               )}
 

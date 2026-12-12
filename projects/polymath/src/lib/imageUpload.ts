@@ -103,7 +103,8 @@ export async function uploadImageFile(file: File, timeoutMs?: number): Promise<s
     signedUrl,
     {
       method: 'PUT',
-      headers: { 'Content-Type': fileType, 'x-upsert': 'true' },
+      // A new file name every time, so a browser may keep it for good.
+      headers: { 'Content-Type': fileType, 'x-upsert': 'true', 'cache-control': 'max-age=31536000' },
       body: uploadFile,
     },
     effectiveTimeoutMs

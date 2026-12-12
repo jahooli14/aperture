@@ -49,3 +49,10 @@ describe('mergeNotes', () => {
     expect(mergeNotes([{ id: 'x', body: '  ', created_at: '2026-01-01T00:00:00Z' }])).toEqual([])
   })
 })
+
+describe('toSpaceNote marks Updates', () => {
+  it('flags a note saved by Update, and nothing else', () => {
+    expect(toSpaceNote({ id: 'u', body: 'Shot No 5', audiopen_id: 'update_1_abc', created_at: '2026-12-01' }).update).toBe(true)
+    expect(toSpaceNote({ id: 'n', body: 'A note', audiopen_id: 'capture_1', created_at: '2026-12-01' }).update).toBeUndefined()
+  })
+})

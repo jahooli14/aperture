@@ -124,3 +124,41 @@ export async function saveProjectUpdate(
     ...(allTicked ? { project_done: true } : {}),
   }
 }
+
+/**
+ * Correct the last Update in place (the project page's "where you are" line).
+ * The note and the line on the card take the new words; nothing is re-read:
+ * it's a fix to what was said, not a new session.
+ */
+export async function editLastUpdate(
+  supabase: SupabaseClient, userId: string, projectId: string, text: string,
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const clean = text.replace(/\s+/g, ' ').trim().slice(0, MAX_UPDATE_CHARS)
+  if (!clean) return { ok: false, status: 400, error: 'Say or type something first.' }
+
+  const { data: project, error: projErr } = await supabase
+    .from('projects').select('id').eq('id', projectId).eq('user_id', userId).single()
+  if (projErr || !project) return { ok: false, status: 404, error: 'project not found' }
+
+  const { data: notes, error: findErr } = await supabase
+    .from('memories').select('id')
+    .eq('user_id', userId)
+    .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
+    .like('audiopen_id', 'update_%')
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (findErr) return { ok: false, status: 500, error: findErr.message }
+  const noteId = (notes as { id: string }[] | null)?.[0]?.id
+
+  if (noteId) {
+    const { error } = await supabase.from('memories')
+      .update({ body: clean, orig_transcript: clean, title: clean.slice(0, 60) })
+      .eq('id', noteId).eq('user_id', userId)
+    if (error) return { ok: false, status: 500, error: error.message }
+  }
+  const { error: projUpdErr } = await supabase.from('projects')
+    .update({ last_closeout_text: clean.slice(0, 1000) })
+    .eq('id', projectId).eq('user_id', userId)
+  if (projUpdErr) return { ok: false, status: 500, error: projUpdErr.message }
+  return { ok: true }
+}

@@ -18,6 +18,8 @@ export interface SpaceNote {
   images: string[]
   links: SpaceLink[]
   voice: boolean
+  /** Saved by Update. The newest one already shows as "where you are". */
+  update?: true
 }
 
 export interface SpaceData {
@@ -110,4 +112,14 @@ export function withoutPhoto(note: Pick<SpaceNote, 'text' | 'images' | 'links'>,
   const images = note.images.filter(u => u !== url)
   const body = editedBody({ images, links: note.links }, note.text)
   return body ? { images, body } : null
+}
+
+/**
+ * The space without the newest Update's note. On an active project that
+ * Update already shows at the top as "where you are" (ProjectBrief), in the
+ * words they said; the space showed it again, reworded by processing.
+ */
+export function withoutLatestUpdate(data: SpaceData): SpaceData {
+  const latest = data.notes.filter(n => n.update).sort((a, b) => b.at.localeCompare(a.at))[0]
+  return latest ? { ...data, notes: data.notes.filter(n => n !== latest) } : data
 }

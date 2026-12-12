@@ -24,7 +24,7 @@ import { listOutputs, fetchLinkMeta } from './project-outputs.js'
 import { cleanLink } from './made.js'
 
 const PER_SOURCE = 80
-const COLS = 'id, body, orig_transcript, image_urls, source_reference, created_at'
+const COLS = 'id, body, orig_transcript, audiopen_id, image_urls, source_reference, created_at'
 
 export async function handleProjectSpace(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient, userId: string) {
   if (req.method === 'POST' && req.body?.action === 'link-meta') {

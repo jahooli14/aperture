@@ -12,14 +12,14 @@
  *   This is what a walk note is for: it's waiting here when you sit down.
  * - Next move: a one-off's move always; an ongoing project's only when it
  *   doesn't repeat one of your own threads.
- * - One Update button. With nothing of theirs yet it asks the same one
- *   question Home's row asks ("Where did you get to?"), so the page never
- *   opens on a blank box or an app-written guess.
+ * - One Update box: type, or tap the mic and say it (UpdateBox.tsx). With
+ *   nothing of theirs yet it asks the same one question Home's row asks
+ *   ("Where did you get to?"). Their last Update is edited in place: tap it.
  */
 
 import { isGraveyard } from '../../utils/projectStatus'
 import { useEffect, useState } from 'react'
-import { Flag, Loader2, Mic } from 'lucide-react'
+import { Flag, Loader2 } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
 import { splitDoneWhen } from '../../lib/moveText'
@@ -27,6 +27,8 @@ import { daysQuiet, isLiveStatus, readThemes, UP_TO_SPEED_AFTER_DAYS, type UpToS
 import { moveRepeatsAThread, pickWhere, sinceLastTime, spokenPart, type Dated } from '../../lib/projectBrief'
 import { MoveTweak } from '../home/MoveTweak'
 import { ROW_ASK } from '../../lib/rowLine'
+import { UpdateBox } from './UpdateBox'
+import { editLastUpdate } from './useUpdateSave'
 import type { Project } from '../../types'
 
 const muted = { color: 'var(--brand-text-muted)' }
@@ -56,10 +58,12 @@ function useUpToSpeed(project: Project): { data: UpToSpeed | null; loading: bool
   return { data, loading }
 }
 
-export function ProjectBrief({ project, updates, onUpdate, oneOff, hideMove }: {
+export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hideMove }: {
   project: Project
   updates: Dated[]
+  /** Opens the sheet: only to answer a fork now. */
   onUpdate: () => void
+  onAddMade?: () => void
   oneOff: boolean
   /** Threads are leading (ongoing, worked lately) or it can't be started yet. */
   hideMove?: boolean
@@ -104,10 +108,14 @@ export function ProjectBrief({ project, updates, onUpdate, oneOff, hideMove }: {
       {where && (
         <div className="space-y-1">
           <p className="eyebrow">Where you are</p>
-          <p className="type-lead">{where.own ? `“${where.text}”` : where.text}</p>
-          <p className="text-[13px]" style={muted}>
-            {where.own ? `Your last update${dayLabel(where.at) ? `, ${dayLabel(where.at)}` : ''}` : `From your ${summary?.where?.from ?? 'notes'}`}
-          </p>
+          {where.own ? (
+            <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
+          ) : (
+            <>
+              <p className="type-lead">{where.text}</p>
+              <p className="text-[13px]" style={muted}>From your {summary?.where?.from ?? 'notes'}</p>
+            </>
+          )}
         </div>
       )}
 
@@ -152,13 +160,11 @@ export function ProjectBrief({ project, updates, onUpdate, oneOff, hideMove }: {
       )}
 
       <div className="space-y-1">
-        <button
-          onClick={onUpdate}
-          className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2"
-        >
-          <Mic className="h-4 w-4" />
-          {fork && showMove ? 'Answer it' : hasContent ? 'Update' : ROW_ASK}
-        </button>
+        {fork && showMove ? (
+          <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">Answer it</button>
+        ) : (
+          <UpdateBox project={project} onAddMade={onAddMade} label={hasContent ? undefined : ROW_ASK} />
+        )}
         {move && showMove && (
           <>
             <button onClick={() => setTweaking(t => !t)} className="w-full text-[13px] min-h-[44px]" style={muted}>
@@ -169,5 +175,63 @@ export function ProjectBrief({ project, updates, onUpdate, oneOff, hideMove }: {
         )}
       </div>
     </section>
+  )
+}
+
+/** Their last Update, in their words. Tap to fix it in place. */
+function LastUpdate({ projectId, text, day }: { projectId: string; text: string; day: string | null }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(text)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { if (!editing) setDraft(text) }, [text, editing])
+
+  const save = async () => {
+    const words = draft.trim()
+    if (!words || saving) return
+    if (words === text.trim()) { setEditing(false); return }
+    setSaving(true)
+    setError(null)
+    try {
+      await editLastUpdate(projectId, words)
+      setEditing(false)
+    } catch {
+      setError("Couldn't save that. Your words are still here.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!editing) {
+    return (
+      <>
+        <button onClick={() => setEditing(true)} className="block w-full text-left type-lead" aria-label="Edit your last update">
+          “{text}”
+        </button>
+        <p className="text-[13px] flex items-center gap-3" style={muted}>
+          <span>Your last update{day ? `, ${day}` : ''}</span>
+          <button onClick={() => setEditing(true)} className="min-h-[40px] underline underline-offset-2">Edit</button>
+        </p>
+      </>
+    )
+  }
+  return (
+    <div className="space-y-2">
+      <textarea
+        value={draft}
+        onChange={e => setDraft(e.target.value)}
+        rows={Math.min(8, Math.max(3, Math.ceil(draft.length / 40)))}
+        aria-label="Your last update"
+        autoFocus
+        className="field w-full px-3 py-2.5 text-[15px]"
+      />
+      {error && <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{error}</p>}
+      <div className="flex gap-2">
+        <button onClick={() => { void save() }} disabled={saving || !draft.trim()} className="neon-button flex-1 py-2.5 rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2">
+          {saving ? <><Loader2 size={14} className="animate-spin" /> Saving…</> : 'Save'}
+        </button>
+        <button onClick={() => { setDraft(text); setEditing(false); setError(null) }} disabled={saving} className="quiet-pill px-4 min-h-[44px]">Cancel</button>
+      </div>
+    </div>
   )
 }
