@@ -9,6 +9,7 @@ This file is the **single source of truth** for working on this repo. If somethi
 - Plain English. No jargon, no filler.
 - Concise. Short sentences. Bullets over paragraphs.
 - Say what you did and why — skip the "I will now..." preamble.
+- **TL;DR every time you do something.** End with a short "TL;DR" line or two: what changed, and anything waiting on me (e.g. a push).
 - If something is uncertain, say so in one line and ask.
 - On any UI review, for every page ask: does this content make sense here, for this person, at this moment? A section's heading must match what's under it, and nothing empty, mislabelled or in the wrong place. Looking right is not enough.
 - UI work: look at it, don't just read the code. `npm run shots` (in `projects/polymath/`) screenshots every key page at phone width with no login; use the `ui-pass` skill, and put before/after shots in the PR. The look is **Ink & Pastel** (see Tech + Style): flat hard pastels, crisp edges, no glow; Warm Paper is the default theme, ink navy the other. Don't bring back glass, blur or neon. The app is called **Theseus** (Aperture is the monorepo).
