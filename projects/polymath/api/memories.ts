@@ -782,6 +782,12 @@ Remember: BE CREATIVE. SUMMARIZE. DO NOT COPY THE BEGINNING OF THE TEXT.`
         .then(() => console.log(`[handleCapture] ✅ Background processing complete for ${memory.id}`))
         .catch(err => console.error(`[handleCapture] Background processing failed for ${memory.id}:`, err))
     )
+    // Something comes back without a tap: the note's true thing is found
+    // now and waits on it (note-thread.ts). Answers to the app never pull.
+    const refType = (memory.source_reference as { type?: string } | null)?.type
+    if (userId && refType !== 'spark' && refType !== 'episode') {
+      waitUntil(import('./_lib/note-thread.js').then(m => m.autoPullNote(supabase, userId, memory.id)))
+    }
     return
 
   } catch (error) {

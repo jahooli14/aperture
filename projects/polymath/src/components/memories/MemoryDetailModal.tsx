@@ -441,7 +441,7 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                   for you to curate. Two editable chip rows on one card was
                   just the same job asked twice; tags are the one you own. */}
               {memory.source_reference?.type !== 'spark' && memory.source_reference?.type !== 'episode' && !memory.id.startsWith('temp_') && (
-                <NoteThread key={memory.id} memoryId={memory.id} autoStart={pull} />
+                <NoteThread key={memory.id} memoryId={memory.id} autoStart={pull} createdAt={memory.created_at} />
               )}
 
               <TagEditor memoryId={memory.id} initialTags={memory.tags ?? []} />

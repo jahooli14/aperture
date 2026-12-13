@@ -125,3 +125,25 @@ export async function startNoteThread(
   if (ins.error) return { ok: false, status: 500, error: ins.error.message }
   return { ok: true, spark: (ins.data as Record<string, unknown>[])[0] }
 }
+
+/** Most notes a day that pull their thread on their own (each is two short Flash calls). */
+export const AUTO_PULLS_PER_DAY = 20
+
+/**
+ * Every new note finds its true thing by itself, behind the save (gate, Sam:
+ * "I'm driving. I won't see the toast… have it waiting"). Never throws.
+ */
+export async function autoPullNote(supabase: SupabaseClient, userId: string, memoryId: string): Promise<void> {
+  try {
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString()
+    const { count } = await supabase.from('sparks').select('id', { count: 'exact', head: true })
+      .eq('user_id', userId).eq('subject_kind', 'note_thread').gte('created_at', since)
+    if ((count ?? 0) >= AUTO_PULLS_PER_DAY) return
+    if (await latestNoteThread(supabase, userId, memoryId)) return
+    const trace: string[] = []
+    const out = await startNoteThread(supabase, userId, memoryId, trace)
+    if (!out.ok && out.status !== 422) console.warn('[note-thread] auto pull found nothing:', out.error, trace.join(' | '))
+  } catch (e) {
+    console.warn('[note-thread] auto pull failed:', e)
+  }
+}
