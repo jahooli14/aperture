@@ -27,6 +27,7 @@ import { api } from '../lib/apiClient'
 import { titleFromWords } from '../lib/onboardingWords'
 import { LovesStep } from '../components/onboarding/LovesStep'
 import { ThoughtsStep, MAX_THOUGHTS } from '../components/onboarding/ThoughtsStep'
+import { SaturdayAsk } from '../components/onboarding/SaturdayAsk'
 import { FirstMakes, type FirstMake } from '../components/onboarding/FirstMakes'
 
 const STARTERS = [
@@ -75,6 +76,8 @@ export function OnboardingPage() {
   const [loves, setLoves] = useState(0)
   const [ready, setReady] = useState(false)
   const [started, setStarted] = useState(false)
+  // The first thing they picked to make, for the one Saturday offer.
+  const [firstMade, setFirstMade] = useState<string | null>(null)
   const moving = useRef<Promise<void> | null>(null)
   // Stable for FirstMakes' effect; reads the latest afterThoughts.
   const afterRef = useRef<() => void>(() => {})
@@ -168,6 +171,7 @@ export function OnboardingPage() {
   /** They picked a thing to make out of their own thought: it's their project,
    *  and its first ten minutes are their next step (they tapped it). */
   const pickFirstMake = async (m: FirstMake) => {
+    setFirstMade(m.title)
     if (isPreview) { setOffering(false); setProjectId('preview'); setStarted(true); setReady(true); setStep(3); return }
     setSaving(true)
     try {
@@ -431,6 +435,7 @@ export function OnboardingPage() {
           <div className="mt-6"><LovesStep onAdded={setLoves} dryRun={isPreview} /></div>
 
           <div className="mt-auto pt-8">
+            {firstMade && <SaturdayAsk title={firstMade} dryRun={isPreview} />}
             <button
               type="button"
               onClick={finish}

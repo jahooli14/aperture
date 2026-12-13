@@ -37,7 +37,7 @@ export function YearLedger() {
         </p>
       ) : (
         <div className="glass-card p-4">
-          <p className="type-lead">You made or worked on something on {n === 1 ? 'one day' : `${n} days`} this past year.</p>
+          <p className="type-lead">The days you made or worked on something, this past year.</p>
           <div
             className="mt-3 grid gap-[2px]"
             style={{ gridTemplateRows: 'repeat(7, 1fr)', gridAutoFlow: 'column', gridAutoColumns: '1fr' }}

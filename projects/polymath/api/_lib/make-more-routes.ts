@@ -4,7 +4,7 @@
  *   take-act  POST { project_id, take }            -> { act, minutes } | { act: null }
  *   stuck     POST { project_id, problem }         -> { fix, step, source? }
  *   first-make POST { thoughts, avoid? }         -> { makes: FirstMake[] } (onboarding, no project yet)
- *   ledger    GET                                  -> { ledgers: { [projectId]: Ledger } }
+ *   ledger    GET [?project_id]                    -> { ledgers: { [projectId]: Ledger } }
  *             POST { project_id, size_up: 'yes'|'no' } -> marks the size up answered
  *
  * Nothing here writes a move: Do it on an act or a step goes through
@@ -157,8 +157,11 @@ export async function handleMakeMore(
 
   const ledgers: Record<string, Ledger & { size_up_answer?: string }> = {}
   const toWrite: { id: string; md: Record<string, unknown>; input: Parameters<typeof writeLedger>[0]; hash: string }[] = []
+  // ?project_id= (the project page) works out just that one.
+  const only = typeof req.query.project_id === 'string' ? req.query.project_id : ''
   for (const p of projectsRes.data ?? []) {
     if (isGraveyarded(p)) continue
+    if (only && p.id !== only) continue
     const outs = byProject.get(p.id) ?? []
     const numbers = numberPieces(outs)
     const pieces: LedgerPiece[] = outs

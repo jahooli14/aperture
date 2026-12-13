@@ -63,6 +63,26 @@ export function pickWeekendFinish(
   return found[0] ? { project: found[0].project, move: found[0].move } : null
 }
 
+/** A first thing, under 30 days old, with a move of theirs: the one
+ *  Saturday push someone new gets about it, even though it's on Today.
+ *  Only when nothing else qualifies. Pure. */
+export const FIRST_THING_DAYS = 30
+export function pickFirstThing(
+  projects: NudgeProject[],
+  lastPickedId: string | null,
+  now = new Date(),
+): { project: NudgeProject; move: string } | null {
+  for (const p of projects) {
+    if (p.status !== 'active' || isGraveyarded(p) || p.id === lastPickedId) continue
+    const made = p.created_at ? Date.parse(p.created_at) : NaN
+    if (!Number.isFinite(made) || now.getTime() - made > FIRST_THING_DAYS * 86_400_000) continue
+    const move = moveOf(p)
+    if (!move) continue
+    return { project: p, move: moveLine(move.text) }
+  }
+  return null
+}
+
 export function weekendFinishMessage(title: string, move: string): { title: string; body: string } {
   return { title, body: move }
 }

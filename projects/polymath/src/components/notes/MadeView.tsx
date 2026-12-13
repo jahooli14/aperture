@@ -159,7 +159,7 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
             <div className="grid grid-cols-3 gap-2">
               {list.map(item => <MadeTile key={item.id} item={item} showNumber={list.length > 1} onOpen={() => setOpenId(item.id)} />)}
             </div>
-            {!ledgers[projectId] && list.length >= 2 && list.filter(i => i.note?.trim()).length < 2 && (
+            {!ledgers[projectId] && list.length >= 2 && list.filter(i => i.note?.trim() || i.title?.trim()).length < 2 && (
               <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
                 Add a few words to two pieces and this will say what they show you can do.
               </p>

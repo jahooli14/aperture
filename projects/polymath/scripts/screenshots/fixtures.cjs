@@ -166,7 +166,7 @@ const activeItems = [{ id: 'i1', list_id: 'l2', content: 'Flowers for Algernon',
 
 const made = [
   { id: 'o1', project_id: 'p-book', kind: 'image', title: 'Chapter 1 draft', note: null, link: null, link_meta: null, made_on: '2026-11-20', created_at: now, number: 1, url: swatch('#3a4a6b', '#c9a46a') },
-  { id: 'o2', project_id: 'p-book', kind: 'image', title: null, note: null, link: null, link_meta: null, made_on: '2026-11-25', created_at: now, number: 2, url: swatch('#22343c', '#7fb8b0') },
+  { id: 'o2', project_id: 'p-book', kind: 'image', title: 'Chapter 2 draft', note: 'Same route as chapter 1, new street at the end.', link: null, link_meta: null, made_on: '2026-11-25', created_at: now, number: 2, url: swatch('#22343c', '#7fb8b0') },
   { id: 'o3', project_id: 'p-toy', kind: 'image', title: 'First cut', note: null, link: null, link_meta: null, made_on: '2026-11-10', created_at: now, number: 1, url: swatch('#5b3a3a', '#d9b38c') },
 ]
 
@@ -226,6 +226,7 @@ const routes = {
     { title: 'A wall of bus tickets', first: 'Lay ten tickets on the table in the order you got them.', quote: 'kept every bus ticket' },
     { title: 'Six drawings of tickets', first: 'Draw one ticket from memory, badly, in pen.', quote: 'every bus ticket she ever had' },
   ] },
+  'utilities?resource=ledger&project_id=p-zine': { ledgers: { 'p-zine': { can: [{ text: 'Folds one map into eight readable panels', pieces: [1] }, { text: 'Draws a cover that names the town without words', pieces: [2] }], still: '', size_up: 'The map and its cover: a second zine for the next town along.', size_up_title: 'The next town' } } },
   'utilities?resource=ledger': { ledgers: { 'p-book': { can: [{ text: 'Holds one route steady across two drafts', pieces: [1, 2] }], still: 'the town still feels too big', size_up: 'Chapters 1 and 2 share the postman’s route: a short story of just that walk.', size_up_title: 'The route, as a story' } } },
   'push?resource=weekend': { available: true, enabled: false },
   'lists?scope=items&resource=active-items&limit=3': activeItems,

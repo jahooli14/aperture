@@ -79,7 +79,7 @@ describe('YourYearView unified room', () => {
     )
 
     // Single 52-week grid comes from YearLedger
-    expect(await screen.findByText('You made or worked on something on 2 days this past year.')).toBeTruthy()
+    expect(await screen.findByText('The days you made or worked on something, this past year.')).toBeTruthy()
     expect(screen.queryByLabelText('52-week activity heatmap')).toBeNull()
 
     // No stats (Dec 2026): days touched is the only number shown

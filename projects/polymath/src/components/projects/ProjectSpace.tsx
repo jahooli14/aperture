@@ -22,6 +22,7 @@ import { unitOf } from '../made/MadeShelf'
 import { SpaceAddSheet, type AddMode } from './SpaceAddSheet'
 import { SpaceNoteSheet } from './SpaceNoteSheet'
 import { ProjectNotes } from './ProjectNotes'
+import { ProjectLedger } from './ProjectLedger'
 import type { Project } from '../../types'
 
 const PHOTOS_SHOWN = 6
@@ -138,6 +139,8 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, updateAb
           All {photos.length} photos
         </button>
       )}
+
+      {stageOf(project) !== 'idea' && <ProjectLedger project={project} made={data.made} />}
 
       {shownEntries.length > 0 && (
         <div className="space-y-2">

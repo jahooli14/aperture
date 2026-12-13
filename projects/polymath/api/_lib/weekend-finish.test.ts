@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pickWeekendFinish, moveLine, MOVE_FRESH_DAYS } from './weekend-finish'
+import { pickWeekendFinish, pickFirstThing, moveLine, MOVE_FRESH_DAYS } from './weekend-finish'
 import type { NudgeProject } from './weekend-nudge'
 
 const now = new Date('2026-12-12T10:30:00Z') // a Saturday
@@ -54,5 +54,20 @@ describe('moveLine', () => {
   it('drops the done-when tail and keeps a move without one', () => {
     expect(moveLine('Sand the top. Done when the top looks level.')).toBe('Sand the top.')
     expect(moveLine('Paint Mike’s piece in one sitting.')).toBe('Paint Mike’s piece in one sitting.')
+  })
+})
+
+describe('pickFirstThing', () => {
+  it('names a new first thing on Today, with their move', () => {
+    const first = p('tickets', { next_move: move('Lay ten tickets on the table.', 2, { from: 'user' }) }, { state: 'live', created_at: daysAgo(5) })
+    expect(pickWeekendFinish([first], null, now)).toBeNull()
+    expect(pickFirstThing([first], null, now)).toEqual({ project: first, move: 'Lay ten tickets on the table.' })
+  })
+  it('never an old project, one with no move of theirs, or last week’s', () => {
+    const old = p('old', { next_move: move('Do it.', 2, { from: 'user' }) }, { state: 'live', created_at: daysAgo(60) })
+    const bare = p('bare', {}, { state: 'live', created_at: daysAgo(5) })
+    const again = p('again', { next_move: move('Do it.', 2, { from: 'user' }) }, { state: 'live', created_at: daysAgo(5) })
+    expect(pickFirstThing([old, bare], null, now)).toBeNull()
+    expect(pickFirstThing([again], 'again', now)).toBeNull()
   })
 })

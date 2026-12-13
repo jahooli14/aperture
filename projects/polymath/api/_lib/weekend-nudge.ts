@@ -16,7 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { isGraveyarded, readStage } from './project-state.js'
 import { UP_TO_SPEED_AFTER_DAYS } from './up-to-speed.js'
 import { inSeason, isBlocked, isoDay, readSeasonTag, type SeasonTag } from './season.js'
-import { pickWeekendFinish, weekendFinishMessage } from './weekend-finish.js'
+import { pickWeekendFinish, pickFirstThing, weekendFinishMessage } from './weekend-finish.js'
 
 /** Local hour from which Saturday's push may go. The cron runs every 2h,
  *  so it lands at the first run on or after this. */
@@ -33,6 +33,7 @@ export interface NudgeProject {
   last_active: string | null
   last_session_ended_at?: string | null
   metadata?: unknown
+  created_at?: string | null
 }
 
 const DONE_STATUSES = new Set(['completed', 'archived', 'abandoned', 'graveyard'])
@@ -166,7 +167,7 @@ export async function runWeekendNudges(
 
     const { data: projects, error: projErr } = await supabase
       .from('projects')
-      .select('id, title, status, state, is_priority, last_active, last_session_ended_at, metadata')
+      .select('id, title, status, state, is_priority, last_active, last_session_ended_at, metadata, created_at')
       .eq('user_id', s.user_id)
     if (projErr) {
       console.error('[weekend-nudge] projects failed:', projErr.message)
@@ -177,7 +178,9 @@ export async function runWeekendNudges(
     // energy for the big one. With no season, the thing to finish next
     // with its move. Otherwise the usual pick-up.
     const small = pickSmallFinish(list, s.last_project_id ?? null, now)
-    const finish = small ? null : pickWeekendFinish(list, s.last_project_id ?? null, now)
+    // A new person's first thing is on Today, which the others never name:
+    // with nothing else to offer, it's the one quiet call back (gate, 13 Dec).
+    const finish = small ? null : (pickWeekendFinish(list, s.last_project_id ?? null, now) ?? pickFirstThing(list, s.last_project_id ?? null, now))
     const pick = small
       ? { project: small.project, days: 0 }
       : finish
