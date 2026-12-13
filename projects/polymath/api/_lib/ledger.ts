@@ -25,6 +25,7 @@ import { generateText } from './gemini-chat.js'
 import { MODELS } from './models.js'
 import { PLAIN_ENGLISH_RULES } from './plain-english.js'
 import { hasOnlyKnownSpecifics } from './session-grounding.js'
+import { comesFromSaid } from './move-from-said.js'
 
 export interface LedgerPiece { n: number; line: string }
 export interface LedgerInput {
@@ -58,7 +59,7 @@ ${pieces}
 ${notes ? `\nTHEIR NOTES\n${notes}\n` : ''}
 Write a quiet ledger. Not praise. The voice of a good teacher writing in a workshop log: calm, exact, proud only of what the work proves.
 
-1. "can": up to ${MAX_CAN} things these pieces show they can do. Each is a short verb phrase under ${MAX_CAN_WORDS} words, about the craft, citing the piece numbers that prove it. Only what the pieces' own words show. Fewer is better than a weak one.
+1. "can": up to ${MAX_CAN} things these pieces show they can do. Each is a short verb phrase under ${MAX_CAN_WORDS} words, about the craft, citing the piece numbers that prove it. Only what the pieces' own words show, and something the title alone doesn't already say ("Records a DJ mix" under a mix is just its name). No speed or time claims. Fewer is better than a weak one; none is fine.
 2. "still": one thing they said they are still working on or not happy with, copied word for word from their notes. Empty if they never said one. Never write one for them.
 3. "size_up": one bigger finished thing they could make next, built from pieces they already have: a set, a series, a longer one, a collection, one for someone. Not a technique to practise. One step bigger, not ten. Stay inside this project: never pair it with other work. Under 25 words. Empty if nothing real fits. "size_up_title": a plain name for it, under 6 words.
 
@@ -77,6 +78,8 @@ Respond with JSON only:
 
 const BOAST = /\b(talent\w*|gift\w*|brilliant\w*|amazing|impressive|incredible|stunning|beautiful|great work|natural|master\w*|expert\w*|genius|world[- ]class|best|perfect\w*|you are|you're)\b/i
 
+const SPEED = /\b(in (a|an|one|two|three|\d+) (day|week|month|hour|night|evening|sitting)s?|quickly|fast|rapid\w*|prolific\w*)\b/i
+
 const squash = (t: string) => t.replace(/[“”"‘’']/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
 
 export function readLedger(raw: unknown, input: LedgerInput): Ledger | null {
@@ -92,7 +95,12 @@ export function readLedger(raw: unknown, input: LedgerInput): Ledger | null {
     const pieces = (Array.isArray(r.pieces) ? r.pieces : []).map(Number).filter(n => known.has(n))
     if (!text || pieces.length === 0) continue
     if (text.split(' ').length > MAX_CAN_WORDS || BOAST.test(text)) continue
-    if (!hasOnlyKnownSpecifics(text, haystack)) continue
+    if (!hasOnlyKnownSpecifics(text, haystack) || SPEED.test(text)) continue
+    // Backed by the pieces it cites: it shares a real word with what was
+    // said about them. A sceptic reads one unbacked line and stops trusting
+    // the rest (gate, 13 Dec 2026: "Drafts a chapter in a week").
+    const cited = input.pieces.filter(p => pieces.includes(p.n)).map(p => p.line).join(' ')
+    if (!comesFromSaid(text, cited)) continue
     can.push({ text, pieces: [...new Set(pieces)].sort((a, b) => a - b) })
     if (can.length >= MAX_CAN) break
   }

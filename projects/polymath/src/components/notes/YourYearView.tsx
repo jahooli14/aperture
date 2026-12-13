@@ -210,7 +210,7 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
                 color: 'var(--brand-text-secondary)',
               }}
             >
-              An editorial dossier of the threads you return to. It reads everything you add, every night, so this fills in gently over time.
+              What you keep coming back to. It fills in as you add things.
             </p>
           </div>
           <button

@@ -15,6 +15,7 @@ import { PieceSheet } from '../made/PieceSheet'
 import { AddMadeSheet } from '../made/AddMadeSheet'
 import { unitOf } from '../made/MadeShelf'
 import { projectStage } from '../../lib/projectStage'
+import { projectShape } from '../../lib/projectShape'
 import { StartedAs } from '../made/StartedAs'
 import { whereItStarted } from '../../lib/whereItStarted'
 import { Ledger, type LedgerData } from '../made/Ledger'
@@ -56,6 +57,8 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
     for (const i of items ?? []) by.set(i.project_id, [...(by.get(i.project_id) ?? []), i])
     return [...by.entries()].sort((a, b) => b[1][0].made_on.localeCompare(a[1][0].made_on))
   }, [items])
+  // Something big still half made: no bigger offers anywhere until it's done.
+  const bigUnderway = projects.some(p => projectStage(p) === 'active' && projectShape(p) === 'big')
   const titleOf = (id: string) => projects.find(p => p.id === id)?.title ?? 'A project'
 
   return (
@@ -156,7 +159,13 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
             <div className="grid grid-cols-3 gap-2">
               {list.map(item => <MadeTile key={item.id} item={item} showNumber={list.length > 1} onOpen={() => setOpenId(item.id)} />)}
             </div>
-            {ledgers[projectId] && <Ledger projectId={projectId} ledger={ledgers[projectId]} />}
+            {ledgers[projectId] && (
+              <Ledger
+                projectId={projectId}
+                ledger={ledgers[projectId]}
+                offerBigger={!bigUnderway || projectStage(projects.find(p => p.id === projectId) ?? { status: 'active' } as Project) === 'done'}
+              />
+            )}
           </section>
         ))}
       </div>

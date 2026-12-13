@@ -2,30 +2,36 @@
  * "Try it on <project>": under a take, one small act on the real work
  * (api/_lib/take-act.ts). The take is for thinking; this is the bridge to
  * making. It is an offer: nothing is kept until they tap "Do it" or write
- * their own version, and then it's saved as their next step (`move set`).
- * "Not today" just closes it. No count, no streak, no reminder.
+ * their own version, and then it's saved as their next step (KeepMove, which
+ * asks before replacing a step they wrote). "Not today" just closes it.
+ *
+ * With nothing being made yet, it reads "Make something from this": the act
+ * is built from their recent thoughts and "Do it" starts their first thing.
  */
 
 import { useState } from 'react'
 import { api } from '../../lib/apiClient'
 import { haptic } from '../../utils/haptics'
+import { useProjectStore } from '../../stores/useProjectStore'
 import { useMoveStore } from '../../stores/useMoveStore'
+import { KeepMove } from '../projects/KeepMove'
 
 interface Props {
   takeId: string
   take: string
-  projectId: string
-  projectTitle: string
+  /** Null when nothing is being made yet. */
+  projectId: string | null
+  projectTitle: string | null
   disabled?: boolean
 }
 
 type State =
   | { kind: 'idle' }
   | { kind: 'asking' }
-  | { kind: 'offer'; act: string; minutes: number }
+  | { kind: 'offer'; act: string; minutes: number; title?: string }
   | { kind: 'editing'; text: string }
-  | { kind: 'saving' }
-  | { kind: 'kept'; text: string }
+  | { kind: 'starting' }
+  | { kind: 'started'; title: string }
   | { kind: 'none' }
   | { kind: 'closed' }
 
@@ -39,9 +45,10 @@ export function TryItRow({ takeId, take, projectId, projectTitle, disabled }: Pr
   const ask = async () => {
     haptic.light()
     setState({ kind: 'asking' })
+    setFailed(false)
     try {
-      const res = await api.post('utilities?resource=take-act', { project_id: projectId, take }, { timeout: 25_000 }) as { act?: string | null; minutes?: number }
-      if (res.act) setState({ kind: 'offer', act: res.act, minutes: res.minutes ?? 20 })
+      const res = await api.post('utilities?resource=take-act', { project_id: projectId, take }, { timeout: 25_000 }) as { act?: string | null; minutes?: number; title?: string }
+      if (res.act) setState({ kind: 'offer', act: res.act, minutes: res.minutes ?? 20, title: res.title })
       else setState({ kind: 'none' })
     } catch {
       setState({ kind: 'idle' })
@@ -49,26 +56,37 @@ export function TryItRow({ takeId, take, projectId, projectTitle, disabled }: Pr
     }
   }
 
-  const keep = async (text: string) => {
-    const t = text.trim()
-    if (!t) return
-    haptic.light()
-    setState({ kind: 'saving' })
-    await useMoveStore.getState().reworkMove(projectId, { action: 'set', text: t })
-    if (useMoveStore.getState().error) setState({ kind: 'editing', text: t })
-    else setState({ kind: 'kept', text: t })
+  /** Nothing being made yet: their yes starts it, with this as its first step. */
+  const start = async (act: string, title: string) => {
+    setState({ kind: 'starting' })
+    try {
+      const project = await useProjectStore.getState().createProject({
+        title,
+        description: act,
+        status: 'active',
+        metadata: { stage: 'active', is_shaped: false, from_suggestion: `take:${takeId}` } as Record<string, unknown>,
+      })
+      await useMoveStore.getState().reworkMove(project.id, { action: 'set', text: act })
+      setState({ kind: 'started', title })
+    } catch {
+      setState({ kind: 'offer', act, minutes: 20, title })
+      setFailed(true)
+    }
   }
 
   const link = 'min-h-[40px] text-[13px] font-semibold underline underline-offset-2 text-[#11152a] hover:opacity-80 disabled:opacity-45'
   const quiet = 'min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a]'
+  const close = () => setState({ kind: 'closed' })
 
   if (state.kind === 'closed') return null
 
   if (state.kind === 'idle' || state.kind === 'asking') {
     return (
-      <div className="pt-0.5">
+      <div>
         <button type="button" className={link} disabled={disabled || state.kind === 'asking'} onClick={() => void ask()}>
-          {state.kind === 'asking' ? 'finding something small…' : <>Try it on <span className="font-bold">{projectTitle}</span></>}
+          {state.kind === 'asking'
+            ? 'finding something small…'
+            : projectTitle ? <>Try it on <span className="font-bold">{projectTitle}</span></> : 'Make something from this'}
         </button>
         {failed && <p className="text-[12px] text-[#343a63]">That didn't come back. Try again.</p>}
       </div>
@@ -76,45 +94,57 @@ export function TryItRow({ takeId, take, projectId, projectTitle, disabled }: Pr
   }
 
   if (state.kind === 'none') {
-    return <p className="text-[13px] text-[#343a63] pt-1">Nothing small to try from this one. It's one to think about.</p>
+    return <p className="text-[13px] text-[#343a63]">Nothing small to try from this one. It's one to think about.</p>
   }
 
-  if (state.kind === 'kept') {
-    return <p className="text-[13px] text-[#1d2243] pt-1">Kept as your next step on {projectTitle}.</p>
+  if (state.kind === 'started') {
+    return <p className="text-[13px] text-[#1d2243]">Started “{state.title}”, with this as your first step.</p>
   }
 
-  if (state.kind === 'editing' || state.kind === 'saving') {
-    const text = state.kind === 'editing' ? state.text : ''
+  if (state.kind === 'editing') {
     return (
-      <div className="pt-1 space-y-2">
+      <div className="space-y-2">
         <textarea
           className="w-full rounded-xl border-[1.5px] border-[#11152a]/35 bg-white/60 p-2.5 text-[15px] text-[#11152a]"
           rows={2}
-          value={text}
+          value={state.text}
           autoFocus
           aria-label="Your version of the step"
-          disabled={state.kind === 'saving'}
           onChange={e => setState({ kind: 'editing', text: e.target.value })}
         />
-        <div className="flex items-center gap-3">
-          <button type="button" className="neon-button min-h-[40px] px-4 rounded-xl text-[13px] font-bold" disabled={state.kind === 'saving' || !text.trim()} onClick={() => void keep(text)}>
-            {state.kind === 'saving' ? 'Keeping…' : 'Keep it'}
-          </button>
-          <button type="button" className={quiet} onClick={() => setState({ kind: 'closed' })}>Not today</button>
-        </div>
+        {projectId && state.text.trim()
+          ? <KeepMove projectId={projectId} text={state.text.trim()} onNotNow={close} />
+          : <button type="button" className={quiet} onClick={close}>Not today</button>}
       </div>
     )
   }
 
+  const offer = state.kind === 'offer' ? state : null
   return (
-    <div className="pt-1 space-y-2">
-      <p className="eyebrow text-[#343a63]">Try it on {projectTitle} · about {state.minutes} min</p>
-      <p className="text-[15px] leading-snug text-[#11152a]">{state.act}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="neon-button min-h-[40px] px-4 rounded-xl text-[13px] font-bold" onClick={() => void keep(state.act)}>Do it</button>
-        <button type="button" className={quiet} onClick={() => setState({ kind: 'editing', text: state.act })}>Change it</button>
-        <button type="button" className={quiet} onClick={() => setState({ kind: 'closed' })}>Not today</button>
-      </div>
+    <div className="space-y-2">
+      <p className="eyebrow text-[#343a63]">
+        {projectTitle ? `Try it on ${projectTitle}` : 'Something small to make'} · about {offer?.minutes ?? 20} min
+      </p>
+      <p className="text-[15px] leading-snug text-[#11152a]">{offer?.act}</p>
+      {projectId && offer ? (
+        <div className="flex flex-wrap items-start gap-2">
+          <KeepMove projectId={projectId} text={offer.act} onNotNow={close} />
+          <button type="button" className={quiet} onClick={() => setState({ kind: 'editing', text: offer.act })}>Change it</button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="neon-button min-h-[40px] px-4 rounded-xl text-[13px] font-bold disabled:opacity-40"
+            disabled={state.kind === 'starting' || !offer?.title}
+            onClick={() => offer?.title && void start(offer.act, offer.title)}
+          >
+            {state.kind === 'starting' ? 'Starting…' : 'Do it'}
+          </button>
+          <button type="button" className={quiet} onClick={close}>Not today</button>
+          {failed && <p className="text-[12px] text-[#343a63] w-full">That didn't save. Try again.</p>}
+        </div>
+      )}
     </div>
   )
 }

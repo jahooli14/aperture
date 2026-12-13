@@ -32,13 +32,18 @@ export interface TakeActInput {
   said: string | null
   /** madeSummary: what's on the shelf already, or null. */
   made: string | null
+  /** No project yet: the act starts one, built from these recent thoughts. */
+  thoughts?: string[]
 }
 
-export interface TakeAct { act: string; minutes: number }
+export interface TakeAct { act: string; minutes: number; /** Only when it starts a project. */ title?: string }
+
+export const NEW_TITLE = 'Something small of your own'
 
 export const MAX_ACT_WORDS = 24
 
 export function buildTakeActPrompt(input: TakeActInput): string {
+  if (input.thoughts) return buildNewActPrompt(input)
   const lines = [
     `The project: "${input.title}"`,
     input.description ? `What it is: ${input.description}` : '',
@@ -73,6 +78,31 @@ Respond with JSON only:
 { "kind": "act" | "none", "act": "the one thing, an imperative sentence under ${MAX_ACT_WORDS} words, or empty", "minutes": 5 to 30 }`
 }
 
+function buildNewActPrompt(input: TakeActInput): string {
+  const thoughts = (input.thoughts ?? []).slice(0, 6).map(t => `- "${t}"`).join('\n')
+  return `Someone just read this, something to think about:
+
+"${input.take}"
+
+They don't have anything they're making yet.${thoughts ? ` Things they've said lately:\n${thoughts}` : ''}
+
+Write ONE small thing they could make today, in 30 minutes or less, that tries the idea above. Hands on: draw, write a few lines, photograph, record, knit, cook, build something small. Tiny and low-stakes: a scrap, a test, a rough one. If it can grow from something they said, use it. Write to them as "you"; never "she" or "he".
+
+Also give "title": what it would make, under 6 words, plain ("Three photos of puddles").
+
+If the idea above has nothing anyone could try with their hands, answer "none".
+
+GOOD (take about old maps leaving blanks; they said "the walk to the shop is the best bit of my day"): act "Draw the walk to the shop from memory, and leave one stretch blank." title "A map of the shop walk".
+BAD: "Reflect on the blank spaces in your life." (thinking, not making)
+
+${PLAIN_ENGLISH_RULES}
+
+Respond with JSON only:
+{ "kind": "act" | "none", "act": "one imperative sentence under ${MAX_ACT_WORDS} words", "minutes": 5 to 30, "title": "" }`
+}
+
+const THIRD_PERSON = /\b(she|he|her|his|him)\b/i
+
 const NOT_AN_ACT = /\b(imagine|reflect|journal|consider|think about|explore|research|look up|brainstorm|meditate|visuali[sz]e|picture)\b/i
 
 export function readTakeAct(raw: unknown, input: TakeActInput): TakeAct | null {
@@ -82,12 +112,16 @@ export function readTakeAct(raw: unknown, input: TakeActInput): TakeAct | null {
   if (act.length < 8) return null
   if (act.split(' ').length > MAX_ACT_WORDS) return null
   if (NOT_AN_ACT.test(act) || isAdminItem(act)) return null
-  const haystack = [input.take, input.title, input.description, input.said, input.made]
+  if (input.thoughts && THIRD_PERSON.test(act)) return null
+  const haystack = [input.take, input.title, input.description, input.said, input.made, ...(input.thoughts ?? [])]
     .filter(Boolean).join(' ').toLowerCase()
   if (!hasOnlyKnownSpecifics(act, haystack)) return null
   const m = Number(obj.minutes)
   const minutes = Number.isFinite(m) ? Math.min(30, Math.max(5, Math.round(m / 5) * 5)) : 20
-  return { act, minutes }
+  if (!input.thoughts) return { act, minutes }
+  const title = typeof obj.title === 'string' ? obj.title.replace(/\s+/g, ' ').trim().replace(/[.]+$/, '') : ''
+  if (!title || title.split(' ').length > 6 || THIRD_PERSON.test(title)) return null
+  return { act, minutes, title }
 }
 
 export async function writeTakeAct(input: TakeActInput): Promise<TakeAct | null> {

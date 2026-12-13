@@ -1,7 +1,8 @@
 /**
  * The ledger under a project's pieces (api/_lib/ledger.ts): what the pieces
  * show they can do, each tied to the pieces that prove it; what they said
- * they're still working on, in their words; and one size up, offered once.
+ * they're still working on, in their words; and something bigger they could
+ * make, offered once, and only when nothing big is half made.
  *
  * Owner, 13 Dec 2026: "pride, not hubris… cool, calm, this is what I've
  * done, but it's not showing off." So it's plain text in the quiet voice:
@@ -24,7 +25,13 @@ export interface LedgerData {
 
 const pieceList = (ns: number[]) => ns.map(n => `No ${n}`).join(', ')
 
-export function Ledger({ projectId, ledger }: { projectId: string; ledger: LedgerData }) {
+export function Ledger({ projectId, ledger, offerBigger = true }: {
+  projectId: string
+  ledger: LedgerData
+  /** False while a big project is still half made: a bigger thing then just
+   *  feeds over-promising (gate, 13 Dec 2026). Finish first. */
+  offerBigger?: boolean
+}) {
   const [answer, setAnswer] = useState(ledger.size_up_answer ?? null)
   const [busy, setBusy] = useState(false)
   const createProject = useProjectStore(s => s.createProject)
@@ -47,7 +54,8 @@ export function Ledger({ projectId, ledger }: { projectId: string; ledger: Ledge
     }
   }
 
-  if (!ledger.can.length && !ledger.still && !(ledger.size_up && !answer)) return null
+  const bigger = offerBigger && ledger.size_up && !answer
+  if (!ledger.can.length && !ledger.still && !bigger) return null
 
   return (
     <div className="space-y-2.5 pt-1">
@@ -66,17 +74,17 @@ export function Ledger({ projectId, ledger }: { projectId: string; ledger: Ledge
       {ledger.still && (
         <p className="text-[13px] leading-snug" style={muted}>Still working on: “{ledger.still}”</p>
       )}
-      {ledger.size_up && !answer && (
+      {bigger && (
         <div className="pt-1 space-y-1.5">
-          <p className="eyebrow">One size up</p>
+          <p className="eyebrow">Something bigger you could make</p>
           <p className="text-[15px] leading-snug">{ledger.size_up}</p>
           <div className="flex items-center gap-3">
-            <button type="button" className="quiet-pill" disabled={busy} onClick={() => void answerSizeUp('yes')}>Make it an idea</button>
+            <button type="button" className="quiet-pill" disabled={busy} onClick={() => void answerSizeUp('yes')}>Save it for later</button>
             <button type="button" className="min-h-[40px] px-2 text-[13px] font-medium" style={muted} disabled={busy} onClick={() => void answerSizeUp('no')}>No thanks</button>
           </div>
         </div>
       )}
-      {answer === 'yes' && <p className="text-[13px]" style={muted}>Added to your ideas.</p>}
+      {answer === 'yes' && <p className="text-[13px]" style={muted}>Saved with your ideas for later.</p>}
     </div>
   )
 }

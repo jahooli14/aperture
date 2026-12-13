@@ -7,9 +7,9 @@
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { api } from '../../lib/apiClient'
-import { useMoveStore } from '../../stores/useMoveStore'
+import { KeepMove } from './KeepMove'
 
-interface Fix { fix: string | null; step: string | null; source?: { title: string; url: string } }
+interface Fix { fix: string | null; step: string | null; before?: string | null; source?: { title: string; url: string } }
 
 export function StuckHelp({ projectId, problem, waiting, onClose }: {
   projectId: string
@@ -21,7 +21,6 @@ export function StuckHelp({ projectId, problem, waiting, onClose }: {
 }) {
   const [fix, setFix] = useState<Fix | null>(null)
   const [failed, setFailed] = useState(false)
-  const [kept, setKept] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -41,12 +40,18 @@ export function StuckHelp({ projectId, problem, waiting, onClose }: {
       </p>
     )
   }
-  if (!fix.fix && !fix.step) {
+  if (!fix.fix && !fix.step && !fix.before) {
     return <p className="text-[13px]" style={muted}>Saved. Nothing checked came back for this one, so nothing is guessed.</p>
   }
 
   return (
     <div className="glass-card p-3.5 space-y-3" aria-live="polite">
+      {fix.before && (
+        <div className="space-y-1">
+          <p className="eyebrow">You've been here before</p>
+          <p className="text-[15px] leading-snug">You said: “{fix.before}”</p>
+        </div>
+      )}
       {fix.fix && (
         <div className="space-y-1">
           <p className="eyebrow">How people get past it</p>
@@ -62,24 +67,9 @@ export function StuckHelp({ projectId, problem, waiting, onClose }: {
         <div className="space-y-2">
           <p className="eyebrow">One small step</p>
           <p className="text-[15px] leading-snug">{fix.step}</p>
-          {kept ? (
-            <p className="text-[13px]" style={muted}>Kept as your next step.</p>
-          ) : (
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                className="neon-button min-h-[40px] px-4 rounded-xl text-[13px] font-bold disabled:opacity-40"
-                disabled={waiting}
-                onClick={async () => {
-                  await useMoveStore.getState().reworkMove(projectId, { action: 'set', text: fix.step! })
-                  if (!useMoveStore.getState().error) setKept(true)
-                }}
-              >
-                {waiting ? 'Saving your words…' : 'Do it'}
-              </button>
-              <button type="button" className="min-h-[40px] px-2 text-[13px] font-medium" style={muted} onClick={onClose}>Not now</button>
-            </div>
-          )}
+          {waiting
+            ? <p className="text-[13px]" style={muted}>Saving your words first…</p>
+            : <KeepMove projectId={projectId} text={fix.step} onNotNow={onClose} notNowLabel="Not now" />}
         </div>
       )}
     </div>

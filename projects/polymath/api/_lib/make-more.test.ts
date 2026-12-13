@@ -87,3 +87,25 @@ describe('first-make', () => {
     ] }, thoughts)).toEqual([])
   })
 })
+
+describe('gate fixes (13 Dec 2026)', () => {
+  it('ledger drops a line the cited pieces do not back, and speed claims', () => {
+    const inp = { title: 'Stripes', description: null, pieces: [{ n: 8, line: 'Stripe 8 by Zebra Crossing' }, { n: 5, line: 'Mix 5 — long blend' }], notes: [] }
+    expect(readLedger({ can: [{ text: 'Records a longer continuous DJ mix', pieces: [8] }] }, inp)).toBeNull()
+    expect(readLedger({ can: [{ text: 'Holds a long blend in a week', pieces: [5] }] }, inp)).toBeNull()
+  })
+  it('first-make talks to you, not about you', () => {
+    expect(readFirstMakes({ makes: [{ title: 'Tickets in order', first: 'Lay them out in the order she got them.', quote: 'kept every bus ticket' }] }, ['My nan kept every bus ticket she ever had'])).toEqual([])
+  })
+  it('stuck keeps their own earlier fix only when they said it', () => {
+    const inp = { problem: 'the mix is muddy again', title: 'EP', description: null, made: null, past: ['On demo 7 I fixed the mud by cutting 250Hz on the guitars.'] }
+    expect(readStuckDraft({ before: 'I fixed the mud by cutting 250Hz on the guitars', fix: '', claim: '', step: '' }, inp).before).toBe('I fixed the mud by cutting 250Hz on the guitars')
+    expect(readStuckDraft({ before: 'I always use a reference track', fix: '', claim: '', step: '' }, inp).before).toBeNull()
+  })
+  it('a take with no project yet starts something, written to you', () => {
+    const inp = { take: 'Old maps left blanks.', title: 'Something small of your own', description: null, said: null, made: null, thoughts: ['the walk to the shop is the best bit of my day'] }
+    expect(readTakeAct({ kind: 'act', act: 'Draw the walk to the shop and leave one stretch blank', minutes: 15, title: 'A map of the shop walk' }, inp)?.title).toBe('A map of the shop walk')
+    expect(readTakeAct({ kind: 'act', act: 'Draw the walk she takes to the shop', minutes: 15, title: 'Her walk' }, inp)).toBeNull()
+  })
+})
+

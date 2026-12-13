@@ -23,6 +23,8 @@ ${thoughts.map((t, i) => `${i + 1}. "${t}"`).join('\n')}
 
 Offer up to three small things they could make, each grown from ONE of these thoughts. Something with their hands or voice or a pen: a drawing, a short recording, a few pages, a small object, a photo set, one song. Small enough to finish in a weekend, real enough to be glad they made it.
 
+Write to them as "you". Never "she", "he", "her" or "his" about them or anyone in their thought: "your nan's tickets", not "the order she got them".
+
 Each has:
 - "title": what they'd make, under 7 words, plain ("A map of the walk to work").
 - "first": the first ten minutes, one imperative sentence ("Draw the street outside, badly, in pen").
@@ -40,6 +42,7 @@ Respond with JSON only:
 }
 
 const CLICHE = /\b(newsletter|podcast|app|course|blog|tracker|journal|series|exploration|substack|zine|directory|project about|meditation on)\b/i
+const THIRD_PERSON = /\b(she|he|her|his|hers|him)\b/i
 const squash = (t: string) => t.toLowerCase().replace(/[“”"‘’']/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
 export function readFirstMakes(raw: unknown, thoughts: string[]): FirstMake[] {
@@ -53,6 +56,8 @@ export function readFirstMakes(raw: unknown, thoughts: string[]): FirstMake[] {
     const quote = typeof r.quote === 'string' ? r.quote.replace(/\s+/g, ' ').trim().replace(/^["“]|["”]$/g, '') : ''
     if (!title || title.split(' ').length > 7 || CLICHE.test(title) || CLICHE.test(first)) continue
     if (first.length < 8 || first.split(' ').length > 20) continue
+    // Talks about them, not to them (gate, 13 Dec 2026: "in the order she got them").
+    if (THIRD_PERSON.test(title) || THIRD_PERSON.test(first)) continue
     const q = squash(quote)
     if (q.split(' ').length < 3 || !said.some(s => s.includes(q))) continue
     if (out.some(o => squash(o.quote) === q)) continue

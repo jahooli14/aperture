@@ -14,7 +14,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadMoveContext } from './next-move-store.js'
-import { writeTakeAct } from './take-act.js'
+import { writeTakeAct, NEW_TITLE } from './take-act.js'
 import { writeStuckFix } from './stuck-fix.js'
 import { writeFirstMakes } from './first-make.js'
 import { writeLedger, ledgerHash, MIN_WORDED_PIECES, type Ledger, type LedgerPiece } from './ledger.js'
@@ -30,6 +30,33 @@ const LEDGERS_PER_CALL = 3
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
+/** Their own earlier words on a project, newest first: notes filed under it,
+ *  what they said about each piece, and what the move context already has. */
+async function loadPast(
+  supabase: SupabaseClient, userId: string, projectId: string,
+  input: { note: string | null; pastNotes: string[]; captures: string[] },
+): Promise<string[]> {
+  const [pinned, triaged, pieces] = await Promise.all([
+    supabase.from('memories').select('body, orig_transcript, tags, created_at').eq('user_id', userId)
+      .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`)).order('created_at', { ascending: false }).limit(20),
+    supabase.from('memories').select('body, orig_transcript, tags, created_at').eq('user_id', userId)
+      .filter('triage->>project_id', 'eq', projectId).order('created_at', { ascending: false }).limit(20),
+    supabase.from('project_outputs').select('title, note, made_on').eq('user_id', userId).eq('project_id', projectId)
+      .not('note', 'is', null).order('made_on', { ascending: false }).limit(20),
+  ])
+  type M = { body: string | null; orig_transcript: string | null; tags: string[] | null; created_at: string }
+  const notes = [...(pinned.data ?? []), ...(triaged.data ?? [])] as M[]
+  const own = notes
+    .filter(m => !(m.tags ?? []).some(t => (APP_AUTHORED_TAGS as readonly string[]).includes(t)))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map(m => (m.orig_transcript || m.body || '').trim())
+  const pieceWords = ((pieces.error ? [] : pieces.data ?? []) as { title: string | null; note: string | null }[])
+    .map(p => `${p.title ? `${p.title}: ` : ''}${p.note ?? ''}`.trim())
+  const all = [input.note, ...own, ...pieceWords, ...input.pastNotes, ...input.captures]
+    .filter((t): t is string => !!t && t.length >= 8).map(t => t.replace(/\s+/g, ' ').slice(0, 500))
+  return [...new Set(all)].slice(0, 30)
+}
+
 export async function handleMakeMore(
   req: VercelRequest, res: VercelResponse, supabase: SupabaseClient, userId: string,
 ): Promise<void> {
@@ -40,6 +67,22 @@ export async function handleMakeMore(
     if (req.method !== 'POST') { res.status(405).json({ error: 'POST required' }); return }
     const thoughts = (Array.isArray(body.thoughts) ? body.thoughts : []).filter((t): t is string => typeof t === 'string')
     res.status(200).json({ makes: await writeFirstMakes(thoughts) })
+    return
+  }
+
+  // A take with nothing being made yet: the act starts their first thing.
+  if (resource === 'take-act' && !str(body.project_id, 64)) {
+    if (req.method !== 'POST') { res.status(405).json({ error: 'POST required' }); return }
+    const take = str(body.take, MAX_TAKE)
+    if (!take) { res.status(400).json({ error: 'take required' }); return }
+    const { data } = await supabase.from('memories').select('body, orig_transcript, tags')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(12)
+    const thoughts = ((data ?? []) as { body: string | null; orig_transcript: string | null; tags: string[] | null }[])
+      .filter(m => !(m.tags ?? []).some(t => (APP_AUTHORED_TAGS as readonly string[]).includes(t)))
+      .map(m => (m.orig_transcript || m.body || '').replace(/\s+/g, ' ').trim().slice(0, 300))
+      .filter(t => t.length >= 8).slice(0, 6)
+    const act = await writeTakeAct({ take, title: NEW_TITLE, description: null, said: null, made: null, thoughts })
+    res.status(200).json(act ?? { act: null })
     return
   }
 
@@ -60,7 +103,7 @@ export async function handleMakeMore(
     }
     const problem = str(body.problem, MAX_PROBLEM)
     if (!problem) { res.status(400).json({ error: 'Say what went wrong first.' }); return }
-    res.status(200).json(await writeStuckFix({ problem, title, description, made: made ?? null }))
+    res.status(200).json(await writeStuckFix({ problem, title, description, made: made ?? null, past: await loadPast(supabase, userId, projectId, ctx.input) }))
     return
   }
 

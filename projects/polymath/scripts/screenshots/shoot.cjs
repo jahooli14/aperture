@@ -41,7 +41,7 @@ const OVERLAYS = {
   'ov-thread-open': { url: '/', go: async p => { await p.getByRole('button', { name: /^go further/i }).first().click(); await p.waitForTimeout(1200); await p.getByRole('button', { name: /more step/i }).first().click(); await p.waitForTimeout(400) } },
   'ov-tryit': { url: '/', go: async p => { await p.getByRole('button', { name: /^try it on/i }).first().click(); await p.waitForTimeout(900) } },
   'ov-stuck': { url: '/projects/p-book', go: async p => { await p.click('text=Hit a problem?'); await p.locator('textarea[id^=update-]').first().fill('The landlord scene keeps dragging, it goes on for six pages.'); await p.click('text=Get a fix'); await p.waitForTimeout(1500) } },
-  'ov-first-make': { url: '/onboarding?preview=1', go: async p => { await p.getByRole('button', { name: 'Not sure yet', exact: true }).click(); await p.waitForTimeout(300); await p.locator('textarea').first().fill('My nan kept every bus ticket she ever had'); await p.click('text=Keep it'); await p.waitForTimeout(500); await p.getByRole('button', { name: /^Next$/ }).click(); await p.waitForTimeout(1200) } },
+  'ov-first-make': { url: '/onboarding?preview=1', go: async p => { await p.getByRole('button', { name: /start from my thoughts/i }).click(); await p.waitForTimeout(300); await p.locator('textarea').first().fill('My nan kept every bus ticket she ever had'); await p.click('text=Keep it'); await p.waitForTimeout(500); await p.getByRole('button', { name: /^Next$/ }).click(); await p.waitForTimeout(1200) } },
   'ov-toast': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: 'Saved', description: 'Kept on Going Analogue.', variant: 'success', duration: 0 })); await p.waitForTimeout(600) } },
   'ov-toast-error': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive', duration: 0 })); await p.waitForTimeout(600) } },
 }
@@ -106,7 +106,7 @@ async function main() {
       page.on('pageerror', e => failed.push(`${name}: ${e.message}`)); page.on('console', async m => { if (m.type() !== 'error') return; const parts = await Promise.all(m.args().map(a => a.jsonValue().catch(() => ''))); let i = 1; const text = String(parts[0] ?? m.text()).replace(/%s/g, () => String(parts[i++] ?? '')); failed.push(`${name} console: ${text.slice(0, 200)}`) })
       await page.goto(BASE + url, { waitUntil: 'networkidle' }).catch(() => {})
       await page.waitForTimeout(3400)
-      if (name === 'onboarding-2' || name === 'onboarding-3') { await page.getByRole('button', { name: 'Not sure yet', exact: true }).click(); await page.waitForTimeout(300) }
+      if (name === 'onboarding-2' || name === 'onboarding-3') { await page.getByRole('button', { name: /start from my thoughts/i }).click(); await page.waitForTimeout(300) }
       if (name === 'onboarding-3') { await page.getByRole('button', { name: 'Skip for now', exact: true }).click(); await page.waitForTimeout(300) }
       if (name === 'carry-card' || name === 'carry-full') { const b = page.getByRole('button', { name: /something to think about/i }).first(); if (await b.count()) { await b.click(); await page.waitForTimeout(900) } }
       if (name === 'carry-full') { await page.click('[aria-label="Read it full screen"]'); await page.waitForTimeout(400) }

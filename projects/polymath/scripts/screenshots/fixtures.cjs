@@ -124,7 +124,7 @@ const yearAgo = {
 
 const spark = {
   id: 's1', type: 'mull', project_id: null, projects: null,
-  text: 'Dazzle paint never hid a ship. It hid which way it was heading. Imagine your book told only by what the narrator gets wrong about direction. Where does chapter 2 start?',
+  text: 'Dazzle paint never hid a ship. It hid which way it was heading. Does your reader know which way the postman is heading in chapter 2?',
   form: 'thought_experiment', score: 84, sources: [{ kind: 'memory', title: 'Dazzle ships and zebras' }, { kind: 'list_item', title: 'The Rings of Saturn' }],
 }
 
@@ -220,13 +220,13 @@ const routes = {
   'lists?scope=items&listId=l2': bookItems,
   'utilities?resource=venn-podcast': { available: true, episodes },
   'utilities?resource=outputs': { items: made },
-  'utilities?resource=take-act': { act: 'Write one short scene where the postman holds a letter for someone who has died.', minutes: 15 },
+  'utilities?resource=take-act': { act: 'Write the first paragraph of chapter 2 without saying where the postman is going.', minutes: 15 },
   'utilities?resource=stuck': { fix: 'Long scenes usually drag because they make the same point twice. Cut to the moment something changes, and start the scene there.', step: 'Mark the line where the landlord first says no, and cut everything before it.', source: { title: 'Scene structure', url: 'https://example.com' } },
   'utilities?resource=first-make': { makes: [
     { title: 'A wall of bus tickets', first: 'Lay ten tickets on the table in the order she got them.', quote: 'kept every bus ticket' },
     { title: 'Six drawings of tickets', first: 'Draw one ticket from memory, badly, in pen.', quote: 'every bus ticket she ever had' },
   ] },
-  'utilities?resource=ledger': { ledgers: { 'p-book': { can: [{ text: 'Drafts a chapter in a week', pieces: [1, 2] }], still: 'the town still feels too big', size_up: 'Chapters 1 and 2 share the postman’s route: a short story of just that walk.', size_up_title: 'The route, as a story' } } },
+  'utilities?resource=ledger': { ledgers: { 'p-book': { can: [{ text: 'Keeps the postman’s route the same in both drafts', pieces: [1, 2] }], still: 'the town still feels too big', size_up: 'Chapters 1 and 2 share the postman’s route: a short story of just that walk.', size_up_title: 'The route, as a story' } } },
   'push?resource=weekend': { available: true, enabled: false },
   'lists?scope=items&resource=active-items&limit=3': activeItems,
   reading: { articles: [...savedArticles, ...goodArticles] },

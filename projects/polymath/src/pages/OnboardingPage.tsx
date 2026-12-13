@@ -1,6 +1,6 @@
 /**
  * Onboarding: three screens.
- *   ("Not sure yet" on screen 1 skips the project; after their thoughts,
+ *   ("I don’t have one yet" on screen 1 skips the project; after their thoughts,
  *   screen 2 offers two or three things to make from them: FirstMakes.)
  *   1. What are you making, or want to make? Said or typed, one sentence.
  *   2. A few thoughts, about anything (13 Dec 2026, owner: "the gradual
@@ -33,6 +33,7 @@ const STARTERS = [
   "I'm writing a novel.",
   'Recording three rough tracks',
   'Building a small wooden stool',
+  'Knitting a scarf for my sister',
   "I used to paint. I'd like to again.",
 ]
 
@@ -337,7 +338,7 @@ export function OnboardingPage() {
           {error && <p role="alert" className="mt-3 text-[14px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>}
 
           <div className="mt-auto pt-8">
-            {hasWords && (
+            {hasWords ? (
               <button
                 type="button"
                 onClick={() => void saveWordsAndContinue()}
@@ -347,13 +348,19 @@ export function OnboardingPage() {
               >
                 {saving ? 'Saving…' : 'Next'}
               </button>
-            )}
-            <div className="flex items-center justify-between">
-              <Dots at={1} />
-              <button type="button" onClick={skipFirst} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--mut)' }}>
-                Not sure yet
+            ) : (
+              // A real way in, not grey text in a corner: most people don't
+              // have a "project" (gate, 13 Dec 2026). Their thoughts find one.
+              <button
+                type="button"
+                onClick={skipFirst}
+                className="w-full min-h-[56px] rounded-2xl text-[16px] font-semibold mb-4 px-4"
+                style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)', color: 'var(--txt)' }}
+              >
+                I don’t have one yet. Start from my thoughts
               </button>
-            </div>
+            )}
+            <Dots at={1} />
           </div>
         </>
       ) : step === 2 ? (
