@@ -13,6 +13,14 @@
  * title + pitch could: rewordings of one idea scored 0.86-0.99, different
  * ideas mostly under 0.85 ("Paint the second wood block" vs "Build a wooden
  * chess board" 0.63). Measured in the app's one vector space (CORPUS_TASK).
+ *
+ * A "not for me" rules out the whole well, not just the wording (13 Dec
+ * 2026). The night after this shipped, "Logic Pro track two export" got
+ * through at 0.82: the sixth second-track idea in a week, after five
+ * second-track ideas were turned down. Against the ten rejected ideas, a
+ * 0.78 bar caught 15 of the last 30 days' ideas, every one a real repeat
+ * (track two, vocal over a beat, paradox notes) and nothing different;
+ * distinct rejected ideas sit 0.70-0.76 from each other.
  */
 
 import { batchGenerateEmbeddings, cosineSimilarity } from '../gemini-embeddings.js'
@@ -20,6 +28,8 @@ import type { getSupabaseClient } from '../supabase.js'
 
 /** At or above this, it's the same idea. See the header. */
 export const SAME_IDEA_SIM = 0.86
+/** Against an idea they turned down, this close is the same well. See the header. */
+export const REJECTED_WELL_SIM = 0.78
 /** Any idea suggested in this window counts, whatever happened to it. */
 export const REPEAT_WINDOW_DAYS = 90
 /** One they said "not for me" to counts for longer. */
@@ -43,22 +53,33 @@ export function pastToCheck(rows: PastIdea[], now: number = Date.now()): PastIde
   })
 }
 
-/** Pure: for each new vector, the closest past one and how close. */
-export function closestPast(newVecs: number[][], pastVecs: number[][]): { index: number; sim: number }[] {
-  return newVecs.map(v => {
-    let index = -1
-    let sim = 0
-    pastVecs.forEach((p, i) => {
-      const s = cosineSimilarity(v, p)
-      if (s > sim) { sim = s; index = i }
-    })
-    return { index, sim }
-  })
+/** Pure: how close a new idea may get to this past one. */
+export function barFor(past: Pick<PastIdea, 'status'>): number {
+  return past.status === 'rejected' ? REJECTED_WELL_SIM : SAME_IDEA_SIM
 }
 
 export interface RepeatCheck<T> {
   kept: T[]
   dropped: { title: string; like: string; sim: number }[]
+}
+
+/** Pure: keep each new idea unless it clears some past idea's bar. */
+export function splitRepeats<T extends NewIdea>(
+  ideas: T[], newVecs: number[][], past: Pick<PastIdea, 'title' | 'status'>[], pastVecs: number[][],
+): RepeatCheck<T> {
+  const kept: T[] = []
+  const dropped: RepeatCheck<T>['dropped'] = []
+  ideas.forEach((idea, i) => {
+    let like = ''
+    let best = 0
+    for (let j = 0; j < past.length; j++) {
+      const sim = cosineSimilarity(newVecs[i], pastVecs[j])
+      if (sim >= barFor(past[j]) && sim > best) { best = sim; like = past[j].title ?? '' }
+    }
+    if (best > 0) dropped.push({ title: idea.title, like, sim: best })
+    else kept.push(idea)
+  })
+  return { kept, dropped }
 }
 
 /**
@@ -84,15 +105,7 @@ export async function dropRepeatedIdeas<T extends NewIdea>(
     if (!past.length) return { kept: ideas, dropped: [] }
 
     const vecs = await batchGenerateEmbeddings([...ideas.map(ideaText), ...past.map(ideaText)])
-    const near = closestPast(vecs.slice(0, ideas.length), vecs.slice(ideas.length))
-    const kept: T[] = []
-    const dropped: RepeatCheck<T>['dropped'] = []
-    ideas.forEach((idea, i) => {
-      const { index, sim } = near[i]
-      if (index >= 0 && sim >= SAME_IDEA_SIM) dropped.push({ title: idea.title, like: past[index].title ?? '', sim })
-      else kept.push(idea)
-    })
-    return { kept, dropped }
+    return splitRepeats(ideas, vecs.slice(0, ideas.length), past, vecs.slice(ideas.length))
   } catch (e) {
     console.warn('[project-ideas] repeat check skipped:', e instanceof Error ? e.message : e)
     return { kept: ideas, dropped: [] }

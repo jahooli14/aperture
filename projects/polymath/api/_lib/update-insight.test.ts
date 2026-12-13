@@ -1,0 +1,54 @@
+import { describe, it, expect } from 'vitest'
+import { readInsight, numbersAreTheirs, echoesSaid, earlierThan, buildInsightPrompt } from './update-insight'
+
+const said = "I've just finished the full rewrite on chapter one. That's 11 pages done out of 135. Taken me two hours, so probably another 20 hours."
+const earlier = [{ text: "Rewriting each line that comes across as AI, on page 3 out of 147.", at: '2026-12-12T08:10:00Z' }]
+const j = (noticed: string) => JSON.stringify({ working: 'x', noticed })
+
+describe('readInsight', () => {
+  it('keeps a true line built from both updates', () => {
+    expect(readInsight(j('You gained 8 pages done today, and the book shrunk by 12 pages.'), said, earlier))
+      .toBe('You gained 8 pages done today, and the book shrunk by 12 pages.')
+  })
+  it('drops a number they never gave', () => {
+    expect(readInsight(j('Another 20 hours puts you around 120 pages in total.'), said, earlier)).toBeNull()
+  })
+  it('drops their own words played back', () => {
+    expect(readInsight(j('You are on page 11 of 135 now.'), said, earlier)).toBeNull()
+    expect(readInsight(j('Chapter 1 is finished now.'), said, earlier)).toBeNull()
+  })
+  it('drops praise, advice, none and junk', () => {
+    expect(readInsight(j('Great progress, 8 pages since this morning!'), said, earlier)).toBeNull()
+    expect(readInsight(j('none'), said, earlier)).toBeNull()
+    expect(readInsight('not json', said, earlier)).toBeNull()
+  })
+})
+
+describe('numbersAreTheirs', () => {
+  it('allows sums, differences and simple division of their numbers', () => {
+    expect(numbersAreTheirs('8 pages, 124 to go, about 10 more evenings', ['page 3', '11 of 135 in 2 hours, 20 more hours'])).toBe(true)
+    expect(numbersAreTheirs('about 7 evenings', ['11 of 135'])).toBe(false)
+  })
+})
+
+describe('echoesSaid', () => {
+  it('needs a number that is not in what they just said', () => {
+    expect(echoesSaid('11 pages of 135', said)).toBe(true)
+    expect(echoesSaid('8 more than this morning', said)).toBe(false)
+  })
+})
+
+describe('earlierThan', () => {
+  it('ignores a resend minutes before', () => {
+    const now = '2026-12-12T08:10:10Z'
+    expect(earlierThan([{ text: 'a', at: '2026-12-12T08:10:01Z' }, { text: 'b', at: '2026-12-11T08:00:00Z' }], now).map(e => e.text)).toEqual(['b'])
+  })
+})
+
+describe('buildInsightPrompt', () => {
+  it('shows their earlier words with a plain when', () => {
+    const p = buildInsightPrompt({ title: 'Book', said, earlier, now: '2026-12-12T21:11:00Z' })
+    expect(p).toContain('earlier today: "Rewriting each line')
+    expect(p).toContain('"none"')
+  })
+})

@@ -40,9 +40,25 @@ export function updateWords(shape: ProjectShape): { heading: string; hint: strin
   }
 }
 
-export function useUpdateSave(project: Project, onAddMade?: () => void) {
+/** A save older than this with no answer died (the request times out at 60s): its words go back in the box. */
+const PENDING_DEAD_MS = 90_000
+
+export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { inPlace?: boolean } = {}) {
   const draftKey = `update-draft:${project.id}`
-  const [text, setText] = useState(() => { try { return localStorage.getItem(draftKey) ?? '' } catch { return '' } })
+  // Words being saved live in their own slot, so a page that redraws while the
+  // save is in flight doesn't put them back in the box (12 Dec 2026: the box
+  // refilled with the update just saved, under the same words as "where you are").
+  const pendingKey = `update-pending:${project.id}`
+  const [text, setText] = useState(() => {
+    try {
+      const draft = localStorage.getItem(draftKey)
+      if (draft) return draft
+      const pending = JSON.parse(localStorage.getItem(pendingKey) ?? 'null') as { text?: string; at?: number } | null
+      if (pending?.text && Date.now() - (pending.at ?? 0) > PENDING_DEAD_MS) return pending.text
+    } catch { /* private window */ }
+    return ''
+  })
+  const [saving, setSaving] = useState(false)
   const inFlight = useRef(0)
   // A second tap before the box has emptied must not send it again.
   const lastSent = useRef<{ text: string; at: number } | null>(null)
@@ -54,7 +70,7 @@ export function useUpdateSave(project: Project, onAddMade?: () => void) {
   useEffect(() => {
     try {
       if (text.trim()) localStorage.setItem(draftKey, text)
-      else if (inFlight.current === 0) localStorage.removeItem(draftKey)
+      else localStorage.removeItem(draftKey)
     } catch { /* private window */ }
   }, [text, draftKey])
 
@@ -65,36 +81,51 @@ export function useUpdateSave(project: Project, onAddMade?: () => void) {
     if (lastSent.current && lastSent.current.text === said && Date.now() - lastSent.current.at < 10_000) return false
     lastSent.current = { text: said, at: Date.now() }
     const { id, title } = project
-    const keep = (t: string) => { try { localStorage.setItem(draftKey, t) } catch { /* private window */ } }
+    const keep = (t: string) => { try { localStorage.setItem(pendingKey, JSON.stringify({ text: t, at: Date.now() })) } catch { /* private window */ } }
     inFlight.current++
+    setSaving(true)
     void saveUpdateInBackground(said, title, repeating, {
       post: t => (api.post('utilities?resource=project-update', { project_id: id, text: t }, { timeout: 60_000 }) as Promise<UpdateReply>)
         .catch((e: unknown) => {
           // Put the words back where they were typed.
-          keep(t)
+          try { localStorage.setItem(draftKey, t); localStorage.removeItem(pendingKey) } catch { /* private window */ }
           if (mounted.current) setText(c => (c.trim() ? c : t))
           throw e
         }),
       keepDraft: keep,
-      clearDraft: () => { try { if (!localStorage.getItem(draftKey) || localStorage.getItem(draftKey) === said) localStorage.removeItem(draftKey) } catch { /* private window */ } },
+      clearDraft: () => {
+        try {
+          localStorage.removeItem(pendingKey)
+          if (localStorage.getItem(draftKey) === said) localStorage.removeItem(draftKey)
+        } catch { /* private window */ }
+      },
+      shownInPlace: opts.inPlace,
       refresh: () => {
         void Promise.resolve(useProjectStore.getState().fetchProjects(true)).catch(() => {})
         window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: id } }))
       },
-      toast: t => addToast({
+      toast: t => {
+        // On the project page the brief shows what came back; a toast is only
+        // for something to act on (a ticked row, "Mark it done") or a failure.
+        if (opts.inPlace && t.variant === 'success' && !t.offerDone && !t.description?.startsWith('Ticked')) return
+        addToast({
         title: t.title,
         description: t.description,
         variant: t.variant,
         action: t.offerDone
           ? { label: 'Mark it done', onClick: () => { void useProjectStore.getState().updateProject(id, { status: 'completed' }) } }
           : t.variant === 'success' && onAddMade ? { label: 'Add a photo', onClick: onAddMade } : undefined,
-      }),
-    }).finally(() => { inFlight.current-- })
+        })
+      },
+    }).finally(() => {
+      inFlight.current--
+      if (mounted.current && inFlight.current === 0) setSaving(false)
+    })
     setText('')
     return true
   }
 
-  return { text, setText, handOff, draftKey }
+  return { text, setText, handOff, draftKey, saving }
 }
 
 /** Correct the last Update's words in place. The note and the line on the card change; nothing is re-read. */

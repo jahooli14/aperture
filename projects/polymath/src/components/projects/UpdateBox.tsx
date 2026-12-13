@@ -4,9 +4,11 @@
  * recording at once, so typing meant stopping a recording first.
  *
  * Saving hands off to the background like the sheet does
- * (useUpdateSave.ts): the box empties, a toast says what changed.
+ * (useUpdateSave.ts): the box empties at once, and what comes back (one
+ * thing noticed, update-insight.ts) shows under their words in the brief.
  */
 
+import { Loader2 } from 'lucide-react'
 import { InFieldMic } from '../VoiceInput'
 import { projectShape } from '../../lib/projectShape'
 import { updateWords, useUpdateSave } from './useUpdateSave'
@@ -19,7 +21,8 @@ export function UpdateBox({ project, label, onAddMade }: {
   onAddMade?: () => void
 }) {
   const { heading, example } = updateWords(projectShape(project))
-  const { text, setText, handOff } = useUpdateSave(project, onAddMade)
+  // The brief around this box shows what comes back, so no toast for it.
+  const { text, setText, handOff, saving } = useUpdateSave(project, onAddMade, { inPlace: true })
   const online = typeof navigator === 'undefined' || navigator.onLine
 
   return (
@@ -36,6 +39,11 @@ export function UpdateBox({ project, label, onAddMade }: {
         />
         <InFieldMic onTranscript={t => setText(c => (c ? `${c} ${t}` : t))} maxDuration={120} />
       </div>
+      {saving && !text.trim() && (
+        <p className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--brand-text-secondary)' }} aria-live="polite">
+          <Loader2 size={13} className="animate-spin" /> Saved. Reading it against what you said before…
+        </p>
+      )}
       {text.trim() && (
         <button
           onClick={() => { handOff() }}

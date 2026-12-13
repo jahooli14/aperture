@@ -8,7 +8,8 @@ import { generateText } from './gemini-chat.js'
 import { MODELS } from './models.js'
 import { generateEmbedding } from './gemini-embeddings.js'
 import { thinkingFragment } from './gemini-thinking.js'
-import { ExtractMetadataResponse, validate, parseModelJson, stripEchoedTitle } from './schemas.js'
+import { ExtractMetadataResponse, validate, parseModelJson } from './schemas.js'
+import { stripTitleEcho } from './title-echo.js'
 import { PLAIN_ENGLISH_RULES } from './plain-english.js'
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
@@ -135,7 +136,7 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
     // Fetch active projects for this user to help with triage
     let projectsQuery = supabase
       .from('projects')
-      .select('id, title, description')
+      .select('id, title, description, summary:metadata->summary->>text')
       .eq('status', 'active')
     if (memory.user_id) {
       projectsQuery = projectsQuery.eq('user_id', memory.user_id)
@@ -149,7 +150,13 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
     const tagVocabulary = await fetchTagVocabulary(memory.user_id || 'f2404e61-2010-46c8-8edd-b8a3e702f0fb')
     logger.info({ memory_id: memoryId, vocab_size: tagVocabulary.length }, '🔄 Extracting metadata...')
     const sourceText = opts.preserveBody ? memory.body : (memory.orig_transcript || memory.body)
-    const metadata = await extractMetadata(memory.title, sourceText, projects || [], bodyFormat, tagVocabulary)
+    // A voice note's capture-time title is the app's first guess, made
+    // before it saw the projects, and processing replaces it anyway. Shown to
+    // the model it steers the filing: "Rewriting log for maximum impact" kept
+    // a note about Going Analogue ("going over log") off the book 5 of 5
+    // times; with no title, 5 of 5 on the book.
+    const titleHint = memory.orig_transcript && !opts.preserveTitle ? '' : memory.title
+    const metadata = await extractMetadata(titleHint, sourceText, projects || [], bodyFormat, tagVocabulary)
 
     // Said on a project's own page: it is about that project, whatever the
     // model guessed (explicit-project.ts).
@@ -159,6 +166,8 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
 
     // 3. Generate embedding for the processed memory content
     const effectiveTitle = opts.preserveTitle && memory.title ? memory.title : metadata.summary_title
+    // Their words first: never an app-written title in front of them (title-echo.ts).
+    if (memory.orig_transcript) metadata.insightful_body = stripTitleEcho(metadata.insightful_body, memory.orig_transcript)
     const effectiveBody = opts.preserveBody ? memory.body : metadata.insightful_body
     const embeddingText = `${effectiveTitle}\n\n${effectiveBody}`
     logger.info({ memory_id: memoryId, text_length: embeddingText.length }, '🔄 Generating embedding...')
@@ -182,7 +191,7 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
         ...(opts.preserveTitle && memory.title ? {} : { title: metadata.summary_title }),
         // For voice notes: store lightly-cleaned body (fillers removed) on initial capture.
         // Never overwrite a user-edited body (preserveBody: true).
-        ...(!opts.preserveBody && memory.orig_transcript ? { body: stripEchoedTitle(metadata.insightful_body) } : {}),
+        ...(!opts.preserveBody && memory.orig_transcript ? { body: metadata.insightful_body } : {}),
         memory_type: metadata.memory_type,
         entities: metadata.entities,
         themes: metadata.themes,
@@ -409,9 +418,20 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
 }
 
 /**
+ * One project for triage: title, description, and the first sentence of
+ * "What it is now". The book's description ("A man drops off the internet…")
+ * never says novel; its paragraph does, so notes about chapters and pages
+ * can find it.
+ */
+export function projectLine(p: { id: string; title: string; description?: string | null; summary?: string | null }): string {
+  const now = (p.summary || '').split(/(?<=[.!?])\s/)[0].slice(0, 200).trim()
+  return `- ${p.title} (ID: ${p.id}): ${p.description || ''}${now ? ` Now: ${now}` : ''}`
+}
+
+/**
  * Extract metadata using Gemini (rationalized to avoid duplication)
  */
-async function extractMetadata(
+export async function extractMetadata(
   title: string,
   body: string,
   projects: any[],
@@ -420,7 +440,7 @@ async function extractMetadata(
 ): Promise<ExtractedMetadata> {
   const model = genAI.getGenerativeModel({ model: MODELS.DEFAULT_CHAT, generationConfig: { responseMimeType: 'application/json', ...thinkingFragment('low') } })
 
-  const projectList = projects.map(p => `- ${p.title} (ID: ${p.id}): ${p.description}`).join('\n')
+  const projectList = projects.map(projectLine).join('\n')
 
   const vocabBlock = tagVocabulary.length
     ? tagVocabulary.map(t => `  - ${t}`).join('\n')
@@ -431,8 +451,11 @@ async function extractMetadata(
 ACTIVE PROJECTS (for triage):
 ${projectList || 'None'}
 
-RAW VOICE NOTE:
-"${title}" - ${body}
+CURRENT TITLE (written by the app, not by them; improve on it, and never put it in insightful_body):
+${title || '(none yet)'}
+
+WHAT THEY SAID:
+${body}
 
 CRITICAL TITLE RULES:
 1. summary_title MUST be a SUMMARY - NEVER copy the input verbatim
@@ -453,7 +476,7 @@ WRONG (verbatim copying):
 
 TASK:
 - summary_title: A SHORT, SUMMARIZED title (5-10 words). NEVER copy the input text.
-- insightful_body: ${bodyFormat === 'prose' ? 'Light cleanup only — remove filler words (um, uh, you know, like, sort of, kind of) and stutters, but preserve ALL original words and meaning exactly. Do NOT rephrase, restructure, or add anything.' : 'The key points as concise bullet points, each line starting with •'}
+- insightful_body: ${bodyFormat === 'prose' ? 'Starts with their first words. Light cleanup only — remove filler words (um, uh, you know, like, sort of, kind of) and stutters, but preserve ALL original words and meaning exactly. Do NOT rephrase, restructure, or add anything.' : 'The key points as concise bullet points, each line starting with •'}
 
 Return JSON:
 {
@@ -493,8 +516,13 @@ ANTI-EXAMPLES (do NOT do this):
 - Note "Reading Flowers for Algernon" → tags ["flowers-for-algernon","algernon","novel","reading"] ❌
 - Correct: ["reading"] if it exists in vocab, otherwise [].
 
+TRIAGE PROJECT (project_id):
+- Set project_id whenever the note is about one of the ACTIVE PROJECTS above: progress, a doubt, an idea for it, a musing about how to do it. Any category. Null when it is about none of them, which is common.
+- Voice transcripts mishear names. A phrase that makes little sense where it sits is often a project title heard wrong. Example: "working on the paper mashay fox again" is the project "Papier-mâché Fox". Match by what the note describes too: chapters, pages or a manuscript belong to the writing project if there is one.
+- Never file on a loose shared theme. "Feeling tired today" belongs to no project, and "I might try oil paint" is not the watercolour project just because both are painting. When unsure, null.
+
 TRIAGE CATEGORY GUIDE:
-- task_update: Actionable item that clearly belongs to an EXISTING project listed above.
+- task_update: Any note about an EXISTING project listed above: progress, a plan, a doubt or an idea for it.
 - list_item: A piece of information or item that belongs in a collection or list (books to read, restaurants to try, gift ideas).
 - reading_lead: An article, newsletter, or specific resource to be read later.
 - new_project_idea: A large, multi-step goal that could become a new project.

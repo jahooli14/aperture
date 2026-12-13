@@ -90,3 +90,15 @@ export function spokenPart(text: string): string {
   const body = i > 0 ? text.slice(i + 3).trim() : text.trim()
   return body.replace(/^spark response[,:]?\s*/i, '') || text.trim()
 }
+
+/**
+ * The one thing noticed after their last Update (api/_lib/update-insight.ts),
+ * only while that Update is still the one shown: an edit or a newer Update
+ * retires it. Pure.
+ */
+export function noticedFor(metadata: unknown, lastWords: string | null | undefined): string | null {
+  const n = (metadata as { update_insight?: { text?: unknown; for?: unknown } } | null | undefined)?.update_insight
+  if (!n || typeof n.text !== 'string' || !n.text.trim() || typeof n.for !== 'string') return null
+  if (!lastWords || !sameWords(n.for, lastWords)) return null
+  return n.text.trim()
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isOwnWords, pickWhere, sinceLastTime, moveRepeatsAThread, spokenPart, sameWords } from './projectBrief'
+import { isOwnWords, pickWhere, sinceLastTime, moveRepeatsAThread, spokenPart, sameWords, noticedFor } from './projectBrief'
 
 describe('isOwnWords', () => {
   it('refuses the old close-out log the app wrote', () => {
@@ -78,5 +78,18 @@ describe('the last update is not shown again under "since then"', () => {
   it('keeps a real note said later', () => {
     const later = { text: 'The landlord should leave in chapter two, not five', at: '2026-12-12T12:00:00Z' }
     expect(sinceLastTime([later], '2026-12-12T08:10:10.663Z', said)).toEqual([later])
+  })
+})
+
+describe('noticedFor', () => {
+  const said = "I've just finished the full rewrite on chapter one."
+  const meta = { update_insight: { text: 'You gained 8 pages today.', at: '2026-12-12T21:12:00Z', for: said } }
+  it('shows the line under the update it was written for', () => {
+    expect(noticedFor(meta, said)).toBe('You gained 8 pages today.')
+  })
+  it('hides it once the update has changed', () => {
+    expect(noticedFor(meta, 'Did chapter two tonight.')).toBeNull()
+    expect(noticedFor({}, said)).toBeNull()
+    expect(noticedFor(null, said)).toBeNull()
   })
 })
