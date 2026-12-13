@@ -15,6 +15,7 @@ import { useToast } from '../ui/toast'
 import { useProjectStore } from '../../stores/useProjectStore'
 import type { ProjectShape } from '../../lib/projectShape'
 import type { Project } from '../../types'
+import { alreadySaved } from '../../lib/projectBrief'
 
 /**
  * What the Update box asks. After a session people dump loose thoughts
@@ -67,6 +68,15 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
   const repeating = !!(project.metadata as { cycle?: unknown } | undefined)?.cycle
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  // A save the phone gave up on (60s timeout, or the app closed mid-save)
+  // often landed anyway: the words then sat in the box AND under "where you
+  // are" (13 Dec 2026). Once the project says they're saved, empty the box.
+  const lastSaved = project.last_closeout_text
+  useEffect(() => {
+    if (!alreadySaved(text, lastSaved)) return
+    setText('')
+    try { localStorage.removeItem(draftKey); localStorage.removeItem(pendingKey) } catch { /* private window */ }
+  }, [text, lastSaved, draftKey, pendingKey])
   useEffect(() => {
     try {
       if (text.trim()) localStorage.setItem(draftKey, text)
@@ -90,6 +100,9 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
           // Put the words back where they were typed.
           try { localStorage.setItem(draftKey, t); localStorage.removeItem(pendingKey) } catch { /* private window */ }
           if (mounted.current) setText(c => (c.trim() ? c : t))
+          // A timeout often means it saved anyway: look again, and the box
+          // empties itself if it did (alreadySaved, above).
+          setTimeout(() => { void Promise.resolve(useProjectStore.getState().fetchProjects(true)).catch(() => {}) }, 5_000)
           throw e
         }),
       keepDraft: keep,

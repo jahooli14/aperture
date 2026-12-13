@@ -54,6 +54,12 @@ export function sameWords(a: string, b: string): boolean {
   return shared / Math.min(new Set(wa).size, wb.size) >= 0.8
 }
 
+/** The Update box holds words the server already saved as the latest Update (a slow save that timed out, or an app closed mid-save). */
+export function alreadySaved(boxText: string, lastSaved: unknown): boolean {
+  const box = boxText.trim()
+  return !!box && typeof lastSaved === 'string' && !!lastSaved.trim() && sameWords(box, lastSaved)
+}
+
 /** An Update's note is saved a moment around the time it stamps, so allow this much. */
 const SAME_SAVE_MS = 2 * 60 * 1000
 
