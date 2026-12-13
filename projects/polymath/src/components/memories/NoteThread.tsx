@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { api } from '../../lib/apiClient'
+import { seenFind } from '../../lib/noteFinds'
 
 interface Step { id: string; text: string; sources?: { kind: string; title?: string; url?: string }[] | null }
 
@@ -52,6 +53,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
           if (!got.length && fresh()) { setBusy(true); timer = setTimeout(look, 5_000); return }
           setBusy(false)
           setSteps(got)
+          if (got.length) seenFind(memoryId)
           if (!got.length && autoStart && !started.current) { started.current = true; void pull() }
         })
         .catch(() => { if (live) { setBusy(false); setSteps([]) } })
@@ -81,7 +83,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
               <li key={s.id} className="flex gap-3">
                 <span className="text-[13px] font-semibold pt-0.5 shrink-0" style={{ color: 'var(--brand-text-muted)' }}>{i + 1}</span>
                 <div className="min-w-0">
-                  <p className={i === shown.length - 1 ? 'type-lead' : 'text-[15px]'} style={{ color: 'var(--brand-text-primary)' }}>{s.text}</p>
+                  <p className="text-[15px] font-medium" style={{ color: 'var(--brand-text-primary)' }}>{s.text}</p>
                   {link && (
                     <a href={link.url} target="_blank" rel="noreferrer" className="text-[13px] underline underline-offset-2 break-words" style={{ color: 'var(--brand-text-secondary)' }}>
                       read: {link.title || 'the source'} ↗
@@ -95,7 +97,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
       )}
       {busy ? (
         <p className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
-          <Loader2 size={13} className="animate-spin" /> Finding something true, and checking it. About 15 seconds. You can leave: it will be on this note.
+          <Loader2 size={13} className="animate-spin" /> Finding something true, and checking it. About 15 seconds. You can leave: a dot on Notes says when it lands.
         </p>
       ) : (
         <button type="button" onClick={() => void pull(last)} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">

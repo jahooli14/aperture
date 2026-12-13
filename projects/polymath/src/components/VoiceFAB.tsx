@@ -24,6 +24,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useProjectStore } from '../stores/useProjectStore'
 import { headerFor } from '../lib/navPlaces'
+import { useNoteFinds } from '../hooks/useNoteFinds'
+import { readFinds } from '../lib/noteFinds'
 
 interface VoiceFABProps {
   onTranscript: (text: string, imageFile?: File) => void
@@ -75,6 +77,8 @@ export function VoiceFAB({
   const pageProjectId = location.pathname.match(/^\/projects\/([^/]+)$/)?.[1] ?? null
   const pageProjectTitle = useProjectStore(s => (pageProjectId ? s.allProjects.find(p => p.id === pageProjectId)?.title ?? null : null))
   const [isVoiceOpen, setIsVoiceOpen] = useState(false)
+  // A note's true thing landed and they haven't opened it (lib/noteFinds.ts).
+  const findLanded = useNoteFinds()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [showProjectDialog, setShowProjectDialog] = useState(false)
   const [showThoughtDialog, setShowThoughtDialog] = useState(false)
@@ -415,13 +419,20 @@ export function VoiceFAB({
 
         <button
           type="button"
-          onClick={() => goTab('/memories')}
+          onClick={() => {
+            // With a dot, Notes opens the note whose true thing just landed.
+            const landed = readFinds().landed
+            goTab(landed.length ? `/memories?id=${landed[landed.length - 1]}` : '/memories')
+          }}
           data-active={activePlace === 'notes' ? 'true' : 'false'}
           aria-current={activePlace === 'notes' ? 'page' : undefined}
           className="bottom-dock-tab"
         >
-          <FileText className="h-[18px] w-[18px]" strokeWidth={2.1} aria-hidden />
-          <span>Notes</span>
+          <span className="relative">
+            <FileText className="h-[18px] w-[18px]" strokeWidth={2.1} aria-hidden />
+            {findLanded && <span className="absolute -top-1 -right-1.5 h-2.5 w-2.5 rounded-full" style={{ background: 'var(--peach)', border: '1.5px solid var(--ink)' }} />}
+          </span>
+          <span>Notes{findLanded && <span className="sr-only"> (something came back on a note)</span>}</span>
         </button>
 
         <button
