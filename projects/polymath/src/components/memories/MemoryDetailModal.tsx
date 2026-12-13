@@ -1,3 +1,4 @@
+import { NoteThread } from './NoteThread'
 import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -27,12 +28,14 @@ interface MemoryDetailModalProps {
   memory: Memory | null
   isOpen: boolean
   onClose: () => void
+  /** Start pulling the thread at once (the "Pull the thread" toast after saving). */
+  pull?: boolean
 }
 
 // Module-level cache to prevent refetching bridges
 const bridgesCache = new Map<string, { bridges: BridgeWithMemories[]; timestamp: number }>()
 
-export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, isOpen, onClose }) => {
+export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, isOpen, onClose, pull = false }) => {
   const navigate = useNavigate()
   const { addToast } = useToast()
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
@@ -437,6 +440,10 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                   project-genesis clustering — they were never a second list
                   for you to curate. Two editable chip rows on one card was
                   just the same job asked twice; tags are the one you own. */}
+              {memory.source_reference?.type !== 'spark' && memory.source_reference?.type !== 'episode' && !memory.id.startsWith('temp_') && (
+                <NoteThread key={memory.id} memoryId={memory.id} autoStart={pull} />
+              )}
+
               <TagEditor memoryId={memory.id} initialTags={memory.tags ?? []} />
 
               {/* Connected Thoughts (Bridges) */}

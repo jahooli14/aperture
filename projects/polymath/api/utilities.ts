@@ -2050,6 +2050,10 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
   if (resource === 'spark-further') {
     const userId = await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    if (req.method === 'GET' && typeof req.query.memory_id === 'string' && req.query.memory_id) {
+      const { latestNoteThread } = await import('./_lib/note-thread.js')
+      return res.status(200).json(await latestNoteThread(supabase, userId, req.query.memory_id) ?? { steps: [] })
+    }
     if (req.method === 'GET') {
       const projectId = req.query.project_id
       if (typeof projectId !== 'string' || !projectId) return res.status(400).json({ error: 'project_id required' })
@@ -2060,6 +2064,13 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST required' })
     const { spark_id, project_id, answer, mode } = req.body || {}
     if (answer !== undefined && typeof answer !== 'string') return res.status(400).json({ error: 'answer must be text' })
+    // Pull the thread on a note, right after saying it (note-thread.ts).
+    if (typeof req.body?.memory_id === 'string' && req.body.memory_id && !spark_id) {
+      const { startNoteThread } = await import('./_lib/note-thread.js')
+      const out = await startNoteThread(supabase, userId, req.body.memory_id)
+      if (out.ok) return res.status(200).json({ spark: out.spark })
+      return out.slow ? res.status(200).json({ spark: null, slow: true }) : res.status(out.status).json({ error: out.error })
+    }
     if (typeof project_id === 'string' && project_id && !spark_id) {
       if (mode === 'borrow') {
         const { startProjectCollision } = await import('./_lib/mull-thread.js')

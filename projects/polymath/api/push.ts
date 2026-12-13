@@ -27,23 +27,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     if (req.query.resource === 'weekend') {
       if (req.method === 'GET') {
-        const { data, error } = await supabase
-          .from('weekend_nudge_settings').select('enabled').eq('user_id', userId).maybeSingle()
+        let { data, error } = await supabase
+          .from('weekend_nudge_settings').select('enabled, send_day').eq('user_id', userId).maybeSingle() as { data: { enabled?: boolean; send_day?: number } | null; error: { code?: string } | null }
+        // No day column yet (20261213_nudge_day.sql): Saturday.
+        if (error?.code === '42703') {
+          ;({ data, error } = await supabase
+            .from('weekend_nudge_settings').select('enabled').eq('user_id', userId).maybeSingle() as { data: { enabled?: boolean } | null; error: { code?: string } | null })
+        }
         // Migration not run yet: say so and let the UI hide the toggle.
-        if (error) return res.status(200).json({ available: false, enabled: false })
-        return res.status(200).json({ available: true, enabled: !!data?.enabled })
+        if (error) return res.status(200).json({ available: false, enabled: false, day: 6 })
+        const day = typeof data?.send_day === 'number' && data.send_day >= 0 && data.send_day <= 6 ? data.send_day : 6
+        return res.status(200).json({ available: true, enabled: !!data?.enabled, day })
       }
       if (req.method === 'POST') {
-        const { enabled, timezone } = req.body || {}
+        const { enabled, timezone, day } = req.body || {}
         if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled (boolean) is required' })
-        const { error } = await supabase
-          .from('weekend_nudge_settings')
-          .upsert({
-            user_id: userId,
-            enabled,
-            timezone: typeof timezone === 'string' && timezone ? timezone : 'UTC',
-            updated_at: new Date().toISOString(),
-          }, { onConflict: 'user_id' })
+        if (day !== undefined && !(Number.isInteger(day) && day >= 0 && day <= 6)) return res.status(400).json({ error: 'day must be 0 (Sunday) to 6 (Saturday)' })
+        const row: Record<string, unknown> = {
+          user_id: userId,
+          enabled,
+          timezone: typeof timezone === 'string' && timezone ? timezone : 'UTC',
+          updated_at: new Date().toISOString(),
+          ...(day !== undefined ? { send_day: day } : {}),
+        }
+        let { error } = await supabase.from('weekend_nudge_settings').upsert(row, { onConflict: 'user_id' })
+        if (error?.code === '42703' || error?.code === 'PGRST204') {
+          const { send_day: _d, ...bare } = row
+          ;({ error } = await supabase.from('weekend_nudge_settings').upsert(bare, { onConflict: 'user_id' }))
+        }
         if (error) throw error
         return res.status(200).json({ success: true })
       }

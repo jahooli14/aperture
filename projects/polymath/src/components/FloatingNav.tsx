@@ -271,11 +271,14 @@ export function FloatingNav() {
           window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId } }))
         }
 
-        // Success! Show confirmation
+        // Success. Something comes back at once: pull the thread on it
+        // (NoteThread, note-thread.ts), not only "tomorrow's take can use it".
+        const savedId = data.memory?.id as string | undefined
         addToast({
           title: projectId ? 'Kept on this project.' : 'Kept.',
-          description: 'Tomorrow’s take can use it.',
+          description: savedId ? 'Want something true to go with it?' : 'Tomorrow’s take can use it.',
           variant: 'success',
+          action: savedId ? { label: 'Pull the thread', onClick: () => navigate(`/memories?id=${savedId}&pull=1`) } : undefined,
         })
       } else {
         // Offline: queue for later but keep optimistic memory

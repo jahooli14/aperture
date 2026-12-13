@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pickWeekendProject, pickSmallFinish, smallFinishMessage, isSendTime, nudgeMessage, mayOffer, type NudgeProject } from './weekend-nudge'
+import { pickWeekendProject, pickSmallFinish, smallFinishMessage, isSendTime, sendDay, nudgeMessage, mayOffer, type NudgeProject } from './weekend-nudge'
 
 const now = new Date('2026-10-17T10:30:00Z') // a Saturday
 const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString()
@@ -105,5 +105,18 @@ describe('the owner sort', () => {
   })
   it('names a build-list thing without counting the wait', () => {
     expect(nudgeMessage('Toy', 120, { stage: 'build' }).body).toBe("On your build list. Here's where you got to.")
+  })
+})
+
+describe('a chosen day', () => {
+  it('sends on their day, not Saturday', () => {
+    // Tue 13 Oct 2026, 11:30 BST
+    expect(isSendTime(new Date('2026-10-13T10:30:00Z'), 'Europe/London', 2)).toBe(true)
+    expect(isSendTime(new Date('2026-10-17T10:30:00Z'), 'Europe/London', 2)).toBe(false)
+  })
+  it('reads a missing or bad day as Saturday', () => {
+    expect(sendDay(undefined)).toBe(6)
+    expect(sendDay(9)).toBe(6)
+    expect(sendDay(0)).toBe(0)
   })
 })

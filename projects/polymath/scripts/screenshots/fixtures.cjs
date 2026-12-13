@@ -228,7 +228,11 @@ const routes = {
   ] },
   'utilities?resource=ledger&project_id=p-zine': { ledgers: { 'p-zine': { can: [{ text: 'Folds one map into eight readable panels', pieces: [1] }, { text: 'Draws a cover that names the town without words', pieces: [2] }], still: '', size_up: 'The map and its cover: a second zine for the next town along.', size_up_title: 'The next town' } } },
   'utilities?resource=ledger': { ledgers: { 'p-book': { can: [{ text: 'Holds one route steady across two drafts', pieces: [1, 2] }], still: 'the town still feels too big', size_up: 'Chapters 1 and 2 share the postman’s route: a short story of just that walk.', size_up_title: 'The route, as a story' } } },
-  'push?resource=weekend': { available: true, enabled: false },
+  'push?resource=weekend': { available: true, enabled: true, day: 2 },
+  'utilities?resource=spark-further&memory_id=m1': { steps: [
+    { id: 'nt1', text: 'Dazzle paint never hid a ship. It made the enemy misjudge its speed and heading, so torpedoes missed.', sources: [{ kind: 'note', title: 'Dazzle ships and zebras' }, { kind: 'link', title: 'Dazzle camouflage', url: 'https://en.wikipedia.org/wiki/Dazzle_camouflage' }] },
+    { id: 'nt2', text: 'Horseflies land far less on striped coats: in a 2019 study, flies flew at zebra-striped horse blankets and failed to touch down.', sources: [{ kind: 'link', title: 'Zebra stripes and horseflies', url: 'https://example.org' }] },
+  ] },
   'lists?scope=items&resource=active-items&limit=3': activeItems,
   reading: { articles: [...savedArticles, ...goodArticles] },
   'reading?resonance=good&limit=200': { articles: goodArticles },

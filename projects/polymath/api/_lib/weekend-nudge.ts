@@ -127,14 +127,21 @@ export function nudgeMessage(title: string, days: number, metadata?: unknown): {
   return { title, body: `Waiting ${wait}. Here's where you got to.` }
 }
 
-/** Saturday, on or after SEND_FROM_HOUR, in their own clock. */
-export function isSendTime(now: Date, timezone: string): boolean {
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** Pure: a stored day, or Saturday when there is none or it's not a real day. */
+export function sendDay(raw: unknown): number {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 6 ? raw : 6
+}
+
+/** Their chosen day (Saturday unless they picked another), on or after SEND_FROM_HOUR, in their own clock. */
+export function isSendTime(now: Date, timezone: string, day = 6): boolean {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: timezone, weekday: 'short', hour: 'numeric', hour12: false,
   }).formatToParts(now)
   const weekday = parts.find(p => p.type === 'weekday')?.value
   const hour = Number(parts.find(p => p.type === 'hour')?.value ?? 0) % 24
-  return weekday === 'Sat' && hour >= SEND_FROM_HOUR
+  return weekday === WEEKDAYS[sendDay(day)] && hour >= SEND_FROM_HOUR
 }
 
 export function localDate(now: Date, timezone: string): string {
@@ -152,10 +159,18 @@ export async function runWeekendNudges(
   sendPush: SendPush,
   now = new Date(),
 ): Promise<{ sent: number; skipped: number; error?: string }> {
-  const { data: settings, error } = await supabase
+  // `send_day` arrives with 20261213_nudge_day.sql; until then, Saturday.
+  type Row = { user_id: string; timezone: string | null; last_sent_date: string | null; last_project_id: string | null; send_day?: number | null }
+  let { data: settings, error } = await supabase
     .from('weekend_nudge_settings')
-    .select('user_id, timezone, last_sent_date, last_project_id')
-    .eq('enabled', true)
+    .select('user_id, timezone, last_sent_date, last_project_id, send_day')
+    .eq('enabled', true) as { data: Row[] | null; error: { code?: string; message: string } | null }
+  if (error?.code === '42703') {
+    ;({ data: settings, error } = await supabase
+      .from('weekend_nudge_settings')
+      .select('user_id, timezone, last_sent_date, last_project_id')
+      .eq('enabled', true) as { data: Row[] | null; error: { code?: string; message: string } | null })
+  }
   if (error) return { sent: 0, skipped: 0, error: error.message }
 
   let sent = 0
@@ -163,7 +178,7 @@ export async function runWeekendNudges(
   for (const s of settings ?? []) {
     const tz = s.timezone || 'UTC'
     const today = localDate(now, tz)
-    if (!isSendTime(now, tz) || s.last_sent_date === today) { skipped++; continue }
+    if (!isSendTime(now, tz, sendDay(s.send_day)) || s.last_sent_date === today) { skipped++; continue }
 
     const { data: projects, error: projErr } = await supabase
       .from('projects')

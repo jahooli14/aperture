@@ -257,7 +257,7 @@ export function mergeProjectNotesIntoContext(
  * Lightweight context fetch for "Go further" (~150ms instead of full loadCorpus).
  * Fetches only the tiny slice that buildThreadContext actually uses.
  */
-async function loadFastThreadContext(
+export async function loadFastThreadContext(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<ThreadPromptContext> {

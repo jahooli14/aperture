@@ -103,7 +103,7 @@ function NotesPage() {
   const close = () => {
     setSelected(null)
     requested.current = null
-    setSearchParams(p => { p.delete('id'); return p }, { replace: true })
+    setSearchParams(p => { p.delete('id'); p.delete('pull'); return p }, { replace: true })
   }
   const open = useCallback((m: Memory) => setSelected(m), [])
   const live = selected ? memories.find(m => m.id === selected.id) ?? selected : null
@@ -170,7 +170,7 @@ function NotesPage() {
       {tab === 'made' && <MadeView notes={memories} />}
       {tab === 'year' && <YourYearView notes={memories} onOpen={open} />}
 
-      {live && <MemoryDetailModal memory={live} isOpen onClose={close} />}
+      {live && <MemoryDetailModal memory={live} isOpen onClose={close} pull={live.id === linkedId && searchParams.get('pull') === '1'} />}
     </div>
   )
 }

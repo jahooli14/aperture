@@ -172,7 +172,7 @@ export function OnboardingPage() {
    *  and its first ten minutes are their next step (they tapped it). */
   const pickFirstMake = async (m: FirstMake) => {
     setFirstMade(m.title)
-    if (isPreview) { setOffering(false); setProjectId('preview'); setStarted(true); setReady(true); setStep(3); return }
+    if (isPreview) { setOffering(false); setProjectId('preview'); setStarted(true); setReady(true); return }
     setSaving(true)
     try {
       const thought = thoughtTexts.find(t => t.toLowerCase().includes(m.quote.toLowerCase().slice(0, 12))) ?? m.quote
@@ -190,7 +190,8 @@ export function OnboardingPage() {
       setStarted(true)
       void moving.current.then(() => setReady(true))
       setProjectId(project.id)
-      setStep(3)
+      // Stay on this screen for the one weekly-nudge offer (gate, Gwen: on
+      // the "things you love" screen it read as part of a different question).
     } catch {
       setError('That did not save. Check your connection and try again.')
     } finally {
@@ -384,14 +385,19 @@ export function OnboardingPage() {
       ) : step === 2 ? (
         <>
           <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--txt)' }}>
-            A few thoughts, about anything
+            {firstMade && !offering ? 'Something to make' : 'A few thoughts, about anything'}
           </h1>
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            {projectId
+            {firstMade && !offering ? 'Started from what you said.' : projectId
               ? 'Whatever’s on your mind. It doesn’t have to be about what you’re making. This is what the app works from.'
               : 'Whatever’s on your mind. Small things count. From these, the app finds something you could make.'}
           </p>
-          {offering ? (
+          {firstMade && !offering ? (
+            <div className="mt-6">
+              <p className="type-lead mb-5" style={{ color: 'var(--txt)' }}>“{firstMade}”. Its first ten minutes are waiting on Today.</p>
+              <SaturdayAsk title={firstMade} dryRun={isPreview} />
+            </div>
+          ) : offering ? (
             <div className="mt-6">
               <p className="eyebrow mb-2">You said</p>
               <ul className="mb-5 space-y-1">
@@ -408,7 +414,7 @@ export function OnboardingPage() {
           {!offering && <div className="mt-auto pt-8">
             <button
               type="button"
-              onClick={() => void leaveThoughts()}
+              onClick={() => { if (firstMade) setStep(3); else void leaveThoughts() }}
               className="solid-button w-full min-h-[56px] rounded-2xl text-[17px] mb-4"
               style={pill(thoughts > 0)}
             >
@@ -416,7 +422,7 @@ export function OnboardingPage() {
             </button>
             <div className="flex items-center justify-between">
               <Dots at={2} />
-              {thoughts === 0 && (
+              {thoughts === 0 && !firstMade && (
                 <button type="button" onClick={afterThoughts} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--mut)' }}>
                   Skip for now
                 </button>
@@ -435,7 +441,6 @@ export function OnboardingPage() {
           <div className="mt-6"><LovesStep onAdded={setLoves} dryRun={isPreview} /></div>
 
           <div className="mt-auto pt-8">
-            {firstMade && <SaturdayAsk title={firstMade} dryRun={isPreview} />}
             <button
               type="button"
               onClick={finish}

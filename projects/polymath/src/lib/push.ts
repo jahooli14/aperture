@@ -117,13 +117,17 @@ export async function unsubscribeFromVoiceReminder(schedule: { hour: number; min
 
 /** The Saturday nudge (api/_lib/weekend-nudge.ts). `available: false` means
  *  the server table isn't there yet; the toggle hides itself. */
-export async function getWeekendNudge(): Promise<{ available: boolean; enabled: boolean }> {
+/** The day names for the pick-up push, 0 = Sunday as getDay(). */
+export const NUDGE_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+export async function getWeekendNudge(): Promise<{ available: boolean; enabled: boolean; day: number }> {
   const res = await fetch('/api/push?resource=weekend')
-  if (!res.ok) return { available: false, enabled: false }
-  return res.json()
+  if (!res.ok) return { available: false, enabled: false, day: 6 }
+  const r = await res.json() as { available?: boolean; enabled?: boolean; day?: number }
+  return { available: !!r.available, enabled: !!r.enabled, day: typeof r.day === 'number' ? r.day : 6 }
 }
 
-export async function setWeekendNudge(enabled: boolean): Promise<void> {
+export async function setWeekendNudge(enabled: boolean, day?: number): Promise<void> {
   // Turning it off leaves the browser subscribed: the daily voice reminder
   // may be using the same subscription. The server just stops sending.
   if (enabled) await ensurePushSubscription()
@@ -131,7 +135,7 @@ export async function setWeekendNudge(enabled: boolean): Promise<void> {
   const res = await fetch('/api/push?resource=weekend', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ enabled, timezone }),
+    body: JSON.stringify({ enabled, timezone, ...(day !== undefined ? { day } : {}) }),
   })
-  if (!res.ok) throw new Error('Failed to save the weekend nudge')
+  if (!res.ok) throw new Error('Failed to save the pick-up push')
 }
