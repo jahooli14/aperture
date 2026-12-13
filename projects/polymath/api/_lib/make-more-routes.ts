@@ -3,7 +3,7 @@
  *
  *   take-act  POST { project_id, take }            -> { act, minutes } | { act: null }
  *   stuck     POST { project_id, problem }         -> { fix, step, source? }
- *   first-make POST { thoughts: string[] }       -> { makes: FirstMake[] } (onboarding, no project yet)
+ *   first-make POST { thoughts, avoid? }         -> { makes: FirstMake[] } (onboarding, no project yet)
  *   ledger    GET                                  -> { ledgers: { [projectId]: Ledger } }
  *             POST { project_id, size_up: 'yes'|'no' } -> marks the size up answered
  *
@@ -66,7 +66,8 @@ export async function handleMakeMore(
   if (resource === 'first-make') {
     if (req.method !== 'POST') { res.status(405).json({ error: 'POST required' }); return }
     const thoughts = (Array.isArray(body.thoughts) ? body.thoughts : []).filter((t): t is string => typeof t === 'string')
-    res.status(200).json({ makes: await writeFirstMakes(thoughts) })
+    const avoid = (Array.isArray(body.avoid) ? body.avoid : []).filter((t): t is string => typeof t === 'string')
+    res.status(200).json({ makes: await writeFirstMakes(thoughts, avoid) })
     return
   }
 

@@ -102,3 +102,14 @@ export function noticedFor(metadata: unknown, lastWords: string | null | undefin
   if (!lastWords || !sameWords(n.for, lastWords)) return null
   return n.text.trim()
 }
+
+/** The day a "Noticed" line was written, when that isn't today, so a line
+ *  that says "today" is never read as today three days later. Pure. */
+export function noticedOn(metadata: unknown, now: Date = new Date()): string | null {
+  const at = (metadata as { update_insight?: { at?: unknown } } | null | undefined)?.update_insight?.at
+  if (typeof at !== 'string') return null
+  const d = new Date(at)
+  if (Number.isNaN(d.getTime())) return null
+  if (d.toDateString() === now.toDateString()) return null
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+}

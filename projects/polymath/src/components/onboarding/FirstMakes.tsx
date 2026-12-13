@@ -2,8 +2,9 @@
  * Onboarding, for someone who said "not sure yet": two or three small things
  * they could make, each grown from one of the thoughts they just shared and
  * quoting it (api/_lib/first-make.ts). Picking one makes it their project,
- * with its first ten minutes kept as their next step. "None of these" goes on
- * without a project; the takes still work from their thoughts.
+ * with its first ten minutes kept as their next step. "Show me others" asks
+ * once more for different, smaller ones; "None of these" goes on without a
+ * project, and the takes still work from their thoughts.
  */
 
 import { useEffect, useState } from 'react'
@@ -18,17 +19,32 @@ export function FirstMakes({ thoughts, onPick, onNone }: {
   onNone: () => void
 }) {
   const [makes, setMakes] = useState<FirstMake[] | null>(null)
+  const [avoid, setAvoid] = useState<string[]>([])
+  // The second round came back empty: keep the first offers rather than end.
+  const [previous, setPrevious] = useState<FirstMake[]>([])
 
   useEffect(() => {
     let live = true
-    api.post('utilities?resource=first-make', { thoughts }, { timeout: 25_000 })
+    api.post('utilities?resource=first-make', { thoughts, avoid }, { timeout: 25_000 })
       .then(r => { if (live) setMakes(((r as { makes?: FirstMake[] }).makes) ?? []) })
       .catch(() => { if (live) setMakes([]) })
     return () => { live = false }
-  }, [thoughts])
+  }, [thoughts, avoid])
 
-  // Nothing came back: carry on as if they'd skipped. Never a dead end.
-  useEffect(() => { if (makes && makes.length === 0) onNone() }, [makes, onNone])
+  // Nothing came back: on the first ask carry on as if they'd skipped; on the
+  // second, put the first offers back. Never a dead end.
+  useEffect(() => {
+    if (!makes || makes.length) return
+    if (previous.length) setMakes(previous)
+    else onNone()
+  }, [makes, previous, onNone])
+
+  const others = () => {
+    if (!makes) return
+    setPrevious(makes)
+    setMakes(null)
+    setAvoid(makes.map(m => m.title))
+  }
 
   if (!makes) {
     return (
@@ -54,9 +70,16 @@ export function FirstMakes({ thoughts, onPick, onNone }: {
           <span className="block text-[15px] mt-2">First ten minutes: {m.first}</span>
         </button>
       ))}
-      <button type="button" onClick={onNone} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--mut)' }}>
-        None of these
-      </button>
+      <div className="flex flex-wrap gap-x-5">
+        {!avoid.length && (
+          <button type="button" onClick={others} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
+            Show me smaller ones
+          </button>
+        )}
+        <button type="button" onClick={onNone} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--mut)' }}>
+          None of these
+        </button>
+      </div>
     </div>
   )
 }

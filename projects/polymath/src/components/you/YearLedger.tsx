@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../lib/apiClient'
-import { yearGrid, shortDay, monthName } from '../../lib/yearGrid'
+import { yearGrid, shortDay } from '../../lib/yearGrid'
 
 interface Year {
   from: string; to: string; days: string[]
@@ -51,19 +51,6 @@ export function YearLedger() {
               />
             ))}
           </div>
-          {year.busiest_month && (
-            <p className="text-[13px] mt-3" style={{ color: 'var(--brand-text-muted)' }}>
-              Your busiest month was {monthName(year.busiest_month.month)}: {year.busiest_month.days} days.
-            </p>
-          )}
-          <ul className="mt-4 space-y-1.5">
-            {year.projects.slice(0, 6).map(p => (
-              <li key={p.project_id} className="flex justify-between text-[15px]">
-                <span>{p.title}</span>
-                <span style={{ color: 'var(--brand-text-muted)' }}>{p.days} {p.days === 1 ? 'day' : 'days'}</span>
-              </li>
-            ))}
-          </ul>
           {year.comebacks.length > 0 && (
             <ul className="mt-4 space-y-1.5 border-t pt-3" style={{ borderColor: 'rgba(148,163,184,0.2)' }}>
               {year.comebacks.map(c => (

@@ -99,7 +99,8 @@ describe('YourYearView unified room', () => {
     fireEvent.click(screen.getByLabelText('Refresh portrait'))
     await waitFor(() => expect(post).toHaveBeenCalledWith('utilities?resource=portrait', {}, { timeout: 60_000 }))
     expect(await screen.findByText('Updated shift note.')).toBeTruthy()
-    expect(screen.getByText('Nothing yet. Leave a few more notes and check back tomorrow.')).toBeTruthy()
+    // An empty picture is hidden, never a "Nothing yet" box
+    await waitFor(() => expect(screen.queryByLabelText('What you keep coming back to')).toBeNull())
   })
 })
 

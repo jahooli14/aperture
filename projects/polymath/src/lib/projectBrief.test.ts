@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isOwnWords, pickWhere, sinceLastTime, moveRepeatsAThread, spokenPart, sameWords, noticedFor } from './projectBrief'
+import { isOwnWords, pickWhere, sinceLastTime, moveRepeatsAThread, spokenPart, sameWords, noticedFor, noticedOn } from './projectBrief'
 
 describe('isOwnWords', () => {
   it('refuses the old close-out log the app wrote', () => {
@@ -91,5 +91,15 @@ describe('noticedFor', () => {
     expect(noticedFor(meta, 'Did chapter two tonight.')).toBeNull()
     expect(noticedFor({}, said)).toBeNull()
     expect(noticedFor(null, said)).toBeNull()
+  })
+})
+
+describe('noticedOn', () => {
+  const meta = { update_insight: { text: '8 more pages.', at: '2026-12-10T21:12:00Z', for: 'x' } }
+  it('dates a line written on another day', () => {
+    expect(noticedOn(meta, new Date('2026-12-13T10:00:00Z'))).toBeTruthy()
+  })
+  it('says nothing for a line written today', () => {
+    expect(noticedOn(meta, new Date('2026-12-10T22:00:00Z'))).toBeNull()
   })
 })

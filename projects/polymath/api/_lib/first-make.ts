@@ -16,11 +16,14 @@ import { PLAIN_ENGLISH_RULES } from './plain-english.js'
 
 export interface FirstMake { title: string; first: string; quote: string }
 
-export function buildFirstMakePrompt(thoughts: string[]): string {
+export function buildFirstMakePrompt(thoughts: string[], avoid: string[] = []): string {
+  const shown = avoid.length
+    ? `\nThey already saw these and said none of them: ${avoid.map(a => `"${a}"`).join(', ')}. Offer different ones, and smaller: something done in one evening.\n`
+    : ''
   return `Someone new just shared these thoughts. They don't have a creative project yet.
 
 ${thoughts.map((t, i) => `${i + 1}. "${t}"`).join('\n')}
-
+${shown}
 Offer up to three small things they could make, each grown from ONE of these thoughts. Something with their hands or voice or a pen: a drawing, a short recording, a few pages, a small object, a photo set, one song. Small enough to finish in a weekend, real enough to be glad they made it.
 
 Write to them as "you". Never "she", "he", "her" or "his" about them or anyone in their thought: "your nan's tickets", not "the order she got them".
@@ -67,14 +70,15 @@ export function readFirstMakes(raw: unknown, thoughts: string[]): FirstMake[] {
   return out
 }
 
-export async function writeFirstMakes(thoughts: string[]): Promise<FirstMake[]> {
+export async function writeFirstMakes(thoughts: string[], avoid: string[] = []): Promise<FirstMake[]> {
   const clean = thoughts.map(t => t.replace(/\s+/g, ' ').trim().slice(0, 600)).filter(t => t.length >= 4).slice(0, 5)
   if (!clean.length) return []
   try {
-    const response = await generateText(buildFirstMakePrompt(clean), {
+    const response = await generateText(buildFirstMakePrompt(clean, avoid.map(a => a.slice(0, 80)).slice(0, 6)), {
       model: MODELS.FLASH, responseFormat: 'json', temperature: 0.7, maxTokens: 700, thinkingLevel: 'low',
     })
-    return readFirstMakes(JSON.parse(response), clean)
+    const seen = new Set(avoid.map(a => a.toLowerCase().trim()))
+    return readFirstMakes(JSON.parse(response), clean).filter(m => !seen.has(m.title.toLowerCase().trim()))
   } catch (e) {
     console.warn('[first-make] failed:', e instanceof Error ? e.message : e)
     return []

@@ -32,7 +32,7 @@ import { FirstMakes, type FirstMake } from '../components/onboarding/FirstMakes'
 const STARTERS = [
   "I'm writing a novel.",
   'Recording three rough tracks',
-  'Building a small wooden stool',
+  'Photos from my walk to work',
   'Knitting a scarf for my sister',
   "I used to paint. I'd like to again.",
 ]

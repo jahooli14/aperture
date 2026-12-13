@@ -197,6 +197,7 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
       )}
 
       {/* Portrait: What you keep coming back to */}
+      {!(portraitLines?.length === 0 && !portraitFailed) && (
       <section aria-label="What you keep coming back to" className="space-y-3.5">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -210,7 +211,7 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
                 color: 'var(--brand-text-secondary)',
               }}
             >
-              What you keep coming back to. It fills in as you add things.
+              A few lines your notes keep returning to, rebuilt each night.
             </p>
           </div>
           <button
@@ -265,24 +266,6 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
               style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--mut)' }}
             >
               Reading your notes…
-            </p>
-          </div>
-        )}
-
-        {!portraitFailed && portraitLines?.length === 0 && (
-          <div
-            className="p-5 rounded-[14px]"
-            style={{
-              background: 'var(--raised)',
-              border: '1.5px solid var(--edge-bold)',
-              boxShadow: 'var(--shadow-offset)',
-            }}
-          >
-            <p
-              className="text-[15px]"
-              style={{ fontFamily: 'var(--brand-font-reading)', color: 'var(--brand-text-secondary)' }}
-            >
-              Nothing yet. Leave a few more notes and check back tomorrow.
             </p>
           </div>
         )}
@@ -358,6 +341,7 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
           </div>
         )}
       </section>
+      )}
 
       {lastYear.length === 0 ? (
         <div className="space-y-3 py-4">

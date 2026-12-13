@@ -59,7 +59,7 @@ ${pieces}
 ${notes ? `\nTHEIR NOTES\n${notes}\n` : ''}
 Write a quiet ledger. Not praise. The voice of a good teacher writing in a workshop log: calm, exact, proud only of what the work proves.
 
-1. "can": up to ${MAX_CAN} things these pieces show they can do. Each is a short verb phrase under ${MAX_CAN_WORDS} words, about the craft, citing the piece numbers that prove it. Only what the pieces' own words show, and something the title alone doesn't already say ("Records a DJ mix" under a mix is just its name). No speed or time claims. Fewer is better than a weak one; none is fine.
+1. "can": up to ${MAX_CAN} things these pieces show they can do. Each is a short verb phrase under ${MAX_CAN_WORDS} words, about the craft, citing the piece numbers that prove it. Only what the pieces' own words show, and something the title alone doesn't already say ("Records a DJ mix" under a mix is just its name). It must be a skill they could use again on something else, not a description of what is in the pieces ("Keeps the route the same in both drafts" describes; "Holds one route steady across two drafts" is a skill). No speed or time claims. Fewer is better than a weak one; none is fine.
 2. "still": one thing they said they are still working on or not happy with, copied word for word from their notes. Empty if they never said one. Never write one for them.
 3. "size_up": one bigger finished thing they could make next, built from pieces they already have: a set, a series, a longer one, a collection, one for someone. Not a technique to practise. One step bigger, not ten. Stay inside this project: never pair it with other work. Under 25 words. Empty if nothing real fits. "size_up_title": a plain name for it, under 6 words.
 

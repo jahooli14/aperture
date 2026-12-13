@@ -86,7 +86,7 @@ If there is no number to work with, answer "none".
 
 Rules:
 - Use only their numbers, or simple sums on two of them. Never a number they didn't give.
-- Say when in plain words ("this morning", "since last week"), never "N hours ago".
+- Say when in plain words ("since last week", "in two evenings"), never "N hours ago". Never "today" or "tonight": the line is read days later. Say "this time" instead.
 - Talk to them as "you". Under ${MAX_INSIGHT_WORDS} words. One or two short sentences.
 - No praise ("great progress"), no advice ("keep going", "try"), no feelings or motives ("you seem", "you feel").
 - Never repeat their update back in other words. If it would only say what they just said, answer "none".

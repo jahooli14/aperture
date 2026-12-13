@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rowLine, ROW_ASK } from './rowLine'
+import { rowLine, ROW_ASK, ROW_AWAY } from './rowLine'
 
 describe('rowLine', () => {
   it('shows a move from their own words, without its Done when', () => {
@@ -29,5 +29,15 @@ describe('rowLine: an old Update guess gives way to their words', () => {
       metadata: { next_move: { text: 'Practice the next transition from your mix 8 outline.', kind: 'move', from: 'reshape', written_at: '2026-12-10T08:09:46Z' } },
     } as Parameters<typeof rowLine>[0])
     expect(line.kind).toBe('said')
+  })
+})
+
+describe('rowLine: after a gap', () => {
+  const now = Date.parse('2026-12-13T12:00:00Z')
+  it('never asks where they got to after ten quiet days', () => {
+    expect(rowLine({ metadata: {}, last_active: '2026-11-20T12:00:00Z' }, now)).toEqual({ kind: 'ask', text: ROW_AWAY })
+  })
+  it('still asks after a few days', () => {
+    expect(rowLine({ metadata: {}, last_active: '2026-12-09T12:00:00Z' }, now)).toEqual({ kind: 'ask', text: ROW_ASK })
   })
 })
