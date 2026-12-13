@@ -14,7 +14,7 @@ vi.mock('../../stores/useProjectStore', () => {
   const useProjectStore: any = (sel: (s: unknown) => unknown) =>
     sel({ allProjects: [{ id: 'p1', title: 'The book', metadata: { themes } }] })
   useProjectStore.getState = () => ({ fetchProjects })
-  return { useProjectStore }
+  return { useProjectStore, useFocusProject: () => null }
 })
 
 const { StandingQuestion } = await import('./StandingQuestion')

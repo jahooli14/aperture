@@ -124,6 +124,15 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return handleVennPodcast(req, res, getSupabaseClient(), userId)
   }
 
+  // Thinking into making: a take's small act, help when stuck, the ledger
+  // of what the pieces show (make-more-routes.ts).
+  if (resource === 'take-act' || resource === 'stuck' || resource === 'ledger' || resource === 'first-make') {
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { handleMakeMore } = await import('./_lib/make-more-routes.js')
+    return handleMakeMore(req, res, getSupabaseClient(), userId)
+  }
+
   if (resource === 'outside-find') {
     const userId = await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })

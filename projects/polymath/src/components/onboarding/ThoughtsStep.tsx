@@ -20,7 +20,7 @@ const NUDGES = [
   'A thing you’d love to try one day',
 ]
 
-export function ThoughtsStep({ onAdded, dryRun = false }: { onAdded: (count: number) => void; dryRun?: boolean }) {
+export function ThoughtsStep({ onAdded, dryRun = false }: { onAdded: (count: number, thoughts: string[]) => void; dryRun?: boolean }) {
   const createMemory = useMemoryStore(s => s.createMemory)
   const [text, setText] = useState('')
   const [kept, setKept] = useState<string[]>([])
@@ -46,7 +46,7 @@ export function ThoughtsStep({ onAdded, dryRun = false }: { onAdded: (count: num
       const next = [...kept, said]
       setKept(next)
       setText('')
-      onAdded(next.length)
+      onAdded(next.length, next)
     } catch {
       setFailed(true)
     } finally {

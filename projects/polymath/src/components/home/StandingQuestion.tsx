@@ -22,7 +22,8 @@ import { carryFromLine } from '../../lib/carryFrom'
 import { haptic } from '../../utils/haptics'
 import { api } from '../../lib/apiClient'
 import { splitSentences } from '../../lib/takeText'
-import { useProjectStore } from '../../stores/useProjectStore'
+import { useProjectStore, useFocusProject } from '../../stores/useProjectStore'
+import { TryItRow } from './TryItRow'
 import { useMemoryStore } from '../../stores/useMemoryStore'
 import { MAX_THEMES, readThemes } from '../../lib/projectThemes'
 import { newIdeaInput, projectStage } from '../../lib/projectStage'
@@ -124,6 +125,9 @@ export function StandingQuestion() {
   const [foldError, setFoldError] = useState<string | null>(null)
   const allProjects = useProjectStore(st => st.allProjects) ?? []
   const keptProject = allProjects.find(p => p.id === spark?.project_id)
+  const focusProject = useFocusProject()
+  // The take is tried on the project it's filed under, else the one on Today.
+  const tryOn = keptProject ?? focusProject ?? null
 
   const [shown, setShown] = useState(false)
   useEffect(() => {
@@ -753,6 +757,16 @@ export function StandingQuestion() {
               ))}
             </div>
           ) : null}
+
+          {tryOn && (
+            <TryItRow
+              takeId={spark.id}
+              take={[...(spark.earlier ?? []).slice(-1), spark.text].join(' ')}
+              projectId={tryOn.id}
+              projectTitle={tryOn.title}
+              disabled={furthering || rerolling}
+            />
+          )}
 
           {(spark.earlier?.length ?? 0) > 0 && (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-0.5">

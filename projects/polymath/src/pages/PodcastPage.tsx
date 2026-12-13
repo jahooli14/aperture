@@ -1,11 +1,9 @@
 /**
  * Venn Podcast Studio (/podcast)
  *
- * On-demand two-voice audio episodes from the middle of your Venn:
- *   - Middle of my Venn (default 1-tap)
- *   - Unstick a project
- *   - This week's synthesis
- *   - Custom collision
+ * On-demand two-voice audio episodes. One button: code picks what each is
+ * built from (venn-recipe.ts). The mode pickers were cut (Dec 2026); a take's
+ * "Make an episode" link still sends a custom request.
  *
  * Episodes are a window into your world that others can enjoy too, not a
  * mirror. While one is made, BrewingStage gives you something to play with.
@@ -17,7 +15,6 @@ import { Headphones, Loader2, Radio, RefreshCw } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
-import { projectStage } from '../lib/projectStage'
 import {
   createVennEpisode,
   deleteVennEpisode,
@@ -32,8 +29,6 @@ import { VennEpisodePlayer } from '../components/podcast/VennEpisodePlayer'
 import { BrewingStage } from '../components/podcast/BrewingStage'
 import type { EpisodeRequest } from '../components/podcast/MakeEpisodeLink'
 import { useToast } from '../components/ui/toast'
-
-const MODES: VennMode[] = ['venn', 'project', 'weekly', 'custom']
 
 export function PodcastPage() {
   const { isAuthenticated, loading: authLoading } = useAuthContext()
@@ -55,20 +50,12 @@ function PodcastStudioInner() {
   const [episodes, setEpisodes] = useState<VennEpisode[]>([])
   const [loading, setLoading] = useState(true)
   const [available, setAvailable] = useState(true)
-  const [mode, setMode] = useState<VennMode>('venn')
+  const [mode] = useState<VennMode>('venn')
   const [length, setLength] = useState<VennLength>('quick')
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
-  const [customProjectIds, setCustomProjectIds] = useState<string[]>([])
+  const [selectedProjectId] = useState<string>('')
+  const [customProjectIds] = useState<string[]>([])
   const [customPrompt, setCustomPrompt] = useState('')
   const [submitting, setSubmitting] = useState(false)
-
-  const selectableProjects = useMemo(() => {
-    const rank: Record<string, number> = { active: 0, build: 1, idea: 2, done: 3 }
-    return (allProjects ?? [])
-      .filter(p => !['abandoned', 'graveyard', 'archived'].includes(p.status))
-      .sort((a, b) => (rank[projectStage(a)] ?? 9) - (rank[projectStage(b)] ?? 9))
-      .slice(0, 14)
-  }, [allProjects])
 
   const loadEpisodes = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
@@ -214,12 +201,6 @@ function PodcastStudioInner() {
     }
   }
 
-  const toggleCustomProject = (id: string) => {
-    setCustomProjectIds(prev =>
-      prev.includes(id) ? prev.filter(x => x !== id) : prev.length < 3 ? [...prev, id] : prev,
-    )
-  }
-
   const readyOrFailed = episodes.filter(e => e.status !== 'making')
 
   return (
@@ -265,90 +246,12 @@ function PodcastStudioInner() {
               boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.28)',
             }}
           >
-            {/* Mode pills */}
-            <div className="space-y-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
-                What should Ana &amp; Cal unpack?
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {MODES.map(m => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMode(m)}
-                    className="quiet-pill min-h-[40px] justify-center text-center"
-                    data-on={mode === m ? 'true' : undefined}
-                  >
-                    {MODE_LABELS[m].label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
-                {MODE_LABELS[mode].blurb}
-              </p>
-            </div>
-
-            {/* Project picker for 'project' mode */}
-            {mode === 'project' && (
-              <div className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
-                  Pick one project to unstick
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectableProjects.map(p => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setSelectedProjectId(p.id)}
-                      className={`px-3 py-1.5 rounded-full text-[12px] font-medium border transition-colors ${
-                        selectedProjectId === p.id
-                          ? 'bg-[#11152a] text-[#fdfaf3] border-[#11152a]'
-                          : 'bg-white/70 text-[#11152a] border-[#11152a]/20 hover:border-[#11152a]/50'
-                      }`}
-                    >
-                      {p.title}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Custom collision picker */}
-            {mode === 'custom' && (
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
-                    Pick up to 3 projects (optional)
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectableProjects.map(p => {
-                      const on = customProjectIds.includes(p.id)
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => toggleCustomProject(p.id)}
-                          className={`px-3 py-1.5 rounded-full text-[12px] font-medium border transition-colors ${
-                            on
-                              ? 'bg-[#11152a] text-[#fdfaf3] border-[#11152a]'
-                              : 'bg-white/70 text-[#11152a] border-[#11152a]/20 hover:border-[#11152a]/50'
-                          }`}
-                        >
-                          {p.title}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-                <input
-                  type="text"
-                  value={customPrompt}
-                  onChange={e => setCustomPrompt(e.target.value)}
-                  placeholder="Or write a line (e.g. 'Low-mess ways to get back into painting before Christmas')"
-                  className="w-full rounded-[10px] px-3.5 py-2.5 text-[14px] bg-white border border-[#11152a]/25 text-[#11152a] focus:outline-none focus:border-[#11152a]"
-                />
-              </div>
-            )}
+            {/* One button. Code picks the project, the question and the far
+                lens for each episode (venn-recipe.ts), so there's nothing to
+                choose here; a take's "Make an episode" still sends its own. */}
+            <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
+              Ana &amp; Cal pick one of your projects, a question about the work, and something from far away to look at it through.
+            </p>
 
             {/* Length + Make button */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t" style={{ borderColor: 'var(--edge)' }}>

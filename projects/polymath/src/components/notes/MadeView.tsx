@@ -17,6 +17,8 @@ import { unitOf } from '../made/MadeShelf'
 import { projectStage } from '../../lib/projectStage'
 import { StartedAs } from '../made/StartedAs'
 import { whereItStarted } from '../../lib/whereItStarted'
+import { Ledger, type LedgerData } from '../made/Ledger'
+import { api } from '../../lib/apiClient'
 import type { Memory, Project } from '../../types'
 
 export function MadeView({ notes = [] }: { notes?: Memory[] }) {
@@ -29,6 +31,7 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
   const open = useMemo(() => (openId && items ? items.find(i => i.id === openId) ?? null : null), [items, openId])
   const [addingFor, setAddingFor] = useState<Project | null>(null)
   const [pickingProject, setPickingProject] = useState(false)
+  const [ledgers, setLedgers] = useState<Record<string, LedgerData>>({})
 
   const candidateProjects = useMemo(() => {
     const order: Record<string, number> = { active: 0, build: 1, idea: 2, done: 3 }
@@ -41,6 +44,10 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
   useEffect(() => {
     void load()
     if (projects.length === 0) void fetchProjects()
+    // Quiet and optional: no ledger is fine, so a failure shows nothing.
+    api.get('utilities?resource=ledger', { timeout: 40_000 })
+      .then(r => setLedgers(((r as { ledgers?: Record<string, LedgerData> }).ledgers) ?? {}))
+      .catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -75,7 +82,7 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
           </div>
           {candidateProjects.length > 0 ? (
             <div className="space-y-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
+              <p className="eyebrow" style={{ color: 'var(--mut)' }}>
                 Pick a project to add to:
               </p>
               <div className="flex flex-wrap gap-2">
@@ -149,6 +156,7 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
             <div className="grid grid-cols-3 gap-2">
               {list.map(item => <MadeTile key={item.id} item={item} showNumber={list.length > 1} onOpen={() => setOpenId(item.id)} />)}
             </div>
+            {ledgers[projectId] && <Ledger projectId={projectId} ledger={ledgers[projectId]} />}
           </section>
         ))}
       </div>

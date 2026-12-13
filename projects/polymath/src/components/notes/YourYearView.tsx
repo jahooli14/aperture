@@ -2,7 +2,7 @@
  * "Your year": the single unified reflection room — what your ideas became
  * (each thing made this year beside the words it started as), the note from a year ago
  * today (when there is one), the 52-week YearLedger days-worked grid, monthly
- * postcard, compact Year Insights, your Portrait ("How you've changed" and
+ * postcard, your Portrait ("How you've changed" and
  * "What you keep coming back to"), and the last twelve months of notes.
  */
 
@@ -13,8 +13,7 @@ import { YearLedger } from '../you/YearLedger'
 import { api } from '../../lib/apiClient'
 import { useProjectStore } from '../../stores/useProjectStore'
 import type { Memory } from '../../types'
-import { isSpoken, noteDate, noteProjectId } from '../../lib/notesList'
-import { labelPastel } from '../../lib/pastel'
+import { noteDate } from '../../lib/notesList'
 import { NoteGroups } from './NoteGroups'
 import { WhatGrew } from './WhatGrew'
 
@@ -139,100 +138,6 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
     return notes.filter(n => noteDate(n).getTime() >= cutoff)
   }, [notes])
 
-  const insights = useMemo(() => {
-    const total = lastYear.length
-    let spokenCount = 0
-    const monthCounts = new Map<string, { label: string; count: number }>()
-    const weekdayCounts = new Array<number>(7).fill(0)
-    const themeCounts = new Map<string, { label: string; count: number; color: string }>()
-
-    for (const n of lastYear) {
-      if (isSpoken(n)) spokenCount++
-
-      const d = noteDate(n)
-      if (!Number.isNaN(d.getTime())) {
-        const mKey = `${d.getFullYear()}-${d.getMonth()}`
-        const mLabel = d.toLocaleDateString('en-US', { month: 'short' })
-        const existingMonth = monthCounts.get(mKey)
-        if (existingMonth) existingMonth.count++
-        else monthCounts.set(mKey, { label: mLabel, count: 1 })
-
-        weekdayCounts[d.getDay()]++
-      }
-
-      const pid = noteProjectId(n)
-      const proj = pid ? projects.find(p => p.id === pid) : null
-      if (proj) {
-        const key = `proj:${proj.id}`
-        const prev = themeCounts.get(key)
-        if (prev) prev.count++
-        else {
-          themeCounts.set(key, {
-            label: proj.title,
-            count: 1,
-            color: labelPastel([], proj.type ?? undefined, proj.title).bg,
-          })
-        }
-      }
-
-      const rawThemes = [...(n.tags ?? []), ...(n.themes ?? [])]
-      for (const raw of rawThemes) {
-        const clean = raw?.trim()
-        if (!clean) continue
-        const key = `tag:${clean.toLowerCase()}`
-        const prev = themeCounts.get(key)
-        if (prev) prev.count++
-        else {
-          themeCounts.set(key, {
-            label: clean,
-            count: 1,
-            color: labelPastel([clean], undefined, clean).bg,
-          })
-        }
-      }
-    }
-
-    const writtenCount = total - spokenCount
-    const spokenPct = total > 0 ? Math.round((spokenCount / total) * 100) : 0
-    const writtenPct = total > 0 ? 100 - spokenPct : 0
-
-    let peakMonth = '—'
-    let peakMonthCount = 0
-    for (const entry of monthCounts.values()) {
-      if (entry.count > peakMonthCount) {
-        peakMonthCount = entry.count
-        peakMonth = entry.label
-      }
-    }
-
-    const weekdayNames = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
-    let peakDayIdx = 0
-    let peakDayCount = 0
-    weekdayCounts.forEach((c, idx) => {
-      if (c > peakDayCount) {
-        peakDayCount = c
-        peakDayIdx = idx
-      }
-    })
-    const peakDay = peakDayCount > 0 ? weekdayNames[peakDayIdx] : '—'
-
-    const topThemes = Array.from(themeCounts.values())
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 3)
-
-    return {
-      spokenCount,
-      writtenCount,
-      spokenPct,
-      writtenPct,
-      peakMonth,
-      peakMonthCount,
-      peakDay,
-      peakDayCount,
-      topThemes,
-    }
-  }, [lastYear, projects])
-
   return (
     <div className="space-y-6">
       <WhatGrew notes={notes} projects={projects} />
@@ -259,119 +164,6 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
                 {line}
               </p>
             ))}
-          </div>
-        </section>
-      )}
-
-      {lastYear.length > 0 && (
-        <section aria-label="Year insights">
-          <h2 className="eyebrow mb-2.5" style={{ color: 'var(--brand-text-muted)' }}>
-            Year insights
-          </h2>
-          <div className="grid grid-cols-2 gap-3">
-            {/* Voice vs. Written */}
-            <div
-              className="glass-card p-3.5 flex flex-col justify-between gap-2.5"
-              style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
-            >
-              <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
-                Voice vs. written
-              </p>
-              <div>
-                <p
-                  className="text-[16px] font-semibold leading-tight"
-                  style={{
-                    color: 'var(--txt)',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {insights.spokenPct}% voice
-                </p>
-                <p
-                  className="text-[12px] mt-1"
-                  style={{
-                    fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                    fontVariantNumeric: 'tabular-nums',
-                    color: 'var(--brand-text-muted)',
-                  }}
-                >
-                  {insights.spokenCount} spoken · {insights.writtenCount} written
-                </p>
-              </div>
-              <div
-                className="h-2 w-full rounded-full overflow-hidden flex"
-                style={{ background: 'var(--raised-2)' }}
-                aria-hidden="true"
-              >
-                {insights.spokenPct > 0 && (
-                  <div style={{ width: `${insights.spokenPct}%`, background: 'var(--lilac)' }} />
-                )}
-                {insights.writtenPct > 0 && (
-                  <div style={{ width: `${insights.writtenPct}%`, background: 'var(--butter)' }} />
-                )}
-              </div>
-            </div>
-
-            {/* Peak Month & Most Active Day */}
-            <div
-              className="glass-card p-3.5 flex flex-col justify-between gap-2.5"
-              style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
-            >
-              <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
-                Peak cadence
-              </p>
-              <div>
-                <p className="text-[16px] font-semibold leading-tight" style={{ color: 'var(--txt)' }}>
-                  {insights.peakMonth} · {insights.peakDay}
-                </p>
-                <p
-                  className="text-[12px] mt-1"
-                  style={{
-                    fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                    fontVariantNumeric: 'tabular-nums',
-                    color: 'var(--brand-text-muted)',
-                  }}
-                >
-                  {insights.peakMonthCount} in {insights.peakMonth} · {insights.peakDayCount} on {insights.peakDay}
-                </p>
-              </div>
-            </div>
-
-            {/* Top Themes / Projects */}
-            <div
-              className="glass-card p-3.5 col-span-2 flex flex-col justify-between gap-2.5"
-              style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}
-            >
-              <p className="eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
-                Top themes
-              </p>
-              {insights.topThemes.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {insights.topThemes.map(theme => (
-                    <span
-                      key={theme.label}
-                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium max-w-full"
-                      style={{
-                        background: 'var(--raised-2)',
-                        color: 'var(--txt)',
-                        border: '1px solid var(--edge)',
-                      }}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full flex-shrink-0"
-                        style={{ background: theme.color }}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{theme.label}</span>
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
-                  No themes tagged yet
-                </p>
-              )}
-            </div>
           </div>
         </section>
       )}

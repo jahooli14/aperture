@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 
 describe('YourYearView unified room', () => {
-  it('renders YearLedger once, compact Year insights without /you link, and Portrait sections with refresh', async () => {
+  it('renders YearLedger once, no Year insights stats, and Portrait sections with refresh', async () => {
     get.mockImplementation(async (url: string) => {
       if (url.startsWith('utilities?resource=mirror&span=year')) {
         return {
@@ -82,8 +82,9 @@ describe('YourYearView unified room', () => {
     expect(await screen.findByText('You worked on 2 days this past year.')).toBeTruthy()
     expect(screen.queryByLabelText('52-week activity heatmap')).toBeNull()
 
-    // Compact Year insights without the old /you link
-    expect(screen.getByText('Year insights')).toBeTruthy()
+    // No stats (Dec 2026): days touched is the only number shown
+    expect(screen.queryByText('Year insights')).toBeNull()
+    expect(screen.queryByText(/% voice/)).toBeNull()
     expect(screen.queryByText('What Theseus knows about you')).toBeNull()
 
     // Portrait sections embedded directly

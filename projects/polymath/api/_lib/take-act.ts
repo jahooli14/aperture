@@ -1,0 +1,107 @@
+/**
+ * A take ends in one small act on the work (Dec 2026).
+ *
+ * Five testers walked the app as different people and all said the same:
+ * the takes are good to think about, and nothing comes of them. A lapsed
+ * painter mulls instead of painting; a dad with twenty minutes in the
+ * garage reads trivia instead of going out there. So under a take the
+ * card offers "Try it on <project>": ONE thing to do on the real work in
+ * half an hour or less that tries the take's idea.
+ *
+ * It is an offer, never a move. The owner's rule stands (8 Dec 2026: an
+ * app-written move "says what I already know, or it's noise I have to
+ * correct"): nothing is saved until they tap Do it or rewrite it, and then
+ * it is saved as their own (`from: 'user'`).
+ *
+ * Works on a thin corpus (a project title and one line) and a rich one
+ * (their last words, what's been made): the prompt only uses what is there.
+ * Pure except `writeTakeAct`.
+ */
+
+import { generateText } from './gemini-chat.js'
+import { MODELS } from './models.js'
+import { PLAIN_ENGLISH_RULES } from './plain-english.js'
+import { hasOnlyKnownSpecifics } from './session-grounding.js'
+import { isAdminItem } from './session-items.js'
+
+export interface TakeActInput {
+  take: string
+  title: string
+  description: string | null
+  /** Their own last words on the project (an Update), newest first. */
+  said: string | null
+  /** madeSummary: what's on the shelf already, or null. */
+  made: string | null
+}
+
+export interface TakeAct { act: string; minutes: number }
+
+export const MAX_ACT_WORDS = 24
+
+export function buildTakeActPrompt(input: TakeActInput): string {
+  const lines = [
+    `The project: "${input.title}"`,
+    input.description ? `What it is: ${input.description}` : '',
+    input.said ? `What they last said about it: "${input.said}"` : '',
+    input.made ? `Already made: ${input.made}` : 'Nothing made for it yet.',
+  ].filter(Boolean).join('\n')
+
+  return `Someone just read this, something to think about:
+
+"${input.take}"
+
+${lines}
+
+Write ONE small thing they could do on this project today, in 30 minutes or less, that tries the idea above on the real work. Hands on the work: make, cut, record, draw, write a line, try one version. Not thinking about it, not planning it, not looking things up.
+
+Rules:
+- It must be about this project, the actual thing they are making.
+- If nothing has been made yet, make it tiny and low-stakes: a scrap, a test, a rough one. Something they can't get wrong.
+- If they said where they are, start from there.
+- Name nothing they or the take didn't name.
+- If the idea above has nothing useful to try on this work, answer "none". A forced one is worse than none.
+
+GOOD (take about how bridges hum in wind; project a cello piece): "Record one minute of a single open string, bowed as slowly as you can."
+GOOD (take about old maps leaving blanks; project a garden plan, nothing made): "On a scrap of paper, draw the garden and leave one corner blank on purpose."
+BAD: "Reflect on how this applies to your piece." (thinking, not doing)
+BAD: "Research how other cellists approach drones." (looking things up)
+BAD: "Imagine your garden as a map of your life." (a scene, not a step)
+
+${PLAIN_ENGLISH_RULES}
+
+Respond with JSON only:
+{ "kind": "act" | "none", "act": "the one thing, an imperative sentence under ${MAX_ACT_WORDS} words, or empty", "minutes": 5 to 30 }`
+}
+
+const NOT_AN_ACT = /\b(imagine|reflect|journal|consider|think about|explore|research|look up|brainstorm|meditate|visuali[sz]e|picture)\b/i
+
+export function readTakeAct(raw: unknown, input: TakeActInput): TakeAct | null {
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  if (obj.kind !== 'act' || typeof obj.act !== 'string') return null
+  const act = obj.act.replace(/\s+/g, ' ').trim().replace(/[.]*$/, '.')
+  if (act.length < 8) return null
+  if (act.split(' ').length > MAX_ACT_WORDS) return null
+  if (NOT_AN_ACT.test(act) || isAdminItem(act)) return null
+  const haystack = [input.take, input.title, input.description, input.said, input.made]
+    .filter(Boolean).join(' ').toLowerCase()
+  if (!hasOnlyKnownSpecifics(act, haystack)) return null
+  const m = Number(obj.minutes)
+  const minutes = Number.isFinite(m) ? Math.min(30, Math.max(5, Math.round(m / 5) * 5)) : 20
+  return { act, minutes }
+}
+
+export async function writeTakeAct(input: TakeActInput): Promise<TakeAct | null> {
+  try {
+    const response = await generateText(buildTakeActPrompt(input), {
+      model: MODELS.FLASH,
+      responseFormat: 'json',
+      temperature: 0.6,
+      maxTokens: 400,
+      thinkingLevel: 'low',
+    })
+    return readTakeAct(JSON.parse(response), input)
+  } catch (e) {
+    console.warn('[take-act] failed:', e instanceof Error ? e.message : e)
+    return null
+  }
+}

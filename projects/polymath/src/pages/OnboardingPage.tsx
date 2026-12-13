@@ -1,5 +1,7 @@
 /**
  * Onboarding: three screens.
+ *   ("Not sure yet" on screen 1 skips the project; after their thoughts,
+ *   screen 2 offers two or three things to make from them: FirstMakes.)
  *   1. What are you making, or want to make? Said or typed, one sentence.
  *   2. A few thoughts, about anything (13 Dec 2026, owner: "the gradual
  *      bridge here is feeding it thoughts"). Saved as ordinary notes.
@@ -11,7 +13,7 @@
  * guest path, so signed-out visitors go to sign in first.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Mic, Pencil, WifiOff, Loader2 } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
@@ -25,11 +27,13 @@ import { api } from '../lib/apiClient'
 import { titleFromWords } from '../lib/onboardingWords'
 import { LovesStep } from '../components/onboarding/LovesStep'
 import { ThoughtsStep } from '../components/onboarding/ThoughtsStep'
+import { FirstMakes, type FirstMake } from '../components/onboarding/FirstMakes'
 
 const STARTERS = [
   "I'm writing a novel.",
   'Recording three rough tracks',
   'Building a small wooden stool',
+  "I used to paint. I'd like to again.",
 ]
 
 function useOnline(): boolean {
@@ -56,6 +60,9 @@ export function OnboardingPage() {
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [projectId, setProjectId] = useState<string | null>(null)
   const [thoughts, setThoughts] = useState(0)
+  const [thoughtTexts, setThoughtTexts] = useState<string[]>([])
+  // "Not sure yet": once their thoughts are in, offer things to make from them.
+  const [offering, setOffering] = useState(false)
   const [words, setWords] = useState('')
   const [typing, setTyping] = useState(false)
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
@@ -65,6 +72,9 @@ export function OnboardingPage() {
   const [ready, setReady] = useState(false)
   const [started, setStarted] = useState(false)
   const moving = useRef<Promise<void> | null>(null)
+  // Stable for FirstMakes' effect; reads the latest afterThoughts.
+  const afterRef = useRef<() => void>(() => {})
+  const noneOfThese = useCallback(() => { setOffering(false); afterRef.current() }, [])
 
   const voice = useMediaRecorderVoice({
     onTranscript: t => { setWords(w => (w ? `${w} ${t}` : t).trim()); setTyping(true); setVoiceNote(null) },
@@ -147,6 +157,42 @@ export function OnboardingPage() {
       setReady(true)
     }
     setStep(3)
+  }
+
+  afterRef.current = afterThoughts
+
+  /** They picked a thing to make out of their own thought: it's their project,
+   *  and its first ten minutes are their next step (they tapped it). */
+  const pickFirstMake = async (m: FirstMake) => {
+    if (isPreview) { setOffering(false); setProjectId('preview'); setStarted(true); setReady(true); setStep(3); return }
+    setSaving(true)
+    try {
+      const thought = thoughtTexts.find(t => t.toLowerCase().includes(m.quote.toLowerCase().slice(0, 12))) ?? m.quote
+      const project = await createProject({
+        title: m.title,
+        description: thought,
+        status: 'active',
+        metadata: { stage: 'active', is_shaped: false, source: 'onboarding' } as Record<string, unknown>,
+      })
+      try {
+        await api.post('utilities?resource=move', { project_id: project.id, action: 'set', text: m.first })
+      } catch (e) { console.warn('[onboarding] first step not kept', e) }
+      setOffering(false)
+      moving.current = startThingsMoving([project.id]).catch(() => undefined)
+      setStarted(true)
+      void moving.current.then(() => setReady(true))
+      setProjectId(project.id)
+      setStep(3)
+    } catch {
+      setError('That did not save. Check your connection and try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const leaveThoughts = () => {
+    if (!projectId && thoughts > 0 && online) { if (voice.isRecording) voice.stopRecording(); setOffering(true); return }
+    afterThoughts()
   }
 
   const finish = () => {
@@ -268,7 +314,7 @@ export function OnboardingPage() {
 
           {!hasWords && (
             <div className="mt-5">
-              <p className="eyebrow mb-2">Not sure yet? Try one</p>
+              <p className="eyebrow mb-2">Or start from one of these</p>
               <div className="flex flex-wrap gap-2">
                 {STARTERS.map(s => (
                   <button
@@ -305,7 +351,7 @@ export function OnboardingPage() {
             <div className="flex items-center justify-between">
               <Dots at={1} />
               <button type="button" onClick={skipFirst} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--mut)' }}>
-                Skip for now
+                Not sure yet
               </button>
             </div>
           </div>
@@ -316,14 +362,24 @@ export function OnboardingPage() {
             A few thoughts, about anything
           </h1>
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            Whatever’s on your mind. It doesn’t have to be about {projectId ? 'what you’re making' : 'making anything'}. This is what the app works from.
+            {projectId
+              ? 'Whatever’s on your mind. It doesn’t have to be about what you’re making. This is what the app works from.'
+              : 'Whatever’s on your mind. Small things count. From these, the app finds something you could make.'}
           </p>
-          <div className="mt-6"><ThoughtsStep onAdded={setThoughts} dryRun={isPreview} /></div>
+          {offering ? (
+            <div className="mt-6">
+              <p className="eyebrow mb-3">Something you could make from that</p>
+              <FirstMakes thoughts={thoughtTexts} onPick={m => void pickFirstMake(m)} onNone={noneOfThese} />
+              {error && <p role="alert" className="mt-3 text-[14px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>}
+            </div>
+          ) : (
+            <div className="mt-6"><ThoughtsStep onAdded={(n, texts) => { setThoughts(n); setThoughtTexts(texts) }} dryRun={isPreview} /></div>
+          )}
 
-          <div className="mt-auto pt-8">
+          {!offering && <div className="mt-auto pt-8">
             <button
               type="button"
-              onClick={afterThoughts}
+              onClick={leaveThoughts}
               className="solid-button w-full min-h-[56px] rounded-2xl text-[17px] mb-4"
               style={pill(thoughts > 0)}
             >
@@ -337,7 +393,7 @@ export function OnboardingPage() {
                 </button>
               )}
             </div>
-          </div>
+          </div>}
         </>
       ) : (
         <>

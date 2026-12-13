@@ -29,6 +29,7 @@ import { InFieldMic } from '../VoiceInput'
 import { useKeyboardInset } from '../../hooks/useKeyboardInset'
 import { splitDoneWhen } from '../../lib/moveText'
 import { projectShape } from '../../lib/projectShape'
+import { StuckHelp } from './StuckHelp'
 import type { Project } from '../../types'
 
 interface Result {
@@ -46,14 +47,18 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
   const { heading, hint: updateHint, example } = updateWords(projectShape(project))
 
   // An unsent update survives closing the sheet, so a spoken thought is never lost.
-  const { text, setText, handOff: saveInBackground } = useUpdateSave(project, onAddMade)
+  const { text, setText, handOff: saveInBackground, saving } = useUpdateSave(project, onAddMade)
+  // "Hit a problem": saved as an Update in their words, and the sheet stays
+  // open for one checked fix and one small step (StuckHelp).
+  const [stuck, setStuck] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const online = typeof navigator === 'undefined' || navigator.onLine
   // The keyboard overlays the page (resizes-visual), so lift the sheet above it.
   const keyboardInset = useKeyboardInset()
-  const hasDraft = !result && !!text.trim()
+  const hasDraft = !result && !problem && !!text.trim()
   const dismiss = () => { if (!busy && !hasDraft) onClose() }
   const dismissRef = useRef(dismiss)
   dismissRef.current = dismiss
@@ -92,7 +97,11 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
   }
 
   // Close now; the server saves the note first, then reads it behind the sheet.
-  const handOff = () => { if (saveInBackground()) onClose() }
+  const handOff = () => {
+    const said = text.trim()
+    if (!saveInBackground()) return
+    if (stuck) { setProblem(said); setStuck(false) } else onClose()
+  }
 
   const nextMove = result?.move?.kind === 'move' ? splitDoneWhen(result.move.text) : null
 
@@ -116,8 +125,8 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="eyebrow truncate">{project.title}</p>
-            <p className="page-hero-sm text-2xl mt-1">{result ? 'Saved' : fork ? fork : heading}</p>
-            {!result && !fork && (
+            <p className="page-hero-sm text-2xl mt-1">{result || problem ? 'Saved' : fork ? fork : stuck ? 'What went wrong?' : heading}</p>
+            {!result && !fork && !stuck && !problem && (
               <p className="text-[13px] mt-1 leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
                 {updateHint}
               </p>
@@ -126,7 +135,12 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
           <button onClick={onClose} aria-label="Close" className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center" style={{ color: 'var(--brand-text-muted)' }}><X size={18} /></button>
         </div>
 
-        {result ? (
+        {problem ? (
+          <div className="space-y-4">
+            <StuckHelp projectId={project.id} problem={problem} waiting={saving} onClose={onClose} />
+            <button onClick={onClose} className="neon-button w-full py-3.5 rounded-2xl font-bold text-[16px]">Done</button>
+          </div>
+        ) : result ? (
           <div className="space-y-4">
             {nextMove && (
               <div className="space-y-1">
@@ -147,7 +161,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
                 onChange={e => setText(e.target.value)}
                 disabled={busy}
                 rows={5}
-                placeholder={fork ? 'Your answer' : example}
+                placeholder={fork ? 'Your answer' : stuck ? 'Say what happened. You get back one fix and one small step.' : example}
                 className="field w-full px-3 py-2.5 pr-12 text-[15px]"
               />
               <InFieldMic onTranscript={t => setText(c => (c ? `${c} ${t}` : t))} maxDuration={120} />
@@ -158,8 +172,19 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
               disabled={busy || !text.trim()}
               className="neon-button w-full py-3.5 rounded-2xl font-bold text-[16px] flex items-center justify-center gap-2 disabled:opacity-40"
             >
-              {busy ? <><Loader2 size={15} className="animate-spin" /> Reading it…</> : fork ? 'Save answer' : 'Save update'}
+              {busy ? <><Loader2 size={15} className="animate-spin" /> Reading it…</> : fork ? 'Save answer' : stuck ? 'Get a fix' : 'Save update'}
             </button>
+            {!fork && (
+              <button
+                type="button"
+                onClick={() => setStuck(v => !v)}
+                aria-pressed={stuck}
+                className="w-full min-h-[44px] text-[13px] font-medium underline underline-offset-2"
+                style={{ color: 'var(--brand-text-secondary)' }}
+              >
+                {stuck ? 'Just an update' : 'Hit a problem?'}
+              </button>
+            )}
           </div>
         )}
       </motion.div>
