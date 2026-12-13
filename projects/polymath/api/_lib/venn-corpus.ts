@@ -8,6 +8,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { userSaid } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
 import { lastSaid, madeLine, type MakingProject } from './venn-carry.js'
+import { isAppSuggested } from './mull-corpus.js'
+import { loadPortrait } from './portrait.js'
+import { NOT_THE_WORK, type FarThing, type PastRecipe } from './venn-recipe.js'
 
 export type VennMode = 'venn' | 'project' | 'weekly' | 'custom'
 
@@ -21,6 +24,63 @@ export interface CorpusBundle {
   pastEpisodes: { title: string; summary: string | null; threads: string[]; carry: string | null; outside_lens: string | null }[]
   /** What they're making now (stage active): where the takeaway lands. */
   making: MakingProject[]
+  /** The project on Today (state live), if it's being made. */
+  liveId: string | null
+  /** Things from elsewhere in their world an episode can bring in (venn-recipe.ts). */
+  farPool: FarThing[]
+  /** Books on their lists, read or not. */
+  books: string[]
+  /** Past episodes' recipes, newest first. Old rows only know their project. */
+  pastRecipes: PastRecipe[]
+  /** The last takeaway and what they said after trying it, if they did. */
+  lastTry: { carry: string; project: string; said: string } | null
+}
+
+interface PastRow {
+  title?: string | null
+  summary?: string | null
+  threads?: string[] | null
+  carry?: string | null
+  outside_lens?: string | null
+  project_id?: string | null
+  created_at?: string | null
+  recipe?: PastRecipe | null
+}
+
+/** Past episodes, with their recipes when the column exists (20261213_venn_recipe.sql). */
+async function loadPast(supabase: SupabaseClient, userId: string): Promise<PastRow[]> {
+  const base = 'title, summary, threads, carry, outside_lens, project_id, created_at'
+  const q = (cols: string) => supabase
+    .from('venn_episodes')
+    .select(cols)
+    .eq('user_id', userId)
+    .eq('status', 'ready')
+    .order('created_at', { ascending: false })
+    .limit(10)
+  const first = await q(`${base}, recipe`)
+  if (!first.error) return (first.data ?? []) as unknown as PastRow[]
+  const second = await q(base)
+  return (second.data ?? []) as unknown as PastRow[]
+}
+
+/** What they said on a project after an episode asked them to try something on it. */
+async function loadLastTry(
+  supabase: SupabaseClient, userId: string, past: PastRow[], titles: Map<string, string>,
+): Promise<CorpusBundle['lastTry']> {
+  const last = past.find(e => e.carry && e.project_id)
+  if (!last?.project_id || !last.created_at || !last.carry) return null
+  const { data } = await supabase
+    .from('memories')
+    .select('body, created_at')
+    .eq('user_id', userId)
+    .filter('source_reference', 'eq', JSON.stringify(`project:${last.project_id}`))
+    .like('audiopen_id', 'update_%')
+    .gt('created_at', last.created_at)
+    .order('created_at', { ascending: true })
+    .limit(1)
+  const said = ((data ?? []) as { body?: string | null }[])[0]?.body?.trim()
+  if (!said || isSensitive(said)) return null
+  return { carry: last.carry, project: titles.get(last.project_id) ?? 'their project', said: said.slice(0, 300) }
 }
 
 export async function gatherCorpus(
@@ -32,8 +92,9 @@ export async function gatherCorpus(
 ): Promise<CorpusBundle> {
   const twoWeeksAgo = new Date(Date.now() - 14 * 86_400_000).toISOString()
   const thirtyDaysAgo = new Date(Date.now() - 30 * 86_400_000).toISOString()
+  const sixMonthsAgo = Date.now() - 183 * 86_400_000
 
-  const [projectsRes, recentNotesRes, olderNotesRes, tasteRes, readingRes, pastRes, outputsRes] = await Promise.all([
+  const [projectsRes, recentNotesRes, olderNotesRes, tasteRes, readingRes, pastRows, outputsRes, allListRes, portrait] = await Promise.all([
     supabase
       .from('projects')
       .select('id, title, description, status, state, up_next_position, last_closeout_text, metadata, last_active')
@@ -54,7 +115,7 @@ export async function gatherCorpus(
       .eq('user_id', userId)
       .lt('created_at', thirtyDaysAgo)
       .order('created_at', { ascending: false })
-      .limit(25),
+      .limit(60),
     supabase
       .from('list_items')
       .select('content, user_rating, lists(title, type)')
@@ -71,18 +132,19 @@ export async function gatherCorpus(
       .eq('resonance', 'good')
       .order('resonance_at', { ascending: false })
       .limit(6),
-    supabase
-      .from('venn_episodes')
-      .select('title, summary, threads, carry, outside_lens')
-      .eq('user_id', userId)
-      .eq('status', 'ready')
-      .order('created_at', { ascending: false })
-      .limit(10),
+    loadPast(supabase, userId),
     supabase
       .from('project_outputs')
       .select('project_id, made_on')
       .eq('user_id', userId)
       .limit(500),
+    // Everything on their lists, rated or not: a to-read is a signal too.
+    supabase
+      .from('list_items')
+      .select('content, user_rating, lists(title, type)')
+      .eq('user_id', userId)
+      .limit(200),
+    loadPortrait(supabase, userId),
   ])
 
   const rawProjects = (projectsRes.data ?? []) as {
@@ -95,6 +157,7 @@ export async function gatherCorpus(
     last_closeout_text?: string | null
     metadata?: Record<string, unknown> | null
   }[]
+  const titles = new Map(rawProjects.map(p => [p.id, p.title]))
 
   const targetIds = new Set<string>([...(projectId ? [projectId] : []), ...projectIds])
 
@@ -112,7 +175,10 @@ export async function gatherCorpus(
     }
   }
 
-  const formatted = rawProjects.map(formatProj)
+  // The app itself and the app's own suggestions aren't their work: two of the
+  // first four episodes were about the app.
+  const ownWork = rawProjects.filter(p => targetIds.has(p.id) || (!NOT_THE_WORK.test(p.title.trim()) && !isAppSuggested(p)))
+  const formatted = ownWork.map(formatProj)
   // Making now first, then the build list: the build list alone had steered
   // an episode onto a QR code and a stencil while five things were being made.
   const focusProjects = targetIds.size > 0
@@ -127,7 +193,7 @@ export async function gatherCorpus(
     if (o.made_on && (!cur.latest || o.made_on > cur.latest)) cur.latest = o.made_on
     outputs.set(o.project_id, cur)
   }
-  const making: MakingProject[] = rawProjects
+  const making: MakingProject[] = ownWork
     .filter(p => ((p.metadata ?? {}) as Record<string, unknown>).stage === 'active')
     .slice(0, 6)
     .map(p => ({
@@ -189,13 +255,7 @@ export async function gatherCorpus(
     .filter(r => typeof r.title === 'string' && r.title.trim())
     .map(r => `${r.title!.trim()}${r.excerpt ? ` — ${r.excerpt.slice(0, 140)}` : ''}`)
 
-  const pastEpisodes = ((pastRes.data ?? []) as {
-    title?: string | null
-    summary?: string | null
-    threads?: string[] | null
-    carry?: string | null
-    outside_lens?: string | null
-  }[])
+  const pastEpisodes = pastRows
     .filter(e => e.title || e.carry)
     .map(e => ({
       title: e.title ?? 'Untitled',
@@ -205,5 +265,36 @@ export async function gatherCorpus(
       outside_lens: e.outside_lens?.trim() || null,
     }))
 
-  return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes, making }
+  const live = rawProjects.find(p => p.state === 'live')
+  const liveId = live && making.some(m => m.id === live.id) ? live.id : null
+
+  const farPool: FarThing[] = []
+  for (const l of portrait?.lines ?? []) {
+    // A line resting on the app itself ("designing apps to capture thoughts") is the old rut.
+    const aboutTheApp = (l.rows ?? []).some(r => r.kind === 'project' && NOT_THE_WORK.test((r.title ?? '').trim()))
+    if (l.name?.trim() && !aboutTheApp) farPool.push({ kind: 'line', text: l.name.trim().slice(0, 160) })
+  }
+  const books: string[] = []
+  for (const t of (allListRes.data ?? []) as { content?: string; user_rating?: number | null; lists?: { title?: string; type?: string } | null }[]) {
+    const content = typeof t.content === 'string' ? t.content.trim() : ''
+    if (!content) continue
+    const listTitle = t.lists?.title ?? 'a list'
+    const rated = typeof t.user_rating === 'number' && t.user_rating > 0 ? `, ${t.user_rating}★` : ''
+    farPool.push({ kind: 'list', text: `${content} (on their "${listTitle}" list${rated})` })
+    if (t.lists?.type === 'book' || /book/i.test(listTitle)) books.push(`${content} (on their "${listTitle}" list${rated})`)
+  }
+  for (const n of allOlder) {
+    const at = Date.parse(n.created_at)
+    if (Number.isFinite(at) && at >= sixMonthsAgo) farPool.push({ kind: 'note', text: `"${n.title}": ${n.body.slice(0, 240)}` })
+  }
+
+  const pastRecipes: PastRecipe[] = pastRows.map(e => {
+    const r = (e.recipe ?? null) as PastRecipe | null
+    if (r && typeof r === 'object') return r
+    const id = e.project_id ?? null
+    return { anchor_id: id, anchor_title: id ? titles.get(id) ?? null : null, field: null, far: null, format: 'question' }
+  })
+  const lastTry = await loadLastTry(supabase, userId, pastRows, titles).catch(() => null)
+
+  return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes, making, liveId, farPool, books, pastRecipes, lastTry }
 }

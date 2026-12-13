@@ -22,6 +22,7 @@ import { VOICE_BUCKET } from './voice-audio.js'
 import { gatherCorpus, type VennMode } from './venn-corpus.js'
 import { buildVennPrompt, type VennLength } from './venn-prompt.js'
 import { matchCarryProject } from './venn-carry.js'
+import { pickRecipe, varietyReport, type Recipe } from './venn-recipe.js'
 
 export type { VennMode, VennLength }
 export type VennStatus = 'making' | 'ready' | 'failed'
@@ -239,8 +240,21 @@ export async function handleVennPodcast(
     const corpus = await gatherCorpus(supabase, userId, mode, projectId, projectIds)
     trace.push(`corpus: ${corpus.focusProjects.length} focus, ${corpus.recentNotes.length} recent notes, ${corpus.olderNotes.length} older, ${corpus.taste.length} taste`)
 
-    await updateRow({ stage: 'writing' })
-    const prompt = buildVennPrompt(mode, length, corpus, customPrompt)
+    // Code picks the project, its problem, a far thing and a far field (venn-recipe.ts).
+    const recipe: Recipe = pickRecipe({
+      making: corpus.making,
+      liveId: corpus.liveId,
+      forcedAnchorId: projectId,
+      farPool: corpus.farPool,
+      books: corpus.books,
+      past: corpus.pastRecipes,
+    })
+    trace.push(`recipe: ${recipe.format} on ${recipe.anchor_title ?? 'no project'} | field ${recipe.field ?? 'none'} | far ${recipe.far ? `${recipe.far.kind}: ${recipe.far.text.slice(0, 60)}` : 'none'}${corpus.lastTry ? ' | opens on the last try' : ''}`)
+    trace.push(varietyReport([recipe, ...corpus.pastRecipes]).line)
+    // The recipe column comes with 20261213_venn_recipe.sql; without it, carry on.
+    const { error: recipeErr } = await updateRow({ stage: 'writing', recipe })
+    if (recipeErr) await updateRow({ stage: 'writing' })
+    const prompt = buildVennPrompt(mode, length, corpus, customPrompt, recipe)
     const maxTurns = length === 'deep' ? 74 : 44
 
     const parsed = await draftCheckedScript(prompt, {
@@ -260,7 +274,7 @@ export async function handleVennPodcast(
       outside_lens: parsed.outside_lens,
       carry: parsed.carry,
       // The project the takeaway is tried on, so Talk back can be an Update on it.
-      project_id: projectId ?? matchCarryProject(parsed.carry_project, corpus.making),
+      project_id: projectId ?? recipe.anchor_id ?? matchCarryProject(parsed.carry_project, corpus.making),
     })
 
     const { wav, seconds, model } = await speakScript(parsed.turns, deadline - Date.now(), trace)
