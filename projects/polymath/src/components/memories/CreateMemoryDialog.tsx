@@ -25,7 +25,7 @@ import { useOfflineStore } from '../../stores/useOfflineStore'
 import {
   Plus, Image as ImageIcon, X, CheckSquare, Square, MoreHorizontal,
 } from 'lucide-react'
-import { celebrate, checkThoughtMilestone, getMilestoneMessage } from '../../utils/celebrations'
+import { findWillCome, FIND_COMING } from '../../lib/noteFinds'
 import { handleInputFocus } from '../../utils/keyboard'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useBodyEditor } from '../../hooks/useBodyEditor'
@@ -311,7 +311,7 @@ export function CreateMemoryDialog({
       ? initialDraft.checklistItems
       : [{ id: `item_${Date.now()}`, text: '', checked: false }]
   )
-  const { createMemory, memories } = useMemoryStore()
+  const { createMemory } = useMemoryStore()
   const { addToast } = useToast()
   const navigate = useNavigate()
   const { isOnline } = useOfflineStore()
@@ -446,7 +446,6 @@ export function CreateMemoryDialog({
       }
     }
 
-    const previousMemoryCount = memories.length
     const hadPhotos = !!imageFiles
 
     // Tear down the form synchronously so the UI feels instant. The store
@@ -458,28 +457,16 @@ export function CreateMemoryDialog({
       try {
         const newMemory = await createMemory(memoryData)
 
-        const newCount = previousMemoryCount + 1
-        const isMilestone = checkThoughtMilestone(newCount)
-        const milestoneMessage = getMilestoneMessage('thought', newCount)
-
         // A queued (not yet synced) memory keeps its client-generated
         // "temp_" id — that's the honest signal for whether this actually
         // reached the server, independent of what isOnline said before we
         // tried (a bad signal can report online right up until it isn't).
         const wasQueued = !!newMemory?.id?.startsWith('temp_')
 
-        if (isMilestone) {
-          if (newCount === 1) celebrate.firstThought()
-          else if (newCount === 10) celebrate.tenthThought()
-          else if (newCount === 50) celebrate.fiftiethThought()
-          else if (newCount === 100) celebrate.hundredthThought()
-
-          addToast({
-            title: milestoneMessage || 'Note saved',
-            description: newCount === 1 ? 'Keep going.' : `That's ${newCount}. Keep going.`,
-            variant: 'success',
-          })
-        } else if (wasQueued) {
+        // No praise or confetti for a note (gate, Tomás: "cheerleading, the
+        // exact thing I'd close the app over"): every note gets the same
+        // plain toast, and only one with words in it is promised a fact.
+        if (wasQueued) {
           addToast({
             title: 'Saved offline',
             description: hadPhotos
@@ -491,11 +478,12 @@ export function CreateMemoryDialog({
           // Typed notes get their true thing too (note-thread.ts), found
           // behind the save: say so, as the voice path does.
           const savedId = newMemory.id
+          const promised = findWillCome(memoryData.body, !!memoryData.checklist_items?.length)
           addToast({
             title: 'Kept.',
-            description: 'A fact from the world that goes with what you said will be on the note in a moment.',
+            description: promised ? FIND_COMING : undefined,
             variant: 'success',
-            action: { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) },
+            action: promised ? { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) } : undefined,
           })
         }
       } catch (error) {
@@ -509,8 +497,8 @@ export function CreateMemoryDialog({
 
     return true
   }, [
-    hasContent, formData, body, isChecklistMode, checklistItems, memories.length,
-    selectedFiles, projectId, createMemory, addToast, resetForm,
+    hasContent, formData, body, isChecklistMode, checklistItems,
+    selectedFiles, projectId, createMemory, addToast, resetForm, navigate,
   ])
 
   // Auto-save on close. Closing the sheet IS the save action — no button required.

@@ -23,3 +23,12 @@ export function waitForFind(): void {
 export function seenFind(): void {
   window.dispatchEvent(new Event('note-find-seen'))
 }
+
+/** The toast line when a fact is on its way. */
+export const FIND_COMING = 'A fact from the world that goes with what you said will be on the note in a moment.'
+
+/** Pure: whether a saved note will look for its fact (mirrors canPullNote: words, not a checklist). */
+export function findWillCome(body: string | null | undefined, isChecklist: boolean): boolean {
+  if (isChecklist) return false
+  return (body ?? '').trim().split(/\s+/).filter(Boolean).length >= 3
+}

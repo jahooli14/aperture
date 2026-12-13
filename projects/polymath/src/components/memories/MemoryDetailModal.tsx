@@ -1,4 +1,5 @@
 import { NoteThread } from './NoteThread'
+import { findWillCome } from '../../lib/noteFinds'
 import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -440,7 +441,7 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                   project-genesis clustering — they were never a second list
                   for you to curate. Two editable chip rows on one card was
                   just the same job asked twice; tags are the one you own. */}
-              {memory.source_reference?.type !== 'spark' && memory.source_reference?.type !== 'episode' && !memory.id.startsWith('temp_') && (
+              {memory.source_reference?.type !== 'spark' && memory.source_reference?.type !== 'episode' && !memory.id.startsWith('temp_') && findWillCome(memory.orig_transcript || memory.body, !!memory.checklist_items?.length) && (
                 <NoteThread key={memory.id} memoryId={memory.id} autoStart={pull} createdAt={memory.created_at} />
               )}
 

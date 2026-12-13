@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { noteSeedLine, canPullNote } from './note-thread'
+import { describe, it, expect, vi } from 'vitest'
+import { noteSeedLine, canPullNote, startNoteThread, latestNoteThread, unopenedNoteFinds } from './note-thread'
 
 describe('noteSeedLine', () => {
   it('prefers what they said over the tidied body', () => {
@@ -22,8 +22,6 @@ describe('canPullNote', () => {
   })
 })
 
-import { vi } from 'vitest'
-import { startNoteThread, latestNoteThread, unopenedNoteFinds } from './note-thread'
 
 vi.mock('./mull-thread.js', () => ({
   THREAD_MEMORY: 6,

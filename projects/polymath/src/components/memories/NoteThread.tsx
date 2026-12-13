@@ -23,6 +23,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
   const [miss, setMiss] = useState<string | null>(null)
   const [hidden, setHidden] = useState(false)
   const started = useRef(false)
+  const waited = useRef(false)
 
   const pull = async (from?: Step) => {
     if (busy) return
@@ -50,10 +51,12 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
           if (!live) return
           const got = ((r as { steps?: Step[] })?.steps ?? [])
           // Found on its own behind the save: keep looking for a minute.
-          if (!got.length && fresh()) { setBusy(true); timer = setTimeout(look, 5_000); return }
+          if (!got.length && fresh()) { waited.current = true; setBusy(true); timer = setTimeout(look, 5_000); return }
           setBusy(false)
           setSteps(got)
           if (got.length) seenFind()
+          // It looked on its own and nothing held up: say so, not a bare button.
+          else if (waited.current) setMiss('Nothing true held up to a check for this one. Try once more, or leave it.')
           if (!got.length && autoStart && !started.current) { started.current = true; void pull() }
         })
         .catch(() => { if (live) { setBusy(false); setSteps([]) } })
@@ -69,7 +72,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
 
   return (
     <section className="mb-6 rounded-xl p-4" style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }} aria-live="polite">
-      <p className="eyebrow mb-2">{shown.length ? 'Something true to go with it' : 'Pull the thread'}</p>
+      <p className="eyebrow mb-2">Something true to go with it</p>
       {shown.length === 0 && !busy && (
         <p className="text-[15px] mb-3" style={{ color: 'var(--brand-text-secondary)' }}>
           Something true from the world that goes with this. Checked before you see it.
@@ -101,7 +104,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
         </p>
       ) : (
         <button type="button" onClick={() => void pull(last)} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">
-          {shown.length ? 'Go further' : 'Pull the thread'}
+          {shown.length ? 'Go further' : 'Find something true'}
         </button>
       )}
       {miss && <p className="mt-2 text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{miss}</p>}

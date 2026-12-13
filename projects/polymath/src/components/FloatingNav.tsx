@@ -5,7 +5,7 @@
  * slim Bottom Dock via VoiceFAB.
  */
 
-import { waitForFind } from '../lib/noteFinds'
+import { waitForFind, findWillCome, FIND_COMING } from '../lib/noteFinds'
 import React from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { VoiceFAB } from './VoiceFAB'
@@ -278,9 +278,9 @@ export function FloatingNav() {
         if (savedId) waitForFind()
         addToast({
           title: projectId ? 'Kept on this project.' : 'Kept.',
-          description: savedId ? 'A fact from the world that goes with what you said will be on the note in a moment.' : 'Tomorrow’s take can use it.',
+          description: savedId && findWillCome(text, false) ? FIND_COMING : undefined,
           variant: 'success',
-          action: savedId ? { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) } : undefined,
+          action: savedId && findWillCome(text, false) ? { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) } : undefined,
         })
       } else {
         // Offline: queue for later but keep optimistic memory
