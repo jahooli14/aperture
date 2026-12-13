@@ -223,7 +223,7 @@ const routes = {
   'utilities?resource=take-act': { act: 'Write the first paragraph of chapter 2 without saying where the postman is going.', minutes: 15 },
   'utilities?resource=stuck': { fix: 'Long scenes usually drag because they make the same point twice. Cut to the moment something changes, and start the scene there.', step: 'Mark the line where the landlord first says no, and cut everything before it.', source: { title: 'Scene structure', url: 'https://example.com' } },
   'utilities?resource=first-make': { makes: [
-    { title: 'A wall of bus tickets', first: 'Lay ten tickets on the table in the order she got them.', quote: 'kept every bus ticket' },
+    { title: 'A wall of bus tickets', first: 'Lay ten tickets on the table in the order you got them.', quote: 'kept every bus ticket' },
     { title: 'Six drawings of tickets', first: 'Draw one ticket from memory, badly, in pen.', quote: 'every bus ticket she ever had' },
   ] },
   'utilities?resource=ledger': { ledgers: { 'p-book': { can: [{ text: 'Holds one route steady across two drafts', pieces: [1, 2] }], still: 'the town still feels too big', size_up: 'Chapters 1 and 2 share the postman’s route: a short story of just that walk.', size_up_title: 'The route, as a story' } } },

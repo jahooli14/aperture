@@ -26,7 +26,7 @@ import { setOnboardingSkipped } from '../lib/breadcrumbs'
 import { api } from '../lib/apiClient'
 import { titleFromWords } from '../lib/onboardingWords'
 import { LovesStep } from '../components/onboarding/LovesStep'
-import { ThoughtsStep } from '../components/onboarding/ThoughtsStep'
+import { ThoughtsStep, MAX_THOUGHTS } from '../components/onboarding/ThoughtsStep'
 import { FirstMakes, type FirstMake } from '../components/onboarding/FirstMakes'
 
 const STARTERS = [
@@ -62,6 +62,9 @@ export function OnboardingPage() {
   const [projectId, setProjectId] = useState<string | null>(null)
   const [thoughts, setThoughts] = useState(0)
   const [thoughtTexts, setThoughtTexts] = useState<string[]>([])
+  // Typed on screen 2 but not kept yet: Next keeps it (gate, 13 Dec 2026: the
+  // big Next button was the obvious one, and it dropped the words).
+  const draftRef = useRef('')
   // "Not sure yet": once their thoughts are in, offer things to make from them.
   const [offering, setOffering] = useState(false)
   const [words, setWords] = useState('')
@@ -191,8 +194,19 @@ export function OnboardingPage() {
     }
   }
 
-  const leaveThoughts = () => {
-    if (!projectId && thoughts > 0 && online) { if (voice.isRecording) voice.stopRecording(); setOffering(true); return }
+  const leaveThoughts = async () => {
+    let count = thoughts
+    const said = draftRef.current.trim()
+    if (said.length >= 3 && thoughtTexts.length < MAX_THOUGHTS) {
+      draftRef.current = ''
+      try {
+        if (!isPreview) await createMemory({ title: titleFromWords(said), body: said })
+        count += 1
+        setThoughts(count)
+        setThoughtTexts(t => [...t, said])
+      } catch (e) { console.warn('[onboarding] thought not kept', e) }
+    }
+    if (!projectId && count > 0 && online) { if (voice.isRecording) voice.stopRecording(); setOffering(true); return }
     afterThoughts()
   }
 
@@ -375,18 +389,22 @@ export function OnboardingPage() {
           </p>
           {offering ? (
             <div className="mt-6">
+              <p className="eyebrow mb-2">You said</p>
+              <ul className="mb-5 space-y-1">
+                {thoughtTexts.map(t => <li key={t} className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>“{t}”</li>)}
+              </ul>
               <p className="eyebrow mb-3">Something you could make from that</p>
               <FirstMakes thoughts={thoughtTexts} onPick={m => void pickFirstMake(m)} onNone={noneOfThese} />
               {error && <p role="alert" className="mt-3 text-[14px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>}
             </div>
           ) : (
-            <div className="mt-6"><ThoughtsStep onAdded={(n, texts) => { setThoughts(n); setThoughtTexts(texts) }} dryRun={isPreview} /></div>
+            <div className="mt-6"><ThoughtsStep onAdded={(n, texts) => { setThoughts(n); setThoughtTexts(texts) }} onDraft={t => { draftRef.current = t }} dryRun={isPreview} /></div>
           )}
 
           {!offering && <div className="mt-auto pt-8">
             <button
               type="button"
-              onClick={leaveThoughts}
+              onClick={() => void leaveThoughts()}
               className="solid-button w-full min-h-[56px] rounded-2xl text-[17px] mb-4"
               style={pill(thoughts > 0)}
             >

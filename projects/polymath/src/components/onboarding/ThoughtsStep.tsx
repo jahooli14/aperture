@@ -20,9 +20,19 @@ const NUDGES = [
   'A thing you’d love to try one day',
 ]
 
-export function ThoughtsStep({ onAdded, dryRun = false }: { onAdded: (count: number, thoughts: string[]) => void; dryRun?: boolean }) {
+export function ThoughtsStep({ onAdded, onDraft, dryRun = false }: {
+  onAdded: (count: number, thoughts: string[]) => void
+  /** What's typed but not kept yet, so Next can keep it rather than drop it. */
+  onDraft?: (text: string) => void
+  dryRun?: boolean
+}) {
   const createMemory = useMemoryStore(s => s.createMemory)
-  const [text, setText] = useState('')
+  const [text, setTextRaw] = useState('')
+  const setText = (v: string | ((w: string) => string)) => setTextRaw(w => {
+    const next = typeof v === 'function' ? v(w) : v
+    onDraft?.(next)
+    return next
+  })
   const [kept, setKept] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)

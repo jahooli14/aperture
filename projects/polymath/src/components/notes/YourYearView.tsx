@@ -15,7 +15,6 @@ import { useProjectStore } from '../../stores/useProjectStore'
 import type { Memory } from '../../types'
 import { noteDate } from '../../lib/notesList'
 import { NoteGroups } from './NoteGroups'
-import { WhatGrew } from './WhatGrew'
 
 const YEAR_MS = 365 * 86_400_000
 
@@ -140,8 +139,6 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
 
   return (
     <div className="space-y-6">
-      <WhatGrew notes={notes} projects={projects} />
-
       <YearAgo />
 
       <YearLedger />

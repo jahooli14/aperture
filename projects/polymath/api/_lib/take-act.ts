@@ -57,7 +57,7 @@ export function buildTakeActPrompt(input: TakeActInput): string {
 
 ${lines}
 
-Write ONE small thing they could do on this project today, in 30 minutes or less, that tries the idea above on the real work. Hands on the work: make, cut, record, draw, write a line, try one version. Not thinking about it, not planning it, not looking things up.
+Write ONE small thing they could do on this project today, in 30 minutes or less, that tries the idea above on the real work. Hands on the work: make, cut, record, draw, write a line, try one version. Not thinking about it, not planning it, not looking things up. If the craft runs on its own clock (a kiln firing, glue or paint drying, dough proving), the act can be the hands-on setting-up for the next stage ("Roll three test tiles for the next firing").
 
 Rules:
 - It must be about this project, the actual thing they are making.

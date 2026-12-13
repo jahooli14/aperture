@@ -46,6 +46,10 @@ export function StuckHelp({ projectId, problem, waiting, onClose }: {
 
   return (
     <div className="glass-card p-3.5 space-y-3" aria-live="polite">
+      <div className="space-y-1">
+        <p className="eyebrow">What went wrong</p>
+        <p className="text-[15px] leading-snug" style={muted}>“{problem}”</p>
+      </div>
       {fix.before && (
         <div className="space-y-1">
           <p className="eyebrow">You've been here before</p>
