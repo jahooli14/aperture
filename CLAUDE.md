@@ -14,6 +14,7 @@ This file is the **single source of truth** for working on this repo. If somethi
 - On any UI review, for every page ask: does this content make sense here, for this person, at this moment? A section's heading must match what's under it, and nothing empty, mislabelled or in the wrong place. Looking right is not enough.
 - UI work: look at it, don't just read the code. `npm run shots` (in `projects/polymath/`) screenshots every key page at phone width with no login; use the `ui-pass` skill, and put before/after shots in the PR. The look is **Ink & Pastel** (see Tech + Style): flat hard pastels, crisp edges, no glow; Warm Paper is the default theme, ink navy the other. Don't bring back glass, blur or neon. The app is called **Theseus** (Aperture is the monorepo).
 - Don't create new docs. Edit the ones that exist.
+- **The hand-over gate (owner, 13 Dec 2026).** Before handing over any user-facing change, a fresh agent tries it as a person who'd use the app, a different persona every time (never one already used for that work). It walks the real screens (`npm run shots`) and the code, and answers: would I use this? If the answer is no, it isn't ready: fix what they hit and run the gate again with a new persona. Report who tried it and what they said.
 - **Never push without asking.** Commit as often as you like — pushing is the
   step that needs a yes, every time, on every branch. See Commits & PRs below
   for why. A stop hook may tell you there are unpushed commits; that hook does
