@@ -832,6 +832,9 @@ export async function goFurther(
   // The origin stays with every step, so "from" still says where it started.
   const origin = (spark.sources ?? []).filter(x => x.kind !== 'link')
   const now = new Date()
+  // A thread pulled from a note (note-thread.ts) lives on the note, not on
+  // Home: answered at birth so `today` never serves it as the take.
+  const fromNote = spark.subject_kind === 'note_thread' || origin.some(x => x.kind === 'note')
   const row: Record<string, unknown> = {
     user_id: userId,
     type: 'mull',
@@ -839,6 +842,7 @@ export async function goFurther(
     project_id: spark.project_id,
     subject_id: spark.id,
     subject_kind: 'thread',
+    ...(fromNote ? { answered_at: now.toISOString() } : {}),
     sources: [...origin, ...(link ? [{ kind: 'link', ...link }] : [])],
     shown_at: now.toISOString(),
     expires_at: new Date(now.getTime() + SHELF_LIFE_HOURS * 3600_000).toISOString(),

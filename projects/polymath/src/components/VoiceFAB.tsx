@@ -25,7 +25,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useProjectStore } from '../stores/useProjectStore'
 import { headerFor } from '../lib/navPlaces'
 import { useNoteFinds } from '../hooks/useNoteFinds'
-import { readFinds } from '../lib/noteFinds'
+import { noteToOpen } from '../lib/noteFinds'
 
 interface VoiceFABProps {
   onTranscript: (text: string, imageFile?: File) => void
@@ -78,7 +78,8 @@ export function VoiceFAB({
   const pageProjectTitle = useProjectStore(s => (pageProjectId ? s.allProjects.find(p => p.id === pageProjectId)?.title ?? null : null))
   const [isVoiceOpen, setIsVoiceOpen] = useState(false)
   // A note's true thing landed and they haven't opened it (lib/noteFinds.ts).
-  const findLanded = useNoteFinds()
+  const landedFinds = useNoteFinds()
+  const findLanded = landedFinds.length > 0
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [showProjectDialog, setShowProjectDialog] = useState(false)
   const [showThoughtDialog, setShowThoughtDialog] = useState(false)
@@ -421,8 +422,8 @@ export function VoiceFAB({
           type="button"
           onClick={() => {
             // With a dot, Notes opens the note whose true thing just landed.
-            const landed = readFinds().landed
-            goTab(landed.length ? `/memories?id=${landed[landed.length - 1]}` : '/memories')
+            const open = noteToOpen(landedFinds)
+            goTab(open ? `/memories?id=${open}` : '/memories')
           }}
           data-active={activePlace === 'notes' ? 'true' : 'false'}
           aria-current={activePlace === 'notes' ? 'page' : undefined}

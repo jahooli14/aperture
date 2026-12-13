@@ -69,6 +69,10 @@ export async function latestNoteThread(
     .order('created_at', { ascending: false }).limit(1)
   const first = ((data as Spark[] | null) ?? [])[0]
   if (!first) return null
+  // Looking at it is opening it: the dot on Notes goes.
+  if (!first.shown_at) {
+    await supabase.from('sparks').update({ shown_at: new Date().toISOString() }).eq('id', first.id).eq('user_id', userId)
+  }
   const steps: Spark[] = [first]
   while (steps.length < THREAD_MEMORY * 3) {
     const { data: next } = await supabase.from('sparks').select(SELECT)
@@ -113,7 +117,11 @@ export async function startNoteThread(
     subject_id: note.id,
     subject_kind: 'note_thread',
     sources: [{ kind: 'note', title }, ...(link ? [{ kind: 'link', ...link }] : [])],
-    shown_at: now.toISOString(),
+    // Not a take: answered at birth, so Home never serves it and the
+    // drafter never reads it as a take left to expire. shown_at stays empty
+    // until they open the note: that's the dot on Notes (unopenedNoteFinds).
+    answered_at: now.toISOString(),
+    shown_at: null,
     expires_at: new Date(now.getTime() + SHELF_LIFE_HOURS * 3600_000).toISOString(),
   }
   const select = 'id, type, text, project_id, shown_at, answered_at, expires_at, sources'
@@ -146,4 +154,13 @@ export async function autoPullNote(supabase: SupabaseClient, userId: string, mem
   } catch (e) {
     console.warn('[note-thread] auto pull failed:', e)
   }
+}
+
+/** Notes whose true thing landed in the last 3 days and hasn't been opened: the dot on Notes. */
+export async function unopenedNoteFinds(supabase: SupabaseClient, userId: string): Promise<string[]> {
+  const since = new Date(Date.now() - 3 * 86_400_000).toISOString()
+  const { data } = await supabase.from('sparks').select('subject_id, created_at')
+    .eq('user_id', userId).eq('subject_kind', 'note_thread').is('shown_at', null).gte('created_at', since)
+    .order('created_at', { ascending: false }).limit(20)
+  return ((data as { subject_id: string | null }[] | null) ?? []).map(r => r.subject_id).filter((x): x is string => !!x)
 }

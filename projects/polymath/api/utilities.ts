@@ -2050,6 +2050,10 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
   if (resource === 'spark-further') {
     const userId = await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    if (req.method === 'GET' && req.query.finds === '1') {
+      const { unopenedNoteFinds } = await import('./_lib/note-thread.js')
+      return res.status(200).json({ landed: await unopenedNoteFinds(supabase, userId) })
+    }
     if (req.method === 'GET' && typeof req.query.memory_id === 'string' && req.query.memory_id) {
       const { latestNoteThread } = await import('./_lib/note-thread.js')
       return res.status(200).json(await latestNoteThread(supabase, userId, req.query.memory_id) ?? { steps: [] })

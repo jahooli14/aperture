@@ -53,7 +53,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
           if (!got.length && fresh()) { setBusy(true); timer = setTimeout(look, 5_000); return }
           setBusy(false)
           setSteps(got)
-          if (got.length) seenFind(memoryId)
+          if (got.length) seenFind()
           if (!got.length && autoStart && !started.current) { started.current = true; void pull() }
         })
         .catch(() => { if (live) { setBusy(false); setSteps([]) } })

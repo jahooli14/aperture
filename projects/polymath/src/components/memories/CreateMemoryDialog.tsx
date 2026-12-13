@@ -11,6 +11,7 @@
  *  • Offline: queued, then re-titled by the server on reconnect
  */
 
+import { useNavigate } from 'react-router-dom'
 import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react'
 import {
   BottomSheet,
@@ -312,6 +313,7 @@ export function CreateMemoryDialog({
   )
   const { createMemory, memories } = useMemoryStore()
   const { addToast } = useToast()
+  const navigate = useNavigate()
   const { isOnline } = useOfflineStore()
 
   const {
@@ -484,6 +486,16 @@ export function CreateMemoryDialog({
               ? 'Note saved. Photo will upload once you\'re back online.'
               : 'Will sync once you\'re back online.',
             variant: 'success',
+          })
+        } else if (newMemory?.id) {
+          // Typed notes get their true thing too (note-thread.ts), found
+          // behind the save: say so, as the voice path does.
+          const savedId = newMemory.id
+          addToast({
+            title: 'Kept.',
+            description: 'A fact from the world that goes with what you said will be on the note in a moment.',
+            variant: 'success',
+            action: { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) },
           })
         }
       } catch (error) {

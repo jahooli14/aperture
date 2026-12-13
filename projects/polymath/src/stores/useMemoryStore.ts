@@ -1,3 +1,4 @@
+import { waitForFind } from '../lib/noteFinds'
 import { create } from 'zustand'
 import { v4 as uuidv4 } from 'uuid'
 import { logger } from '../lib/logger'
@@ -498,6 +499,8 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
       }))
 
       logger.debug('[MemoryStore] Memory created successfully:', data.id)
+      // Its true thing is being found behind the save: watch for the dot.
+      waitForFind()
 
       // A voice note keeps its recording (never blocks the save).
       attachHeldAudio(data?.id, input.body)

@@ -1,33 +1,39 @@
 /**
- * Watches notes still finding their true thing and reports whether one has
- * landed unopened (lib/noteFinds.ts). Polls only while something is waiting.
+ * Notes whose true thing landed unopened (lib/noteFinds.ts). Asks the
+ * server on open, when the app comes back to the front, and every few
+ * seconds for a minute and a half after a save.
  */
 import { useEffect, useState } from 'react'
 import { api } from '../lib/apiClient'
-import { dropStale, markLanded, readFinds, writeFinds } from '../lib/noteFinds'
+import { WAIT_EVERY_MS, WAIT_FOR_MS } from '../lib/noteFinds'
 
-export function useNoteFinds(): boolean {
-  const [landed, setLanded] = useState(() => readFinds().landed.length > 0)
+export function useNoteFinds(): string[] {
+  const [landed, setLanded] = useState<string[]>([])
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
     let live = true
-    const sync = () => setLanded(readFinds().landed.length > 0)
-    const tick = async () => {
-      let f = dropStale(readFinds(), Date.now())
-      for (const id of Object.keys(f.waiting)) {
-        try {
-          const r = await api.get(`utilities?resource=spark-further&memory_id=${encodeURIComponent(id)}`) as { steps?: unknown[] }
-          if (r?.steps?.length) f = markLanded(f, id)
-        } catch { /* try next time */ }
-      }
-      writeFinds(f)
-      if (live && Object.keys(f.waiting).length) timer = setTimeout(() => void tick(), 10_000)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let until = 0
+    const look = async () => {
+      try {
+        const r = await api.get('utilities?resource=spark-further&finds=1') as { landed?: string[] }
+        if (live) setLanded(Array.isArray(r?.landed) ? r.landed : [])
+      } catch { /* next time */ }
+      if (live && Date.now() < until) timer = setTimeout(() => void look(), WAIT_EVERY_MS)
     }
-    const start = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => void tick(), 10_000) }
-    window.addEventListener('note-finds-changed', sync)
-    window.addEventListener('note-find-wait', start)
-    if (Object.keys(readFinds().waiting).length) start()
-    return () => { live = false; if (timer) clearTimeout(timer); window.removeEventListener('note-finds-changed', sync); window.removeEventListener('note-find-wait', start) }
+    const wait = () => { until = Date.now() + WAIT_FOR_MS; if (timer) clearTimeout(timer); timer = setTimeout(() => void look(), WAIT_EVERY_MS) }
+    const now = () => { void look() }
+    const front = () => { if (document.visibilityState === 'visible') void look() }
+    void look()
+    window.addEventListener('note-find-wait', wait)
+    window.addEventListener('note-find-seen', now)
+    document.addEventListener('visibilitychange', front)
+    return () => {
+      live = false
+      if (timer) clearTimeout(timer)
+      window.removeEventListener('note-find-wait', wait)
+      window.removeEventListener('note-find-seen', now)
+      document.removeEventListener('visibilitychange', front)
+    }
   }, [])
   return landed
 }

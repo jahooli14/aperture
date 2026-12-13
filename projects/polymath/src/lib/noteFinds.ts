@@ -1,51 +1,25 @@
 /**
- * Which notes are still finding their true thing (api/_lib/note-thread.ts),
- * and which found one they haven't opened yet. Gate, Priya: "I'll leave.
- * Nothing tells me it's ready." A quiet dot on Notes says so; opening the
- * note clears it. Kept in this browser only.
+ * The dot on Notes: a note's true thing (api/_lib/note-thread.ts) landed
+ * and hasn't been opened. The server keeps it (`sparks.shown_at` empty on
+ * the note's first step), so it shows on every device; opening the note
+ * clears it. Gate, Priya: "I'll leave. Nothing tells me it's ready."
  */
 
-const KEY = 'note-finds:v1'
-/** Stop waiting on a note after this: the server gives up well before. */
-export const WAIT_MS = 2 * 60 * 1000
+/** After a save, look again this often for this long: the find takes 10–25s. */
+export const WAIT_EVERY_MS = 10_000
+export const WAIT_FOR_MS = 90_000
 
-export interface NoteFinds { waiting: Record<string, number>; landed: string[] }
-
-const EMPTY: NoteFinds = { waiting: {}, landed: [] }
-
-/** Pure: forget notes waited on too long. */
-export function dropStale(f: NoteFinds, now: number): NoteFinds {
-  const waiting = Object.fromEntries(Object.entries(f.waiting).filter(([, at]) => now - at < WAIT_MS))
-  return { waiting, landed: f.landed }
+/** Pure: which note Notes should open, the newest landed one, or none. */
+export function noteToOpen(landed: string[]): string | null {
+  return landed[0] ?? null
 }
 
-/** Pure: a note's true thing has arrived. */
-export function markLanded(f: NoteFinds, id: string): NoteFinds {
-  const { [id]: _gone, ...waiting } = f.waiting
-  return { waiting, landed: f.landed.includes(id) ? f.landed : [...f.landed, id].slice(-20) }
+/** A note was just saved: start looking for its find. */
+export function waitForFind(): void {
+  window.dispatchEvent(new Event('note-find-wait'))
 }
 
-/** Pure: they opened it. */
-export function markSeen(f: NoteFinds, id: string): NoteFinds {
-  const { [id]: _gone, ...waiting } = f.waiting
-  return { waiting, landed: f.landed.filter(x => x !== id) }
-}
-
-export function readFinds(): NoteFinds {
-  try { return { ...EMPTY, ...(JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {}) } } catch { return EMPTY }
-}
-
-export function writeFinds(f: NoteFinds): void {
-  try { localStorage.setItem(KEY, JSON.stringify(f)) } catch { /* private window */ }
-  window.dispatchEvent(new Event('note-finds-changed'))
-}
-
-export function waitForFind(id: string): void {
-  const f = readFinds()
-  writeFinds({ ...f, waiting: { ...f.waiting, [id]: Date.now() } })
-}
-
-export function seenFind(id: string): void {
-  const f = readFinds()
-  if (f.landed.includes(id) || f.waiting[id]) writeFinds(markSeen(f, id))
+/** A note was just opened: look again so its dot goes. */
+export function seenFind(): void {
+  window.dispatchEvent(new Event('note-find-seen'))
 }

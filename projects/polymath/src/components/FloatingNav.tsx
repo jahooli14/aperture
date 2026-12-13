@@ -275,7 +275,7 @@ export function FloatingNav() {
         // Success. Something comes back at once: pull the thread on it
         // (NoteThread, note-thread.ts), not only "tomorrow's take can use it".
         const savedId = data.memory?.id as string | undefined
-        if (savedId) { waitForFind(savedId); window.dispatchEvent(new Event('note-find-wait')) }
+        if (savedId) waitForFind()
         addToast({
           title: projectId ? 'Kept on this project.' : 'Kept.',
           description: savedId ? 'A fact from the world that goes with what you said will be on the note in a moment.' : 'Tomorrow’s take can use it.',

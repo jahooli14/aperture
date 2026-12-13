@@ -21,3 +21,53 @@ describe('canPullNote', () => {
     expect(canPullNote({ id: 'n', body: 'Dad had a heart attack on Tuesday and is in hospital' }).ok).toBe(false)
   })
 })
+
+import { vi } from 'vitest'
+import { startNoteThread, latestNoteThread, unopenedNoteFinds } from './note-thread'
+
+vi.mock('./mull-thread.js', () => ({
+  THREAD_MEMORY: 6,
+  loadFastThreadContext: async () => ({}),
+  generateGroundedStep: async () => ({ step: { take: 'The Bell Punch Company rang a chime.', outside: 'x' } }),
+}))
+vi.mock('./fact-repeat.js', () => ({ fetchShownSparkTexts: async () => [] }))
+
+/** A tiny fake of the supabase calls these functions make. */
+function fake(rows: Record<string, any[]>) {
+  const table = (name: string) => {
+    let list = [...(rows[name] ?? [])]
+    let patch: Record<string, unknown> | null = null
+    let inserted: any = null
+    const q: any = {
+      select: () => q,
+      eq: (k: string, v: unknown) => { list = list.filter(r => r[k] === v); return q },
+      is: (k: string, v: unknown) => { list = list.filter(r => (r[k] ?? null) === v); return q },
+      gte: () => q, order: () => q,
+      limit: (n: number) => { list = list.slice(0, n); return q },
+      insert: (row: any) => { inserted = { id: 's1', ...row }; rows[name] = [...(rows[name] ?? []), inserted]; return q },
+      update: (p: Record<string, unknown>) => { patch = p; return q },
+      then: (res: (v: unknown) => void) => {
+        if (patch) list.forEach(r => Object.assign(r, patch))
+        res({ data: inserted ? [inserted] : list, error: null, count: list.length })
+      },
+    }
+    return q
+  }
+  return { from: table } as any
+}
+
+describe('a note thread', () => {
+  it('is never a take on Home, and shows a dot until opened', async () => {
+    const rows: Record<string, any[]> = { memories: [{ id: 'm1', user_id: 'u', body: 'My nan kept every bus ticket she ever had' }], sparks: [] }
+    const db = fake(rows)
+    const out = await startNoteThread(db, 'u', 'm1')
+    expect(out.ok).toBe(true)
+    const saved = rows.sparks[0]
+    expect(saved.answered_at).toBeTruthy()
+    expect(saved.shown_at).toBeNull()
+    expect(saved.subject_kind).toBe('note_thread')
+    expect(await unopenedNoteFinds(db, 'u')).toEqual(['m1'])
+    await latestNoteThread(db, 'u', 'm1')
+    expect(await unopenedNoteFinds(db, 'u')).toEqual([])
+  })
+})
