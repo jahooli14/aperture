@@ -1,6 +1,7 @@
 /**
  * Everything you've made, across every project: each one's pieces under
- * its name, the project you made most recently first. The "Made" tab on
+ * its name and the words it started as (whereItStarted.ts), the project you
+ * made most recently first. No tally: the look-back shows how ideas grew. The "Made" tab on
  * Notes (and what /made opens).
  */
 
@@ -14,9 +15,11 @@ import { PieceSheet } from '../made/PieceSheet'
 import { AddMadeSheet } from '../made/AddMadeSheet'
 import { unitOf } from '../made/MadeShelf'
 import { projectStage } from '../../lib/projectStage'
-import type { Project } from '../../types'
+import { StartedAs } from '../made/StartedAs'
+import { whereItStarted } from '../../lib/whereItStarted'
+import type { Memory, Project } from '../../types'
 
-export function MadeView() {
+export function MadeView({ notes = [] }: { notes?: Memory[] }) {
   const navigate = useNavigate()
   const projects = useProjectStore(s => s.allProjects)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
@@ -62,12 +65,12 @@ export function MadeView() {
           }}
         >
           <div>
-            <p className="eyebrow mb-1" style={{ color: 'var(--mut)' }}>Your archive of things made</p>
+            <p className="eyebrow mb-1" style={{ color: 'var(--mut)' }}>What your ideas became</p>
             <h3 className="font-display text-[20px] font-bold" style={{ color: 'var(--txt)' }}>
-              Nothing on the shelf yet
+              Nothing here yet
             </h3>
             <p className="text-[14px] mt-1 leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-              Keep photos, audio recordings, or links of what came out of your projects—all numbered in the order you made them.
+              When something comes out of a project, keep a photo, a recording or a link of it here, next to the thought it started as.
             </p>
           </div>
           {candidateProjects.length > 0 ? (
@@ -104,9 +107,7 @@ export function MadeView() {
       {available && (items?.length ?? 0) > 0 && (
         <div className="mb-5">
           <div className="flex items-center justify-between gap-2">
-            <p className="eyebrow" style={{ color: 'var(--mut)' }}>
-              {items!.length} {items!.length === 1 ? 'piece' : 'pieces'} kept
-            </p>
+            <p className="eyebrow" style={{ color: 'var(--mut)' }}>What your ideas became</p>
             {candidateProjects.length > 0 && (
               <button
                 type="button"
@@ -138,7 +139,13 @@ export function MadeView() {
       <div className="space-y-8">
         {groups.map(([projectId, list]) => (
           <section key={projectId} className="space-y-3">
-            <button className="type-lead text-left" onClick={() => navigate(`/projects/${projectId}`)}>{titleOf(projectId)}</button>
+            <div className="space-y-1">
+              <button className="type-lead text-left" onClick={() => navigate(`/projects/${projectId}`)}>{titleOf(projectId)}</button>
+              {(() => {
+                const p = projects.find(x => x.id === projectId)
+                return p ? <StartedAs start={whereItStarted(p, notes)} /> : null
+              })()}
+            </div>
             <div className="grid grid-cols-3 gap-2">
               {list.map(item => <MadeTile key={item.id} item={item} showNumber={list.length > 1} onOpen={() => setOpenId(item.id)} />)}
             </div>

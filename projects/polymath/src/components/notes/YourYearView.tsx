@@ -1,5 +1,6 @@
 /**
- * "Your year": the single unified reflection room — the note from a year ago
+ * "Your year": the single unified reflection room — what your ideas became
+ * (each thing made this year beside the words it started as), the note from a year ago
  * today (when there is one), the 52-week YearLedger days-worked grid, monthly
  * postcard, compact Year Insights, your Portrait ("How you've changed" and
  * "What you keep coming back to"), and the last twelve months of notes.
@@ -15,6 +16,7 @@ import type { Memory } from '../../types'
 import { isSpoken, noteDate, noteProjectId } from '../../lib/notesList'
 import { labelPastel } from '../../lib/pastel'
 import { NoteGroups } from './NoteGroups'
+import { WhatGrew } from './WhatGrew'
 
 const YEAR_MS = 365 * 86_400_000
 
@@ -233,6 +235,8 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
 
   return (
     <div className="space-y-6">
+      <WhatGrew notes={notes} projects={projects} />
+
       <YearAgo />
 
       <YearLedger />

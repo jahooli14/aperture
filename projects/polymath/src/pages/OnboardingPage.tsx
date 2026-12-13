@@ -1,11 +1,13 @@
 /**
- * Onboarding: two screens.
+ * Onboarding: three screens.
  *   1. What are you making, or want to make? Said or typed, one sentence.
- *   2. A few things you love (a film, a book, a record, a place).
- * Start then waits until the first thing to carry is ready, so home opens
- * on something instead of an empty card. startThingsMoving does the work:
- * the project becomes the live one, its first move is written, the first
- * take is baked. Everything is skippable; nothing here needs a login-free
+ *   2. A few thoughts, about anything (13 Dec 2026, owner: "the gradual
+ *      bridge here is feeding it thoughts"). Saved as ordinary notes.
+ *   3. A few things you love (a film, a book, a record, a place). Optional.
+ * The first take is baked once the thoughts are in, so it can put one of
+ * them next to the project: the first thing they see is their own thought
+ * coming back sharper. startThingsMoving does the work: the project becomes
+ * the live one and the first take is baked. Everything is skippable; nothing here needs a login-free
  * guest path, so signed-out visitors go to sign in first.
  */
 
@@ -22,6 +24,7 @@ import { setOnboardingSkipped } from '../lib/breadcrumbs'
 import { api } from '../lib/apiClient'
 import { titleFromWords } from '../lib/onboardingWords'
 import { LovesStep } from '../components/onboarding/LovesStep'
+import { ThoughtsStep } from '../components/onboarding/ThoughtsStep'
 
 const STARTERS = [
   "I'm writing a novel.",
@@ -50,7 +53,9 @@ export function OnboardingPage() {
   const createMemory = useMemoryStore(s => s.createMemory)
   const online = useOnline()
 
-  const [step, setStep] = useState<1 | 2>(1)
+  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const [thoughts, setThoughts] = useState(0)
   const [words, setWords] = useState('')
   const [typing, setTyping] = useState(false)
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
@@ -90,8 +95,7 @@ export function OnboardingPage() {
   const saveWordsAndContinue = async () => {
     if (!hasWords || saving) return
     if (isPreview) {
-      setReady(true)
-      setStarted(true)
+      setProjectId('preview')
       setStep(2)
       return
     }
@@ -111,9 +115,8 @@ export function OnboardingPage() {
       try {
         await createMemory({ title: titleFromWords(said), body: said, memory_type: 'foundational', tags: ['onboarding'] })
       } catch (e) { console.warn('[onboarding] note not saved', e) }
-      moving.current = startThingsMoving([project.id]).catch(() => undefined)
-      setStarted(true)
-      void moving.current.then(() => setReady(true))
+      // The first take waits for their thoughts (step 2), so it can use them.
+      setProjectId(project.id)
       setStep(2)
     } catch {
       setError('That did not save. Check your connection and try again.')
@@ -127,8 +130,23 @@ export function OnboardingPage() {
     if (!isPreview) {
       setOnboardingSkipped(true)
     }
-    setReady(true)
     setStep(2)
+  }
+
+  /** Leaving the thoughts step: now there's enough to bake the first take from. */
+  const afterThoughts = () => {
+    if (voice.isRecording) voice.stopRecording()
+    if (projectId && !isPreview && !moving.current) {
+      moving.current = startThingsMoving([projectId]).catch(() => undefined)
+      setStarted(true)
+      void moving.current.then(() => setReady(true))
+    } else if (isPreview && projectId) {
+      setStarted(true)
+      setReady(true)
+    } else {
+      setReady(true)
+    }
+    setStep(3)
   }
 
   const finish = () => {
@@ -142,7 +160,7 @@ export function OnboardingPage() {
       } catch {
         // Ignore storage errors
       }
-    } else if (!started && loves > 0) {
+    } else if (!started && (loves > 0 || thoughts > 0)) {
       try {
         sessionStorage.setItem('theseus_onboarding_baking', '1')
       } catch {
@@ -177,7 +195,7 @@ export function OnboardingPage() {
           </button>
         </div>
       )}
-      <p className="eyebrow mt-4">Welcome · {step} of 2</p>
+      <p className="eyebrow mt-4">Welcome · {step} of 3</p>
 
       {step === 1 ? (
         <>
@@ -292,6 +310,35 @@ export function OnboardingPage() {
             </div>
           </div>
         </>
+      ) : step === 2 ? (
+        <>
+          <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--txt)' }}>
+            A few thoughts, about anything
+          </h1>
+          <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
+            Whatever’s on your mind. It doesn’t have to be about {projectId ? 'what you’re making' : 'making anything'}. This is what the app works from.
+          </p>
+          <div className="mt-6"><ThoughtsStep onAdded={setThoughts} dryRun={isPreview} /></div>
+
+          <div className="mt-auto pt-8">
+            <button
+              type="button"
+              onClick={afterThoughts}
+              className="solid-button w-full min-h-[56px] rounded-2xl text-[17px] mb-4"
+              style={pill(thoughts > 0)}
+            >
+              Next
+            </button>
+            <div className="flex items-center justify-between">
+              <Dots at={2} />
+              {thoughts === 0 && (
+                <button type="button" onClick={afterThoughts} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--mut)' }}>
+                  Skip for now
+                </button>
+              )}
+            </div>
+          </div>
+        </>
       ) : (
         <>
           <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--txt)' }}>
@@ -313,10 +360,10 @@ export function OnboardingPage() {
             </button>
             <p role="status" className="text-center text-[15px] mt-3" style={{ color: 'var(--brand-text-secondary)' }}>
               {!started
-                ? (loves > 0 ? 'Your picks are saved.' : 'You can add these any time.')
-                : ready ? 'Your first thing to carry is ready.' : 'Getting your first question ready in the background.'}
+                ? (loves > 0 ? 'Your picks are saved.' : 'Optional. You can add these any time.')
+                : ready ? 'Something to think about is ready.' : 'Reading your thoughts in the background.'}
             </p>
-            <div className="mt-5"><Dots at={2} /></div>
+            <div className="mt-5"><Dots at={3} /></div>
           </div>
         </>
       )}
@@ -324,10 +371,10 @@ export function OnboardingPage() {
   )
 }
 
-function Dots({ at }: { at: 1 | 2 }) {
+function Dots({ at }: { at: 1 | 2 | 3 }) {
   return (
     <div className="flex gap-2" aria-hidden>
-      {[1, 2].map(n => (
+      {[1, 2, 3].map(n => (
         <span key={n} className="h-3 rounded-full" style={{ width: n === at ? 56 : 52, background: n === at ? 'var(--peach)' : 'transparent', border: n === at ? '1.5px solid #11152a' : '1.5px solid var(--edge-bold)' }} />
       ))}
     </div>

@@ -167,7 +167,7 @@ function NotesPage() {
         </>
       )}
 
-      {tab === 'made' && <MadeView />}
+      {tab === 'made' && <MadeView notes={memories} />}
       {tab === 'year' && <YourYearView notes={memories} onOpen={open} />}
 
       {live && <MemoryDetailModal memory={live} isOpen onClose={close} />}

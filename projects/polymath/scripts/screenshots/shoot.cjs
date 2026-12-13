@@ -47,7 +47,7 @@ const PAGES = {
   'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-sleeves', 'project-done': '/projects/p-zine', thoughts: '/memories', 'notes-made': '/memories?tab=made', 'notes-year': '/memories?tab=year', reading: '/reading', lists: '/lists', 'list-films': '/lists/l1', 'list-books': '/lists/l2',
   settings: '/settings', podcast: '/podcast', search: '/search', you: '/you', 'capture-menu': '/', 'taste-find': '/lists',
   ...Object.fromEntries(Object.keys(OVERLAYS).map(k => [k, OVERLAYS[k].url])),
-  onboarding: '/onboarding', 'onboarding-2': '/onboarding', 'carry-full': '/', 'carry-card': '/', 'login': '/login', 'login-code': '/login',
+  onboarding: '/onboarding', 'onboarding-2': '/onboarding', 'onboarding-3': '/onboarding', 'carry-full': '/', 'carry-card': '/', 'login': '/login', 'login-code': '/login',
 }
 
 function fakeSession() {
@@ -103,7 +103,8 @@ async function main() {
       page.on('pageerror', e => failed.push(`${name}: ${e.message}`)); page.on('console', async m => { if (m.type() !== 'error') return; const parts = await Promise.all(m.args().map(a => a.jsonValue().catch(() => ''))); let i = 1; const text = String(parts[0] ?? m.text()).replace(/%s/g, () => String(parts[i++] ?? '')); failed.push(`${name} console: ${text.slice(0, 200)}`) })
       await page.goto(BASE + url, { waitUntil: 'networkidle' }).catch(() => {})
       await page.waitForTimeout(3400)
-      if (name === 'onboarding-2') { await page.click('text=Skip for now'); await page.waitForTimeout(300) }
+      if (name === 'onboarding-2' || name === 'onboarding-3') { await page.click('text=Skip for now'); await page.waitForTimeout(300) }
+      if (name === 'onboarding-3') { await page.click('text=Skip for now'); await page.waitForTimeout(300) }
       if (name === 'carry-card' || name === 'carry-full') { const b = page.getByRole('button', { name: /something to think about/i }).first(); if (await b.count()) { await b.click(); await page.waitForTimeout(900) } }
       if (name === 'carry-full') { await page.click('[aria-label="Read it full screen"]'); await page.waitForTimeout(400) }
       if (name === 'login-code') {
