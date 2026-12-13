@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readInsight, numbersAreTheirs, echoesSaid, earlierThan, buildInsightPrompt } from './update-insight'
+import { ago, readInsight, numbersAreTheirs, echoesSaid, earlierThan, buildInsightPrompt } from './update-insight'
 
 const said = "I've just finished the full rewrite on chapter one. That's 11 pages done out of 135. Taken me two hours, so probably another 20 hours."
 const earlier = [{ text: "Rewriting each line that comes across as AI, on page 3 out of 147.", at: '2026-12-12T08:10:00Z' }]
@@ -16,6 +16,9 @@ describe('readInsight', () => {
   it('drops their own words played back', () => {
     expect(readInsight(j('You are on page 11 of 135 now.'), said, earlier)).toBeNull()
     expect(readInsight(j('Chapter 1 is finished now.'), said, earlier)).toBeNull()
+  })
+  it('drops a line with no number in it', () => {
+    expect(readInsight(j('You finished chapter two today, after rewriting chapter one earlier today.'), said, earlier)).toBeNull()
   })
   it('drops praise, advice, none and junk', () => {
     expect(readInsight(j('Great progress, 8 pages since this morning!'), said, earlier)).toBeNull()
@@ -43,6 +46,15 @@ describe('earlierThan', () => {
     const now = '2026-12-12T08:10:10Z'
     expect(earlierThan([{ text: 'a', at: '2026-12-12T08:10:01Z' }, { text: 'b', at: '2026-12-11T08:00:00Z' }], now).map(e => e.text)).toEqual(['b'])
   })
+  it('keeps only the newer of two sends minutes apart', () => {
+    const now = '2026-12-13T11:02:00Z'
+    const ups = [
+      { text: 'page 3 of 1_7', at: '2026-12-12T08:10:01Z' },
+      { text: 'page 3 of 147', at: '2026-12-12T08:10:10Z' },
+      { text: 'chapter one', at: '2026-12-12T21:11:00Z' },
+    ]
+    expect(earlierThan(ups, now).map(e => e.text)).toEqual(['chapter one', 'page 3 of 147'])
+  })
 })
 
 describe('buildInsightPrompt', () => {
@@ -50,5 +62,17 @@ describe('buildInsightPrompt', () => {
     const p = buildInsightPrompt({ title: 'Book', said, earlier, now: '2026-12-12T21:11:00Z' })
     expect(p).toContain('earlier today: "Rewriting each line')
     expect(p).toContain('"none"')
+  })
+})
+
+describe('ago', () => {
+  it('goes by their calendar, not hours', () => {
+    expect(ago('2026-12-12T21:11:00Z', '2026-12-13T11:02:00Z')).toBe('last night')
+    expect(ago('2026-12-12T08:10:00Z', '2026-12-13T11:02:00Z')).toBe('yesterday')
+    expect(ago('2026-12-13T08:10:00Z', '2026-12-13T11:02:00Z')).toBe('earlier today')
+    expect(ago('2026-12-10T08:10:00Z', '2026-12-13T11:02:00Z')).toBe('3 days ago')
+  })
+  it('uses the clock it is given', () => {
+    expect(ago('2026-12-13T02:00:00Z', '2026-12-13T11:02:00Z', 'America/Los_Angeles')).toBe('last night')
   })
 })

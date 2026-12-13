@@ -25,24 +25,47 @@ export interface InsightInput {
   now: string
   /** Things to tick off, if it has them: "Done: Chapter 1. To do: Chapter 2 … Final pass." */
   parts?: string | null
+  /** Their clock, for "yesterday" vs "earlier today". Defaults to the owner's. */
+  timeZone?: string
 }
 
 export const MAX_INSIGHT_WORDS = 32
+const DEFAULT_TZ = 'Europe/London'
 
-function ago(at: string, now: string): string {
-  const ms = Date.parse(now) - Date.parse(at)
-  if (!Number.isFinite(ms) || ms < 0) return 'before'
-  const h = ms / 3_600_000
-  if (h < 20) return 'earlier today'
-  const d = Math.round(h / 24)
-  if (d <= 1) return 'yesterday'
-  if (d < 14) return `${d} days ago`
-  return `${Math.round(d / 7)} weeks ago`
+function localDay(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))
 }
 
-/** A resend minutes before (a retry, a misheard copy) isn't an earlier update. Pure. */
+function localHour(iso: string, timeZone: string): number {
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', hour12: false }).format(new Date(iso))) % 24
+}
+
+/** When an earlier update was, by their calendar, not by hours: an update at
+ *  21:11 read at 11:02 next morning is "last night", never "earlier today"
+ *  (it was, and the line said "after rewriting chapter one earlier today"). Pure. */
+export function ago(at: string, now: string, timeZone = DEFAULT_TZ): string {
+  const ms = Date.parse(now) - Date.parse(at)
+  if (!Number.isFinite(ms) || ms < 0) return 'before'
+  const days = Math.round((Date.parse(localDay(now, timeZone)) - Date.parse(localDay(at, timeZone))) / 86_400_000)
+  if (days <= 0) return 'earlier today'
+  if (days === 1) return localHour(at, timeZone) >= 18 ? 'last night' : 'yesterday'
+  if (days < 14) return `${days} days ago`
+  return `${Math.round(days / 7)} weeks ago`
+}
+
+/** A resend minutes before (a retry, a misheard copy) isn't an earlier update,
+ *  and of two sends minutes apart only the newer counts (page "1_7", then
+ *  "147", 9s apart). Newest first. Pure. */
 export function earlierThan(updates: EarlierUpdate[], now: string, gapMs = 30 * 60_000): EarlierUpdate[] {
-  return updates.filter(u => Date.parse(now) - Date.parse(u.at) > gapMs)
+  const kept: EarlierUpdate[] = []
+  const sorted = [...updates].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  for (const u of sorted) {
+    if (Date.parse(now) - Date.parse(u.at) <= gapMs) continue
+    const last = kept[kept.length - 1]
+    if (last && Date.parse(last.at) - Date.parse(u.at) <= gapMs) continue
+    kept.push(u)
+  }
+  return kept
 }
 
 export function buildInsightPrompt(input: InsightInput): string {
@@ -53,13 +76,13 @@ JUST NOW THEY SAID:
 "${input.said.trim()}"
 
 WHAT THEY SAID IN EARLIER UPDATES (newest first):
-${earlier.length ? earlier.map(e => `- ${ago(e.at, input.now)}: "${e.text.trim().slice(0, 500)}"`).join('\n') : '- nothing yet'}
+${earlier.length ? earlier.map(e => `- ${ago(e.at, input.now, input.timeZone)}: "${e.text.trim().slice(0, 500)}"`).join('\n') : '- nothing yet'}
 ${input.parts ? `\nTHEIR LIST: ${input.parts}\n` : ''}
 Write ONE short thing worth noticing that only shows when this update sits next to the earlier ones or does its own sums. Good things to notice:
 - a number that moved, and by how much (pages, chapters, words, pieces), and over what time;
 - their own estimate, worked through (how many evenings, at the pace they just said);
-- something that changed size or shape since last time;
-- a thing they keep saying.
+- something that changed size (a count that went up or down) since last time.
+If there is no number to work with, answer "none".
 
 Rules:
 - Use only their numbers, or simple sums on two of them. Never a number they didn't give.
@@ -110,6 +133,9 @@ export function readInsight(raw: string, said: string, earlier: EarlierUpdate[],
   } catch { return null }
   line = line.replace(/^["“]|["”]$/g, '').trim()
   if (!line || /^none\.?$/i.test(line)) return null
+  // Something noticed is a number that moved or a sum. With no number it was
+  // their words again ("You finished chapter two today, after chapter one").
+  if (!numbers(line).length) return null
   const n = line.split(' ').length
   if (n > MAX_INSIGHT_WORDS || n < 6) return null
   if (NOT_ALLOWED.test(line)) return null
