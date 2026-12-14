@@ -17,10 +17,10 @@ name: Cron
 
 on:
   schedule:
-    - cron: '0 */2 * * *'    # every 2h: idea-engine generator + voice-note reminder
-    - cron: '0 8 * * *'      # 08:00 UTC daily: project ideas + today's question
-    - cron: '0 9 * * *'      # 09:00 UTC daily: idea-engine review + email digest
-    - cron: '0 8 * * 0'      # Sunday 08:00 UTC: drift-decay
+    - cron: '23 */2 * * *'   # every 2h at :23 (off :00 peak): idea-engine generator + voice-note reminder
+    - cron: '17 8 * * *'     # 08:17 UTC daily: project ideas + today's question
+    - cron: '19 9 * * *'     # 09:19 UTC daily: idea-engine review + email digest
+    - cron: '37 8 * * 0'     # Sunday 08:37 UTC: drift-decay
   workflow_dispatch:
     inputs:
       force:
@@ -48,7 +48,6 @@ on:
           - backfill-embeddings
           - reprocess-backlog
           - find-outside
-          - walk-episode
 
 concurrency:
   group: cron
@@ -139,9 +138,6 @@ jobs:
               # One outside find for the live project. Prints the candidate
               # and why it was kept or dropped. Won't run twice in 6 days.
               find-outside) hit "/api/utilities?resource=find-outside" ;;
-              # The walk episode for the standing take. Prints the script
-              # checks and the TTS trace.
-              walk-episode) hit "/api/utilities?resource=walk-episode" ;;
               *) echo "!! unknown job: $JOB" | tee -a "$FAILED_FILE" ;;
             esac
             if [ -s "$FAILED_FILE" ]; then exit 1; fi
@@ -153,7 +149,7 @@ jobs:
           # because the daily review step only ever processes 10 pending
           # ideas/day — hourly was generating up to 24/day, more than double
           # what review could consume. 12/day still comfortably covers it.
-          if [ "$SCHEDULE" = "0 */2 * * *" ] || [ "$FORCE" = "true" ]; then
+          if [ "$SCHEDULE" = "23 */2 * * *" ] || [ "$FORCE" = "true" ]; then
             hit "/api/idea-engine?action=generate" &
             # Daily voice-note reminder push — checked every 2h; fires once
             # local time reaches the user's configured hour (see api/cron/jobs.ts).
@@ -167,7 +163,7 @@ jobs:
           # auto-surface gates on confidence >= 70, so daily generation
           # gives the "there's something to show you" teaser a real
           # chance to fire most days instead of just after Sunday's run.
-          if [ "$SCHEDULE" = "0 8 * * *" ] || [ "$FORCE" = "true" ]; then
+          if [ "$SCHEDULE" = "17 8 * * *" ] || [ "$FORCE" = "true" ]; then
             hit "/api/utilities?resource=generate-project-ideas" &
             # Today's question, baked once overnight so it's instant and
             # offline-available on first open.
@@ -177,13 +173,13 @@ jobs:
           # ── 09:00 UTC daily: Idea Engine review + email digest ────────
           # Run sequentially (no &) so the digest sees ideas the review just
           # approved.
-          if [ "$SCHEDULE" = "0 9 * * *" ] || [ "$FORCE" = "true" ]; then
+          if [ "$SCHEDULE" = "19 9 * * *" ] || [ "$FORCE" = "true" ]; then
             hit "/api/idea-engine?action=review"
             hit "/api/idea-engine?action=send-digest"
           fi
 
           # ── Sunday 08:00 UTC: weekly jobs ────────────────────────────
-          if [ "$SCHEDULE" = "0 8 * * 0" ] || [ "$FORCE" = "true" ]; then
+          if [ "$SCHEDULE" = "37 8 * * 0" ] || [ "$FORCE" = "true" ]; then
             # Silent, no-confirmation harvest of drifted + stalled projects.
             hit "/api/utilities?resource=drift-decay" &
             # find-outside no longer runs weekly: its find is shown nowhere and

@@ -312,13 +312,13 @@ export async function handleVennPodcast(
       project_id: projectId ?? recipe.anchor_id ?? matchCarryProject(parsed.carry_project, corpus.making),
     })
 
-    const { wav, seconds, model } = await speakScript(parsed.turns, deadline - Date.now(), trace)
+    const { audio, contentType, ext, seconds, model } = await speakScript(parsed.turns, deadline - Date.now(), trace)
 
     await updateRow({ stage: 'uploading' })
-    const path = `${userId}/venn/${episodeId}.wav`
+    const path = `${userId}/venn/${episodeId}.${ext}`
     const { error: upErr } = await supabase.storage
       .from(VOICE_BUCKET)
-      .upload(path, wav, { contentType: 'audio/wav', upsert: true })
+      .upload(path, audio, { contentType, upsert: true })
     if (upErr) throw new Error(`Audio upload failed: ${upErr.message}`)
 
     const { data: readyRow, error: readyErr } = await supabase

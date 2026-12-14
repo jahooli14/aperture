@@ -19,7 +19,7 @@
 
 import { GoogleGenAI, Modality } from '@google/genai'
 import { chunkTurns, ttsTranscript, HOSTS, type WalkTurn } from './walk-script.js'
-import { pcmFromAudio, pcmToWav, pcmSeconds, TTS_SAMPLE_RATE } from './wav.js'
+import { pcmFromAudio, pcmToWav, pcmToMp3, pcmSeconds, TTS_SAMPLE_RATE } from './wav.js'
 
 export const VOICES = { A: 'Leda', B: 'Charon' } as const
 
@@ -140,10 +140,14 @@ async function speakChunk(ai: GoogleGenAI, model: string, turns: WalkTurn[], sig
 }
 
 /**
- * The whole episode as one WAV. Throws with a readable message; every step
- * is also pushed to `trace`.
+ * The whole episode as one compressed MP3 (falling back to WAV if encoding fails).
+ * Throws with a readable message; every step is also pushed to `trace`.
  */
-export async function speakScript(turns: WalkTurn[], budgetMs: number, trace: string[]): Promise<{ wav: Buffer; seconds: number; model: string }> {
+export async function speakScript(
+  turns: WalkTurn[],
+  budgetMs: number,
+  trace: string[],
+): Promise<{ audio: Buffer; contentType: 'audio/mpeg' | 'audio/wav'; ext: 'mp3' | 'wav'; seconds: number; model: string }> {
   const key = process.env.GEMINI_API_KEY
   if (!key) throw new Error('GEMINI_API_KEY is not set')
   const ai = new GoogleGenAI({ apiKey: key })
@@ -165,12 +169,23 @@ export async function speakScript(turns: WalkTurn[], budgetMs: number, trace: st
           throw new Error(`chunk ${i + 1}/${chunks.length}: ${e instanceof Error ? e.message : String(e)}`)
         }),
       )
-      const rate = parts[0].sampleRate
-      if (parts.some(p => p.sampleRate !== rate)) throw new Error('chunks came back at different sample rates')
+      const rate = parts[0].sampleRate || TTS_SAMPLE_RATE
+      if (parts.some(p => (p.sampleRate || TTS_SAMPLE_RATE) !== rate)) throw new Error('chunks came back at different sample rates')
       const pcm = Buffer.concat(parts.map(p => p.pcm))
       const seconds = pcmSeconds(pcm, rate)
-      trace.push(`tts ${model}: ${chunks.length} chunks, ${seconds.toFixed(0)}s of audio in ${((Date.now() - t0) / 1000).toFixed(1)}s`)
-      return { wav: pcmToWav(pcm, rate || TTS_SAMPLE_RATE), seconds, model }
+      let audio: Buffer
+      let contentType: 'audio/mpeg' | 'audio/wav' = 'audio/mpeg'
+      let ext: 'mp3' | 'wav' = 'mp3'
+      try {
+        audio = pcmToMp3(pcm, rate, 64)
+        trace.push(`tts ${model}: ${chunks.length} chunks, ${seconds.toFixed(0)}s mp3 (${(audio.length / 1024 / 1024).toFixed(1)} MB) in ${((Date.now() - t0) / 1000).toFixed(1)}s`)
+      } catch (encErr) {
+        audio = pcmToWav(pcm, rate)
+        contentType = 'audio/wav'
+        ext = 'wav'
+        trace.push(`tts ${model}: mp3 encode fell back to wav (${encErr instanceof Error ? encErr.message : String(encErr)})`)
+      }
+      return { audio, contentType, ext, seconds, model }
     } catch (e) {
       lastError = `${model}: ${timedOut ? 'timed out' : e instanceof Error ? e.message : String(e)}`
       trace.push(`tts FAILED ${lastError}`)

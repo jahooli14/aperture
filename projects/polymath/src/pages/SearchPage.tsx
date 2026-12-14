@@ -9,6 +9,7 @@ import { EmptyState } from '../components/ui/empty-state'
 import { VoiceSearch } from '../components/VoiceSearch'
 import { readingDb } from '../lib/db'
 import { useOfflineStore } from '../stores/useOfflineStore'
+import { useProjectStore } from '../stores/useProjectStore'
 import { handleInputFocus } from '../utils/keyboard'
 
 interface SearchResult {
@@ -136,6 +137,18 @@ export function SearchPage() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { addToast } = useToast()
+  const projects = useProjectStore(s => s.projects)
+
+  const starterQuestions = React.useMemo(() => {
+    const active = projects.find(p => p.status === 'active' || p.metadata?.stage === 'active')
+    const list: string[] = []
+    if (active?.title) {
+      list.push(`What links my notes to ${active.title}?`)
+    }
+    list.push('What have I been putting off?')
+    list.push('What themes keep coming back?')
+    return list.slice(0, 3)
+  }, [projects])
 
   const [query, setQuery] = useState(searchParams.get('q') || '')
   const [loading, setLoading] = useState(false)
@@ -733,37 +746,57 @@ export function SearchPage() {
             </>
           )}
 
-          {!loading && !results && !query && recent.length > 0 && (
-            <div className="pt-6">
-              <div className="flex items-center justify-between mb-2">
-                <p className="eyebrow">Recent</p>
-                <button
-                  type="button"
-                  className="text-[13px] min-h-[40px] px-2"
-                  style={{ color: 'var(--brand-text-muted)' }}
-                  onClick={() => { setRecent([]); try { localStorage.removeItem('recent-searches') } catch { /* private window */ } }}
-                >
-                  Clear
-                </button>
+          {!loading && !results && !query && (
+            <div className="pt-6 space-y-6">
+              <div>
+                <p className="eyebrow mb-2">Ask your archive</p>
+                <div className="flex flex-wrap gap-2">
+                  {starterQuestions.map(q => (
+                    <button
+                      key={q}
+                      type="button"
+                      className="quiet-pill min-h-[40px] py-2 text-left"
+                      onClick={() => {
+                        haptic.light()
+                        setQuery(q)
+                        setSearchParams({ q })
+                        performSearch(q)
+                      }}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {recent.map(r => (
-                  <button
-                    key={r}
-                    className="quiet-pill py-2"
-                    onClick={() => { setQuery(r); setSearchParams({ q: r }); performSearch(r) }}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
-          {!loading && !results && !query && recent.length === 0 && (
-            <p className="pt-6 text-[14px]" style={{ color: 'var(--brand-text-muted)' }}>
-              Search across your notes, projects, shelves, and saved reading.
-            </p>
+              {recent.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="eyebrow">Recent</p>
+                    <button
+                      type="button"
+                      className="text-[13px] min-h-[40px] px-2"
+                      style={{ color: 'var(--brand-text-muted)' }}
+                      onClick={() => { setRecent([]); try { localStorage.removeItem('recent-searches') } catch { /* private window */ } }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {recent.map(r => (
+                      <button
+                        key={r}
+                        type="button"
+                        className="quiet-pill min-h-[40px] py-2"
+                        onClick={() => { setQuery(r); setSearchParams({ q: r }); performSearch(r) }}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
 
           {!loading && !results && query && (

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { wavHeader, pcmToWav, pcmFromAudio, rateFromMime, pcmSeconds } from './wav'
+import { wavHeader, pcmToWav, pcmToMp3, pcmFromAudio, rateFromMime, pcmSeconds } from './wav'
 
 describe('wav', () => {
   it('writes a valid 44-byte header', () => {
@@ -45,5 +45,22 @@ describe('wav', () => {
 
   it('counts seconds', () => {
     expect(pcmSeconds(Buffer.alloc(48_000))).toBe(1)
+  })
+
+  it('encodes mono 16-bit PCM to a much smaller MP3', () => {
+    // 2 seconds of 24kHz mono 16-bit sine wave (96,000 bytes PCM)
+    const sampleRate = 24_000
+    const samples = sampleRate * 2
+    const pcm = Buffer.alloc(samples * 2)
+    for (let i = 0; i < samples; i++) {
+      const val = Math.round(Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 16000)
+      pcm.writeInt16LE(val, i * 2)
+    }
+    const mp3 = pcmToMp3(pcm, sampleRate, 64)
+    expect(mp3.length).toBeGreaterThan(1_000)
+    expect(mp3.length).toBeLessThan(pcm.length / 4)
+    // MPEG audio frame sync (0xFF followed by 0xE0..0xFF)
+    expect(mp3[0]).toBe(0xff)
+    expect(mp3[1] & 0xe0).toBe(0xe0)
   })
 })

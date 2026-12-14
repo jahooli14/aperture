@@ -6,6 +6,8 @@
  * out as one WAV. Pure.
  */
 
+import { Mp3Encoder } from '@breezystack/lamejs'
+
 export const TTS_SAMPLE_RATE = 24_000
 
 /** A 44-byte RIFF header for mono 16-bit PCM. */
@@ -74,4 +76,28 @@ export function pcmFromAudio(bytes: Buffer, mime?: string): { pcm: Buffer; sampl
 /** Seconds of audio in mono 16-bit PCM. */
 export function pcmSeconds(pcm: Buffer, sampleRate = TTS_SAMPLE_RATE): number {
   return pcm.length / 2 / sampleRate
+}
+
+/**
+ * Compress mono 16-bit little-endian PCM to MP3 (64 kbps default).
+ * Turns a ~23 MB 8-minute 24 kHz WAV into ~3.8 MB MP3 with zero native binaries.
+ */
+export function pcmToMp3(pcm: Buffer, sampleRate = TTS_SAMPLE_RATE, kbps = 64): Buffer {
+  const sampleCount = Math.floor(pcm.length / 2)
+  const samples = new Int16Array(sampleCount)
+  for (let i = 0; i < sampleCount; i++) {
+    samples[i] = pcm.readInt16LE(i * 2)
+  }
+
+  const encoder = new Mp3Encoder(1, sampleRate, kbps)
+  const chunks: Buffer[] = []
+  const blockSize = 1152
+  for (let i = 0; i < samples.length; i += blockSize) {
+    const slice = samples.subarray(i, Math.min(i + blockSize, samples.length))
+    const encoded = encoder.encodeBuffer(slice)
+    if (encoded.length > 0) chunks.push(Buffer.from(encoded))
+  }
+  const flushed = encoder.flush()
+  if (flushed.length > 0) chunks.push(Buffer.from(flushed))
+  return Buffer.concat(chunks)
 }

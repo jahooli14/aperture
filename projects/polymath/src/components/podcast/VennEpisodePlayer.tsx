@@ -130,7 +130,10 @@ export function VennEpisodePlayer({
           try {
             const blob = await (await fetch(audioSrc)).blob()
             const safeName = title.replace(/[^\w\s-]/g, '').trim() || 'episode'
-            const file = new File([blob], `${safeName}.wav`, { type: blob.type || 'audio/wav' })
+            const isMp3 = blob.type.includes('mpeg') || blob.type.includes('mp3') || episode.url?.includes('.mp3')
+            const ext = isMp3 ? 'mp3' : 'wav'
+            const mime = blob.type || (isMp3 ? 'audio/mpeg' : 'audio/wav')
+            const file = new File([blob], `${safeName}.${ext}`, { type: mime })
             if (navigator.canShare?.({ files: [file] })) {
               await navigator.share({ title, text: summary || title, files: [file] })
               return
@@ -165,7 +168,8 @@ export function VennEpisodePlayer({
     if (episode.url) {
       const a = document.createElement('a')
       a.href = episode.url
-      a.download = `${(episode.title ?? 'episode').replace(/[^\w\s-]/g, '').trim() || 'episode'}.wav`
+      const ext = episode.url.includes('.mp3') ? 'mp3' : 'wav'
+      a.download = `${(episode.title ?? 'episode').replace(/[^\w\s-]/g, '').trim() || 'episode'}.${ext}`
       a.rel = 'noopener noreferrer'
       document.body.appendChild(a)
       a.click()

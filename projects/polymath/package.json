@@ -28,6 +28,7 @@
     "embeddings:rebuild": "tsx scripts/rebuild-embeddings.ts"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@capacitor/android": "^7.4.4",
     "@capacitor/app": "^7.1.0",
     "@capacitor/cli": "^7.4.4",
