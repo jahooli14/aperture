@@ -18,6 +18,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { draftCheckedScript } from './venn-script.js'
 import { speakScript } from './walk-tts.js'
+import { HOSTS, type Who } from './walk-script.js'
 import { VOICE_BUCKET } from './voice-audio.js'
 import { gatherCorpus, type VennMode } from './venn-corpus.js'
 import { buildVennPrompt, type VennLength } from './venn-prompt.js'
@@ -26,6 +27,16 @@ import { pickRecipe, varietyReport, type Recipe } from './venn-recipe.js'
 
 export type { VennMode, VennLength }
 export type VennStatus = 'making' | 'ready' | 'failed'
+
+interface ScriptTurnView {
+  who: Who
+  speaker: string
+  line: string
+}
+
+interface EpisodeScriptView {
+  turns: ScriptTurnView[]
+}
 
 interface EpisodeRow {
   id: string
@@ -42,6 +53,7 @@ interface EpisodeRow {
   prompt: string | null
   audio_path: string | null
   seconds: number | null
+  script: unknown
   error: string | null
   created_at: string
   updated_at: string
@@ -55,7 +67,29 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MODES = new Set<VennMode>(['venn', 'project', 'weekly', 'custom'])
 
 const SELECT_COLS =
-  'id, mode, length, status, stage, title, summary, threads, outside_lens, carry, project_id, prompt, audio_path, seconds, error, created_at, updated_at'
+  'id, mode, length, status, stage, title, summary, threads, outside_lens, carry, project_id, prompt, audio_path, seconds, script, error, created_at, updated_at'
+
+function formatScript(raw: unknown): EpisodeScriptView | null {
+  if (!raw || typeof raw !== 'object') return null
+  const rawTurns = (raw as { turns?: unknown }).turns
+  if (!Array.isArray(rawTurns)) return null
+  const turns: ScriptTurnView[] = []
+  for (const item of rawTurns) {
+    if (!item || typeof item !== 'object') continue
+    const t = item as { who?: unknown; speaker?: unknown; line?: unknown; text?: unknown }
+    const rawWho = String(t.who ?? t.speaker ?? '').trim().toUpperCase()
+    const who: Who | null =
+      rawWho === 'A' || rawWho === HOSTS.A.toUpperCase()
+        ? 'A'
+        : rawWho === 'B' || rawWho === HOSTS.B.toUpperCase()
+          ? 'B'
+          : null
+    const line = typeof (t.line ?? t.text) === 'string' ? String(t.line ?? t.text).trim() : ''
+    if (!who || !line) continue
+    turns.push({ who, speaker: HOSTS[who], line })
+  }
+  return turns.length > 0 ? { turns } : null
+}
 
 function notSetUp(error: { code?: string } | null | undefined): boolean {
   return ['42P01', 'PGRST205', '42703', 'PGRST204'].includes(error?.code ?? '')
@@ -85,6 +119,7 @@ async function toView(supabase: SupabaseClient, row: EpisodeRow) {
     project_id: row.project_id,
     prompt: row.prompt,
     seconds: row.seconds,
+    script: formatScript(row.script),
     url,
     audio_expired: status === 'ready' && !row.audio_path,
     error: status === 'failed' ? (stale ? 'Timed out while brewing — tap to try again.' : row.error) : null,

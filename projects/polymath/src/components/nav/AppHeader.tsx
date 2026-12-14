@@ -10,6 +10,7 @@ import { ChevronLeft, Headphones, Search, Settings } from 'lucide-react'
 import { headerFor } from '../../lib/navPlaces'
 import { useAuthContext } from '../../contexts/AuthContext'
 import { getActiveMakingId } from '../../lib/vennPodcast'
+import { usePodcastPlayerStore } from '../../stores/usePodcastPlayerStore'
 import { useEffect, useState } from 'react'
 
 export type TheseusTheme = 'paper' | 'ink'
@@ -61,9 +62,13 @@ export function AppHeader() {
   const navigate = useNavigate()
   const state = headerFor(pathname)
 
-  // A dot on the headphones while an episode is being made, so the one way
-  // into the podcast also says when something is waiting there.
+  // A dot on the headphones while an episode is being made or a ready episode
+  // hasn't been listened to yet, so the one way into the podcast also says when
+  // something is waiting there.
   const [making, setMaking] = useState(() => !!getActiveMakingId())
+  const readyEpisodeIds = usePodcastPlayerStore(s => s.readyEpisodeIds)
+  const listenedIds = usePodcastPlayerStore(s => s.listenedIds)
+  const hasUnlistened = readyEpisodeIds.some(id => !listenedIds.includes(id))
   useEffect(() => {
     const check = () => setMaking(!!getActiveMakingId())
     check()
@@ -128,25 +133,36 @@ export function AppHeader() {
 
           <div className="flex items-center gap-2 flex-shrink-0">
             {/* Listen lives on Today, where takes become episodes, and
-                anywhere while one is being made (8 Dec 2026): not on every
-                page's header. */}
-            {pathname !== '/podcast' && (state.place === 'today' || making) && (
+                anywhere while one is being made or waiting unlistened. */}
+            {pathname !== '/podcast' && (state.place === 'today' || making || hasUnlistened) && (
               <button
                 type="button"
                 className="masthead-action"
-                aria-label={making ? 'Podcast (an episode is being made)' : 'Podcast'}
+                aria-label={
+                  making
+                    ? 'Podcast (an episode is being made)'
+                    : hasUnlistened
+                      ? 'Podcast (new episode ready)'
+                      : 'Podcast'
+                }
                 title="Podcast"
                 onClick={() => navigate('/podcast')}
                 style={{ position: 'relative' }}
               >
                 <Headphones className="h-5 w-5" aria-hidden />
-                {making && (
+                {making ? (
                   <span
                     aria-hidden
                     className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full animate-pulse motion-reduce:animate-none"
                     style={{ background: 'var(--peach)', border: '1.5px solid var(--ink)' }}
                   />
-                )}
+                ) : hasUnlistened ? (
+                  <span
+                    aria-hidden
+                    className="absolute top-1 right-1 h-2 w-2 rounded-full"
+                    style={{ background: 'var(--peach)', border: '1.5px solid var(--ink)' }}
+                  />
+                ) : null}
               </button>
             )}
             {pathname !== '/search' && (

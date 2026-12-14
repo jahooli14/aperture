@@ -5,6 +5,7 @@ import { ToastProvider } from './components/ui/toast'
 import { OfflineIndicator } from './components/OfflineIndicator'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FloatingNav } from './components/FloatingNav'
+import { GlobalPodcastPlayer } from './components/podcast/GlobalPodcastPlayer'
 import { AppHeader } from './components/nav/AppHeader'
 import { isCaptureLaunch, requestCapture } from './lib/launchCapture'
 import { PWAInstallBanner } from './components/PWAInstallBanner'
@@ -338,6 +339,11 @@ export default function App() {
             {/* Floating Navigation - Placed high in DOM for robust fixed positioning */}
             <ErrorBoundary fallback={null}>
               <FloatingNav />
+            </ErrorBoundary>
+
+            {/* Persistent global podcast audio element & floating mini-player */}
+            <ErrorBoundary fallback={null}>
+              <GlobalPodcastPlayer />
             </ErrorBoundary>
 
             {/* Extraction Summary - Shows AI processing results after memory creation */}

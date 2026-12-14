@@ -106,15 +106,6 @@ async function route(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json(await findOutside(getSupabaseClient(), userId))
   }
 
-  // The walk episode on the day's take (walk-episode.ts). Made on tap only,
-  // never nightly; job=walk-episode runs one by hand.
-  if (resource === 'walk-episode') {
-    const userId = getCronUserId(req) ?? await getUserId(req)
-    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
-    const { handleWalkEpisode } = await import('./_lib/walk-episode.js')
-    return handleWalkEpisode(req, res, getSupabaseClient(), userId)
-  }
-
   // Venn Podcast Studio: on-demand two-voice episodes from the intersection of
   // projects, notes, reading, and taste (venn-podcast.ts).
   if (resource === 'venn-podcast') {

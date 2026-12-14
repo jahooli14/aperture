@@ -8,6 +8,12 @@ export type VennMode = 'venn' | 'project' | 'weekly' | 'custom'
 export type VennLength = 'quick' | 'deep'
 export type VennStatus = 'making' | 'ready' | 'failed'
 
+export interface VennTranscriptTurn {
+  who?: string
+  speaker?: string
+  line: string
+}
+
 export interface VennEpisode {
   id: string
   mode: VennMode
@@ -25,6 +31,7 @@ export interface VennEpisode {
   url: string | null
   audio_expired: boolean
   error: string | null
+  script?: { turns?: VennTranscriptTurn[] } | null
   created_at: string
   updated_at: string
 }

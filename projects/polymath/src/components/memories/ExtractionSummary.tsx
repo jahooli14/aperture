@@ -4,10 +4,17 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { X, Lightbulb, BookOpen, ListPlus, ArrowRight } from 'lucide-react'
 import { useJourneyStore } from '../../stores/useJourneyStore'
 import { useProjectStore } from '../../stores/useProjectStore'
+import { useMemoryStore } from '../../stores/useMemoryStore'
 import { CreateProjectDialog } from '../projects/CreateProjectDialog'
+import { api } from '../../lib/apiClient'
+import { useToast } from '../ui/toast'
+import { haptic } from '../../utils/haptics'
+import type { Memory } from '../../types'
 
 interface ExtractionDetail {
   memoryId: string
+  title?: string | null
+  body?: string | null
   triageCategory: string | null
   suggestedProjectId: string | null
 }
@@ -24,11 +31,14 @@ const AUTO_DISMISS_MS = 8000
  */
 export function ExtractionSummary() {
   const navigate = useNavigate()
+  const { addToast } = useToast()
   const [extraction, setExtraction] = useState<ExtractionDetail | null>(null)
   const [visible, setVisible] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
+  const [linking, setLinking] = useState(false)
   const { incrementDataPoints, onboardingCompletedAt } = useJourneyStore()
   const allProjects = useProjectStore(s => s.allProjects)
+  const memories = useMemoryStore(s => s.memories)
 
   useEffect(() => {
     const handleExtraction = (e: CustomEvent<ExtractionDetail>) => {
@@ -50,6 +60,44 @@ export function ExtractionSummary() {
     ? allProjects.find(p => p.id === extraction.suggestedProjectId)
     : undefined
   const category = extraction?.triageCategory ?? null
+  const capturedMemory = extraction?.memoryId
+    ? memories.find(m => m.id === extraction.memoryId)
+    : undefined
+  const capturedTitle = extraction?.title || capturedMemory?.title || undefined
+  const capturedBody = extraction?.body || capturedMemory?.body || undefined
+
+  const handleAddToProject = async (target: { id: string; title: string }) => {
+    if (!extraction?.memoryId || linking) return
+    setLinking(true)
+    try {
+      const { memory: updated } = await api.patch(`memories?id=${extraction.memoryId}`, {
+        source_reference: { type: 'project', id: target.id },
+      }) as { memory?: Memory }
+      if (updated) {
+        useMemoryStore.setState((state) => ({
+          memories: Array.isArray(state.memories)
+            ? state.memories.map((m) => (m.id === extraction.memoryId ? updated : m))
+            : state.memories,
+        }))
+      }
+      window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: target.id } }))
+      haptic.success()
+      setVisible(false)
+      addToast({
+        title: `Added to ${target.title}`,
+        variant: 'success',
+      })
+    } catch (error) {
+      haptic.error()
+      addToast({
+        title: "Couldn't add to project",
+        description: error instanceof Error ? error.message : 'Try again in a moment.',
+        variant: 'destructive',
+      })
+    } finally {
+      setLinking(false)
+    }
+  }
 
   const line = (() => {
     if (!extraction) return null
@@ -59,11 +107,23 @@ export function ExtractionSummary() {
           <Lightbulb className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--brand-primary)' }} />
           <span className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>Sounds like a project —</span>
           {project && (
-            <button onClick={() => { setVisible(false); navigate(`/projects/${project.id}`) }} className="text-xs font-bold underline" style={{ color: 'var(--peach)' }}>
-              add to {project.title}
+            <button
+              type="button"
+              disabled={linking}
+              onClick={() => { void handleAddToProject(project) }}
+              className="text-xs font-bold underline disabled:opacity-50"
+              style={{ color: 'var(--peach)' }}
+            >
+              {linking ? 'adding…' : `add to ${project.title}`}
             </button>
           )}
-          <button onClick={() => { setVisible(false); setCreateOpen(true) }} className="text-xs font-bold underline" style={{ color: 'var(--peach)' }}>
+          <button
+            type="button"
+            disabled={linking}
+            onClick={() => { setVisible(false); setCreateOpen(true) }}
+            className="text-xs font-bold underline disabled:opacity-50"
+            style={{ color: 'var(--peach)' }}
+          >
             start something new
           </button>
         </>
@@ -107,7 +167,13 @@ export function ExtractionSummary() {
 
   return (
     <>
-      <CreateProjectDialog isOpen={createOpen} onOpenChange={setCreateOpen} hideTrigger />
+      <CreateProjectDialog
+        isOpen={createOpen}
+        onOpenChange={setCreateOpen}
+        hideTrigger
+        initialTitle={capturedTitle}
+        initialDescription={capturedBody}
+      />
       <AnimatePresence>
         {visible && line && (
           <motion.div

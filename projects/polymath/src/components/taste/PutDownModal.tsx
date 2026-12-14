@@ -107,7 +107,7 @@ export function PutDownModal({
       <DialogContent
         className="max-w-md rounded-2xl p-6"
         style={{
-          background: 'var(--paper)',
+          background: 'var(--raised)',
           border: '1.5px solid var(--edge-bold)',
           boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.28)',
         }}
@@ -141,8 +141,8 @@ export function PutDownModal({
                     aria-pressed={active}
                     className="min-h-[44px] px-2.5 py-2 rounded-xl text-[13px] font-semibold transition-all flex items-center justify-center gap-1"
                     style={{
-                      background: active ? 'var(--butter)' : 'var(--raised)',
-                      color: '#11152a',
+                      background: active ? 'var(--butter)' : 'var(--raised-2)',
+                      color: active ? '#11152a' : 'var(--txt)',
                       border: active ? '1.5px solid #11152a' : '1.5px solid var(--edge-bold)',
                       boxShadow: active ? '2px 2px 0 #11152a' : 'none',
                     }}
@@ -173,8 +173,8 @@ export function PutDownModal({
                     aria-pressed={selected}
                     className="px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors"
                     style={{
-                      background: selected ? 'var(--peach)' : 'var(--raised)',
-                      color: '#11152a',
+                      background: selected ? 'var(--peach)' : 'var(--raised-2)',
+                      color: selected ? '#11152a' : 'var(--txt)',
                       border: selected ? '1.5px solid #11152a' : '1.5px solid var(--edge)',
                     }}
                   >

@@ -225,7 +225,7 @@ export function PieceSheet({
                   className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {coverBusy ? <Loader2 size={12} className="animate-spin" /> : <ImageIcon size={12} />}
-                  Use AI cartoon cover
+                  Use illustrated cover
                 </button>
               )}
             </>

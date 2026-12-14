@@ -22,6 +22,7 @@ const { StandingQuestion } = await import('./StandingQuestion')
 const TAKE = 'You rewrote chapter nine four times. You said a recording only works in one take. I think chapter nine needs one slow sitting.'
 
 beforeEach(() => {
+  localStorage.clear()
   get.mockReset(); post.mockReset(); fetchProjects.mockReset(); themes = []
   get.mockResolvedValue({ spark: { id: 's1', type: 'mull', text: TAKE, project_id: 'p1', projects: { title: 'The book' }, sources: [], stake: 'Chapter nine gets one slow sitting.' } })
   post.mockResolvedValue({ project_title: 'The book' })
@@ -30,7 +31,8 @@ beforeEach(() => {
 async function answer(stance: string) {
   render(<MemoryRouter><StandingQuestion /></MemoryRouter>)
   await screen.findByText(/one slow sitting/)
-  fireEvent.click(screen.getByText(stance))
+  fireEvent.click(screen.getByText('say something'))
+  fireEvent.click(await screen.findByText(stance))
   fireEvent.click(await screen.findByText('Done'))
 }
 
@@ -110,5 +112,24 @@ describe('where a take came from', () => {
     expect(await screen.findByText(/Greenhouse note \+ The book/)).toBeTruthy()
     fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0])
     await waitFor(() => expect(screen.queryByText(/Greenhouse note \+ The book/)).toBeNull())
+  })
+})
+
+describe('carrying and full-screen actions', () => {
+  it('shows a Carrying indicator after tapping Carry this', async () => {
+    render(<MemoryRouter><StandingQuestion /></MemoryRouter>)
+    const take = await screen.findByText(/one slow sitting/)
+    expect(screen.queryByText('Carrying')).toBeNull()
+    fireEvent.click(take)
+    fireEvent.click(await screen.findByText('Carry this'))
+    expect(await screen.findByText('Carrying')).toBeTruthy()
+  })
+
+  it('opens the answering panel from Say something in full-screen view', async () => {
+    render(<MemoryRouter><StandingQuestion /></MemoryRouter>)
+    const take = await screen.findByText(/one slow sitting/)
+    fireEvent.click(take)
+    fireEvent.click(await screen.findByText('Say something'))
+    expect(await screen.findByText('yes')).toBeTruthy()
   })
 })

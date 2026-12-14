@@ -55,16 +55,63 @@ export function ttsPrompt(turns: WalkTurn[]): string {
 
 /** A chunk that comes back as text, empty, or with a passing error is tried again. */
 const CHUNK_TRIES = 3
+const MAX_TTS_CONCURRENCY = 4
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise(resolve => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  signal: AbortSignal,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length)
+  let next = 0
+  let completed = 0
+  let failed = false
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length && !failed && !signal.aborted) {
+      const idx = next++
+      try {
+        results[idx] = await fn(items[idx], idx)
+        completed++
+      } catch (e) {
+        failed = true
+        throw e
+      }
+    }
+  })
+  await Promise.all(workers)
+  if (completed < items.length) throw new Error('aborted')
+  return results
+}
 
 async function speakChunkWithRetry(ai: GoogleGenAI, model: string, turns: WalkTurn[], signal: AbortSignal): Promise<{ pcm: Buffer; sampleRate: number }> {
   let last: unknown
-  for (let i = 0; i < CHUNK_TRIES; i++) {
+  for (let attempt = 1; attempt <= CHUNK_TRIES; attempt++) {
     if (signal.aborted) break
     try {
       return await speakChunk(ai, model, turns, signal)
     } catch (e) {
       last = e
       if (isModelRefusal(e instanceof Error ? e.message : String(e))) break
+      if (attempt < CHUNK_TRIES && !signal.aborted) {
+        const delayMs = 800 * attempt + Math.random() * 500
+        await sleep(delayMs, signal)
+      }
     }
   }
   throw last instanceof Error ? last : new Error(String(last ?? 'aborted'))
@@ -107,13 +154,17 @@ export async function speakScript(turns: WalkTurn[], budgetMs: number, trace: st
   for (const model of ttsModels()) {
     const left = deadline - Date.now()
     if (left < 15_000) { trace.push(`tts: ${Math.round(left / 1000)}s left, not trying ${model}`); break }
+    let timedOut = false
     const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), left)
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort() }, left)
     const t0 = Date.now()
     try {
-      const parts = await Promise.all(chunks.map((c, i) => speakChunkWithRetry(ai, model, c, ctrl.signal).catch((e: unknown) => {
-        throw new Error(`chunk ${i + 1}/${chunks.length}: ${e instanceof Error ? e.message : String(e)}`)
-      })))
+      const parts = await mapWithConcurrency(chunks, MAX_TTS_CONCURRENCY, ctrl.signal, (c, i) =>
+        speakChunkWithRetry(ai, model, c, ctrl.signal).catch((e: unknown) => {
+          ctrl.abort()
+          throw new Error(`chunk ${i + 1}/${chunks.length}: ${e instanceof Error ? e.message : String(e)}`)
+        }),
+      )
       const rate = parts[0].sampleRate
       if (parts.some(p => p.sampleRate !== rate)) throw new Error('chunks came back at different sample rates')
       const pcm = Buffer.concat(parts.map(p => p.pcm))
@@ -121,7 +172,7 @@ export async function speakScript(turns: WalkTurn[], budgetMs: number, trace: st
       trace.push(`tts ${model}: ${chunks.length} chunks, ${seconds.toFixed(0)}s of audio in ${((Date.now() - t0) / 1000).toFixed(1)}s`)
       return { wav: pcmToWav(pcm, rate || TTS_SAMPLE_RATE), seconds, model }
     } catch (e) {
-      lastError = `${model}: ${ctrl.signal.aborted ? 'timed out' : e instanceof Error ? e.message : String(e)}`
+      lastError = `${model}: ${timedOut ? 'timed out' : e instanceof Error ? e.message : String(e)}`
       trace.push(`tts FAILED ${lastError}`)
       ctrl.abort()
       // Only a model the API doesn't know or can't do this with is worth

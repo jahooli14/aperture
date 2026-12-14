@@ -14,7 +14,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import type { VennEpisode } from '../../lib/vennPodcast'
+import { RefreshCw } from 'lucide-react'
+import { formatDuration, type VennEpisode } from '../../lib/vennPodcast'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useMemoryStore } from '../../stores/useMemoryStore'
 
@@ -71,13 +72,13 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
   const penY = lines[activeLine].y
 
   return (
-    <div className="relative h-[164px] w-full flex items-center justify-center gap-4 px-2 overflow-hidden">
+    <div className="relative h-[164px] w-full flex items-center justify-center gap-2.5 sm:gap-4 px-2.5 overflow-hidden">
       {/* Left: fanned studio index cards from the user's world */}
-      <div className="relative w-[132px] h-[120px] flex-shrink-0">
+      <div className="relative flex-1 min-w-0 max-w-[132px] h-[120px]">
         {[
-          { label: cards[0] ?? 'Your projects', bg: 'var(--peach, #f8d8c4)', rot: -8, y: 10 },
-          { label: cards[1] ?? 'Recent notes', bg: 'var(--mint, #cdebe0)', rot: 3, y: 34 },
-          { label: cards[2] ?? '4–5★ taste', bg: 'var(--lilac, #e2d8f8)', rot: -3, y: 60 },
+          { label: cards[0] ?? 'Your projects', bg: 'var(--peach)', rot: -6, y: 10 },
+          { label: cards[1] ?? 'Recent notes', bg: 'var(--mint)', rot: 2.5, y: 34 },
+          { label: cards[2] ?? '4–5★ taste', bg: 'var(--lilac)', rot: -2.5, y: 60 },
         ].map((c, idx) => (
           <motion.div
             key={idx}
@@ -96,17 +97,20 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
               y: { duration: 3.4 + idx * 0.5, repeat: Infinity, ease: 'easeInOut' },
               rotate: { duration: 3.8 + idx * 0.5, repeat: Infinity, ease: 'easeInOut' },
             }}
-            className="absolute left-0 right-0 rounded-[9px] px-2.5 py-1.5 shadow-sm"
+            className="on-pastel absolute left-0 right-0 rounded-[9px] px-2 py-1.5"
             style={{
               background: c.bg,
-              border: '1.5px solid #11152a',
+              border: '1.5px solid var(--ink)',
               boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.22)',
             }}
           >
-            <div className="font-mono text-[8px] uppercase tracking-[0.12em] text-[#11152a]/60">
+            <div
+              className="font-mono text-[8px] uppercase tracking-[0.12em] opacity-70"
+              style={{ color: 'var(--ink)' }}
+            >
               {idx === 0 ? 'Project' : idx === 1 ? 'Note' : 'Taste'}
             </div>
-            <div className="text-[11px] font-semibold text-[#11152a] truncate">
+            <div className="text-[11px] font-semibold truncate" style={{ color: 'var(--ink)' }}>
               {c.label}
             </div>
           </motion.div>
@@ -115,43 +119,66 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
 
       {/* Right: script pad with alternating Ana & Cal dialogue bars + gliding pen */}
       <div
-        className="relative w-[166px] h-[118px] rounded-[11px] flex-shrink-0 overflow-hidden"
+        className="relative flex-[1.2] min-w-0 max-w-[166px] h-[118px] rounded-[11px] overflow-hidden"
         style={{
-          background: '#fdfaf3',
-          border: '1.5px solid #11152a',
-          boxShadow: '2.5px 2.5px 0 rgba(17, 21, 42, 0.24)',
+          background: 'var(--raised)',
+          border: '1.5px solid var(--edge-bold)',
+          boxShadow: 'var(--shadow-offset)',
         }}
       >
-        <div className="px-2.5 py-1.5 border-b border-[#11152a]/12 flex items-center justify-between">
-          <span className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-[#343a63]">
+        <div
+          className="px-2.5 py-1.5 flex items-center justify-between gap-1 border-b"
+          style={{ borderColor: 'var(--edge)' }}
+        >
+          <span
+            className="font-mono text-[8.5px] uppercase tracking-[0.12em] truncate"
+            style={{ color: 'var(--mut)' }}
+          >
             Script · Ana &amp; Cal
           </span>
-          <span className="flex gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#e88a68] border border-[#11152a]/40" />
-            <span className="w-2 h-2 rounded-full bg-[#4da88c] border border-[#11152a]/40" />
+          <span className="flex gap-1 flex-shrink-0">
+            <span
+              className="w-2 h-2 rounded-full"
+              style={{ background: 'var(--peach)', border: '1px solid var(--edge-bold)' }}
+            />
+            <span
+              className="w-2 h-2 rounded-full"
+              style={{ background: 'var(--mint)', border: '1px solid var(--edge-bold)' }}
+            />
           </span>
         </div>
 
         <svg viewBox="0 0 166 96" className="w-full h-[92px]" fill="none">
           {/* Subtle notebook rules */}
           {[26, 40, 54, 68, 82].map(y => (
-            <line key={y} x1="12" y1={y + 4} x2="154" y2={y + 4} stroke="#11152a" strokeOpacity="0.08" strokeWidth="1" />
+            <line
+              key={y}
+              x1="12"
+              y1={y + 4}
+              x2="154"
+              y2={y + 4}
+              stroke="currentColor"
+              strokeOpacity="0.12"
+              strokeWidth="1"
+              style={{ color: 'var(--txt)' }}
+            />
           ))}
 
           {lines.map((l, idx) => {
             const isPast = idx < activeLine
             const isCurrent = idx === activeLine
-            const color = l.who === 'A' ? '#d96b43' : '#2d7a64'
+            const color = l.who === 'A' ? 'var(--peach)' : 'var(--mint)'
             return (
               <g key={idx}>
                 <text
                   x="13"
                   y={l.y + 2}
-                  fill="#11152a"
-                  fillOpacity={isPast || isCurrent ? 0.72 : 0.25}
+                  fill="currentColor"
+                  fillOpacity={isPast || isCurrent ? 0.85 : 0.35}
                   fontSize="7.5"
                   fontFamily="ui-monospace, monospace"
                   fontWeight="700"
+                  style={{ color: 'var(--txt)' }}
                 >
                   {l.who === 'A' ? 'ANA' : 'CAL'}
                 </text>
@@ -161,7 +188,7 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
                   height="5.5"
                   rx="2.75"
                   fill={color}
-                  fillOpacity={isPast || isCurrent ? 0.85 : 0.16}
+                  fillOpacity={isPast || isCurrent ? 0.95 : 0.25}
                   initial={false}
                   animate={{
                     width: reduced ? l.w : isPast ? l.w : isCurrent ? l.w : 14,
@@ -183,11 +210,10 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
             >
               <path
                 d="M0 10 L10 -6 L14 -3 L4 12 Z"
-                fill="#11152a"
-                stroke="#fdfaf3"
-                strokeWidth="0.8"
+                fill="currentColor"
+                style={{ color: 'var(--txt)' }}
               />
-              <path d="M0 10 L-2 13 L3 12 Z" fill="#d96b43" />
+              <path d="M0 10 L-2 13 L3 12 Z" fill="var(--peach)" />
             </motion.g>
           )}
         </svg>
@@ -221,23 +247,24 @@ function BoothRecordingScene({
   const rightTapeR = 8.5 + ratio * 4.5
 
   return (
-    <div className="relative h-[164px] w-full flex flex-col items-center justify-between py-2 px-2">
+    <div className="relative h-[164px] w-full flex flex-col items-center justify-between py-2 px-2.5">
       {/* Top strip: ON AIR / MASTERED lamp */}
       <div className="flex items-center justify-center">
         {mastered ? (
           <span
-            className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.14em]"
-            style={{ background: '#cdebe0', color: '#11152a', border: '1.5px solid #11152a' }}
+            className="on-pastel inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.14em]"
+            style={{ background: 'var(--mint)', color: 'var(--ink)', border: '1.5px solid var(--ink)' }}
           >
             ✓ Mastered to tape
           </span>
         ) : (
           <span
             className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.14em]"
-            style={{ background: '#11152a', color: '#fdfaf3' }}
+            style={{ background: 'var(--txt)', color: 'var(--brand-bg)' }}
           >
             <motion.span
-              className="w-2 h-2 rounded-full bg-[#ff5c4d]"
+              className="w-2 h-2 rounded-full"
+              style={{ background: 'rgb(var(--color-error-rgb))' }}
               animate={reduced ? undefined : { opacity: [1, 0.3, 1], scale: [1, 1.15, 1] }}
               transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
             />
@@ -247,43 +274,53 @@ function BoothRecordingScene({
       </div>
 
       {/* Middle: Dual studio mics with alternating VU bars */}
-      <div className="flex items-center justify-center gap-5 w-full max-w-[320px]">
+      <div className="flex items-center justify-center gap-2.5 sm:gap-5 w-full max-w-[320px]">
         {(['A', 'B'] as const).map(who => {
           const active = !mastered && speaker === who
           const name = who === 'A' ? 'Ana' : 'Cal'
-          const accent = who === 'A' ? '#e88a68' : '#4da88c'
+          const accent = who === 'A' ? 'var(--peach)' : 'var(--mint)'
           const barHeights = who === 'A' ? [10, 18, 13, 20, 11] : [12, 16, 20, 11, 15]
           return (
             <div
               key={who}
-              className="flex-1 rounded-[11px] px-3 py-2 flex items-center gap-2.5 transition-colors duration-300"
+              className="flex-1 min-w-0 rounded-[11px] px-2.5 sm:px-3 py-2 flex items-center gap-2 transition-colors duration-300"
               style={{
-                background: active ? '#fdfaf3' : 'rgba(253, 250, 243, 0.55)',
-                border: `1.5px solid ${active ? '#11152a' : 'rgba(17, 21, 42, 0.25)'}`,
-                boxShadow: active ? '2px 2px 0 rgba(17, 21, 42, 0.24)' : 'none',
+                background: active ? 'var(--raised)' : 'var(--raised-2)',
+                border: `1.5px solid ${active ? 'var(--edge-bold)' : 'var(--edge)'}`,
+                boxShadow: active ? 'var(--shadow-offset)' : 'none',
               }}
             >
               {/* Classic condenser mic glyph */}
-              <svg width="20" height="28" viewBox="0 0 20 28" fill="none" className="flex-shrink-0">
+              <svg
+                width="20"
+                height="28"
+                viewBox="0 0 20 28"
+                fill="none"
+                className="flex-shrink-0"
+                style={{ color: 'var(--txt)' }}
+              >
                 <rect
                   x="5"
                   y="2"
                   width="10"
                   height="14"
                   rx="5"
-                  fill={active ? accent : '#e6decb'}
-                  stroke="#11152a"
+                  fill={active ? accent : 'var(--raised-2)'}
+                  stroke="currentColor"
                   strokeWidth="1.5"
                 />
-                <line x1="7.5" y1="6.5" x2="12.5" y2="6.5" stroke="#11152a" strokeWidth="1" strokeOpacity="0.45" />
-                <line x1="7.5" y1="9.5" x2="12.5" y2="9.5" stroke="#11152a" strokeWidth="1" strokeOpacity="0.45" />
-                <path d="M3 12 C3 16.5, 17 16.5, 17 12" stroke="#11152a" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="10" y1="16.5" x2="10" y2="23" stroke="#11152a" strokeWidth="1.5" />
-                <line x1="6" y1="23" x2="14" y2="23" stroke="#11152a" strokeWidth="1.5" strokeLinecap="round" />
+                <line x1="7.5" y1="6.5" x2="12.5" y2="6.5" stroke="currentColor" strokeWidth="1" strokeOpacity="0.45" />
+                <line x1="7.5" y1="9.5" x2="12.5" y2="9.5" stroke="currentColor" strokeWidth="1" strokeOpacity="0.45" />
+                <path d="M3 12 C3 16.5, 17 16.5, 17 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <line x1="10" y1="16.5" x2="10" y2="23" stroke="currentColor" strokeWidth="1.5" />
+                <line x1="6" y1="23" x2="14" y2="23" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
               </svg>
 
               <div className="min-w-0 flex-1">
-                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#11152a]">
+                <div
+                  className="font-mono text-[10px] font-bold uppercase tracking-[0.1em]"
+                  style={{ color: 'var(--txt)' }}
+                >
                   {name}
                 </div>
                 <div className="flex items-end gap-[2.5px] h-[20px] mt-0.5">
@@ -291,7 +328,7 @@ function BoothRecordingScene({
                     <motion.span
                       key={i}
                       className="w-[3.5px] rounded-full"
-                      style={{ background: active ? '#11152a' : 'rgba(17, 21, 42, 0.22)' }}
+                      style={{ background: active ? 'var(--txt)' : 'var(--edge-bold)' }}
                       animate={
                         active && !reduced
                           ? { height: [5, h, 7, Math.max(6, h - 5), 5] }
@@ -313,45 +350,63 @@ function BoothRecordingScene({
 
       {/* Bottom: Miniature cassette tape reels winding smoothly */}
       <div
-        className="w-[210px] h-[38px] rounded-[9px] px-4 flex items-center justify-between"
+        className="w-full max-w-[210px] h-[38px] rounded-[9px] px-4 flex items-center justify-between"
         style={{
-          background: '#fdfaf3',
-          border: '1.5px solid #11152a',
-          boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.18)',
+          background: 'var(--raised)',
+          border: '1.5px solid var(--edge-bold)',
+          boxShadow: 'var(--shadow-offset)',
         }}
       >
-        <svg viewBox="0 0 176 32" className="w-full h-7" fill="none">
+        <svg viewBox="0 0 176 32" className="w-full h-7" fill="none" style={{ color: 'var(--txt)' }}>
           {/* Tape ribbon connecting left and right spools */}
-          <line x1="28" y1="16" x2="148" y2="16" stroke="#11152a" strokeWidth="1.2" strokeOpacity="0.25" />
+          <line x1="28" y1="16" x2="148" y2="16" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.25" />
 
           {/* Left spool */}
-          <circle cx="28" cy="16" r={leftTapeR} fill="#11152a" fillOpacity="0.16" />
+          <circle cx="28" cy="16" r={leftTapeR} fill="currentColor" fillOpacity="0.16" />
           <motion.g
             style={{ originX: '28px', originY: '16px' }}
             animate={reduced || mastered ? undefined : { rotate: 360 }}
             transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
           >
-            <circle cx="28" cy="16" r="6.5" fill="#fdfaf3" stroke="#11152a" strokeWidth="1.4" />
-            <line x1="28" y1="10.5" x2="28" y2="21.5" stroke="#11152a" strokeWidth="1.2" />
-            <line x1="22.5" y1="16" x2="33.5" y2="16" stroke="#11152a" strokeWidth="1.2" />
+            <circle cx="28" cy="16" r="6.5" fill="var(--raised)" stroke="currentColor" strokeWidth="1.4" />
+            <line x1="28" y1="10.5" x2="28" y2="21.5" stroke="currentColor" strokeWidth="1.2" />
+            <line x1="22.5" y1="16" x2="33.5" y2="16" stroke="currentColor" strokeWidth="1.2" />
           </motion.g>
 
           {/* Center cassette window label */}
-          <rect x="64" y="9" width="48" height="14" rx="3" fill="#f7efd8" stroke="#11152a" strokeWidth="1" strokeOpacity="0.35" />
-          <text x="88" y="18.5" textAnchor="middle" fill="#11152a" fontSize="7.5" fontFamily="ui-monospace, monospace" fontWeight="700">
+          <rect
+            x="64"
+            y="9"
+            width="48"
+            height="14"
+            rx="3"
+            fill="var(--raised-2)"
+            stroke="currentColor"
+            strokeWidth="1"
+            strokeOpacity="0.35"
+          />
+          <text
+            x="88"
+            y="18.5"
+            textAnchor="middle"
+            fill="currentColor"
+            fontSize="7.5"
+            fontFamily="ui-monospace, monospace"
+            fontWeight="700"
+          >
             SIDE A
           </text>
 
           {/* Right spool */}
-          <circle cx="148" cy="16" r={rightTapeR} fill="#11152a" fillOpacity="0.16" />
+          <circle cx="148" cy="16" r={rightTapeR} fill="currentColor" fillOpacity="0.16" />
           <motion.g
             style={{ originX: '148px', originY: '16px' }}
             animate={reduced || mastered ? undefined : { rotate: 360 }}
             transition={{ duration: 4.5, repeat: Infinity, ease: 'linear' }}
           >
-            <circle cx="148" cy="16" r="6.5" fill="#fdfaf3" stroke="#11152a" strokeWidth="1.4" />
-            <line x1="148" y1="10.5" x2="148" y2="21.5" stroke="#11152a" strokeWidth="1.2" />
-            <line x1="142.5" y1="16" x2="153.5" y2="16" stroke="#11152a" strokeWidth="1.2" />
+            <circle cx="148" cy="16" r="6.5" fill="var(--raised)" stroke="currentColor" strokeWidth="1.4" />
+            <line x1="148" y1="10.5" x2="148" y2="21.5" stroke="currentColor" strokeWidth="1.2" />
+            <line x1="142.5" y1="16" x2="153.5" y2="16" stroke="currentColor" strokeWidth="1.2" />
           </motion.g>
         </svg>
       </div>
@@ -359,7 +414,13 @@ function BoothRecordingScene({
   )
 }
 
-export function BrewingStage({ episode }: { episode: VennEpisode }) {
+export function BrewingStage({
+  episode,
+  onRefresh,
+}: {
+  episode: VennEpisode
+  onRefresh?: () => void
+}) {
   const reduced = Boolean(useReducedMotion())
   const projects = useProjectStore(s => s.allProjects)
   const memories = useMemoryStore(s => s.memories)
@@ -367,11 +428,25 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
   const isDeep = episode.length === 'deep'
   const act = actForStage(episode.stage)
   const actIndex = ACTS.findIndex(a => a.key === act)
+  const slowThresholdS = isDeep ? 160 : 90
 
   // Track elapsed time in the current server stage for smooth gradual easing
   const stageEnteredAtRef = useRef<number>(Date.now())
   const lastStageRef = useRef<string | null | undefined>(episode.stage)
+  const startTimeMs = useRef<number>(
+    (() => {
+      const parsed = Date.parse(episode.created_at)
+      if (Number.isFinite(parsed) && parsed <= Date.now() && Date.now() - parsed < 10 * 60_000) {
+        return parsed
+      }
+      return Date.now()
+    })(),
+  )
+
   const [displayPct, setDisplayPct] = useState(6)
+  const [elapsedS, setElapsedS] = useState(() =>
+    Math.max(0, Math.floor((Date.now() - startTimeMs.current) / 1000)),
+  )
   const [beatIdx, setBeatIdx] = useState(0)
 
   useEffect(() => {
@@ -382,14 +457,31 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
     }
   }, [episode.stage])
 
+  // Stop the 250ms progress interval once displayPct >= 99.
   useEffect(() => {
+    if (displayPct >= 99) return
     const id = window.setInterval(() => {
       const stageElapsedS = (Date.now() - stageEnteredAtRef.current) / 1000
       const target = targetProgress(episode.stage, stageElapsedS, isDeep)
-      setDisplayPct(prev => Math.max(prev, Math.min(99, prev + (target - prev) * 0.25)))
+      setDisplayPct(prev => {
+        const next = Math.max(prev, Math.min(99, prev + (target - prev) * 0.25))
+        if (next >= 99) {
+          window.clearInterval(id)
+          return 99
+        }
+        return next
+      })
     }, 250)
     return () => window.clearInterval(id)
-  }, [episode.stage, isDeep])
+  }, [episode.stage, isDeep, displayPct >= 99])
+
+  // 1-second elapsed timer
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setElapsedS(Math.max(0, Math.floor((Date.now() - startTimeMs.current) / 1000)))
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [])
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -430,19 +522,21 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
   )
 
   const caption = beatsByAct[act][beatIdx % beatsByAct[act].length]
+  const roundedPct = Math.round(displayPct)
+  const takingLong = elapsedS >= slowThresholdS
 
   return (
     <div
       className="rounded-[16px] p-4 sm:p-5 space-y-4 overflow-hidden"
       style={{
-        background: '#f7efd8',
-        border: '1.5px solid var(--ink)',
-        boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.28)',
+        background: 'var(--raised)',
+        border: '1.5px solid var(--edge-bold)',
+        boxShadow: 'var(--shadow-offset)',
       }}
     >
-      {/* 3 balanced studio steps */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      {/* 3 balanced studio steps + elapsed timer & pct */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           {ACTS.map((a, idx) => {
             const done = idx < actIndex
             const current = idx === actIndex
@@ -451,9 +545,15 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
                 key={a.key}
                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] uppercase tracking-[0.1em]"
                 style={{
-                  background: current ? '#11152a' : done ? 'rgba(17, 21, 42, 0.12)' : 'transparent',
-                  color: current ? '#fdfaf3' : '#343a63',
-                  border: current ? '1px solid #11152a' : '1px solid rgba(17, 21, 42, 0.18)',
+                  background: current
+                    ? 'var(--txt)'
+                    : done
+                      ? 'var(--raised-2)'
+                      : 'transparent',
+                  color: current ? 'var(--brand-bg)' : 'var(--mut)',
+                  border: current
+                    ? '1px solid var(--txt)'
+                    : '1px solid var(--edge-bold)',
                 }}
               >
                 {done ? '✓' : idx + 1}. {a.label}
@@ -461,17 +561,22 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
             )
           })}
         </div>
-        <span className="font-mono text-[11px] font-semibold tabular-nums" style={{ color: '#343a63' }}>
-          {Math.round(displayPct)}%
-        </span>
+        <div
+          className="flex items-center gap-2 font-mono text-[11px] font-semibold tabular-nums flex-shrink-0 pt-0.5"
+          style={{ color: 'var(--mut)' }}
+        >
+          <span>{formatDuration(elapsedS)}</span>
+          <span>·</span>
+          <span>{roundedPct}%</span>
+        </div>
       </div>
 
       {/* Handcrafted studio scene */}
       <div
         className="rounded-[13px] overflow-hidden"
         style={{
-          background: 'rgba(253, 250, 243, 0.55)',
-          border: '1px solid rgba(17, 21, 42, 0.14)',
+          background: 'var(--raised-2)',
+          border: '1px solid var(--edge)',
         }}
       >
         <AnimatePresence mode="wait">
@@ -506,7 +611,7 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
           animate={{ opacity: 1, y: 0 }}
           className="space-y-1.5 pt-0.5"
         >
-          <h3 className="font-display text-[19px] font-bold leading-snug" style={{ color: '#11152a' }}>
+          <h3 className="font-display text-[19px] font-bold leading-snug" style={{ color: 'var(--txt)' }}>
             {episode.title}
           </h3>
           {episode.threads.length > 0 && (
@@ -514,7 +619,12 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
               {episode.threads.map((t, i) => (
                 <span
                   key={`${t}-${i}`}
-                  className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-white/80 border border-[#11152a]/15 text-[#11152a]"
+                  className="px-2 py-0.5 rounded-full text-[11px] font-medium"
+                  style={{
+                    background: 'var(--raised-2)',
+                    border: '1px solid var(--edge)',
+                    color: 'var(--txt)',
+                  }}
                 >
                   {t}
                 </span>
@@ -522,8 +632,8 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
             </div>
           )}
           {episode.outside_lens && (
-            <p className="text-[12.5px] leading-snug" style={{ color: '#343a63' }}>
-              <strong className="text-[#11152a]">Outside lens:</strong> {episode.outside_lens}
+            <p className="text-[12.5px] leading-snug" style={{ color: 'var(--mut)' }}>
+              <strong style={{ color: 'var(--txt)' }}>Outside lens:</strong> {episode.outside_lens}
             </p>
           )}
         </motion.div>
@@ -531,13 +641,25 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
 
       {/* Gradual progress track + rotating cozy studio caption */}
       <div className="space-y-2">
-        <div className="h-2 w-full rounded-full overflow-hidden bg-[#11152a]/12">
+        <div
+          role="progressbar"
+          aria-label="Episode generation progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={roundedPct}
+          className="h-2 w-full rounded-full overflow-hidden"
+          style={{ background: 'var(--edge)' }}
+        >
           <div
             className="h-full rounded-full transition-[width] duration-300 ease-out"
-            style={{ width: `${Math.max(4, Math.min(99, displayPct))}%`, background: '#11152a' }}
+            style={{ width: `${Math.max(4, Math.min(99, displayPct))}%`, background: 'var(--txt)' }}
           />
         </div>
-        <div className="flex items-center justify-between gap-2 text-[13px]" style={{ color: '#11152a' }}>
+        <div
+          aria-live="polite"
+          className="flex items-center justify-between gap-2 text-[13px]"
+          style={{ color: 'var(--txt)' }}
+        >
           <AnimatePresence mode="wait">
             <motion.span
               key={caption}
@@ -551,9 +673,28 @@ export function BrewingStage({ episode }: { episode: VennEpisode }) {
             </motion.span>
           </AnimatePresence>
         </div>
-        <p className="text-[12px]" style={{ color: '#343a63' }}>
-          Usually ~{isDeep ? '2 minutes' : '1 minute'} · <strong>Safe to lock your phone or wander off</strong> — it’ll be waiting right here.
+        <p className="text-[12px]" style={{ color: 'var(--mut)' }}>
+          Usually ~{isDeep ? '2 minutes' : '1 minute'} ·{' '}
+          <strong style={{ color: 'var(--txt)' }}>Safe to lock your phone or wander off</strong> — it’ll be waiting right here.
         </p>
+
+        {takingLong && onRefresh && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full text-[12px] font-semibold transition-colors hover:bg-[var(--raised-2)]"
+              style={{
+                background: 'var(--raised-2)',
+                border: '1.5px solid var(--edge-bold)',
+                color: 'var(--txt)',
+              }}
+            >
+              <RefreshCw size={13} aria-hidden />
+              Taking longer than usual — Check status
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

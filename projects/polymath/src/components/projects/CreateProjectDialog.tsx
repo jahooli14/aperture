@@ -174,6 +174,8 @@ export function CreateProjectDialog({
   useEffect(() => {
     if (!open || !hasPrefill || shapedPrefillRef.current) return
     shapedPrefillRef.current = true
+    if (initialTitle) setQuickTitle(initialTitle)
+    if (initialDescription) setQuickNote(initialDescription)
     void shapeIt()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, hasPrefill])

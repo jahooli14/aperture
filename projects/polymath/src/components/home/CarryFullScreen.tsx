@@ -23,9 +23,10 @@ interface Props {
   from: string
   onClose: () => void
   onCarry: () => void
+  onSaySomething?: () => void
 }
 
-export function CarryFullScreen({ text, form, label, from, onClose, onCarry }: Props) {
+export function CarryFullScreen({ text, form, label, from, onClose, onCarry, onSaySomething }: Props) {
   const { seed, question } = splitSeed(text, form)
   const [askShown, setAskShown] = useState(!question)
 
@@ -77,7 +78,7 @@ export function CarryFullScreen({ text, form, label, from, onClose, onCarry }: P
         )}
       </div>
 
-      <div className="max-w-xl mx-auto w-full flex items-center gap-3">
+      <div className="max-w-xl mx-auto w-full flex items-center gap-2.5">
         <button
           type="button"
           onClick={onCarry}
@@ -86,7 +87,17 @@ export function CarryFullScreen({ text, form, label, from, onClose, onCarry }: P
         >
           Carry this
         </button>
-        <button type="button" onClick={onClose} className="min-h-[52px] px-5 rounded-2xl text-[15px] border" style={{ borderColor: 'var(--edge-bold)', color: 'var(--brand-text-primary)' }}>
+        {onSaySomething && (
+          <button
+            type="button"
+            onClick={onSaySomething}
+            className="min-h-[52px] px-4 rounded-2xl text-[15px] font-semibold border"
+            style={{ borderColor: 'var(--edge-bold)', color: 'var(--brand-text-primary)' }}
+          >
+            Say something
+          </button>
+        )}
+        <button type="button" onClick={onClose} className="min-h-[52px] px-4 rounded-2xl text-[15px] border" style={{ borderColor: 'var(--edge-bold)', color: 'var(--brand-text-primary)' }}>
           Close
         </button>
       </div>

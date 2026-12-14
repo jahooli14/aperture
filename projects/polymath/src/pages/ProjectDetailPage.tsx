@@ -161,7 +161,7 @@ export function ProjectDetailPage() {
   const { deleteProject, updateProject, syncProject } = useProjectStore()
   const [updateOpen, setUpdateOpen] = useState(false)
   const [addingMade, setAddingMade] = useState(false)
-  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState<boolean | null>(null)
   // Where it is (Making now, Up next…) is one pill; tap it to move it.
   // One tap away, not in a menu, but not five pills above the page.
   const [stageOpen, setStageOpen] = useState(false)
@@ -211,7 +211,7 @@ export function ProjectDetailPage() {
     // The same page instance serves every project: nothing from the last one
     // may carry over.
     setSparkedByMemories([])
-    setDetailsOpen(false)
+    setDetailsOpen(null)
     void loadProjectDetails()
   }, [id, loadProjectDetails])
 
@@ -342,6 +342,7 @@ export function ProjectDetailPage() {
   const showThemes = (isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried
   const hasDetailsAndHistory = showThemes || sparkedByMemories.length > 0
   const detailsLabel = showThemes ? 'Threads' : 'Sparked by'
+  const isDetailsOpen = detailsOpen ?? steering
   // On a project being made the Update box above is where words go, and its
   // newest Update shows there: the space doesn't repeat either.
   const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} updateAbove={isActive} lastUpdateAbove={isActive && isOwnWords(project.last_closeout_text)} />
@@ -355,6 +356,9 @@ export function ProjectDetailPage() {
           border: 1.5px solid var(--edge-bold);
           box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.24);
           min-height: 36px;
+        }
+        .h1-project-detail .h1-stage-row .quiet-pill:not([data-on='true']):hover {
+          background: var(--raised-2);
         }
         .h1-project-detail .h1-stage-row .quiet-pill[data-on='true'] {
           background: var(--peach);
@@ -377,8 +381,11 @@ export function ProjectDetailPage() {
           border: 1.5px solid var(--edge-bold);
           box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.22);
         }
+        .h1-project-detail .h1-parts-wrap > button:hover {
+          background: var(--raised-2);
+        }
         .h1-project-detail section[aria-label="Where this project is"].glass-card {
-          background: var(--paper, var(--raised));
+          background: var(--raised);
           border: 1.5px solid var(--edge-bold);
           border-radius: 16px;
           box-shadow: var(--shadow-offset);
@@ -399,7 +406,7 @@ export function ProjectDetailPage() {
         }
         .h1-project-detail .h1-threads-wrap .glass-card,
         .h1-project-detail .h1-threads-wrap .glass-card-subtle {
-          background: var(--paper, var(--raised));
+          background: var(--raised);
           border: 1.5px solid var(--edge-bold);
           border-radius: 16px;
           box-shadow: var(--shadow-offset);
@@ -424,7 +431,7 @@ export function ProjectDetailPage() {
           box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.2);
         }
         .h1-project-detail section[aria-label="Your notes, photos and links"] .rich-text {
-          background: var(--paper, var(--raised));
+          background: var(--raised);
           color: var(--txt);
           border: 1.5px solid var(--edge-bold);
           border-radius: 14px;
@@ -432,10 +439,13 @@ export function ProjectDetailPage() {
           padding: 14px 16px;
         }
         .h1-project-detail section[aria-label="Your notes, photos and links"] .quiet-pill {
-          background: var(--paper, var(--raised));
+          background: var(--raised);
           color: var(--txt);
           border: 1.5px solid var(--edge-bold);
           box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.22);
+        }
+        .h1-project-detail section[aria-label="Your notes, photos and links"] .quiet-pill:hover {
+          background: var(--raised-2);
         }
       `}</style>
       <SubtleBackground />
@@ -608,10 +618,11 @@ export function ProjectDetailPage() {
             )}
 
             <div className="p-4">
-              <p className="eyebrow mb-1.5" style={{ color: '#1d2243' }}>
-                {stage === 'active' ? 'Making now' : stageLabel}
-                {heroTags.length > 0 && ` · ${heroTags.join(' · ')}`}
-              </p>
+              {(heroTags.length > 0 || heroPhoto) && (
+                <p className="eyebrow mb-1.5" style={{ color: '#1d2243' }}>
+                  {heroTags.length > 0 ? heroTags.join(' · ') : medium.label}
+                </p>
+              )}
               <h1 className="page-hero text-[28px] leading-tight break-words pr-10" style={{ color: pastel.ink }}>
                 {project.title}
               </h1>
@@ -692,7 +703,7 @@ export function ProjectDetailPage() {
             <div
               className="p-5 rounded-[16px]"
               style={{
-                background: 'var(--paper, var(--raised))',
+                background: 'var(--raised)',
                 border: '1.5px solid var(--edge-bold)',
                 boxShadow: 'var(--shadow-offset)',
               }}
@@ -758,20 +769,20 @@ export function ProjectDetailPage() {
           >
             <button
               type="button"
-              onClick={() => setDetailsOpen(o => !o)}
-              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen(!isDetailsOpen)}
+              aria-expanded={isDetailsOpen}
               className="w-full flex items-center justify-between py-2.5 text-left transition-colors"
               style={{ color: 'var(--brand-text-muted)' }}
             >
               <span className="eyebrow">{detailsLabel}</span>
               <ChevronDown
                 className="h-4 w-4 transition-transform duration-200"
-                style={{ transform: detailsOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                style={{ transform: isDetailsOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
                 aria-hidden="true"
               />
             </button>
 
-            {detailsOpen && (
+            {isDetailsOpen && (
               <div className="pt-3 space-y-5">
                 {showThemes && (
                   <div className="h1-threads-wrap">

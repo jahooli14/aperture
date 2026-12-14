@@ -11,10 +11,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Headphones, Loader2, Radio, RefreshCw } from 'lucide-react'
+import { Headphones, Loader2, Radio, RefreshCw, RotateCcw } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
+import { useMemoryStore } from '../stores/useMemoryStore'
+import { usePodcastPlayerStore } from '../stores/usePodcastPlayerStore'
 import {
   createVennEpisode,
   deleteVennEpisode,
@@ -45,16 +47,16 @@ export function PodcastPage() {
 function PodcastStudioInner() {
   const { addToast } = useToast()
   const allProjects = useProjectStore(s => s.allProjects)
+  const projectsLoading = useProjectStore(s => s.loading)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
+  const memories = useMemoryStore(s => s.memories)
+  const memoriesLoading = useMemoryStore(s => s.loading)
+  const fetchMemories = useMemoryStore(s => s.fetchMemories)
 
   const [episodes, setEpisodes] = useState<VennEpisode[]>([])
   const [loading, setLoading] = useState(true)
   const [available, setAvailable] = useState(true)
-  const [mode] = useState<VennMode>('venn')
   const [length, setLength] = useState<VennLength>('quick')
-  const [selectedProjectId] = useState<string>('')
-  const [customProjectIds] = useState<string[]>([])
-  const [customPrompt, setCustomPrompt] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const loadEpisodes = useCallback(async (silent = false) => {
@@ -63,6 +65,7 @@ function PodcastStudioInner() {
       const res = await listVennEpisodes()
       setAvailable(res.available)
       setEpisodes(res.episodes)
+      usePodcastPlayerStore.getState().syncReadyEpisodes(res.episodes)
       const making = res.episodes.find(e => e.status === 'making')
       setActiveMakingId(making ? making.id : null)
     } catch {
@@ -75,7 +78,8 @@ function PodcastStudioInner() {
   useEffect(() => {
     void loadEpisodes()
     if (!allProjects?.length) void fetchProjects()
-  }, [loadEpisodes, fetchProjects, allProjects?.length])
+    if (!memories?.length) void fetchMemories()
+  }, [loadEpisodes, fetchProjects, fetchMemories, allProjects?.length, memories?.length])
 
   const makingEpisode = useMemo(() => episodes.find(e => e.status === 'making') ?? null, [episodes])
   const prevMakingIdRef = useRef<string | null>(null)
@@ -111,22 +115,18 @@ function PodcastStudioInner() {
     }
   }, [makingEpisode, submitting, loadEpisodes])
 
-  const handleCreate = async (override?: EpisodeRequest) => {
+  const handleCreate = async (
+    override?: { mode: VennMode; project_id?: string | null; project_ids?: string[]; prompt?: string | null },
+    lengthOverride?: VennLength,
+  ) => {
     if (submitting || makingEpisode) return
-    if (!override && mode === 'project' && !selectedProjectId) {
-      addToast({ title: 'Pick a project first', variant: 'destructive' })
-      return
-    }
-    if (!override && mode === 'custom' && customProjectIds.length === 0 && !customPrompt.trim()) {
-      addToast({ title: 'Pick a project or write a quick line', variant: 'destructive' })
-      return
-    }
     const request = override ?? {
-      mode,
-      project_id: mode === 'project' ? selectedProjectId : null,
-      project_ids: mode === 'custom' ? customProjectIds : [],
-      prompt: mode === 'custom' ? customPrompt.trim() || null : null,
+      mode: 'venn' as VennMode,
+      project_id: null,
+      project_ids: [] as string[],
+      prompt: null,
     }
+    const targetLength = lengthOverride ?? length
 
     setSubmitting(true)
     // Start a quick poll 1.5s in so the BrewingStage appears immediately while the POST runs
@@ -134,14 +134,18 @@ function PodcastStudioInner() {
     try {
       const res = await createVennEpisode({
         mode: request.mode,
-        length,
+        length: targetLength,
         project_id: request.project_id ?? null,
         project_ids: request.project_ids ?? [],
         prompt: request.prompt ?? null,
       })
       window.clearTimeout(kickstart)
       if (res.episode) {
-        setEpisodes(prev => [res.episode!, ...prev.filter(e => e.id !== res.episode!.id)])
+        setEpisodes(prev => {
+          const next = [res.episode!, ...prev.filter(e => e.id !== res.episode!.id)]
+          usePodcastPlayerStore.getState().syncReadyEpisodes(next)
+          return next
+        })
         if (res.episode.status === 'ready') {
           setActiveMakingId(null)
           addToast({
@@ -160,7 +164,6 @@ function PodcastStudioInner() {
       } else if (res.error) {
         addToast({ title: "Couldn't make episode", description: res.error, variant: 'destructive' })
       }
-      if (!override && mode === 'custom') setCustomPrompt('')
     } catch (err) {
       window.clearTimeout(kickstart)
       // If the user locked their phone mid-request, the server may still be brewing it!
@@ -194,6 +197,7 @@ function PodcastStudioInner() {
 
   const handleDelete = async (id: string) => {
     setEpisodes(prev => prev.filter(e => e.id !== id))
+    usePodcastPlayerStore.getState().removeEpisode(id)
     try {
       await deleteVennEpisode(id)
     } catch {
@@ -201,7 +205,26 @@ function PodcastStudioInner() {
     }
   }
 
+  const handleRetryFailed = async (ep: VennEpisode) => {
+    if (submitting || makingEpisode) return
+    void handleDelete(ep.id)
+    await handleCreate(
+      {
+        mode: ep.mode,
+        project_id: ep.project_id,
+        prompt: ep.prompt,
+      },
+      ep.length,
+    )
+  }
+
   const readyOrFailed = episodes.filter(e => e.status !== 'making')
+  const isColdStart =
+    !loading &&
+    !projectsLoading &&
+    !memoriesLoading &&
+    (allProjects?.length ?? 0) === 0 &&
+    (memories?.length ?? 0) === 0
 
   return (
     <div className="min-h-screen pb-28">
@@ -216,8 +239,11 @@ function PodcastStudioInner() {
             <button
               type="button"
               onClick={() => { void loadEpisodes() }}
-              className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.1em] px-2.5 py-1 rounded-full border border-[#11152a]/15 hover:bg-black/5"
-              style={{ color: 'var(--mut)' }}
+              className="inline-flex items-center gap-1.5 min-h-[40px] text-[11px] font-mono uppercase tracking-[0.1em] px-3.5 py-2 rounded-full transition-colors hover:bg-[var(--raised-2)]"
+              style={{
+                color: 'var(--mut)',
+                border: '1px solid var(--edge-bold)',
+              }}
             >
               <RefreshCw size={12} /> Refresh
             </button>
@@ -231,7 +257,14 @@ function PodcastStudioInner() {
         </header>
 
         {!available && (
-          <div className="rounded-[14px] p-4 border border-[#11152a]/20 bg-[var(--raised)] text-[14px]">
+          <div
+            className="rounded-[14px] p-4 text-[14px]"
+            style={{
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              color: 'var(--txt)',
+            }}
+          >
             Podcast storage isn’t set up yet.
           </div>
         )}
@@ -242,8 +275,8 @@ function PodcastStudioInner() {
             className="rounded-[16px] p-4 sm:p-5 space-y-4"
             style={{
               background: 'var(--raised)',
-              border: '1.5px solid var(--ink)',
-              boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.28)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
             }}
           >
             {/* One button. Code picks the project, the question and the far
@@ -253,24 +286,54 @@ function PodcastStudioInner() {
               Ana &amp; Cal pick one of your projects, a question about the work, and something from far away to look at it through.
             </p>
 
+            {isColdStart && (
+              <p
+                className="text-[12.5px] leading-relaxed rounded-[10px] px-3 py-2"
+                style={{
+                  background: 'var(--raised-2)',
+                  border: '1px solid var(--edge)',
+                  color: 'var(--mut)',
+                }}
+              >
+                Episodes get sharper once you’ve added a project or a couple of notes — you can still try one now to hear how Ana &amp; Cal sound.
+              </p>
+            )}
+
             {/* Length + Make button */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t" style={{ borderColor: 'var(--edge)' }}>
-              <div className="inline-flex items-center p-1 rounded-full border border-[#11152a]/25 bg-white/60 gap-1">
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t"
+              style={{ borderColor: 'var(--edge)' }}
+            >
+              <div
+                className="inline-flex items-center p-1 rounded-full gap-1"
+                style={{
+                  border: '1.5px solid var(--edge-bold)',
+                  background: 'var(--raised-2)',
+                }}
+              >
                 <button
                   type="button"
                   onClick={() => setLength('quick')}
-                  className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors ${
-                    length === 'quick' ? 'bg-[#11152a] text-[#fdfaf3]' : 'text-[#343a63]'
-                  }`}
+                  aria-pressed={length === 'quick'}
+                  className="min-h-[40px] px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors"
+                  style={
+                    length === 'quick'
+                      ? { background: 'var(--txt)', color: 'var(--brand-bg)' }
+                      : { color: 'var(--mut)' }
+                  }
                 >
                   Quick walk · 4m
                 </button>
                 <button
                   type="button"
                   onClick={() => setLength('deep')}
-                  className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors ${
-                    length === 'deep' ? 'bg-[#11152a] text-[#fdfaf3]' : 'text-[#343a63]'
-                  }`}
+                  aria-pressed={length === 'deep'}
+                  className="min-h-[40px] px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors"
+                  style={
+                    length === 'deep'
+                      ? { background: 'var(--txt)', color: 'var(--brand-bg)' }
+                      : { color: 'var(--mut)' }
+                  }
                 >
                   Deep dive · 8m
                 </button>
@@ -280,11 +343,11 @@ function PodcastStudioInner() {
                 type="button"
                 disabled={submitting || Boolean(makingEpisode)}
                 onClick={() => { void handleCreate() }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[14px] font-semibold transition-transform active:scale-95 disabled:opacity-50"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full text-[14px] font-semibold transition-transform active:scale-95 disabled:opacity-50"
                 style={{
-                  background: '#11152a',
-                  color: '#fdfaf3',
-                  boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.3)',
+                  background: 'var(--txt)',
+                  color: 'var(--brand-bg)',
+                  boxShadow: 'var(--shadow-offset)',
                 }}
               >
                 {submitting || makingEpisode ? (
@@ -309,7 +372,7 @@ function PodcastStudioInner() {
             episode={
               makingEpisode ?? {
                 id: 'pending',
-                mode,
+                mode: 'venn',
                 length,
                 status: 'making',
                 stage: 'gathering',
@@ -328,6 +391,7 @@ function PodcastStudioInner() {
                 updated_at: new Date().toISOString(),
               }
             }
+            onRefresh={() => { void loadEpisodes(true) }}
           />
         )}
 
@@ -353,7 +417,7 @@ function PodcastStudioInner() {
               className="rounded-[16px] p-6 text-center space-y-2"
               style={{
                 background: 'var(--raised)',
-                border: '1.5px dashed rgba(17, 21, 42, 0.22)',
+                border: '1.5px dashed var(--edge-bold)',
               }}
             >
               <Headphones size={22} className="mx-auto" style={{ color: 'var(--mut)' }} />
@@ -370,23 +434,52 @@ function PodcastStudioInner() {
                 ep.status === 'failed' ? (
                   <div
                     key={ep.id}
-                    className="rounded-[14px] p-4 flex items-center justify-between gap-3 border border-[#b42318]/30 bg-[#fef3f2]"
+                    className="rounded-[14px] p-4 flex flex-wrap items-center justify-between gap-3"
+                    style={{
+                      background: 'rgba(var(--color-error-rgb), 0.1)',
+                      border: '1.5px solid rgba(var(--color-error-rgb), 0.35)',
+                    }}
                   >
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-semibold text-[#b42318]">
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className="text-[13px] font-semibold"
+                        style={{ color: 'rgb(var(--color-error-rgb))' }}
+                      >
                         Couldn’t finish {MODE_LABELS[ep.mode]?.short ?? 'episode'}
                       </p>
-                      <p className="text-[12px] text-[#7a271a] truncate">
+                      <p
+                        className="text-[12px] truncate"
+                        style={{ color: 'var(--brand-text-secondary)' }}
+                      >
                         {ep.error ?? 'Something went wrong while brewing.'}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => { void handleDelete(ep.id) }}
-                      className="text-[12px] font-semibold px-3 py-1.5 rounded-full border border-[#b42318]/30 text-[#b42318]"
-                    >
-                      Dismiss
-                    </button>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <button
+                        type="button"
+                        disabled={submitting || Boolean(makingEpisode)}
+                        onClick={() => { void handleRetryFailed(ep) }}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] text-[12px] font-semibold px-3.5 py-2 rounded-full transition-transform active:scale-95 disabled:opacity-40"
+                        style={{
+                          background: 'var(--txt)',
+                          color: 'var(--brand-bg)',
+                        }}
+                      >
+                        <RotateCcw size={13} aria-hidden />
+                        Retry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { void handleDelete(ep.id) }}
+                        className="min-h-[40px] text-[12px] font-semibold px-3.5 py-2 rounded-full transition-colors hover:bg-[var(--raised-2)]"
+                        style={{
+                          border: '1.5px solid rgba(var(--color-error-rgb), 0.35)',
+                          color: 'rgb(var(--color-error-rgb))',
+                        }}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <VennEpisodePlayer

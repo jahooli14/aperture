@@ -187,7 +187,19 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
   return (
     <div className="mb-2">
       {text ? (
-        <button onClick={() => setOpen(v => !v)} className="text-left w-full block" aria-expanded={open}>
+        <button
+          type="button"
+          onClick={() => {
+            if (text.length > 170) {
+              setOpen(v => !v)
+            } else {
+              setDraft(text)
+              setEditing(true)
+            }
+          }}
+          className="text-left w-full block"
+          aria-expanded={text.length > 170 ? open : undefined}
+        >
           <p
             className={`text-[15px] leading-relaxed ${open ? '' : 'line-clamp-3'}`}
             style={{ color: 'var(--brand-text-secondary)', fontFamily: 'var(--brand-font-body)' }}

@@ -7,6 +7,7 @@
  */
 
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import type { Memory } from '../../types'
 import { api } from '../../lib/apiClient'
@@ -19,6 +20,7 @@ function dayOfYear(d: Date = new Date()): number {
 }
 
 export function ThoughtOfTheDay() {
+  const navigate = useNavigate()
   const [card, setCard] = useState<Memory | null>(null)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -151,7 +153,17 @@ export function ThoughtOfTheDay() {
           </div>
         ) : (
           <p
-            className="mb-3 leading-[1.55] text-[19px]"
+            role="button"
+            tabIndex={0}
+            aria-label="Open this thought"
+            onClick={() => navigate(`/memories?id=${card.id}`)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                navigate(`/memories?id=${card.id}`)
+              }
+            }}
+            className="mb-3 leading-[1.55] text-[19px] cursor-pointer hover:opacity-85 transition-opacity"
             style={{
               fontFamily: 'var(--brand-font-reading)',
               fontStyle: 'italic',

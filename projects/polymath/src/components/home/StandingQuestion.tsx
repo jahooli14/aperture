@@ -30,7 +30,7 @@ import { newIdeaInput, projectStage } from '../../lib/projectStage'
 import type { Project } from '../../types'
 import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
 import { CarryFullScreen } from './CarryFullScreen'
-import { setCarrying } from '../../lib/carrying'
+import { getCarrying, setCarrying } from '../../lib/carrying'
 
 const FORM_LABELS: Record<string, string> = {
   thought_experiment: 'A question',
@@ -96,6 +96,7 @@ export function StandingQuestion() {
   const [spark, setSpark] = useState<StandingQuestionSpark | null>(null)
   const [answering, setAnswering] = useState(false)
   const [fullScreen, setFullScreen] = useState(false)
+  const [carryingId, setCarryingId] = useState<string | null>(() => getCarrying())
   const [text, setText] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [rerolling, setRerolling] = useState(false)
@@ -346,15 +347,15 @@ export function StandingQuestion() {
         >
           {rerolling && (
             <span className="inline-flex items-center gap-1" aria-hidden="true">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '0ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '140ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '280ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '0ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '140ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
             </span>
           )}
           <span>{rerolling ? 'finding one…' : 'give me something to think about'}</span>
         </button>
         {rerolling && (
-          <p className="text-[12px] font-medium mt-2 text-[#1d2243] animate-pulse" role="status">
+          <p className="text-[12px] font-medium mt-2 text-[#1d2243] animate-pulse motion-reduce:animate-none" role="status">
             Pulling a fresh angle from your notes…
           </p>
         )}
@@ -556,9 +557,9 @@ export function StandingQuestion() {
             >
               {furthering && (
                 <span className="inline-flex items-center gap-1" aria-hidden="true">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '140ms' }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '280ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '0ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '140ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
                 </span>
               )}
               <span>{furthering ? 'following the thread…' : lastAnswer ? 'go further from what you said' : 'go further'}</span>
@@ -574,7 +575,7 @@ export function StandingQuestion() {
             </button>
           </div>
           {furthering && (
-            <div className="mt-2.5 flex items-center gap-2 text-[12px] font-medium text-[#1d2243] animate-pulse" role="status">
+            <div className="mt-2.5 flex items-center gap-2 text-[12px] font-medium text-[#1d2243] animate-pulse motion-reduce:animate-none" role="status">
               <span>Pulling a real fact & checking sources…</span>
             </div>
           )}
@@ -602,11 +603,24 @@ export function StandingQuestion() {
       {/* 1-line monospace header + truncated project label */}
       <div className="mb-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
               {steps > 1 ? `Following a thread · step ${steps}` : `SOMETHING TO THINK ABOUT${formLabel ? ` · ${formLabel}` : ''}`}
             </p>
+            {carryingId === spark.id && (
+              <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#11152a]/10 text-[#11152a] border border-[#11152a]/20">
+                Carrying
+              </span>
+            )}
           </div>
+          <button
+            type="button"
+            className="whitespace-nowrap min-h-[32px] px-1.5 py-1 text-[12px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors shrink-0 disabled:opacity-75"
+            disabled={rerolling || furthering}
+            onClick={() => { haptic.light(); void reroll() }}
+          >
+            {rerolling ? 'finding another…' : 'something else'}
+          </button>
         </div>
         {projectTitle && (
           <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
@@ -707,65 +721,40 @@ export function StandingQuestion() {
             projectTitle={tryOn?.title ?? null}
             disabled={furthering || rerolling}
           />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                className="whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"
-                disabled={furthering || rerolling}
-                onClick={() => { haptic.light(); void further() }}
-              >
-                {furthering && (
-                  <span className="inline-flex items-center gap-1" aria-hidden="true">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '140ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce" style={{ animationDelay: '280ms' }} />
-                  </span>
-                )}
-                <span>{furthering ? 'following the thread…' : 'go further'}</span>
-              </button>
-              <button
-                className="whitespace-nowrap min-h-[42px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors disabled:opacity-45"
-                disabled={furthering || rerolling}
-                onClick={() => { setStance(null); setAnswering(true) }}
-              >
-                say something
-              </button>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              type="button"
-              className="whitespace-nowrap min-h-[42px] px-2 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors shrink-0 disabled:opacity-75"
-              disabled={rerolling || furthering}
-              onClick={() => { haptic.light(); void reroll() }}
+              className="whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"
+              disabled={furthering || rerolling}
+              onClick={() => { haptic.light(); void further() }}
             >
-              {rerolling ? 'finding another…' : 'something else'}
+              {furthering && (
+                <span className="inline-flex items-center gap-1" aria-hidden="true">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '0ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '140ms' }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
+                </span>
+              )}
+              <span>{furthering ? 'following the thread…' : 'go further'}</span>
+            </button>
+            <button
+              className="whitespace-nowrap min-h-[42px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors disabled:opacity-45"
+              disabled={furthering || rerolling}
+              onClick={() => { setStance(null); setAnswering(true) }}
+            >
+              say something
             </button>
           </div>
 
           {(furthering || rerolling) && (
             <div className="space-y-1.5" role="status">
-              <p className="text-[12px] font-medium text-[#1d2243] animate-pulse">
+              <p className="text-[12px] font-medium text-[#1d2243] animate-pulse motion-reduce:animate-none">
                 {furthering ? 'Pulling a real fact & checking sources…' : 'Pulling a fresh angle from your notes…'}
               </p>
               <div className="h-1 w-full rounded-full overflow-hidden bg-[#11152a]/12" aria-hidden="true">
-                <div className="h-full w-1/3 rounded-full bg-[#11152a]/45 animate-[pulse_1.2s_ease-in-out_infinite]" />
+                <div className="h-full w-1/3 rounded-full bg-[#11152a]/45 animate-[pulse_1.2s_ease-in-out_infinite] motion-reduce:animate-none" />
               </div>
             </div>
           )}
-
-          {spark.stake ? (
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              {STANCES.map(st => (
-                <button
-                  key={st.id}
-                  disabled={furthering || rerolling}
-                  className="min-h-[40px] px-3 py-1 rounded-full text-[12px] font-medium bg-white/45 text-[#1d2243] border border-[#11152a]/25 hover:border-[#11152a]/60 transition-colors disabled:opacity-45"
-                  onClick={() => { haptic.light(); setStance(st.id); setAnswering(true) }}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
 
           {(spark.earlier?.length ?? 0) > 0 && (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-0.5">
@@ -798,7 +787,8 @@ export function StandingQuestion() {
           label={`something to think about · ${FORM_LABELS[spark.form ?? ''] ?? 'to mull'}`}
           from={origin.map(x => x.title).filter(Boolean).join(' + ')}
           onClose={() => setFullScreen(false)}
-          onCarry={() => { setCarrying(spark.id); setFullScreen(false) }}
+          onCarry={() => { setCarrying(spark.id); setCarryingId(spark.id); setFullScreen(false) }}
+          onSaySomething={() => { setFullScreen(false); setStance(null); setAnswering(true) }}
         />
       )}
 
@@ -842,6 +832,29 @@ export function StandingQuestion() {
 
       {answering && !followUp && (
         <div className="mt-3 pt-3 border-t border-[#11152a]/15">
+          {spark.stake && (
+            <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+              {STANCES.map(st => {
+                const selected = stance === st.id
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={submitting || asking}
+                    className={
+                      selected
+                        ? 'min-h-[36px] px-3 py-1 rounded-full text-[12px] font-semibold bg-[#11152a] text-[#f6e3a0] border border-[#11152a] transition-colors disabled:opacity-45'
+                        : 'min-h-[36px] px-3 py-1 rounded-full text-[12px] font-medium bg-white/45 text-[#1d2243] border border-[#11152a]/25 hover:border-[#11152a]/60 transition-colors disabled:opacity-45'
+                    }
+                    onClick={() => { haptic.light(); setStance(prev => (prev === st.id ? null : st.id)) }}
+                  >
+                    {st.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
           {stance && (
             <p className="text-[13px] mb-1.5 text-[#1d2243]">
               You said <span className="font-bold text-[#11152a]">

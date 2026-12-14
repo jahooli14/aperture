@@ -91,7 +91,6 @@ export async function gatherCorpus(
   projectIds: string[],
 ): Promise<CorpusBundle> {
   const twoWeeksAgo = new Date(Date.now() - 14 * 86_400_000).toISOString()
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 86_400_000).toISOString()
   const sixMonthsAgo = Date.now() - 183 * 86_400_000
 
   const [projectsRes, recentNotesRes, olderNotesRes, tasteRes, readingRes, pastRows, outputsRes, allListRes, portrait] = await Promise.all([
@@ -113,7 +112,7 @@ export async function gatherCorpus(
       .from('memories')
       .select('title, body, tags, created_at')
       .eq('user_id', userId)
-      .lt('created_at', thirtyDaysAgo)
+      .lt('created_at', twoWeeksAgo)
       .order('created_at', { ascending: false })
       .limit(60),
     supabase

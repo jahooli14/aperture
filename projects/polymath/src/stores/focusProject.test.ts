@@ -49,6 +49,17 @@ describe('resolveFocusProjectId', () => {
     expect(resolveFocusProjectId([star, dead], 'dead')).toBe('star')
   })
 
+  it('honors an explicit override even for dormant or unshaped projects, while still ignoring retired/harvested ones', () => {
+    const dormant = project({ id: 'dormant', status: 'dormant', up_next_position: 1 } as any)
+    const unshaped = project({ id: 'unshaped', metadata: { is_shaped: false } } as any)
+    const harvested = project({ id: 'harvested', state: 'harvested' } as any)
+    const completed = project({ id: 'completed', status: 'completed' })
+    expect(resolveFocusProjectId([star, dormant], 'dormant')).toBe('dormant')
+    expect(resolveFocusProjectId([star, unshaped], 'unshaped')).toBe('unshaped')
+    expect(resolveFocusProjectId([star, harvested], 'harvested')).toBe('star')
+    expect(resolveFocusProjectId([star, completed], 'completed')).toBe('star')
+  })
+
   it('ignores an override for a project that no longer exists', () => {
     expect(resolveFocusProjectId([star, warm], 'deleted')).toBe('star')
   })

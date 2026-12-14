@@ -171,7 +171,7 @@ export function HomePage() {
                     setClearingSample(true)
                     try { await clearSampleStudio() } finally { setClearingSample(false) }
                   }}
-                  className="font-mono text-[10px] uppercase tracking-[0.08em] px-2.5 py-1 rounded-full border border-[#11152a]/25 bg-[var(--raised)] text-[#343a63] hover:text-[#11152a] disabled:opacity-50"
+                  className="font-mono text-[10px] uppercase tracking-[0.08em] px-2.5 py-1 rounded-full border border-[var(--edge)] bg-[var(--raised)] text-[var(--mut)] hover:text-[var(--txt)] transition-colors disabled:opacity-50"
                 >
                   {clearingSample ? 'Clearing…' : 'Clear sample'}
                 </button>

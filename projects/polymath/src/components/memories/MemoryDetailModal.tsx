@@ -462,11 +462,6 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                   <div className="flex flex-col gap-2">
                     {bridges.map((bridge) => {
                       const connectedMemory = bridge.memory_a.id === memory.id ? bridge.memory_b : bridge.memory_a
-                      const bridgeTypeLabels: Record<string, string> = {
-                        entity_match: 'Entity',
-                        semantic_similarity: 'Semantic',
-                        temporal_proximity: 'Temporal',
-                      }
                       return (
                         <button
                           key={bridge.id}
@@ -485,16 +480,6 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                               {connectedMemory.body}
                             </p>
                           </div>
-                          <span
-                            className="flex-shrink-0 px-1.5 py-0.5 rounded-md text-[11px] font-medium mt-0.5"
-                            style={{
-                              background: 'var(--raised-2)',
-                              border: '1px solid var(--edge)',
-                              color: 'var(--mut)',
-                            }}
-                          >
-                            {bridgeTypeLabels[bridge.bridge_type] || bridge.bridge_type}
-                          </span>
                         </button>
                       )
                     })}
@@ -556,7 +541,7 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                               type="button"
                               disabled={addingToProjectId !== null}
                               onClick={() => { void handleAddToProject(project) }}
-                              className="min-h-[34px] px-3 py-1 rounded-full text-[12px] font-semibold transition-colors disabled:opacity-50"
+                              className="min-h-[40px] px-3 py-1 rounded-full text-[12px] font-semibold transition-colors disabled:opacity-50"
                               style={{
                                 background: 'var(--raised)',
                                 color: 'var(--brand-text-primary)',

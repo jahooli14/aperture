@@ -17,6 +17,11 @@ import type { Project } from '../types'
 export const isActiveShaped = (p: { status?: string; metadata?: { is_shaped?: boolean } }) =>
   ['active', 'upcoming'].includes(p.status ?? '') && p.metadata?.is_shaped !== false
 
+const RETIRED_STATUSES = new Set(['completed', 'graveyard', 'archived', 'abandoned'])
+
+const isRetiredOrHarvested = (p: { status?: string; state?: string }) =>
+  RETIRED_STATUSES.has(p.status ?? '') || p.state === 'harvested'
+
 /**
  * Local calendar-day key (YYYY-MM-DD) — deliberately NOT
  * `date.toISOString().slice(0, 10)`, which reads the UTC day. A booking
@@ -84,10 +89,14 @@ export function resolveFocusProjectId(
   projects: Project[],
   overrideProjectId?: string | null,
 ): string | null {
-  const eligible = projects.filter(isActiveShaped)
-
-  const override = overrideProjectId ? eligible.find(p => p.id === overrideProjectId) : undefined
+  // Explicit play-tap override wins even for dormant or unshaped projects
+  // (e.g. an "Up next" card), as long as the project isn't retired/harvested.
+  const override = overrideProjectId
+    ? projects.find(p => p.id === overrideProjectId && !isRetiredOrHarvested(p))
+    : undefined
   if (override) return override.id
+
+  const eligible = projects.filter(isActiveShaped)
 
   // A session booked for today is the most explicit statement of intent
   // there is about what today is for, so it outranks the star.

@@ -1,0 +1,357 @@
+/**
+ * Persistent global podcast audio host + floating mini-player.
+ *
+ * Mounted once in App.tsx so navigating off /podcast never interrupts playback.
+ * Owns the single <audio> element, offline audio cache lookup, expired signed
+ * URL auto-refresh, and Media Session lock-screen controls.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Pause, Play, RotateCcw, RotateCw, X } from 'lucide-react'
+import { useAuthContext } from '../../contexts/AuthContext'
+import {
+  cacheVennAudio,
+  formatDuration,
+  getVennEpisode,
+  MODE_LABELS,
+  readCachedVennAudio,
+} from '../../lib/vennPodcast'
+import {
+  registerPodcastAudioElement,
+  usePodcastPlayerStore,
+} from '../../stores/usePodcastPlayerStore'
+
+export function GlobalPodcastPlayer() {
+  const { user } = useAuthContext()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  const episode = usePodcastPlayerStore(s => s.episode)
+  const isPlaying = usePodcastPlayerStore(s => s.isPlaying)
+  const currentTime = usePodcastPlayerStore(s => s.currentTime)
+  const duration = usePodcastPlayerStore(s => s.duration)
+  const playbackRate = usePodcastPlayerStore(s => s.playbackRate)
+  const playRequestId = usePodcastPlayerStore(s => s.playRequestId)
+  const pendingSeek = usePodcastPlayerStore(s => s.pendingSeek)
+
+  const togglePlayPause = usePodcastPlayerStore(s => s.togglePlayPause)
+  const skipBy = usePodcastPlayerStore(s => s.skipBy)
+  const dismiss = usePodcastPlayerStore(s => s.dismiss)
+
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [src, setSrc] = useState<string | null>(null)
+  const refreshedForIdRef = useRef<string | null>(null)
+  const lastHandledPlayReqRef = useRef<number>(0)
+  const resumeAfterRefreshRef = useRef<{ time: number; shouldPlay: boolean } | null>(null)
+
+  // Register the single persistent <audio> element with the store.
+  useEffect(() => {
+    registerPodcastAudioElement(audioRef.current)
+    return () => {
+      registerPodcastAudioElement(null)
+    }
+  }, [])
+
+  // Resolve cached blob URL or signed URL whenever the active episode changes.
+  useEffect(() => {
+    if (!episode) {
+      setSrc(null)
+      refreshedForIdRef.current = null
+      return
+    }
+
+    let active = true
+    let objectUrl: string | null = null
+    if (refreshedForIdRef.current !== episode.id) {
+      refreshedForIdRef.current = null
+    }
+
+    ;(async () => {
+      const cached = await readCachedVennAudio(episode.id)
+      if (!active) {
+        if (cached) URL.revokeObjectURL(cached)
+        return
+      }
+      if (cached) {
+        objectUrl = cached
+        setSrc(cached)
+        return
+      }
+
+      setSrc(episode.url)
+
+      if (episode.url) {
+        const saved = await cacheVennAudio(episode.id, episode.url)
+        if (!active) {
+          if (saved) URL.revokeObjectURL(saved)
+          return
+        }
+        if (saved) {
+          objectUrl = saved
+          if (!audioRef.current || audioRef.current.paused) {
+            setSrc(saved)
+          }
+        }
+      }
+    })()
+
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [episode?.id, episode?.url])
+
+  // Sync playbackRate onto the <audio> element.
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate
+    }
+  }, [playbackRate, src])
+
+  // Refresh expired 1h signed URL at most once per episode and resume cleanly.
+  const refreshExpiredAudioUrl = useCallback(async () => {
+    const activeEp = usePodcastPlayerStore.getState().episode
+    if (!activeEp) return
+    if (refreshedForIdRef.current === activeEp.id) return
+    refreshedForIdRef.current = activeEp.id
+
+    const resumeTime =
+      audioRef.current && Number.isFinite(audioRef.current.currentTime) && audioRef.current.currentTime > 0
+        ? audioRef.current.currentTime
+        : usePodcastPlayerStore.getState().currentTime
+
+    try {
+      const res = await getVennEpisode(activeEp.id)
+      const freshUrl = res.episode?.url
+      if (!freshUrl) return
+      resumeAfterRefreshRef.current = { time: resumeTime, shouldPlay: true }
+      usePodcastPlayerStore.getState().updateEpisodeUrl(activeEp.id, freshUrl)
+      setSrc(freshUrl)
+    } catch {
+      // Network offline or episode deleted; leave paused.
+    }
+  }, [])
+
+  // Sync Media Session lock-screen controls.
+  const syncMediaSession = useCallback(() => {
+    const activeEp = usePodcastPlayerStore.getState().episode
+    if (!activeEp || typeof navigator === 'undefined' || !('mediaSession' in navigator)) return
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: activeEp.title ?? 'Venn Podcast',
+        artist: 'Ana & Cal · Theseus',
+        album: MODE_LABELS[activeEp.mode]?.label ?? 'Venn Podcast',
+      })
+      navigator.mediaSession.setActionHandler('play', () => {
+        void audioRef.current?.play().catch(() => {})
+      })
+      navigator.mediaSession.setActionHandler('pause', () => {
+        audioRef.current?.pause()
+      })
+      navigator.mediaSession.setActionHandler('seekbackward', () => {
+        usePodcastPlayerStore.getState().skipBy(-15)
+      })
+      navigator.mediaSession.setActionHandler('seekforward', () => {
+        usePodcastPlayerStore.getState().skipBy(15)
+      })
+    } catch {
+      // Ignore unsupported browsers
+    }
+  }, [])
+
+  // Trigger playback whenever playRequestId advances and src is bound.
+  useEffect(() => {
+    if (!src || !episode) return
+    if (playRequestId === 0 || playRequestId === lastHandledPlayReqRef.current) return
+    const el = audioRef.current
+    if (!el) return
+
+    lastHandledPlayReqRef.current = playRequestId
+    el.playbackRate = playbackRate
+    syncMediaSession()
+
+    const attempt = el.play()
+    if (attempt && typeof attempt.catch === 'function') {
+      attempt.catch((err: unknown) => {
+        const name = err instanceof Error ? err.name : ''
+        if (name === 'AbortError' || name === 'NotAllowedError') return
+        void refreshExpiredAudioUrl()
+      })
+    }
+  }, [src, episode?.id, playRequestId, playbackRate, syncMediaSession, refreshExpiredAudioUrl])
+
+  const handleLoadedMetadata = (e: React.SyntheticEvent<HTMLAudioElement>) => {
+    const el = e.currentTarget
+    const store = usePodcastPlayerStore.getState()
+    if (Number.isFinite(el.duration) && el.duration > 0) {
+      store._onAudioLoadedMetadata(el.duration)
+    }
+    el.playbackRate = store.playbackRate
+
+    if (resumeAfterRefreshRef.current) {
+      const { time, shouldPlay } = resumeAfterRefreshRef.current
+      resumeAfterRefreshRef.current = null
+      if (time > 0 && Number.isFinite(el.duration) && time < el.duration) {
+        el.currentTime = time
+      }
+      if (shouldPlay) {
+        syncMediaSession()
+        void el.play().catch(() => {})
+      }
+      return
+    }
+
+    if (pendingSeek !== null && pendingSeek > 0) {
+      const target = Number.isFinite(el.duration) && el.duration > 0 ? Math.min(pendingSeek, el.duration) : pendingSeek
+      el.currentTime = target
+      store._clearPendingSeek()
+    }
+  }
+
+  const isHiddenRoute =
+    location.pathname === '/podcast' ||
+    location.pathname === '/login' ||
+    location.pathname === '/onboarding' ||
+    location.pathname === '/share-target'
+
+  const isReaderRoute = location.pathname.startsWith('/reading/') && location.pathname !== '/reading'
+
+  const showMiniPlayer =
+    Boolean(user) &&
+    Boolean(episode) &&
+    (isPlaying || currentTime > 0) &&
+    !isHiddenRoute
+
+  const totalDur = duration || episode?.seconds || 0
+  const progressPct = totalDur > 0 ? Math.min(100, (currentTime / totalDur) * 100) : 0
+
+  return (
+    <>
+      <audio
+        ref={audioRef}
+        src={src ?? undefined}
+        preload="metadata"
+        onPlay={() => {
+          syncMediaSession()
+          usePodcastPlayerStore.getState()._onAudioPlay()
+        }}
+        onPause={() => usePodcastPlayerStore.getState()._onAudioPause()}
+        onEnded={() => usePodcastPlayerStore.getState()._onAudioEnded()}
+        onTimeUpdate={(e) => usePodcastPlayerStore.getState()._onAudioTimeUpdate(e.currentTarget.currentTime)}
+        onLoadedMetadata={handleLoadedMetadata}
+        onError={() => {
+          void refreshExpiredAudioUrl()
+        }}
+      />
+
+      {showMiniPlayer && episode && (
+        <div
+          className="fixed inset-x-0 z-[25000] pointer-events-none flex justify-center px-4 sm:px-5"
+          style={{
+            bottom: isReaderRoute
+              ? 'calc(env(safe-area-inset-bottom, 0px) + 14px)'
+              : 'calc(env(safe-area-inset-bottom, 0px) + 86px)',
+          }}
+        >
+          <div
+            role="region"
+            aria-label="Podcast mini-player"
+            className="pointer-events-auto w-full max-w-md rounded-[16px] overflow-hidden"
+            style={{
+              background: 'var(--raised)',
+              border: '1.5px solid var(--edge-bold)',
+              boxShadow: 'var(--shadow-offset)',
+            }}
+          >
+            {/* Thin progress strip along the top edge */}
+            <div className="h-[3px] w-full" style={{ background: 'var(--edge)' }}>
+              <div
+                className="h-full transition-[width] duration-200"
+                style={{
+                  width: `${progressPct}%`,
+                  background: 'var(--txt)',
+                }}
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5">
+              <button
+                type="button"
+                onClick={togglePlayPause}
+                aria-label={isPlaying ? 'Pause episode' : 'Play episode'}
+                className="min-w-[40px] min-h-[40px] w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-transform active:scale-95"
+                style={{
+                  background: 'var(--txt)',
+                  color: 'var(--brand-bg)',
+                }}
+              >
+                {isPlaying ? (
+                  <Pause size={16} fill="currentColor" />
+                ) : (
+                  <Play size={16} fill="currentColor" className="ml-0.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/podcast')}
+                className="min-w-0 flex-1 min-h-[40px] px-1.5 text-left flex flex-col justify-center rounded-lg transition-colors hover:bg-[var(--raised-2)]"
+                aria-label="Open podcast studio"
+              >
+                <span
+                  className="text-[13px] font-semibold leading-tight truncate block"
+                  style={{ color: 'var(--txt)' }}
+                >
+                  {episode.title ?? 'Venn Podcast'}
+                </span>
+                <span
+                  className="font-mono text-[10px] tabular-nums leading-tight mt-0.5 block"
+                  style={{ color: 'var(--mut)' }}
+                >
+                  {formatDuration(currentTime)} / {formatDuration(totalDur)}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => skipBy(-15)}
+                aria-label="Skip back 15 seconds"
+                className="min-w-[40px] min-h-[40px] rounded-lg flex flex-col items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
+                style={{ color: 'var(--txt)' }}
+              >
+                <RotateCcw size={14} aria-hidden />
+                <span className="font-mono text-[9px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
+                  15
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => skipBy(15)}
+                aria-label="Skip forward 15 seconds"
+                className="min-w-[40px] min-h-[40px] rounded-lg flex flex-col items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
+                style={{ color: 'var(--txt)' }}
+              >
+                <RotateCw size={14} aria-hidden />
+                <span className="font-mono text-[9px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
+                  15
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={dismiss}
+                aria-label="Close mini-player"
+                className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
+                style={{ color: 'var(--mut)' }}
+              >
+                <X size={16} aria-hidden />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

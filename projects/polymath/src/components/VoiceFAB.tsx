@@ -1,15 +1,8 @@
 /**
  * Universal Action FAB
  *
- * TAP         Create menu (thought / project / list item)
- * DOUBLE-TAP  Voice capture modal (auto-starts recording) — no need to hold
- * HOLD        Push-to-talk voice capture; release to stop
- * HOLD   Slide-up option strip appears above FAB:
- *            Slide up slightly   Thought
- *            Slide up more       Project
- *            Slide up furthest   Article
- *         Release over an option to open it.
- *         Release back on the FAB (no slide)  dismisses, no action.
+ * TAP   Create menu (thought / project / list item) — instant, zero lag
+ * HOLD  Push-to-talk voice capture; release to stop
  */
 
 import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
@@ -56,9 +49,6 @@ const warmCreateSheets = () => {
 }
 
 const LONG_PRESS_DELAY = 400 // ms
-// Window to catch a second tap. A single tap opens the create menu, so we wait
-// this long before committing to it — if a second tap lands, it's voice instead.
-const DOUBLE_TAP_DELAY = 220 // ms
 
 export function VoiceFAB({
   onTranscript,
@@ -113,18 +103,11 @@ export function VoiceFAB({
 
   const [shouldStopRecording, setShouldStopRecording] = useState(false)
   const [isLongPressRecording, setIsLongPressRecording] = useState(false)
-  const [isDoubleTapRecording, setIsDoubleTapRecording] = useState(false)
   const fabRef = useRef<HTMLButtonElement>(null)
   const { isOnline } = useOnlineStatus()
   const pressTimerRef = useRef<NodeJS.Timeout | null>(null)
   const pressStartTimeRef = useRef<number>(0)
   const pressStartPosRef = useRef<{ x: number; y: number } | null>(null)
-  // Double-tap detection: a single tap defers the menu by DOUBLE_TAP_DELAY so a
-  // second tap can claim the gesture for voice instead. Detected on the second
-  // pointer-DOWN (gap between taps), so it doesn't matter how long that tap is held.
-  const lastTapTimeRef = useRef<number>(0)
-  const tapMenuTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const isDoubleTapRef = useRef<boolean>(false)
 
   useEffect(() => {
     const handleOpenVoiceCapture = () => {
@@ -169,21 +152,12 @@ export function VoiceFAB({
   useEffect(() => {
     return () => {
       if (pressTimerRef.current) clearTimeout(pressTimerRef.current)
-      if (tapMenuTimerRef.current) clearTimeout(tapMenuTimerRef.current)
     }
-  }, [])
-
-  const closeVoice = useCallback(() => {
-    setIsVoiceOpen(false)
-    setShouldStopRecording(false)
-    setIsLongPressRecording(false)
-    setIsDoubleTapRecording(false)
   }, [])
 
   // Reset recording state whenever the voice modal closes (via any path).
   useEffect(() => {
     if (!isVoiceOpen) {
-      setIsDoubleTapRecording(false)
       setIsLongPressRecording(false)
       setShouldStopRecording(false)
       clearSnap()
@@ -202,45 +176,13 @@ export function VoiceFAB({
     pressStartPosRef.current = { x: e.clientX, y: e.clientY }
     if (pressTimerRef.current) clearTimeout(pressTimerRef.current)
 
-    // Third tap: FAB tapped while double-tap recording is active → stop it.
-    // Reuse isDoubleTapRef so onEnd bails out and doesn't re-open the menu.
-    if (isDoubleTapRecording && isVoiceOpen) {
-      isDoubleTapRef.current = true
-      setIsDoubleTapRecording(false)
-      haptic.light()
-      setShouldStopRecording(true)
-      return
-    }
-
-    // Second tap landed in time (a first tap deferred the menu) → record without
-    // holding. Detected here on pointer-down so the second tap's length is
-    // irrelevant. Don't arm a long-press; this press is spent on voice.
-    if (tapMenuTimerRef.current && Date.now() - lastTapTimeRef.current < DOUBLE_TAP_DELAY) {
-      clearTimeout(tapMenuTimerRef.current)
-      tapMenuTimerRef.current = null
-      lastTapTimeRef.current = 0
-      isDoubleTapRef.current = true
-      haptic.medium()
-      setIsDoubleTapRecording(true)
-      setIsVoiceOpen(true)
-      return
-    }
-
-    isDoubleTapRef.current = false
-    // A new press before the deferred menu fired — hold the menu so this press
-    // can still resolve as a hold (voice).
-    if (tapMenuTimerRef.current) {
-      clearTimeout(tapMenuTimerRef.current)
-      tapMenuTimerRef.current = null
-    }
-
     pressTimerRef.current = setTimeout(() => {
       setIsLongPressRecording(true)
       setShouldStopRecording(false)
       haptic.medium()
       setIsVoiceOpen(true)
     }, LONG_PRESS_DELAY)
-  }, [isDoubleTapRecording, isVoiceOpen])
+  }, [])
 
   // Cancel the long-press timer if the finger moves far enough to be a scroll.
   // Prevents the FAB from hijacking vertical scrolls that start on top of it.
@@ -267,12 +209,6 @@ export function VoiceFAB({
     }
     pressStartPosRef.current = null
 
-    // This press was the second tap — voice already opened on pointer-down.
-    if (isDoubleTapRef.current) {
-      isDoubleTapRef.current = false
-      return
-    }
-
     const duration = Date.now() - pressStartTimeRef.current
 
     if (isLongPressRecording) {
@@ -282,21 +218,10 @@ export function VoiceFAB({
       return
     }
 
-    // Short tap. Two paths:
-    //  - single tap  → create menu (thought / project / list item)
-    //  - double tap  → voice capture, so you don't have to hold the FAB down
-    // Hold is still the push-to-talk voice path.
+    // Single tap opens the create menu immediately (zero lag); hold is push-to-talk voice.
     if (duration < LONG_PRESS_DELAY) {
-      // First tap — defer the menu so a second tap (caught in onStart) can
-      // claim the gesture for voice instead.
-      lastTapTimeRef.current = Date.now()
-      if (tapMenuTimerRef.current) clearTimeout(tapMenuTimerRef.current)
-      tapMenuTimerRef.current = setTimeout(() => {
-        tapMenuTimerRef.current = null
-        lastTapTimeRef.current = 0
-        haptic.light()
-        setIsMenuOpen(true)
-      }, DOUBLE_TAP_DELAY)
+      haptic.light()
+      setIsMenuOpen(true)
     }
   }, [isLongPressRecording])
 
@@ -317,22 +242,12 @@ export function VoiceFAB({
       clearTimeout(pressTimerRef.current)
       pressTimerRef.current = null
     }
-    if (tapMenuTimerRef.current) {
-      clearTimeout(tapMenuTimerRef.current)
-      tapMenuTimerRef.current = null
-    }
     pressStartPosRef.current = null
-    // A double tap opens voice on pointer-down; a trailing pointercancel from
-    // that same tap must not slam it shut.
-    if (isDoubleTapRef.current) {
-      isDoubleTapRef.current = false
-      return
-    }
     setIsLongPressRecording(false)
     setIsVoiceOpen(false)
   }, [])
 
-  const fabConcealed = hidden || isMenuOpen || (isVoiceOpen && !isLongPressRecording && !isDoubleTapRecording)
+  const fabConcealed = hidden || isMenuOpen || (isVoiceOpen && !isLongPressRecording)
 
   const goTab = (path: string) => {
     haptic.light()
@@ -399,13 +314,13 @@ export function VoiceFAB({
           }}
           className={cn(
             'bottom-dock-mic floating-nav-capture touch-none',
-            (isLongPressRecording || isDoubleTapRecording) && 'ring-2 ring-[var(--txt)]',
+            isLongPressRecording && 'ring-2 ring-[var(--txt)]',
           )}
           aria-label="Add something — tap for menu, hold to record a voice note"
         >
-          {isLongPressRecording || isDoubleTapRecording ? (
+          {isLongPressRecording ? (
             <Mic
-              className="h-6 w-6 relative z-10 animate-pulse"
+              className="h-6 w-6 relative z-10 animate-pulse motion-reduce:animate-none"
               strokeWidth={2.3}
               style={{ color: 'var(--ink)' }}
             />

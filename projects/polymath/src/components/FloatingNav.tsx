@@ -27,12 +27,14 @@ async function pollMemoryExtraction(memoryId: string) {
       const checkRes = await fetch(`/api/memories?id=${encodeURIComponent(memoryId)}`)
       if (!checkRes.ok) continue
       const { memory: processed } = await checkRes.json() as {
-        memory?: { processed?: boolean; triage?: { category?: string | null; project_id?: string | null } | null }
+        memory?: { processed?: boolean; title?: string | null; body?: string | null; triage?: { category?: string | null; project_id?: string | null } | null }
       }
       if (processed?.processed) {
         window.dispatchEvent(new CustomEvent('memory-extracted', {
           detail: {
             memoryId,
+            title: processed.title || null,
+            body: processed.body || null,
             triageCategory: processed.triage?.category || null,
             suggestedProjectId: processed.triage?.project_id || null,
           },
@@ -143,8 +145,9 @@ export function FloatingNav() {
           })
           return
         }
-        if (created?.id && !created.id.startsWith('temp_')) {
-          void pollMemoryExtraction(created.id)
+        const savedId = created?.id && !created.id.startsWith('temp_') ? created.id : undefined
+        if (savedId) {
+          void pollMemoryExtraction(savedId)
           if (projectId) {
             try {
               const connectionResponse = await fetch('/api/connections?action=create-spark', {
@@ -154,7 +157,7 @@ export function FloatingNav() {
                   source_type: 'project',
                   source_id: projectId,
                   target_type: 'thought',
-                  target_id: created.id,
+                  target_id: savedId,
                   connection_type: 'project_voice_note',
                   reasoning: 'Voice note captured while viewing this project',
                 }),
@@ -168,10 +171,13 @@ export function FloatingNav() {
             window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId } }))
           }
         }
+        const willFind = Boolean(savedId && findWillCome(text, Boolean(imageFile)))
+        if (willFind) waitForFind()
         addToast({
           title: projectId ? 'Kept on this project.' : 'Kept.',
-          description: 'Tomorrow’s take can use it.',
+          description: willFind ? FIND_COMING : undefined,
           variant: 'success',
+          action: willFind && savedId ? { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) } : undefined,
         })
       } catch (error) {
         console.error('Failed to capture photo thought:', error)
@@ -275,12 +281,13 @@ export function FloatingNav() {
         // Success. Something comes back at once: pull the thread on it
         // (NoteThread, note-thread.ts), not only "tomorrow's take can use it".
         const savedId = data.memory?.id as string | undefined
-        if (savedId) waitForFind()
+        const willFind = Boolean(savedId && findWillCome(text, Boolean(imageFile)))
+        if (willFind) waitForFind()
         addToast({
           title: projectId ? 'Kept on this project.' : 'Kept.',
-          description: savedId && findWillCome(text, false) ? FIND_COMING : undefined,
+          description: willFind ? FIND_COMING : undefined,
           variant: 'success',
-          action: savedId && findWillCome(text, false) ? { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) } : undefined,
+          action: willFind && savedId ? { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) } : undefined,
         })
       } else {
         // Offline: queue for later but keep optimistic memory
