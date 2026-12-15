@@ -46,7 +46,7 @@ import { repairTake } from './fact-repair.js'
 import { loadPortrait, type Portrait } from './portrait.js'
 import { MODELS } from './models.js'
 import { loadFormStats, loadLandedLines } from './carry-signal.js'
-import { readForm, varyForms, circlesOf, sourceOf, touchesProject, formPenalty, ONE_CIRCLE_PENALTY, LIVE_BONUS, MAX_LIFT, type TakeForm } from './take-form.js'
+import { readForm, varyForms, circlesOf, sourceOf, touchesProject, formPenalty, isStacked, STACKED_PENALTY, ONE_CIRCLE_PENALTY, LIVE_BONUS, MAX_LIFT, type TakeForm } from './take-form.js'
 import { loadSpotlight, type Spotlight } from './spotlight-load.js'
 
 /**
@@ -807,6 +807,7 @@ export async function generateMull(
         const lift = x.s.verdict === 'ship' && !rested ? Math.min(MAX_LIFT, Math.round((bonus(d) + (onLive ? LIVE_BONUS : 0)) / 5)) : 0
         const rank = judgeRank(x.s) + lift
           - (oneCircle ? ONE_CIRCLE_PENALTY : 0) - formPenalty(x.g.form, formStats)
+          - (isStacked(x.g.question) ? STACKED_PENALTY : 0)
         ranks.set(x.g, rank)
         percents.set(x.g, judgePercent(x.s))
         if (x.s.verdict !== 'ship') killed.add(x.g)

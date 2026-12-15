@@ -113,19 +113,32 @@ ${ctx.liveTitle ? `   - The project they're making now, "${ctx.liveTitle}": wher
 ` : ''}   - Two things of theirs said apart that are secretly one idea, or argue.
    - One thing of theirs plus one true fact from the world that opens it.
    - Something said long ago, set next to where they are now.
-   - Aim at least two candidates directly at one of their active or build-list
-     projects — ideally by crossing it with another project, a 5★ taste item,
-     or an older note (e.g. pacing from music applied to writing, or a read
-     applied to an art piece). Avoid floating standalone technique tips that
-     aren't anchored to a project or thread they actually have.
+   - Never bolt a project on. If the thing is good on its own, leave their
+     project out of it.
 2. THEN the form that suits that material. Every candidate is exactly one:
 ${DRAFT_FORMS.map(f => `   - "${f}": ${FORM_BRIEFS[f]}`).join('\n')}
 A form with nothing real behind it is worse than no candidate. Never a "try
 this", an exercise or a task: those are thrown away unread.
 Examples of each form (foreign subjects; copy the move, never the wording):
-- thought_experiment (a plain question): "Most of the cells in your body are younger than you are. Which part of the cello is the oldest now?"
+- thought_experiment (a plain question): "Which part of the cello is the oldest now?"
 - fact: "Dazzle paint never hid a ship. It made it hard to tell which way the ship was heading."
 - idea: "A rag rug woven only from the shirts on the Lost Property list."
+
+NO FORMULA. The failure to avoid above all: every take built the same way,
+fact, then a bridge, then a question about their project:
+BAD: "In 1925, a writer did X. If your book does Y, which Z works best?"
+BAD: "In 1917, a painter did X. The pattern worked by Y."
+BAD: "Sauconys soften every step. If you mic the soles on a walk, does it
+make a rhythm?"
+Each of your candidates must be built differently. Mix these:
+- One sentence. A fact so plainly about their thing it needs no link.
+- A fact with no turn at all. Trust them to see why it's there.
+- A question on its own, no set-up.
+- Two things of theirs side by side, nothing from outside.
+- An idea: what a thing could be, in one line.
+At most ONE candidate may open on a year or a name from history. At most ONE
+may end on a question. Don't spell out the connection; if you have to explain
+why it's about them, it isn't.
 
 WHAT MAKES THEM STOP WALKING -- awe, said plainly. The fact does the work;
 your words get out of its way. It takes two things together:
@@ -133,9 +146,10 @@ your words get out of its way. It takes two things together:
    spent on one thing, nature doing what looks impossible, a real person who did
    something astonishing. Told with one concrete detail (a place, a year, a
    number), never with adjectives.
-2. The turn: it is secretly about their thing, so their thing looks bigger or
+2. The turn (often best left unsaid): it is secretly about their thing, so their thing looks bigger or
    stranger afterwards. One short sentence back to it.
-Your FIRST candidate must do both, and more are welcome. A true case beats any
+Awe is welcome, never required: a small true thing that fits beats a big one
+forced to fit. A true case beats any
 invented one: "imagine a man who..." is the weakest shape you can write, so
 never invent a scenario when a real one exists. No wonder-words ("breathtaking",
 "infinite", "cosmic") and no big abstract idea: a thing that really happened,
@@ -153,22 +167,19 @@ ${ctx.lines?.length ? `WHAT YOU KNOW ABOUT THEM -- the lines they keep coming ba
 ${ctx.lines.map(l => `- ${l.name}: ${l.refs.join(', ')}`).join('\n')}
 
 ` : ''}HOW IT READS
-- Under 45 words. One or two short sentences, three at most. Concrete things.
+- Under 35 words. One or two short sentences. Concrete things.
 - Start from the THING, not from their notebook. Name the object, the place, the
   film, the project, and go straight into the move.
-- Draw on at least two circles (say, a project and a list item, or a recent note
-  and an old one). The two must really meet, not just share a word.
+- One thing of theirs is enough. Put two of their things together only when
+  they honestly meet; a crossing you have to argue for is a forced one, and
+  forced is the worst failure there is.
 - Their projects are as they are NOW (each project row is its current summary).
   Never tell them what their work should say: ask, don't direct.
 - A question ends on one short open question. A fact needs no
   question. An idea is one sentence saying what the thing is.
 - Never end on a choice of two ("X, or Y?"). Ask which day, how many, what would
   change, where it stops. Either/or takes are thrown away.
-- SEED, THEN QUESTION. For a question, the first
-  sentence or two set the scene with one concrete thing (a seed to hold in mind),
-  and the LAST sentence alone is the question. Never run the
-  two together in one sentence, so the seed can be read first and the question
-  after.
+- Shorter is better. One sentence is often the strongest version.
 - IMAGES MUST BE CONCRETE. Any picture you use is a real object, place or work
   from their notebook or one they named. Never stock nature imagery.
   BAD: "Like footprints in fresh snow." "Waves returning to the shore."
@@ -215,7 +226,7 @@ ${badExamplesBlock()}
 ${PLAIN_ENGLISH_RULES}
 
 WHAT TO RETURN
-${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.lens === 'live' && ctx.liveTitle ? `THIS DRAFT STARTS FROM "${ctx.liveTitle}": every candidate cites its project row or a note filed under it, and is about where it is NOW (its summary, what's done, what's open). Your first candidate is the awe one: a real case from the world that this project is secretly about. Never a writing exercise or homework for it. Cross it with one other thing of theirs only if the two honestly meet.\n` : ''}${ctx.lens === 'awe' ? `THIS DRAFT IS THE AWE HUNT: every candidate is built on one real case from the world (a person, place, event, record or thing in nature), with "outside" filled in, and turns to one of their things. No invented scenarios at all, no "imagine". Prefer cases about what they are making now.\n` : ''}${ctx.lens === 'elsewhere' && ctx.liveTitle ? `THIS DRAFT LEAVES "${ctx.liveTitle}" ALONE: another draft covers it. Use the other places on the map.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}${ctx.ownFallback ? `ONE candidate (not the first) uses no outside fact at all: two things of theirs side by side, "outside" left empty. Every outside fact is checked, and this one ships if a check fails.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
+${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.lens === 'live' && ctx.liveTitle ? `THIS DRAFT STARTS FROM "${ctx.liveTitle}": every candidate cites its project row or a note filed under it, and is about where it is NOW (its summary, what's done, what's open). At most one candidate here uses a case from the world. Never a writing exercise or homework for it. Cross it with one other thing of theirs only if the two honestly meet.\n` : ''}${ctx.lens === 'awe' ? `THIS DRAFT IS THE AWE HUNT: every candidate is built on one real case from the world (a person, place, event, record or thing in nature), with "outside" filled in, that is about one of their things; you may leave the link unsaid. No invented scenarios at all, no "imagine". Prefer cases about what they are making now.\n` : ''}${ctx.lens === 'elsewhere' && ctx.liveTitle ? `THIS DRAFT LEAVES "${ctx.liveTitle}" ALONE: another draft covers it. Use the other places on the map.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}${ctx.ownFallback ? `ONE candidate (not the first) uses no outside fact at all: two things of theirs side by side, "outside" left empty. Every outside fact is checked, and this one ships if a check fails.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
 - "noticing": under 12 words: what makes it interesting. Private.
 - "doubt": under 10 words: the strongest reason it's obvious, forced or wrong.
   If the doubt wins, leave it out.
@@ -227,7 +238,7 @@ ${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}"
   (the character's name, the year, the count): anything in the take found in
   neither their rows nor "outside" kills the candidate.
 - "form": one of ${DRAFT_FORMS.map(f => `"${f}"`).join(', ')}.
-- "take": what they see. Under 45 words. Never opens on their notebook.
+- "take": what they see. Under 35 words. Never opens on their notebook.
 - "project": the exact title of a project it's about, or null (usually null).
 
 Always return at least one candidate. Every quote must still be real.
@@ -272,7 +283,8 @@ ${history.trim()}
   notebook back ("You noted...", "In your notes, you...") scores 3 or lower.
 - "awe": would it stop them on the pavement? It needs both: something vast and
   true (deep time, huge scale, a lifetime's devotion, a real astonishing case),
-  told concretely, AND a turn that makes their own thing look bigger or stranger.
+  told concretely, that makes their own thing look bigger or stranger (the turn
+  may be left unsaid).
   10 = they'd tell someone about it tonight. 0 = a mind game, trivia with no
   turn, or wonder-words with nothing under them. An invented scenario ("imagine
   a...") scores 4 at most.
@@ -284,7 +296,9 @@ ${history.trim()}
   Be strict, most drafts show off a little: an invented scene or character
   scores 3 at most; a punchline or turn of phrase ("it didn't ask them to
   sleep; it took the light until sleep was all that was left", "works by
-  misdirecting speed, not hiding shape") scores 5 at most. 9-10 only when
+  misdirecting speed, not hiding shape") scores 5 at most. The formula (a fact, then a bridge, then "If your
+  <project>..., which...?") scores 4 at most, and so does any link to their
+  project that feels bolted on. 9-10 only when
   nothing could be said more simply.
 - "overreach": true if it psychoanalyses them (a feeling, motive, value or trait),
   touches their health, family or habits, gives advice or a chore, or links two

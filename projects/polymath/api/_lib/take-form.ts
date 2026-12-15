@@ -31,7 +31,7 @@ export const FORM_LABELS: Record<TakeForm, string> = {
 
 /** What each form is, as the draft is told it. */
 export const FORM_BRIEFS: Record<TakeForm, string> = {
-  thought_experiment: 'a plain question: one real thing (a true case, or something of theirs), then one short question about their thing that has no right answer. No "imagine", no "what if a man...", no invented scene',
+  thought_experiment: 'a plain question about their thing that has no right answer, best as one sentence with no set-up. No "imagine", no "what if a man...", no invented scene, no "If your X..., which Y?"',
   constraint: 'a small exercise for one of their projects, doable on a walk in a few minutes, with one odd rule; only when it would help that project',
   fact: 'one true, astonishing fact from the world, told concretely, that turns out to be about one of their things; no question needed',
   idea: 'a project only they would make, from where two or three of their things meet; one sentence of what it is',
@@ -193,4 +193,27 @@ export function circlesOf(
 
 /** Rank taken off a take that sits in one circle only: still shown when
  *  nothing better exists, never first over one that crosses. */
-export const ONE_CIRCLE_PENALTY = 10
+export const ONE_CIRCLE_PENALTY = 4
+
+/**
+ * The formula (owner, 15 Dec 2026: "they are all forced… they shouldn't
+ * always be a then b then c"). Live, nearly every take had become: a dated
+ * fact, a bridge, then "If your <project>…, which…?" -- "In 1925, Hemingway
+ * wrote… If Going Analogue cuts deeper…, which clue…?". Marked down, never
+ * banned, so a strong one can still win. Pure.
+ */
+const YEAR_OPEN = /^\s*(?:in|by|back in|around)\s+(?:the\s+)?\d{3,4}s?\b/i
+const IF_QUESTION = /^\s*(?:if|when|as|once|now that)\b[^?]*\?\s*$/i
+
+export function isStacked(text: string): string | null {
+  const sentences = text.trim().split(/(?<=[.!?])\s+/).filter(Boolean)
+  if (sentences.length < 2) return null
+  const last = sentences[sentences.length - 1]
+  if (IF_QUESTION.test(last)) return 'set-up, then an "if…" question'
+  if (YEAR_OPEN.test(sentences[0]) && sentences.length >= 3) return 'a dated fact, a bridge, then more'
+  return null
+}
+
+/** Rank taken off a stacked take. As big as a cold form: something
+ *  built differently leads unless the stacked one is clearly better. */
+export const STACKED_PENALTY = 14
