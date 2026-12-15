@@ -50,3 +50,11 @@ describe('mayHaveMove', () => {
     expect(mayHaveMove(null)).toBe(true)
   })
 })
+
+describe('withUpNext', () => {
+  it('pins and unpins without touching the rest', async () => {
+    const { withUpNext } = await import('./project-stage.js')
+    expect(withUpNext({ stage: 'build', a: 1 }, true)).toEqual({ stage: 'build', a: 1, up_next: true })
+    expect(withUpNext({ stage: 'build', up_next: true }, false)).toEqual({ stage: 'build' })
+  })
+})

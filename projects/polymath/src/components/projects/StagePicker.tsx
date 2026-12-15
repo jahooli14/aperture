@@ -60,6 +60,25 @@ export function putOnTodayLocally(projects: Project[], id: string): Project[] {
   })
 }
 
+/** Takes a project off Up next (metadata.up_next). Through the stage
+ *  route: the field is server-owned, so a PATCH is silently ignored. */
+export async function unpinUpNext(id: string): Promise<void> {
+  const local = (list: Project[]) => list.map(p => {
+    if (p.id !== id) return p
+    const metadata: Record<string, unknown> = { ...(p.metadata ?? {}) }
+    delete metadata.up_next
+    return { ...p, metadata: metadata as Project['metadata'] }
+  })
+  const before = useProjectStore.getState()
+  useProjectStore.setState({ allProjects: local(before.allProjects), projects: local(before.projects) })
+  try {
+    await api.post('projects?resource=stage', { project_id: id, stage: 'build', up_next: false })
+  } catch (err) {
+    useProjectStore.setState({ allProjects: before.allProjects, projects: before.projects })
+    throw err
+  }
+}
+
 export function StagePicker({ project }: { project: Project }) {
   const current = projectStage(project)
   const currentOption: PickerOption = current === 'build'
@@ -95,13 +114,9 @@ export function StagePicker({ project }: { project: Project }) {
         if (project.up_next_position != null) {
           await useProjectStore.getState().setUpNext(project.id)
         }
-        if (isUpNext(project)) {
-          await useProjectStore.getState().updateProject(project.id, {
-            metadata: { ...(project.metadata ?? {}), up_next: false },
-          })
-        }
+        if (isUpNext(project)) await unpinUpNext(project.id)
       }
-      void useProjectStore.getState().fetchProjects()
+      void useProjectStore.getState().fetchProjects(true)
     } catch (err: any) {
       useProjectStore.setState({ allProjects: prevAll, projects: prevProjects })
       const isCapReached = err?.code === 'up_next_cap_reached'
@@ -120,10 +135,10 @@ export function StagePicker({ project }: { project: Project }) {
     <div role="group" aria-label="Where this project sits" className="flex flex-wrap items-center gap-1.5">
       {PICKER_OPTIONS.map(s => (
         <button
-          key={s.id}
+          key={`${s.id}-${s.id === activeOption}`}
           type="button"
           onClick={() => { void move(s.id) }}
-          className="quiet-pill min-h-[36px] transition-colors"
+          className={`quiet-pill min-h-[36px] transition-colors${s.id === activeOption ? ' stage-pop' : ''}`}
           aria-pressed={s.id === activeOption}
           data-on={s.id === activeOption ? 'true' : 'false'}
           disabled={busy}

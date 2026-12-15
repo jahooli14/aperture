@@ -8,7 +8,8 @@
  */
 
 import { CoverImg } from './CoverImg'
-import { useEffect, useMemo } from 'react'
+import { motion, LayoutGroup, MotionConfig } from 'framer-motion'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, ArrowUp } from 'lucide-react'
 import type { Project } from '../../types'
@@ -23,7 +24,7 @@ import { useProjectCover } from '../../hooks/useProjectCover'
 import { CardStack } from '../ui/CardStack'
 import { useToast } from '../ui/toast'
 import { GraveyardSection } from './GraveyardSection'
-import { isBuildUpNext, putOnTodayLocally } from './StagePicker'
+import { isBuildUpNext, putOnTodayLocally, unpinUpNext } from './StagePicker'
 import { ProjectIdeasHome } from '../home/ProjectIdeasHome'
 import { SpotlightCard } from '../home/SpotlightCard'
 import { useMoveStore } from '../../stores/useMoveStore'
@@ -413,7 +414,7 @@ function DoneTile({ project, thumb }: { project: Project; thumb: Thumb }) {
   )
 }
 
-function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: React.ReactNode }) {
+function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
   return (
     <section id={id} className="scroll-mt-20">
       <h2 className="eyebrow mb-1">{title}</h2>
@@ -495,9 +496,7 @@ export function StagedProjects({
     try {
       const target = projects.find(p => p.id === projectId)
       if (target && target.up_next_position == null && isBuildUpNext(target)) {
-        await useProjectStore.getState().updateProject(projectId, {
-          metadata: { ...(target.metadata ?? {}), up_next: false },
-        })
+        await unpinUpNext(projectId)
         return
       }
       await useProjectStore.getState().setUpNext(projectId)
@@ -519,14 +518,14 @@ export function StagedProjects({
           <h3 className="eyebrow mb-2.5">Up next</h3>
           <div className="grid grid-cols-2 gap-3">
             {upNext.map(p => (
-              <BuildCard
+              <Moves key={p.id} id={p.id}><BuildCard
                 key={p.id}
                 project={p}
                 thumb={thumbFor(p)}
                 pinned
                 onToggleUpNext={handleToggleUpNext}
                 onPutOnToday={id => { void handlePutOnToday(id) }}
-              />
+              /></Moves>
             ))}
           </div>
         </div>
@@ -536,12 +535,12 @@ export function StagedProjects({
           {upNext.length > 0 && <h3 className="eyebrow mb-2.5">Later</h3>}
           <div className="grid grid-cols-2 gap-3">
             {later.map(p => (
-              <BuildCard
+              <Moves key={p.id} id={p.id}><BuildCard
                 key={p.id}
                 project={p}
                 thumb={thumbFor(p)}
                 onToggleUpNext={handleToggleUpNext}
-              />
+              /></Moves>
             ))}
           </div>
         </div>
@@ -553,7 +552,7 @@ export function StagedProjects({
     <div className="space-y-4">
       {groups.idea.length > 0 && (
         <div className="grid grid-cols-2 gap-2.5">
-          {groups.idea.map(p => <IdeaBlock key={p.id} project={p} thumb={thumbFor(p)} />)}
+          {groups.idea.map(p => <Moves key={p.id} id={p.id}><IdeaBlock project={p} thumb={thumbFor(p)} /></Moves>)}
         </div>
       )}
       <SpotlightCard />
@@ -567,7 +566,7 @@ export function StagedProjects({
     <div className="space-y-6">
       {groups.done.length > 0 && (
         <div className="grid grid-cols-3 gap-2.5">
-          {groups.done.map(p => <DoneTile key={p.id} project={p} thumb={thumbFor(p)} />)}
+          {groups.done.map(p => <Moves key={p.id} id={p.id}><DoneTile project={p} thumb={thumbFor(p)} /></Moves>)}
         </div>
       )}
       <GraveyardSection projects={graveyard} onOpen={onOpen} onRevive={onRevive} />
@@ -579,11 +578,12 @@ export function StagedProjects({
   const doneSummary = [...groups.done, ...graveyard].slice(0, 3).map(p => p.title).join(', ')
 
   return (
+    <MotionConfig reducedMotion="user"><LayoutGroup>
     <div className="space-y-7 pb-24">
       {(stageFilter === 'all' || stageFilter === 'active') && groups.active.length > 0 && (
         <Section id="stage-active" title="Making now" note={groups.active.length > 1 ? 'Everything you’re making. One is on Today, the big card on your home page.' : undefined}>
           <div className={groups.active.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'space-y-3'}>
-            {groups.active.map(p => <ActiveCard key={p.id} project={p} thumb={thumbFor(p)} onPutOnToday={id => { void handlePutOnToday(id) }} />)}
+            {groups.active.map(p => <Moves key={p.id} id={p.id}><ActiveCard project={p} thumb={thumbFor(p)} onPutOnToday={id => { void handlePutOnToday(id) }} /></Moves>)}
           </div>
         </Section>
       )}
@@ -665,5 +665,17 @@ export function StagedProjects({
         </>
       )}
     </div>
+    </LayoutGroup></MotionConfig>
+  )
+}
+
+/** A card that glides to its new place when its stage changes (owner,
+ *  Dec 2026: "there should be animations when the status changes"). Same
+ *  id across sections, so Up next -> Later moves rather than blinks. */
+function Moves({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <motion.div layout="position" layoutId={`project-${id}`} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+      {children}
+    </motion.div>
   )
 }

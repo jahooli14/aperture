@@ -30,6 +30,14 @@ export interface StageRowUpdate {
   up_next_position?: null
 }
 
+/** Pins or unpins a build-list project (metadata.up_next). Pure. */
+export function withUpNext(metadata: Record<string, unknown>, on: boolean): Record<string, unknown> {
+  const next = { ...metadata }
+  if (on) next.up_next = true
+  else delete next.up_next
+  return next
+}
+
 /** The row update for moving a project to `stage`. Pure. */
 export function stageRowUpdate(stage: Stage, metadata: unknown, liveElsewhere = false): StageRowUpdate {
   const base = (metadata && typeof metadata === 'object' ? metadata : {}) as Record<string, unknown>
@@ -61,7 +69,7 @@ type Res = { status: number; body: Record<string, unknown> }
 export async function setProjectStage(
   supabase: SupabaseClient,
   userId: string,
-  body: { project_id?: unknown; stage?: unknown },
+  body: { project_id?: unknown; stage?: unknown; up_next?: unknown },
 ): Promise<Res> {
   const projectId = typeof body.project_id === 'string' ? body.project_id : null
   const stage = parseStage(body.stage)
@@ -83,6 +91,11 @@ export async function setProjectStage(
   }
 
   const update = stageRowUpdate(stage, current.metadata, liveElsewhere)
+  // Up next / Later inside the build list. `up_next` is server-owned, so a
+  // PATCH can't change it (the owner's "Later" kept bouncing back, Dec 2026).
+  if (stage === 'build' && typeof body.up_next === 'boolean') {
+    update.metadata = withUpNext(update.metadata, body.up_next)
+  }
   update.metadata = stampFinished(update.metadata, current.status, update.status) ?? update.metadata
   let { data, error } = await supabase.from('projects').update(update)
     .eq('id', projectId).eq('user_id', userId).select().single()

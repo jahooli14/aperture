@@ -38,8 +38,8 @@ import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { EditProjectDialog } from '../components/projects/EditProjectDialog'
 import { blockedReason } from '../lib/season'
 import { FinishedItButton } from '../components/projects/FinishedItButton'
-import { StagePicker } from '../components/projects/StagePicker'
-import { projectStage, isUpNext, waitingLine, STAGES } from '../lib/projectStage'
+import { StagePicker, isBuildUpNext } from '../components/projects/StagePicker'
+import { projectStage, waitingLine, STAGES } from '../lib/projectStage'
 import { useProjectPastel, projectPhoto } from '../hooks/useProjectPastel'
 import { useProjectCover, regenerateProjectCover, resetProjectCoverToAI } from '../hooks/useProjectCover'
 import { loadSpace } from '../lib/projectSpace'
@@ -626,9 +626,9 @@ export function ProjectDetailPage() {
               <h1 className="page-hero text-[28px] leading-tight break-words pr-10" style={{ color: pastel.ink }}>
                 {project.title}
               </h1>
-              {(waiting || (stage === 'build' && isUpNext(project)) || (stage === 'active' && lastWorked)) && (
+              {(waiting || (stage === 'build' && isBuildUpNext(project)) || (stage === 'active' && lastWorked)) && (
                 <div className="flex flex-wrap gap-2 mt-3">
-                  {stage === 'build' && isUpNext(project) && (
+                  {stage === 'build' && isBuildUpNext(project) && (
                     <span
                       className="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-bold"
                       style={{ background: '#11152a', color: '#f7f3ea', border: '1.5px solid #11152a' }}
@@ -668,7 +668,12 @@ export function ProjectDetailPage() {
                 aria-expanded={stageOpen}
                 onClick={() => setStageOpen(o => !o)}
               >
-                {stage === 'build' ? (isUpNext(project) ? 'Up next' : 'Later') : stage === 'active' ? 'Making now' : stageLabel}
+                {(() => {
+                  // isBuildUpNext, not isUpNext: a project pinned by position
+                  // read "Later" here while the picker said Up next.
+                  const where = stage === 'build' ? (isBuildUpNext(project) ? 'Up next' : 'Later') : stage === 'active' ? 'Making now' : stageLabel
+                  return <span key={where} className="stage-pop inline-block">{where}</span>
+                })()}
                 {project.status !== 'completed' && ` · ${shapeLabel}`} {stageOpen ? '▴' : '▾'}
               </button>
             )}
