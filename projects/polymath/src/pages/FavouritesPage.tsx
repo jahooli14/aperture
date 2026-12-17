@@ -165,7 +165,10 @@ export default function FavouritesPage() {
                 if (!r.ok) throw new Error(`Failed (${r.status})`)
                 return r.json()
             })
-            .then(data => { if (!cancelled) setItems(data as FavouriteItem[]) })
+            .then(data => {
+                // An item whose shelf is gone can't be drawn or opened; leave it out.
+                if (!cancelled) setItems((Array.isArray(data) ? data : []).filter((i: FavouriteItem) => i?.list?.type))
+            })
             .catch(async (e) => {
                 if (cancelled) return
                 // Offline or unreachable — rebuild favourites from the Dexie
