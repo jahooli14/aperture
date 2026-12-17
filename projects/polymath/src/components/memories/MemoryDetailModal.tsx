@@ -557,7 +557,7 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
 
               {/* Timestamp */}
               <p className="text-[13px] pt-2" style={{ color: 'var(--brand-text-muted)' }}>
-                {format(new Date(memory.created_at), 'PPPp')}
+                {format(new Date(memory.created_at), 'd MMM yyyy, HH:mm')}
               </p>
             </motion.div>
           </motion.div>

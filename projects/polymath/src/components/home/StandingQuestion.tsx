@@ -769,7 +769,7 @@ export function StandingQuestion() {
                 className={quietLink}
                 onClick={() => setMoreOpen(o => !o)}
               >
-                {moreOpen ? 'less' : 'more'}
+                {moreOpen ? 'close' : 'keep this…'}
               </button>
               {moreOpen && (
                 <>

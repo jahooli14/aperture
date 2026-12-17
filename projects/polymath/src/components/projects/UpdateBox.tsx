@@ -51,7 +51,7 @@ export function UpdateBox({ project, label, onAddMade }: {
           value={text}
           onChange={e => setText(e.target.value)}
           rows={text.length > 120 ? 5 : 3}
-          placeholder={stuck ? 'Say what happened. You get back one fix and one small step.' : `Type, or tap the mic. ${example}`}
+          placeholder={stuck ? 'Say what happened. You get back one fix and one small step.' : `Type, or tap the mic. Like: “${example}”`}
           className="field w-full px-3 py-2.5 pr-12 text-[15px]"
         />
         <InFieldMic onTranscript={t => setText(c => (c ? `${c} ${t}` : t))} maxDuration={120} />

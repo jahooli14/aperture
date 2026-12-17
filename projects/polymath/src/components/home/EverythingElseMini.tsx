@@ -20,9 +20,11 @@ function relative(dateStr?: string): string {
   const days = Math.floor(ms / (1000 * 60 * 60 * 24))
   if (days <= 0) return 'today'
   if (days === 1) return 'yesterday'
-  if (days < 7) return `${days}d ago`
-  if (days < 30) return `${Math.floor(days / 7)}w ago`
-  return `${Math.floor(days / 30)}mo ago`
+  if (days < 7) return `${days} days ago`
+  const weeks = Math.floor(days / 7)
+  if (days < 30) return weeks === 1 ? 'a week ago' : `${weeks} weeks ago`
+  const months = Math.floor(days / 30)
+  return months === 1 ? 'a month ago' : `${months} months ago`
 }
 
 /** Build-list things wait without a day count; ideas never sit in this row. */
@@ -72,6 +74,7 @@ export function EverythingElseMini() {
   }, [cardKey])
 
   if (recent.length === 0 && upNext.length === 0) return null
+  const cardWidth = 'w-[70vw] max-w-[260px]'
 
   return (
     <>
@@ -80,7 +83,7 @@ export function EverythingElseMini() {
       <div className="space-y-3">
         <div ref={rowRef} className="shelf-fade flex items-stretch gap-3 overflow-x-auto pb-2 -mx-5 px-5 scroll-pl-5 scroll-pr-5 sm:-mx-6 sm:px-6 sm:scroll-pl-6 sm:scroll-pr-6 lg:-mx-8 lg:px-8 lg:scroll-pl-8 lg:scroll-pr-8 snap-x snap-mandatory scrollbar-hide">
           {recent.map(p => (
-            <div key={p.id} className="flex-shrink-0 w-[70vw] max-w-[260px] snap-start flex">
+            <div key={p.id} className={`flex-shrink-0 ${cardWidth} snap-start flex`}>
               <ProjectMiniCard
                 project={p}
                 variant="glass"
@@ -91,7 +94,7 @@ export function EverythingElseMini() {
             </div>
           ))}
           {upNext.map(p => (
-            <div key={p.id} className="flex-shrink-0 w-[70vw] max-w-[260px] snap-start flex">
+            <div key={p.id} className={`flex-shrink-0 ${cardWidth} snap-start flex`}>
               <ProjectMiniCard
                 project={p}
                 variant="glass"

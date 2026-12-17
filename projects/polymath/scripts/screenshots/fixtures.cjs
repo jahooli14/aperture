@@ -175,12 +175,22 @@ const made = [
   { id: 'o4', project_id: 'p-mixes', kind: 'image', title: 'Mix 1, June 24', note: null, link: null, link_meta: null, made_on: '2024-06-14', created_at: now, number: 1, url: swatch('#1b2a3b', '#b3c3d3') },
 ]
 
+// Two seconds of silence, so the newest episode has a real player in shots.
+const silentWav = (() => {
+  const rate = 8000, n = rate * 2, b = Buffer.alloc(44 + n)
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVE', 8); b.write('fmt ', 12)
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24)
+  b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40)
+  b.fill(128, 44)
+  return 'data:audio/wav;base64,' + b.toString('base64')
+})()
 const episode = (id, extra) => ({
   id, mode: 'venn', length: 'quick', status: 'ready', stage: null, prompt: null, seconds: 160, url: null, audio_expired: true, error: null,
   created_at: new Date(Date.now() - 3600_000).toISOString(), updated_at: new Date(Date.now() - 3600_000).toISOString(), ...extra,
 })
 const episodes = [
   episode('e1', {
+    url: silentWav, audio_expired: false,
     title: 'Why every smooth mix needs an abrupt cut', project_id: 'p-mixes', threads: ['DJ mixes', 'The novel'],
     summary: 'A maker who blends DJ transitions while plotting sharp turns in a novel. Why do we hide the seams?',
     outside_lens: 'In Breathless (1960), Godard cut frames out of continuous takes, leaving jumps.',

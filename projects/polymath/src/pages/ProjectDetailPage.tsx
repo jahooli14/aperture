@@ -332,6 +332,19 @@ export function ProjectDetailPage() {
   const waiting = stage === 'build' ? waitingLine(project) : null
   const lastWorked = lastTouched && stage === 'active' ? lastWorkedOn(lastTouched) : null
   const medium = inferProjectMedium(project)
+  const waitIsOver = async () => {
+    const m = { ...(project.metadata ?? {}) } as Record<string, unknown>
+    const fromSeason = !m.waiting
+    delete m.waiting
+    try {
+      if (fromSeason) await api.post('utilities?resource=season', { action: 'unblock', project_id: project.id })
+      else await updateProject(project.id, { metadata: m as Project['metadata'] })
+      await useProjectStore.getState().fetchProjects()
+      addToast({ title: 'Good. It’s ready to start.', variant: 'success' })
+    } catch {
+      addToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive' })
+    }
+  }
   const statusLine = [
     // "Up next" isn't repeated here: the stage pill under the card says it.
     waiting ? `Waiting on ${waiting}` : null,
@@ -583,6 +596,17 @@ export function ProjectDetailPage() {
                 <p className="text-[13px] font-semibold mt-2" style={{ color: '#1d2243' }}>
                   {statusLine}
                 </p>
+              )}
+              {/* The one thing to do on a waiting project: say it's arrived. */}
+              {waiting && (
+                <button
+                  type="button"
+                  onClick={() => { void waitIsOver() }}
+                  className="mt-2 min-h-[44px] text-[15px] font-semibold underline underline-offset-4"
+                  style={{ color: pastel.ink }}
+                >
+                  It’s here, I can start
+                </button>
               )}
             </div>
           </div>

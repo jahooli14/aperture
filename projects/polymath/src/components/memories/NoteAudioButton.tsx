@@ -89,10 +89,10 @@ export function NoteAudioButton({ memoryId, hasAudio, label = true, round = fals
         onPointerDown={e => e.stopPropagation()}
         onClick={toggle}
         className="flex items-center justify-center rounded-full flex-shrink-0 press-spring"
-        style={{ width: 44, height: 44, background: 'var(--peach)', color: 'var(--ink)' }}
+        style={{ width: 44, height: 44, background: 'transparent', border: '1px solid var(--edge)', color: 'var(--brand-text-secondary)' }}
         aria-label={state === 'playing' ? 'Pause the recording' : 'Play the recording'}
       >
-        <Icon className={`h-5 w-5 ${state === 'loading' ? 'animate-spin' : ''}`} fill={state === 'playing' || state === 'loading' ? 'none' : 'currentColor'} />
+        <Icon className={`h-4 w-4 ${state === 'loading' ? 'animate-spin' : ''}`} fill={state === 'playing' || state === 'loading' ? 'none' : 'currentColor'} />
       </button>
     )
   }

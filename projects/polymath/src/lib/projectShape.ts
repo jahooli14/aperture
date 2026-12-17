@@ -21,9 +21,9 @@ import { readThemes } from './projectThemes'
 export type ProjectShape = 'quick' | 'big' | 'ongoing'
 
 export const SHAPES: { id: ProjectShape; label: string; hint: string }[] = [
-  { id: 'quick', label: 'One-off', hint: 'A single, finite piece of work' },
+  { id: 'quick', label: 'Quick job', hint: 'A single, finite piece of work' },
   { id: 'big', label: 'Big project', hint: 'Weeks or months, with an end' },
-  { id: 'ongoing', label: 'Ongoing', hint: 'No finish line — you keep coming back to it' },
+  { id: 'ongoing', label: 'Something to keep at', hint: 'No finish line — you keep coming back to it' },
 ]
 
 type Shaped = Pick<Project, 'metadata' | 'is_priority'> & { created_at?: string | null; title?: string; description?: string | null }
