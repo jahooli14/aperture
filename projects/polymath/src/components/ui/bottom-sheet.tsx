@@ -207,7 +207,7 @@ const SheetPanel = React.forwardRef<
         >
           <div
             className="w-12 h-1.5 rounded-full"
-            style={{ backgroundColor: 'var(--raised-2)' }}
+            style={{ backgroundColor: 'var(--edge-bold)' }}
           />
         </div>
 
@@ -218,13 +218,13 @@ const SheetPanel = React.forwardRef<
             onOpenChange(false)
           }}
           className={cn(
-            'absolute right-4 top-4',
+            'absolute right-4 top-3',
             'h-11 w-11',
             'flex items-center justify-center',
             'rounded-full',
             'focus:outline-none focus:ring-2 focus:ring-[var(--peach)]',
             'z-10',
-            'touch-manipulation active:scale-95 transition-transform'
+            'touch-manipulation row-press'
           )}
           style={{
             backgroundColor: 'var(--raised-2)',
@@ -255,7 +255,7 @@ const BottomSheetHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      'flex flex-col space-y-2 pt-2 pb-4',
+      'flex flex-col space-y-2 pt-2 pb-4 pr-14',
       className
     )}
     {...props}

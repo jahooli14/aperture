@@ -468,6 +468,15 @@ body::before { display: none !important; }
 .seg:active { background: var(--raised-2); }
 .seg[data-on='true']:active { background: var(--peach); }
 
+/* Loading blocks: flat, a plain opacity pulse (no gradient sweep). */
+.shimmer {
+  background: var(--raised-2);
+  background-size: auto;
+  animation: calm-pulse 1.6s var(--ease-out) infinite alternate;
+}
+@keyframes calm-pulse { from { opacity: 1; } to { opacity: 0.55; } }
+.row-press-flat:active { filter: brightness(0.96); }
+
 /* Rows press with a flat colour shift, same beat as the buttons. */
 .row-press { transition: background var(--dur-fast) var(--ease-out); }
 .row-press:active { background: var(--raised-2); }
@@ -475,6 +484,7 @@ body::before { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .row-press,
   .seg { transition: none; }
+  .shimmer { animation: none; }
   .mull-line { animation: none; opacity: 1; }
   .riso-stack,
   .riso-stack > button,

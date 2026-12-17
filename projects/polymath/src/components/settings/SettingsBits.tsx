@@ -12,7 +12,7 @@ export function Fold({ id, title, open, onToggle, children }: {
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="w-full flex items-center justify-between text-left min-h-[52px] text-[15px] font-semibold"
+        className="row-press w-full flex items-center justify-between text-left min-h-[52px] text-[15px] font-semibold"
         style={{ color: 'var(--txt)' }}
       >
         {title}
@@ -36,7 +36,7 @@ export function RepairRow({ title, note, busy, onClick }: {
       type="button"
       onClick={onClick}
       disabled={busy}
-      className="glass-card-subtle w-full min-h-[44px] flex items-center gap-3 px-4 py-3 text-left disabled:opacity-60"
+      className="row-press glass-card-subtle w-full min-h-[44px] flex items-center gap-3 px-4 py-3 text-left disabled:opacity-60"
     >
       <span className="flex-1 min-w-0">
         <span className="block text-[15px]" style={{ color: 'var(--txt)' }}>{title}</span>
