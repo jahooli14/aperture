@@ -39,9 +39,9 @@ const projects = [
       themes: [{ text: 'Every chapter in the new voice', at: daysAgo(3) }, { text: 'Keep the town small', at: daysAgo(3) }],
       parts: [{ id: 'c1', label: 'Chapter 1', done: true }, { id: 'c2', label: 'Chapter 2', done: false }, { id: 'c3', label: 'Chapter 3', done: false }],
       summary: 'He leaves the city for a town with no signal. The twist is that he is the unnamed man.',
-      update_insight: { text: '8 more pages this time, and the book got 12 pages shorter.', at: daysAgo(3), for: 'Finished chapter 1, now 46 pages. Chapter 2 next.' },
+      update_insight: { text: '8 more pages this time, and the book got 12 pages shorter.', at: daysAgo(3), for: 'Finished chapter 1, 19 pages done out of 123. Chapter 2 next.' },
     },
-    last_closeout_text: 'Finished chapter 1, now 46 pages. Chapter 2 next.',
+    last_closeout_text: 'Finished chapter 1, 19 pages done out of 123. Chapter 2 next.',
   },
   {
     id: 'p-toy', user_id: 'u1', title: "Oscar's wooden duck", type: 'creative', status: 'active', state: 'mull',
@@ -131,12 +131,12 @@ const spark = {
 // A thread pulled four times, for the trail on the take card (ov-thread).
 const threadSpark = {
   id: 's5', type: 'mull', project_id: 'p-mixes', projects: { title: 'DJ mixes' },
-  text: 'Future prime minister James Callaghan visited the laboratory in 1948 and suggested calling them zebra crossings.',
+  text: "Peter Saville put a dazzle pattern on the sleeve of OMD's 1983 album Dazzle Ships.",
   sources: [{ kind: 'memory', title: 'Zebra stripe evolutionary camouflage' }],
   earlier: [
     'Norman Wilkinson designed naval dazzle camouflage in 1917 not to hide ships, but to throw off enemy calculations of their speed and heading.',
     'In 2019, Tomoki Kojima painted white zebra stripes on black cattle in Japan, halving biting fly attacks.',
-    "Britain's Road Research Laboratory tested blue-and-yellow stripes before laying the first zebra crossing in Slough in 1951.",
+    'Horseflies struggle to land on striped hides; the stripes break up the polarised light they steer by. Your mix could do that to a beat: stripes that make it hard to land.',
   ],
 }
 
@@ -226,7 +226,7 @@ const routes = {
   'utilities?resource=venn-podcast': { available: true, episodes },
   // The book's last Update, with what was said a minute before it in the same sitting.
   'utilities?resource=project-updates&project_id=p-book': { updates: [
-    { kind: 'note', text: 'Finished chapter 1, now 46 pages. Chapter 2 next.', at: daysAgo(3) },
+    { kind: 'note', text: 'Finished chapter 1, 19 pages done out of 123. Chapter 2 next.', at: daysAgo(3) },
     { kind: 'note', text: 'Rewrote the opening so the town is smaller. 11 pages done out of 135.', at: new Date(Date.parse(daysAgo(3)) - 90_000).toISOString() },
   ] },
   'utilities?resource=outputs': { items: made },

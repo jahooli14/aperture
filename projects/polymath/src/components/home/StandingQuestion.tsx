@@ -605,7 +605,7 @@ export function StandingQuestion() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
-              {steps > 1 ? `Following a thread · step ${steps}` : `SOMETHING TO THINK ABOUT${formLabel ? ` · ${formLabel}` : ''}`}
+              {steps > 1 ? `Thread · step ${steps}` : `To think about${formLabel ? ` · ${formLabel}` : ''}`}
             </p>
             {carryingId === spark.id && (
               <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#11152a]/10 text-[#11152a] border border-[#11152a]/20">

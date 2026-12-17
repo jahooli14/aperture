@@ -125,9 +125,11 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
           <p className="eyebrow">Where you are</p>
           {where.own ? (
             <>
+              {before.length > 0 && <p className="text-[13px]" style={muted}>Earlier the same sitting:</p>}
               {before.map(b => (
                 <p key={b.at} className="text-[13px] leading-snug line-clamp-3" style={muted}>“{b.text}”</p>
               ))}
+              {before.length > 0 && <p className="text-[13px]" style={muted}>Then:</p>}
               <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
               {noticed && (
                 <p className="text-[15px] leading-snug pt-2" style={{ color: 'var(--brand-text-primary)' }}>
