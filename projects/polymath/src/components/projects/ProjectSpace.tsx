@@ -29,6 +29,9 @@ const PHOTOS_SHOWN = 6
 const ENTRIES_SHOWN = 5
 const EMPTY: SpaceData = { notes: [], made: [], made_available: false }
 
+/** A quiet add link: 44px tall, no box. */
+const ADD = 'inline-flex items-center gap-1.5 min-h-[44px] text-[13px] font-semibold text-[color:var(--brand-text-secondary)]'
+
 export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpdateAbove }: {
   project: Project
   /** "Made something?" after an Update opens the made sheet from here. */
@@ -96,7 +99,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpda
   const shownEntries = allEntries ? entries : entries.slice(0, ENTRIES_SHOWN)
 
   return (
-    <section className="space-y-3" aria-label="Your notes, photos and links">
+    <section className="space-y-4" aria-label="Your notes, photos and links">
       <p className="eyebrow">Your notes, photos and links</p>
 
       {/* Their own words come first: the project's free-writing page lives here, in the one space. */}
@@ -104,12 +107,12 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpda
 
       {/* Quiet links, not a row of buttons: the writing box above and the +
           (which files a note under this project) already take words. */}
-      <div className="flex flex-wrap items-center gap-x-5">
-        <button className="space-add" onClick={() => photoInput.current?.click()}><Camera size={14} /> Add a photo</button>
-        <button className="space-add" onClick={() => setAdding('link')}><Link2 size={14} /> Add a link</button>
+      <div className="flex flex-wrap items-center gap-x-6">
+        <button className={ADD} onClick={() => photoInput.current?.click()}><Camera size={14} /> Add a photo</button>
+        <button className={ADD} onClick={() => setAdding('link')}><Link2 size={14} /> Add a link</button>
         {/* An idea has nothing made yet: don't offer it. */}
         {data.made_available && stageOf(project) !== 'idea' && (
-          <button className="space-add" onClick={() => onAddingMadeChange?.(true)}>
+          <button className={ADD} onClick={() => onAddingMadeChange?.(true)}>
             <Plus size={14} />
             {ongoing
               ? (unit ? `Finished ${unit}` : 'Finished piece')
@@ -142,7 +145,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpda
       {stageOf(project) !== 'idea' && <ProjectLedger project={project} made={data.made} />}
 
       {shownEntries.length > 0 && (
-        <div className="space-y-2">
+        <div>
           {shownEntries.map(e => <EntryCard key={e.key} entry={e} onEdit={() => setEditingId(e.kind === 'note' ? e.note.id : e.noteId)} />)}
         </div>
       )}
@@ -177,9 +180,9 @@ function EntryCard({ entry, onEdit }: { entry: Entry; onEdit: () => void }) {
     let path = ''
     try { const u = new URL(link.url); path = u.pathname === '/' ? '' : u.pathname } catch { /* none */ }
     return (
-      <div className="glass-card-subtle p-4 space-y-1.5">
+      <div className="py-4 space-y-1.5 border-t" style={{ borderColor: 'var(--edge)' }}>
         <div className="flex items-center justify-between gap-2">
-          <p className="eyebrow">{shortDate(entry.at)}</p>
+          <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>{shortDate(entry.at)}</p>
           <button type="button" onClick={onEdit} className="text-[13px] min-h-[44px] -my-3 px-2 -mr-2" style={{ color: 'var(--brand-text-muted)' }}>
             Edit
           </button>
@@ -199,11 +202,11 @@ function EntryCard({ entry, onEdit }: { entry: Entry; onEdit: () => void }) {
   }
   const { note } = entry
   return (
-    <button onClick={onEdit} className="glass-card-subtle w-full text-left p-4 space-y-1.5" aria-label={`Edit note from ${shortDate(entry.at)}`}>
-      <p className="eyebrow flex items-center gap-1.5">
+    <button onClick={onEdit} className="block w-full text-left py-4 space-y-1.5 border-t" style={{ borderColor: 'var(--edge)' }} aria-label={`Edit note from ${shortDate(entry.at)}`}>
+      <p className="text-[13px] flex items-center gap-1.5" style={{ color: 'var(--brand-text-muted)' }}>
         {shortDate(entry.at)}
-        {note.voice && <Mic size={11} aria-label="said out loud" />}
-        {note.images.length > 0 && <Camera size={11} aria-label="with a photo" />}
+        {note.voice && <Mic size={13} aria-label="said out loud" />}
+        {note.images.length > 0 && <Camera size={13} aria-label="with a photo" />}
       </p>
       <p className="text-[15px] leading-relaxed whitespace-pre-line line-clamp-5" style={{ color: 'var(--brand-text-primary)' }}>
         {note.text}

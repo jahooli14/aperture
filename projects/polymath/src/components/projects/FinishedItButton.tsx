@@ -94,7 +94,7 @@ export function FinishedItButton({ project }: { project: Project }) {
   return (
     <div className="space-y-3">
       {blocked && (
-        <div className="glass-card-subtle p-5 flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 py-2">
           <p className="text-[15px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
             {blocked.waiting ? `Waiting for ${blocked.waiting}.` : `Can start from ${niceDay(blocked.from!)}.`}
           </p>
@@ -119,35 +119,28 @@ export function FinishedItButton({ project }: { project: Project }) {
             }
           }}
           disabled={saving}
-          className="w-full py-3 rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
-          style={{ color: 'rgb(var(--brand-primary-rgb))', border: '1px solid rgba(var(--brand-primary-rgb),0.3)' }}
+          className="w-full min-h-[44px] text-[15px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+          style={{ color: 'var(--brand-text-secondary)' }}
         >
           <Check className="h-4 w-4" />
           {saving ? 'Saving…' : 'Finished it'}
         </button>
       ) : (
-        <div
-          className="rounded-2xl p-4 space-y-3"
-          style={{
-            background: 'var(--raised)',
-            border: '1.5px solid var(--edge-bold)',
-            boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.14)',
-          }}
-        >
+        <div className="space-y-3 pt-3 border-t" style={{ borderColor: 'var(--edge)' }}>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[12px] font-bold uppercase tracking-wider" style={{ color: 'var(--brand-text-muted)' }}>
+            <p className="text-[15px] font-semibold">
               Finish into an ongoing collection?
             </p>
             <button
               type="button"
               onClick={() => setChoosingArchive(false)}
-              className="text-[12px] font-medium"
+              className="text-[13px] min-h-[44px] px-2 -mr-2"
               style={{ color: 'var(--brand-text-muted)' }}
             >
               Cancel
             </button>
           </div>
-          <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
+          <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>
             Any photos or links under What you made will carry over into the collection.
           </p>
           <input
@@ -165,12 +158,7 @@ export function FinishedItButton({ project }: { project: Project }) {
                 type="button"
                 disabled={saving}
                 onClick={() => { void finishInto(target) }}
-                className="on-pastel inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold disabled:opacity-50"
-                style={{
-                  background: 'var(--butter)',
-                  color: '#11152a',
-                  border: '1.5px solid #11152a',
-                }}
+                className="quiet-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold disabled:opacity-50"
               >
                 <span>Finish into {target.title}</span>
                 <ArrowRight className="h-3.5 w-3.5" />

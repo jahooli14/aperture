@@ -61,7 +61,7 @@ export function MadeTile({
         )}
         {isCover && (
           <span
-            className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-0.5"
+            className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-0.5"
             style={{ background: 'rgba(17,21,42,0.85)', color: '#f6e3a0' }}
           >
             <Star size={9} fill="currentColor" /> Cover
@@ -105,14 +105,14 @@ export function MadeTile({
       )}
       {isCover && (
         <span
-          className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-0.5"
+          className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-0.5"
           style={{ background: 'rgba(17,21,42,0.85)', color: '#f6e3a0' }}
         >
           <Star size={9} fill="currentColor" /> Cover
         </span>
       )}
       {(name || showNumber) && (
-        <span className="absolute inset-x-0 bottom-0 px-2 pb-1.5 pt-5 text-[11px] leading-tight" style={{ background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff' }}>
+        <span className="absolute inset-x-0 bottom-0 px-2 pb-1.5 pt-1.5 text-[11px] leading-tight" style={{ background: 'rgba(17,21,42,0.78)', color: '#fff' }}>
           {[showNumber && item.number ? `No. ${item.number}` : '', name].filter(Boolean).join(' · ')}
         </span>
       )}

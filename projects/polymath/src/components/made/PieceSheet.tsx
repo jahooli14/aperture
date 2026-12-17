@@ -6,6 +6,9 @@ import { editOutput, listOutputs, removeOutput, replaceOutputImage, rotateOutput
 import { pieceLabel, pieceName } from '../../lib/projectOutputsOps'
 import { Sheet, PieceFieldsForm } from './Sheet'
 
+/** A quiet text action: 44px tall, no box. */
+const LINK = 'inline-flex items-center gap-1.5 min-h-[44px] text-[13px] font-semibold'
+
 export function PieceSheet({
   item,
   total,
@@ -143,12 +146,12 @@ export function PieceSheet({
               />
             </a>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-4">
             <button
               type="button"
               disabled={busy}
               onClick={() => rotateBy(270)}
-              className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40"
+              className={`${LINK} disabled:opacity-40`} style={{ color: 'var(--brand-text-secondary)' }}
               aria-label="Rotate left 90 degrees"
             >
               <RotateCcw size={13} /> Rotate left
@@ -157,7 +160,7 @@ export function PieceSheet({
               type="button"
               disabled={busy}
               onClick={() => rotateBy(90)}
-              className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40"
+              className={`${LINK} disabled:opacity-40`} style={{ color: 'var(--brand-text-secondary)' }}
               aria-label="Rotate right 90 degrees"
             >
               <RotateCw size={13} /> Rotate right
@@ -166,7 +169,7 @@ export function PieceSheet({
               type="button"
               disabled={busy}
               onClick={() => photoInput.current?.click()}
-              className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-40"
+              className={`${LINK} disabled:opacity-40`} style={{ color: 'var(--brand-text-secondary)' }}
             >
               <ImageIcon size={13} /> Replace photo
             </button>
@@ -201,11 +204,11 @@ export function PieceSheet({
       )}
 
       {hasArtwork && (onSetCover || onResetCoverToAI) && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-4">
           {isCover ? (
             <>
               <span
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-semibold"
                 style={{ background: 'var(--butter)', color: 'var(--ink)' }}
               >
                 <Check size={13} strokeWidth={2.5} /> Project cover
@@ -225,7 +228,7 @@ export function PieceSheet({
                       setCoverBusy(false)
                     }
                   }}
-                  className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
+                  className={`${LINK} disabled:opacity-50`} style={{ color: 'var(--brand-text-secondary)' }}
                 >
                   {coverBusy ? <Loader2 size={12} className="animate-spin" /> : <ImageIcon size={12} />}
                   Use illustrated cover
@@ -249,8 +252,7 @@ export function PieceSheet({
                       setCoverBusy(false)
                     }
                   }}
-                  className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
-                  data-on="true"
+                  className={`${LINK} disabled:opacity-50`} style={{ color: 'var(--brand-text-primary)' }}
                 >
                   {coverBusy ? <Loader2 size={12} className="animate-spin" /> : <ImageIcon size={12} />}
                   Use as project cover
@@ -271,7 +273,7 @@ export function PieceSheet({
                       setCoverBusy(false)
                     }
                   }}
-                  className="quiet-pill !text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
+                  className={`${LINK} disabled:opacity-50`} style={{ color: 'var(--brand-text-secondary)' }}
                 >
                   <ImageIcon size={12} /> Use illustrated cover
                 </button>
