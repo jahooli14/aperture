@@ -593,8 +593,6 @@ export function StandingQuestion() {
   const link = (spark.sources ?? []).find(x => x.kind === 'link' && x.url)
   const freshNote = freshNoteLabel(spark.sources)
   const fromLine = carryFromLine(origin, projectTitle)
-  const rawFormLabel = spark.form ? FORM_LABELS[spark.form] : undefined
-  const formLabel = rawFormLabel && rawFormLabel.length <= 16 ? rawFormLabel : undefined
   const steps = (spark.earlier?.length ?? 0) + 1
 
 
@@ -605,7 +603,7 @@ export function StandingQuestion() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
-              {steps > 1 ? `Thread · step ${steps}` : `To think about${formLabel ? ` · ${formLabel}` : ''}`}
+              {steps > 1 ? `Thread · step ${steps}` : 'To think about'}
             </p>
             {carryingId === spark.id && (
               <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#11152a]/10 text-[#11152a] border border-[#11152a]/20">
