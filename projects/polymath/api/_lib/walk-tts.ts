@@ -44,13 +44,20 @@ function isModelRefusal(message: string): boolean {
 }
 
 /**
+ * How it should sound. Every chunk gets the same direction, so the voices
+ * don't drift between chunks. Checked 17 Dec 2026 by transcribing the audio
+ * back: the direction is never read out, and it runs about as long.
+ */
+export const TTS_STYLE = 'Two friends talking on a walk. Warm, relaxed and unhurried; a small natural pause between turns.'
+
+/**
  * What one TTS call reads. A bare transcript sometimes makes the model try to
  * answer it ("Model tried to generate text, but it should only be used for
  * TTS", a 400), which used to kill the whole episode. Google's documented
  * shape names it as something to read aloud. Pure.
  */
 export function ttsPrompt(turns: WalkTurn[]): string {
-  return `Read this conversation aloud, word for word, as ${HOSTS.A} and ${HOSTS.B}. Do not add anything.\n\n${ttsTranscript(turns)}`
+  return `${TTS_STYLE} Read every line below aloud exactly as written, as ${HOSTS.A} and ${HOSTS.B}, and nothing else.\n\n${ttsTranscript(turns)}`
 }
 
 /** A chunk that comes back as text, empty, or with a passing error is tried again. */

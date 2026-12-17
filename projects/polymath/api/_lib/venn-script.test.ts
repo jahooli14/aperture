@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, type DraftDeps } from './venn-script'
+import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, bookTitle, namesBook, type DraftDeps } from './venn-script'
 import type { FactCheck } from './fact-check'
 
 const turns = Array.from({ length: 12 }, (_, i) => ({ who: i % 2 ? 'B' : 'A', line: `Line number ${i} about the work.` }))
@@ -128,5 +128,38 @@ describe('the same question as a past episode', () => {
     tight.d.repeats = async () => 'Why every project wants its own container'
     await draftCheckedScript('P', { ...opts(), deadline: Date.now() + 100_000 }, tight.d)
     expect(tight.prompts).toHaveLength(1)
+  })
+})
+
+describe('the picked book', () => {
+  const bookTurns = (line: string) => [...turns.slice(0, 11), { who: 'B', line }]
+  const withLine = (line: string) =>
+    JSON.stringify({ title: 'T', summary: 'S', threads: [], outside_lens: '', outside_fact: 'A fact.', carry: 'Look at one thing.', turns: bookTurns(line) })
+
+  it('reads the title out of a list line', () => {
+    expect(bookTitle('A monster calls (on their "Books to read" list)')).toBe('A monster calls')
+    expect(bookTitle('Flowers for Algernon (on their "Books" list, rated 5/5)')).toBe('Flowers for Algernon')
+  })
+  it('knows when the script names it, give or take "the" and case', () => {
+    expect(namesBook(parseVennJson(withLine('In A Monster Calls, the yew tree tells three stories.'), 44)!, 'A monster calls')).toBe(true)
+    expect(namesBook(parseVennJson(withLine('In Flowers for Algernon, Charlie writes reports.'), 44)!, 'A monster calls')).toBe(false)
+  })
+  it('a draft that swaps the book gets one redraft told which book', async () => {
+    const { d, prompts } = deps([withLine('Flowers for Algernon is told in reports.'), withLine('A Monster Calls has a yew tree.')], ['true'])
+    const s = await draftCheckedScript('P', { ...opts(), book: 'A monster calls' }, d)
+    expect(prompts).toHaveLength(2)
+    expect(prompts[1]).toContain('"A monster calls"')
+    expect(s.turns.some(t => t.line.includes('yew'))).toBe(true)
+  })
+})
+
+describe('the book note sticks', () => {
+  it('a later redraft for a failed fact is still told which book', async () => {
+    const line = (l: string) => JSON.stringify({ title: 'T', summary: 'S', threads: [], outside_lens: '', outside_fact: 'A fact.', carry: 'Look at one thing.', turns: [...turns.slice(0, 11), { who: 'B', line: l }] })
+    const { d, prompts } = deps([line('Another book.'), line('Range by David Epstein.'), line('Range again.')], ['false', 'true'])
+    await draftCheckedScript('P', { ...opts(), book: 'Range' }, d)
+    expect(prompts).toHaveLength(3)
+    expect(prompts[2]).toContain('"Range"')
+    expect(prompts[2]).toContain('FAILED A WEB CHECK')
   })
 })

@@ -147,6 +147,30 @@ export function repeatedQuestionNote(title: string): string {
   return `\n\nYOUR LAST DRAFT ASKED THE SAME QUESTION AS A PAST EPISODE: "${title}". Ask a different question, from a different part of their world. Same rules as above.`
 }
 
+/** The book's title out of a list line: 'A monster calls (on their "Books to read" list)' → 'A monster calls'. Pure. */
+export function bookTitle(listLine: string): string {
+  return listLine.replace(/\s*\(on their [\s\S]*$/, '').trim()
+}
+
+const bare = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/^(the|a|an) /, '').trim()
+
+/**
+ * Does the script talk about this book? Pure.
+ * Why: on the first two book-format dry runs (17 Dec 2026) the draft swapped
+ * the picked book for a five-star favourite both times, and once said the
+ * favourite was on their list to read.
+ */
+export function namesBook(script: ParsedVennScript, title: string): boolean {
+  const t = bare(title)
+  if (!t) return true
+  return bare(script.turns.map(x => x.line).join(' ')).includes(t)
+}
+
+/** Told to the redraft when it swapped the book. Pure. */
+export function wrongBookNote(title: string): string {
+  return `\n\nYOUR LAST DRAFT TALKED ABOUT A DIFFERENT BOOK. This episode is about "${title}", by name, and no other book. Same rules as above.`
+}
+
 const episodeText = (e: { title: string; summary: string | null }) => `${e.title}. ${e.summary ?? ''}`
 
 const liveDeps = (maxTokens: number, past: PastEpisode[]): DraftDeps => ({
@@ -174,7 +198,7 @@ const REDRAFT_ROOM_MS = 120_000
  */
 export async function draftCheckedScript(
   prompt: string,
-  opts: { maxTurns: number; maxTokens: number; deadline: number; hasTaste: boolean; trace: string[]; past?: PastEpisode[] },
+  opts: { maxTurns: number; maxTokens: number; deadline: number; hasTaste: boolean; trace: string[]; past?: PastEpisode[]; book?: string | null },
   deps: DraftDeps = liveDeps(opts.maxTokens, opts.past ?? []),
 ): Promise<ParsedVennScript> {
   const { maxTurns, deadline, hasTaste, trace } = opts
@@ -182,6 +206,9 @@ export async function draftCheckedScript(
   let fails = 0
   let unreadable = 0
   let redraftedForRepeat = false
+  // Kept on every later redraft too: a redraft for a repeat or a fact had
+  // swapped the book straight back (17 Dec 2026).
+  let bookNote = ''
 
   while (unreadable < 2) {
     const left = deadline - Date.now()
@@ -193,13 +220,20 @@ export async function draftCheckedScript(
       trace.push(`script unreadable (${unreadable})`)
       continue
     }
+    // A book episode must be about the picked book: one redraft, if there's time.
+    if (opts.book && !bookNote && !namesBook(script, opts.book) && deadline - Date.now() > REDRAFT_ROOM_MS) {
+      bookNote = wrongBookNote(opts.book)
+      trace.push(`swapped the book "${opts.book}": redrafting`)
+      note = bookNote
+      continue
+    }
     // The same question as a past episode gets one redraft, if there's time.
     if (!redraftedForRepeat && deps.repeats && deadline - Date.now() > REDRAFT_ROOM_MS) {
       const like = await deps.repeats(script)
       if (like) {
         redraftedForRepeat = true
         trace.push(`same question as "${like}": redrafting`)
-        note = repeatedQuestionNote(like)
+        note = bookNote + repeatedQuestionNote(like)
         continue
       }
     }
@@ -216,7 +250,7 @@ export async function draftCheckedScript(
     fails++
     if (fails >= 2 && !hasTaste) break
     if (fails >= 3) break
-    note = fails === 1 ? failedFactNote(script.outside_fact, check.why) : OWN_LENS_NOTE
+    note = bookNote + (fails === 1 ? failedFactNote(script.outside_fact, check.why) : OWN_LENS_NOTE)
   }
   throw new Error(
     fails > 0

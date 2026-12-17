@@ -28,14 +28,32 @@ function stripDoneWhen(text: string): string {
   return text.replace(/\s*Done when[\s\S]*$/i, '').trim()
 }
 
+/** How much of their last words the prompt gets. */
+export const SAID_MAX = 320
+
+/**
+ * Cut at the last sentence end that fits, else the last whole word. Pure.
+ * Why: a hard slice at 200 handed the draft "And yeah, I just need t" as
+ * their open problem (the book, 17 Dec 2026).
+ */
+export function clipSaid(text: string, max = SAID_MAX): string {
+  const t = text.trim()
+  if (t.length <= max) return t
+  const head = t.slice(0, max)
+  const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '))
+  if (end >= max * 0.4) return head.slice(0, end + 1)
+  const space = head.lastIndexOf(' ')
+  return `${(space > 0 ? head.slice(0, space) : head).replace(/[,;:\s]+$/, '')}…`
+}
+
 /** Their own last words on a project, never app-written text. */
 export function lastSaid(lastCloseout: string | null | undefined, metadata: Record<string, unknown> | null | undefined): string | null {
   const said = (lastCloseout ?? '').trim()
-  if (said) return said.slice(0, 200)
+  if (said) return clipSaid(said)
   const move = (metadata?.next_move ?? null) as { text?: unknown; from?: unknown } | null
   if (move && typeof move.text === 'string' && OWN_MOVE_FROM.includes(String(move.from ?? ''))) {
     const text = stripDoneWhen(move.text)
-    return text ? text.slice(0, 200) : null
+    return text ? clipSaid(text) : null
   }
   return null
 }

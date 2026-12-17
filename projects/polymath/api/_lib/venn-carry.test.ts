@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastSaid, madeLine, makingBlock, matchCarryProject } from './venn-carry'
+import { clipSaid, lastSaid, madeLine, makingBlock, matchCarryProject } from './venn-carry'
 
 const projects = [
   { id: 'a', title: 'Going Analogue' },
@@ -54,5 +54,18 @@ describe('makingBlock', () => {
       { id: 'a', title: 'Going Analogue', description: '', lastSaid: 'Chapter 1 is done', made: null },
     ])
     expect(block).toBe('- Petrol stations: A photo book | 3 made, latest 6 Dec\n- Going Analogue | their last words on it: "Chapter 1 is done"')
+  })
+})
+
+describe('clipSaid', () => {
+  it('keeps short words whole', () => {
+    expect(clipSaid('Chapter 1 is done')).toBe('Chapter 1 is done')
+  })
+  it('cuts at the last sentence that fits, never mid-word', () => {
+    const said = 'First two chapters seem good. Second chapter is quite short. And yeah, I just need to keep going on the rest of it'
+    expect(clipSaid(said, 80)).toBe('First two chapters seem good. Second chapter is quite short.')
+  })
+  it('with no sentence end, stops on a whole word', () => {
+    expect(clipSaid('one two three four five six seven', 20)).toBe('one two three four…')
   })
 })
