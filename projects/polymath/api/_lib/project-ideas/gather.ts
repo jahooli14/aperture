@@ -15,6 +15,10 @@ import { loadPortrait } from '../portrait.js'
 import type { getSupabaseClient } from '../supabase.js'
 import type { GatherResult, IdeaOutcome } from './types.js'
 import { selectCorpusArticles } from '../reading-corpus.js'
+import { isAppAuthored } from '../corpus-provenance.js'
+import { isSensitive } from '../sensitive.js'
+import { filedProjectId, isAppSuggested } from '../mull-corpus.js'
+import { loadCrafts } from './craft-load.js'
 
 /** A project spawned from a built idea, as we read it back for outcome
  *  classification. Loose shape — only the fields the classifier needs. */
@@ -106,11 +110,9 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
   ] = await Promise.all([
     supabase
       .from('memories')
-      // NOTE: do NOT add `triage` here — that column is not in the
-      // memories schema (no migration creates it) and selecting it makes
-      // PostgREST fail the WHOLE query, returning zero notes. That bug
-      // silently starved the idea generator (mem=0). triage_category is
-      // set to null below instead.
+      // `triage` exists now (Dec 2026, checked against the live schema);
+      // it says which project a note is filed under, so a note about the
+      // book's chapters isn't offered as a new subject.
       //
       // No time-window filter on purpose: the model has a huge cheap
       // context window and we want the full arc (growth + resurfacing old
@@ -120,7 +122,7 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
       // meaning (cosine) rather than shared keywords. Safe to select — the
       // column exists (unlike `triage` above); a missing/unembedded row just
       // comes back null and the picker falls back to token overlap.
-      .select('id, title, body, themes, memory_type, created_at, embedding')
+      .select('id, title, body, themes, memory_type, created_at, embedding, tags, source_reference, triage')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(500),
@@ -203,7 +205,7 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
       .select('title, evidence, status, generated_at')
       .eq('user_id', userId)
       .order('generated_at', { ascending: false })
-      .limit(8),
+      .limit(30),
     // Projects spawned from a built idea (saved → "Save = commit" stamps
     // metadata.from_idea = idea.id). Read back so we can derive what each
     // built idea ACTUALLY became — shipped, worked, claimed, or stalled —
@@ -225,6 +227,9 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
   // notes. Now: ≥20 chars AND ≥4 words. The prompt already tells the
   // model motifs are flavour, not the vessel, so let it judge.
   const memories = (memoriesRes.data ?? [])
+    // Answers to the app aren't captures, and health or drink never
+    // becomes a project (sensitive.ts), same as the takes.
+    .filter((m: any) => !isAppAuthored(m) && !isSensitive(m.body))
     .filter((m: any) => {
       const body = (m.body ?? '').trim()
       if (body.length < 20) return false
@@ -239,6 +244,7 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
       memory_type: m.memory_type as string | null,
       triage_category: null,
       created_at: m.created_at as string,
+      filed: !!filedProjectId(m),
       embedding: (m.embedding ?? null) as number[] | string | null,
     }))
 
@@ -271,10 +277,14 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
 
   const pickString = (v: unknown) => (typeof v === 'string' && v.trim().length > 0) ? v.trim() : null
 
+  // A project the app suggested keeps its title, not its pitch: quoted
+  // back, the app's own words became the evidence for the same idea again
+  // (the "vocal take over track two" loop, ~25 times in 40 days).
+  const ownDescription = (p: any): string | null => isAppSuggested(p) ? null : (p.description as string | null)
   const active_projects = (activeProjectsRes.data ?? []).map((p: any) => ({
     id: p.id as string,
     title: (p.title as string | null) ?? '(untitled)',
-    description: p.description as string | null,
+    description: ownDescription(p),
     status: p.status as string,
     tags: Array.isArray(p.metadata?.tags) ? (p.metadata.tags as string[]) : [],
     blocker: pickString(p.metadata?.blocker),
@@ -286,7 +296,7 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
   const dormant_projects = (dormantProjectsRes.data ?? []).map((p: any) => ({
     id: p.id as string,
     title: (p.title as string | null) ?? '(untitled)',
-    description: p.description as string | null,
+    description: ownDescription(p),
     status: p.status as string,
     blocker: pickString(p.metadata?.blocker),
     last_bookmark: pickString(p.metadata?.next_step),
@@ -472,7 +482,13 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
     highlights.length
 
   // The picture of them: the best idea sits where several lines meet.
-  const portrait = await loadPortrait(supabase as never, userId).catch(() => null)
+  const [portrait, crafts] = await Promise.all([
+    loadPortrait(supabase as never, userId).catch(() => null),
+    loadCrafts(supabase, userId),
+  ])
+  // What the last 30 ideas were built from, so a subject isn't reused.
+  const used_source_ids = Array.from(new Set(((recentIdeasRes.data ?? []) as Array<{ evidence: Array<{ source_id?: string }> | null }>)
+    .flatMap(r => (Array.isArray(r.evidence) ? r.evidence : []).map(e => e.source_id).filter((id): id is string => typeof id === 'string'))))
   return {
     lines: portrait?.lines.map(l => `${l.name} -- ${l.rows.slice(0, 6).map(r => r.title).join('; ')}`) ?? [],
     memories,
@@ -490,5 +506,9 @@ export async function gatherForIdeas(supabase: Supabase, userId: string): Promis
     blocked_project_ids: Array.from(blockedCentre),
     recently_mined,
     total_signal_count,
+    crafts,
+    used_source_ids,
+    recent_craft_ids: ((recentIdeasRes.data ?? []) as Array<{ evidence: Array<{ kind?: string; source_id?: string }> | null }>).slice(0, 2)
+      .flatMap(r => (Array.isArray(r.evidence) ? r.evidence : []).filter(e => e.kind === 'project' && typeof e.source_id === 'string').map(e => e.source_id as string)),
   }
 }

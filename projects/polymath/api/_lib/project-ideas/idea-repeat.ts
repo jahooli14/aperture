@@ -21,6 +21,12 @@
  * 0.78 bar caught 15 of the last 30 days' ideas, every one a real repeat
  * (track two, vocal over a beat, paradox notes) and nothing different;
  * distinct rejected ideas sit 0.70-0.76 from each other.
+ *
+ * An idea that IS one of their projects is a repeat too (17 Dec 2026). The
+ * nightly pass offered "Paradox notes: five sentences tonight" while a
+ * project of exactly that name sat on their list: an idea they built is
+ * older than 90 days, so the window above never saw it. Every project they
+ * have counts, at the same-idea bar.
  */
 
 import { batchGenerateEmbeddings, cosineSimilarity } from '../gemini-embeddings.js'
@@ -53,6 +59,13 @@ export function pastToCheck(rows: PastIdea[], now: number = Date.now()): PastIde
   })
 }
 
+/** Pure: their projects, read as ideas already had (any age, any status). */
+export function projectsAsPast(rows: { title: string | null; description: string | null }[]): PastIdea[] {
+  return rows.filter(r => r.title && r.title.trim()).map(r => ({
+    title: r.title, pitch: r.description ? r.description.slice(0, 400) : null, status: 'project', generated_at: new Date(0).toISOString(),
+  }))
+}
+
 /** Pure: how close a new idea may get to this past one. */
 export function barFor(past: Pick<PastIdea, 'status'>): number {
   return past.status === 'rejected' ? REJECTED_WELL_SIM : SAME_IDEA_SIM
@@ -82,6 +95,15 @@ export function splitRepeats<T extends NewIdea>(
   return { kept, dropped }
 }
 
+/** The batch endpoint takes at most 100 texts a request. */
+const EMBED_BATCH = 100
+
+async function embedAll(texts: string[]): Promise<number[][]> {
+  const chunks: string[][] = []
+  for (let i = 0; i < texts.length; i += EMBED_BATCH) chunks.push(texts.slice(i, i + EMBED_BATCH))
+  return (await Promise.all(chunks.map(c => batchGenerateEmbeddings(c)))).flat()
+}
+
 /**
  * Drop any new idea that repeats one already suggested. Any failure (no
  * history, embedding error) keeps everything: a check that can't run
@@ -93,18 +115,24 @@ export async function dropRepeatedIdeas<T extends NewIdea>(
   if (!ideas.length) return { kept: ideas, dropped: [] }
   try {
     const since = new Date(Date.now() - REJECTED_WINDOW_DAYS * 86_400_000).toISOString()
-    const { data, error } = await supabase
-      .from('project_ideas')
-      .select('title, pitch, status, generated_at')
-      .eq('user_id', userId)
-      .gte('generated_at', since)
-      .order('generated_at', { ascending: false })
-      .limit(200)
+    const [{ data, error }, projectsRes] = await Promise.all([
+      supabase
+        .from('project_ideas')
+        .select('title, pitch, status, generated_at')
+        .eq('user_id', userId)
+        .gte('generated_at', since)
+        .order('generated_at', { ascending: false })
+        .limit(200),
+      supabase.from('projects').select('title, description').eq('user_id', userId).limit(300),
+    ])
     if (error) throw error
-    const past = pastToCheck((data ?? []) as PastIdea[])
+    const past = [
+      ...pastToCheck((data ?? []) as PastIdea[]),
+      ...projectsAsPast((projectsRes.data ?? []) as { title: string | null; description: string | null }[]),
+    ]
     if (!past.length) return { kept: ideas, dropped: [] }
 
-    const vecs = await batchGenerateEmbeddings([...ideas.map(ideaText), ...past.map(ideaText)])
+    const vecs = await embedAll([...ideas.map(ideaText), ...past.map(ideaText)])
     return splitRepeats(ideas, vecs.slice(0, ideas.length), past, vecs.slice(ideas.length))
   } catch (e) {
     console.warn('[project-ideas] repeat check skipped:', e instanceof Error ? e.message : e)

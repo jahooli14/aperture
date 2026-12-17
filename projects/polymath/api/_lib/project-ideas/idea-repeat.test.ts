@@ -41,3 +41,16 @@ describe('splitRepeats', () => {
     expect(barFor({ status: 'pending' })).toBe(SAME_IDEA_SIM)
   })
 })
+
+describe('projectsAsPast', () => {
+  it('every named project counts, at the same-idea bar', async () => {
+    const { projectsAsPast } = await import('./idea-repeat.js')
+    const past = projectsAsPast([
+      { title: 'Paradox notes: five sentences tonight', description: 'You keep recording voice notes about paradoxes' },
+      { title: '  ', description: 'nameless' },
+    ])
+    expect(past).toHaveLength(1)
+    expect(ideaText(past[0])).toBe('Paradox notes: five sentences tonight. You keep recording voice notes about paradoxes')
+    expect(barFor(past[0])).toBe(SAME_IDEA_SIM)
+  })
+})

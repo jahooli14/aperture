@@ -1,3 +1,4 @@
+import type { Craft } from './craft-subject.js'
 /**
  * Types for the project-ideas pipeline.
  *
@@ -26,7 +27,7 @@ export interface IdeaEvidence {
 }
 
 export type CentreKind = 'project_dormant' | 'project_active' | 'memory'
-export type ArrivalKind = 'memory' | 'reading' | 'highlight'
+export type ArrivalKind = 'memory' | 'reading' | 'highlight' | 'list_item'
 
 /** The deterministic pick that drove a generated idea. The picker chooses it
  *  in code from structured rows; the LLM only writes the idea up. Stored on
@@ -113,7 +114,7 @@ export interface GatherResult {
   // keywords (Jaccard). Supabase returns vectors as a JSON string; cosine and
   // parseEmbedding both accept that as well as a number[]. Null/absent when the
   // row hasn't been embedded yet — the picker falls back to token overlap.
-  memories: Array<{ id: string; title: string | null; body: string; themes: string[]; memory_type: string | null; triage_category?: string | null; created_at: string; embedding?: number[] | string | null }>
+  memories: Array<{ id: string; title: string | null; body: string; themes: string[]; memory_type: string | null; triage_category?: string | null; created_at: string; filed?: boolean; embedding?: number[] | string | null }>
   list_items: Array<{ id: string; content: string; list_type: string; list_title: string | null; status: string; created_at: string; reaction: 'sparked' | 'off' | 'make' | null; user_rating: number | null; note?: string | null; stopped_reason?: string | null; stopped_note?: string | null; return_likelihood?: 'likely' | 'maybe' | 'no' | null }>
   active_projects: Array<{ id: string; title: string; description: string | null; status: string; tags: string[]; blocker?: string | null; last_bookmark?: string | null; updated_at: string; embedding?: number[] | string | null }>
   dormant_projects: Array<{ id: string; title: string; description: string | null; status: string; blocker?: string | null; last_bookmark?: string | null; updated_at: string; embedding?: number[] | string | null }>
@@ -161,6 +162,12 @@ export interface GatherResult {
    *  instead of re-skinning the same obsession (petrol stations, glass…). */
   recently_mined: Array<{ title: string; source: string; status: string }>
   total_signal_count: number
+  /** Projects they really make things in (craft-subject.ts). */
+  crafts?: Craft[]
+  /** Rows the last 30 ideas were built from: not a subject again. */
+  used_source_ids?: string[]
+  /** Projects the last two ideas were made in: that craft sits out a press. */
+  recent_craft_ids?: string[]
 }
 
 export interface GenerationResult {
