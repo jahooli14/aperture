@@ -13,18 +13,14 @@ export function ReadRows({ articles, empty }: { articles: Article[]; empty?: str
   }
   return (
     <div
-      className="rounded-[14px] overflow-hidden divide-y"
-      style={{
-        background: 'var(--raised)',
-        border: '1.5px solid var(--edge-bold)',
-        boxShadow: '3px 3px 0 rgba(0, 0, 0, 0.3)',
-      }}
+      className="divide-y border-y"
+      style={{ borderColor: 'var(--edge)' }}
     >
       {articles.map(a => (
         <Link
           key={a.id}
           to={`/reading/${a.id}`}
-          className="flex items-center gap-3.5 px-4 py-3.5 min-h-[44px] transition-colors hover:bg-white/[0.03] group"
+          className="flex items-center gap-3.5 py-4 min-h-[44px] transition-colors group"
           style={{ borderColor: 'var(--edge)' }}
         >
           {a.thumbnail_url && (
