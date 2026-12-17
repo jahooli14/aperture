@@ -1,15 +1,15 @@
 /**
  * The projects page in the owner's four stages (src/lib/projectStage.ts):
- * making now, the build list (always open), ideas and done (each a Card Stack).
- * Every card is a flat pastel sampled from the project's own photo (or its
- * label's colour). The whole card opens the project; the only buttons are
- * "Put on Today" and "Make now". Moving between Up next and Later lives on the
+ * making now (pastel cards), the build list (always open, plain rows), ideas
+ * and done (each folded under one tap). The whole card or row opens the
+ * project; the only buttons are "Put on Today" and "Make now". Moving between Up next and Later lives on the
  * project page's stage pill.
  */
 
 import { CoverImg } from './CoverImg'
 import { motion, LayoutGroup, MotionConfig } from 'framer-motion'
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Project } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
@@ -20,7 +20,6 @@ import { groupByStage, ideaLine, projectStage, thumbnailsByProject, waitingLine 
 import { nextPart } from '../../lib/projectShape'
 import { useProjectPastel } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
-import { CardStack } from '../ui/CardStack'
 import { useToast } from '../ui/toast'
 import { GraveyardSection } from './GraveyardSection'
 import { isBuildUpNext, putOnTodayLocally } from './StagePicker'
@@ -49,101 +48,6 @@ function Pastel({ project, thumb, className, children }: {
   )
 }
 
-type MediumKind = 'painting' | 'woodwork' | 'audio' | 'writing' | 'studio'
-
-function inferProjectMedium(project: Project): MediumKind {
-  const tags = Array.isArray(project.metadata?.tags) ? project.metadata.tags.join(' ') : ''
-  const haystack = `${project.title} ${tags} ${project.description ?? ''} ${project.type ?? ''}`.toLowerCase()
-  let kind: MediumKind = 'studio'
-  if (/\b(paint|painting|canvas|glass|colou?r|brush|qr|mural|sketch|print|drawing)\b/.test(haystack)) {
-    kind = 'painting'
-  } else if (/\b(wood|woodwork|table|willow|oak|timber|toy|carve|joinery|shelf|furniture|lathe)\b/.test(haystack)) {
-    kind = 'woodwork'
-  } else if (/\b(audio|dj|mix|music|sound|podcast|synth|track|vinyl|beat|mixtape)\b/.test(haystack)) {
-    kind = 'audio'
-  } else if (/\b(writ|writing|essay|book|zine|journal|poem|story|letter|notes?)\b/.test(haystack)) {
-    kind = 'writing'
-  }
-  return kind
-}
-
-function MediumSvg({ kind }: { kind: MediumKind }) {
-  switch (kind) {
-    case 'painting':
-      return (
-        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
-          <rect x="20" y="14" width="54" height="44" rx="4" stroke="#11152a" strokeWidth="1.6" />
-          <rect x="26" y="20" width="42" height="24" rx="2" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 2.5" />
-          <circle cx="56" cy="29" r="5" fill="#11152a" fillOpacity="0.18" stroke="#11152a" strokeWidth="1.2" />
-          <path d="M98 48 C118 24, 140 54, 162 24 C174 10, 192 34, 206 20" stroke="#11152a" strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="122" cy="22" r="6" fill="#11152a" fillOpacity="0.14" />
-          <circle cx="182" cy="48" r="8" stroke="#11152a" strokeWidth="1.3" strokeDasharray="2 3" />
-        </svg>
-      )
-    case 'woodwork':
-      return (
-        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
-          <circle cx="48" cy="36" r="22" stroke="#11152a" strokeWidth="1.5" />
-          <circle cx="48" cy="36" r="14" stroke="#11152a" strokeWidth="1.2" strokeDasharray="4 3" />
-          <circle cx="48" cy="36" r="6" fill="#11152a" fillOpacity="0.16" stroke="#11152a" strokeWidth="1.2" />
-          <path d="M92 24 H196 M92 36 H184 M92 48 H202" stroke="#11152a" strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M126 16 V56 M166 16 V56" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.6" />
-        </svg>
-      )
-    case 'audio':
-      return (
-        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
-          <circle cx="46" cy="36" r="22" stroke="#11152a" strokeWidth="1.6" />
-          <circle cx="46" cy="36" r="11" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 2.5" />
-          <circle cx="46" cy="36" r="3.5" fill="#11152a" />
-          <path d="M94 36 V36 M106 24 V48 M118 16 V56 M130 28 V44 M142 18 V54 M154 26 V46 M166 20 V52 M178 30 V42 M190 22 V50" stroke="#11152a" strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
-      )
-    case 'writing':
-      return (
-        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
-          <rect x="22" y="14" width="60" height="44" rx="5" stroke="#11152a" strokeWidth="1.5" />
-          <path d="M32 26 H72 M32 35 H66 M32 44 H58" stroke="#11152a" strokeWidth="1.4" strokeLinecap="round" />
-          <path d="M112 50 L144 18 L156 30 L124 62 L108 64 Z" stroke="#11152a" strokeWidth="1.5" fill="#11152a" fillOpacity="0.1" />
-          <path d="M168 38 C178 24, 192 48, 206 32" stroke="#11152a" strokeWidth="1.5" strokeDasharray="3 3" strokeLinecap="round" />
-        </svg>
-      )
-    default:
-      return (
-        <svg viewBox="0 0 220 72" className="w-full h-full max-w-[230px]" fill="none">
-          <circle cx="44" cy="36" r="24" stroke="#11152a" strokeWidth="1.5" strokeDasharray="3 3" />
-          <circle cx="72" cy="36" r="24" stroke="#11152a" strokeWidth="1.5" />
-          <circle cx="58" cy="36" r="9" fill="#11152a" fillOpacity="0.14" />
-          <path
-            d="M112 44 C128 22, 144 52, 160 28 C176 8, 192 48, 208 26"
-            stroke="#11152a"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-          <path
-            d="M112 56 C128 34, 144 64, 160 40 C176 20, 192 60, 208 38"
-            stroke="#11152a"
-            strokeWidth="1.2"
-            strokeOpacity="0.45"
-            strokeLinecap="round"
-          />
-        </svg>
-      )
-  }
-}
-
-function MediumMotif({ medium }: { medium: MediumKind }) {
-  return (
-    <div
-      className="w-full h-24 relative overflow-hidden border-b flex items-center justify-center px-4"
-      style={{ borderColor: 'rgba(17, 21, 42, 0.2)', background: 'rgba(255, 255, 255, 0.24)' }}
-      aria-hidden="true"
-    >
-      <MediumSvg kind={medium} />
-    </div>
-  )
-}
-
 // One small outlined button on a pastel card. Never more than one per card.
 function CardAction({ label, onPress }: { label: string; onPress: () => void }) {
   return (
@@ -158,6 +62,7 @@ function CardAction({ label, onPress }: { label: string; onPress: () => void }) 
   )
 }
 
+// Making now is the one place colour carries meaning, so it keeps pastel cards.
 function ActiveCard({ project, thumb, onPutOnToday }: { project: Project; thumb: Thumb; onPutOnToday: (id: string) => void }) {
   const onToday = project.state === 'live' || !!project.is_priority
   const cover = useProjectCover(project, thumb)
@@ -165,11 +70,7 @@ function ActiveCard({ project, thumb, onPutOnToday }: { project: Project; thumb:
   const line = ideaLine(project)
   return (
     <Pastel project={project} thumb={cover} className="">
-      {cover ? (
-        <CoverImg src={cover} frame={16 / 9} className="border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />
-      ) : (
-        <MediumMotif medium={inferProjectMedium(project)} />
-      )}
+      {cover && <CoverImg src={cover} frame={16 / 9} className="border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />}
       <div className="p-4">
         {onToday && <p className="eyebrow mb-1.5">On Today</p>}
         <h3 className="card-title text-[22px] leading-tight">{project.title}</h3>
@@ -186,72 +87,58 @@ function ActiveCard({ project, thumb, onPutOnToday }: { project: Project; thumb:
   )
 }
 
-function BuildCard({ project, thumb, onMakeNow }: {
-  project: Project
-  thumb: Thumb
-  onMakeNow?: (projectId: string) => void
+// Everything else is a plain row: a small swatch (their photo or its colour),
+// the title, one quiet line, and at most one quiet action. Dividers, no boxes.
+function ProjectRow({ project, thumb, line, action }: {
+  project: Project; thumb: Thumb; line?: string | null
+  action?: { label: string; onPress: () => void }
 }) {
   const cover = useProjectCover(project, thumb)
-  const waiting = waitingLine(project)
-  const line = ideaLine(project)
+  const pastel = useProjectPastel(project, cover)
   return (
-    <Pastel project={project} thumb={cover} className="flex flex-col h-full">
-      {cover ? (
-        <CoverImg src={cover} frame={4 / 3} className="border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />
-      ) : (
-        <div
-          className="w-full aspect-[4/3] overflow-hidden border-b flex items-center justify-center px-3"
-          style={{ borderColor: 'rgba(17, 21, 42, 0.2)', background: 'rgba(255, 255, 255, 0.24)' }}
+    <div className="flex items-center gap-3 py-3 border-b" style={{ borderColor: 'var(--edge)' }}>
+      <Link to={`/projects/${project.id}`} className="flex items-center gap-3 flex-1 min-w-0 min-h-[48px]">
+        <span
+          className="shrink-0 w-12 h-12 rounded-[10px] overflow-hidden"
+          style={{ background: pastel.bg, border: '1px solid var(--edge)' }}
           aria-hidden="true"
         >
-          <MediumSvg kind={inferProjectMedium(project)} />
-        </div>
+          {cover && <img src={cover} alt="" loading="lazy" className="w-full h-full object-cover block" />}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[15px] font-semibold leading-snug line-clamp-1">{project.title}</span>
+          {line && <span className="block text-[13px] line-clamp-1" style={{ color: 'var(--brand-text-muted)' }}>{line}</span>}
+        </span>
+      </Link>
+      {action && (
+        <button
+          type="button"
+          onClick={action.onPress}
+          className="shrink-0 min-h-[44px] px-2 text-[13px] font-semibold underline underline-offset-4"
+        >
+          {action.label}
+        </button>
       )}
-      <div className="p-3 flex flex-col gap-2.5 flex-1">
-        <div className="flex-1">
-          <h3 className="card-title text-[16px] leading-snug line-clamp-2">{project.title}</h3>
-          {waiting ? (
-            <p className="text-[13px] mt-1 line-clamp-2 leading-snug">Waiting on {waiting}</p>
-          ) : line ? (
-            <p className="text-[13px] mt-1 line-clamp-2 leading-snug">{line}</p>
-          ) : null}
-        </div>
-        {onMakeNow && <div><CardAction label="Make now" onPress={() => onMakeNow(project.id)} /></div>}
-      </div>
-    </Pastel>
+    </div>
   )
 }
 
-// Every tile is the same size (owner, 10 Dec 2026): the same picture box,
-// with or without a photo, and a title area three lines tall.
-function IdeaBlock({ project, thumb }: { project: Project; thumb: Thumb }) {
-  const cover = useProjectCover(project, thumb)
+// A folded group (Ideas, Done): one tap opens it in place.
+function Fold({ id, title, count, children }: { id: string; title: string; count: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
   return (
-    <Pastel project={project} thumb={cover} className="flex flex-col h-full">
-      {cover ? (
-        <CoverImg src={cover} frame={4 / 3} className="border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />
-      ) : (
-        <div className="w-full aspect-[4/3] overflow-hidden border-b flex items-center justify-center px-3" style={{ borderColor: 'rgba(17, 21, 42, 0.15)', background: 'rgba(255, 255, 255, 0.24)' }} aria-hidden="true">
-          <MediumSvg kind={inferProjectMedium(project)} />
-        </div>
-      )}
-      <div className="p-3 flex-1">
-        <h3 className="card-title text-[15px] leading-snug line-clamp-3 min-h-[3.9em]">{project.title}</h3>
-      </div>
-    </Pastel>
-  )
-}
-
-function DoneTile({ project, thumb }: { project: Project; thumb: Thumb }) {
-  return (
-    <Pastel project={project} thumb={thumb} className="flex flex-col h-full">
-      {thumb
-        ? <img src={thumb} alt="" loading="lazy" className="w-full aspect-square object-cover border-b block" style={{ borderColor: 'rgba(17, 21, 42, 0.15)' }} />
-        : <div className="w-full aspect-square border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.15)', background: 'rgba(255, 255, 255, 0.24)' }} aria-hidden="true" />}
-      <div className="p-3 flex-1">
-        <h3 className="card-title text-[14px] leading-snug line-clamp-2 min-h-[2.6em]">{project.title}</h3>
-      </div>
-    </Pastel>
+    <section id={id} className="scroll-mt-20">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between min-h-[48px] text-left"
+      >
+        <span className="eyebrow">{title} · {count}</span>
+        <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} style={{ color: 'var(--brand-text-muted)' }} />
+      </button>
+      {open && <div className="mt-1">{children}</div>}
+    </section>
   )
 }
 
@@ -330,14 +217,13 @@ export function StagedProjects({
   const upNext = groups.build.filter(isBuildUpNext)
   const later = groups.build.filter(p => !isBuildUpNext(p))
   const makeNow = (id: string) => { void handlePutOnToday(id) }
+  const rowLine = (p: Project) => { const w = waitingLine(p); return w ? `Waiting on ${w}` : ideaLine(p) }
 
-  const ideasSummary = groups.idea.slice(0, 3).map(p => p.title).join(', ')
   const doneCount = groups.done.length + graveyard.length
-  const doneSummary = [...groups.done, ...graveyard].slice(0, 3).map(p => p.title).join(', ')
 
   return (
     <MotionConfig reducedMotion="user"><LayoutGroup>
-    <div className="space-y-9">
+    <div className="space-y-8">
       {groups.active.length > 0 && (
         <Section id="stage-active" title="Making now">
           <div className={groups.active.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'space-y-4'}>
@@ -346,57 +232,39 @@ export function StagedProjects({
         </Section>
       )}
 
-      {/* The build list is always open, never a closed stack: a project in
+      {/* The build list is always open, never a closed fold: a project in
           Later is still a project they mean to make (owner, Dec 2026: "I've
           lost petrol stations on the project list"). */}
       {upNext.length > 0 && (
         <Section id="stage-build" title="Up next">
-          <div className="grid grid-cols-2 gap-3">
-            {upNext.map(p => <Moves key={p.id} id={p.id}><BuildCard project={p} thumb={thumbFor(p)} onMakeNow={makeNow} /></Moves>)}
-          </div>
+          {upNext.map(p => <Moves key={p.id} id={p.id}><ProjectRow project={p} thumb={thumbFor(p)} line={rowLine(p)} action={{ label: 'Make now', onPress: () => makeNow(p.id) }} /></Moves>)}
         </Section>
       )}
       {later.length > 0 && (
         <Section id={upNext.length > 0 ? 'stage-later' : 'stage-build'} title={upNext.length > 0 ? 'Later' : 'Build list'}>
-          <div className="grid grid-cols-2 gap-3">
-            {later.map(p => <Moves key={p.id} id={p.id}><BuildCard project={p} thumb={thumbFor(p)} /></Moves>)}
-          </div>
+          {later.map(p => <Moves key={p.id} id={p.id}><ProjectRow project={p} thumb={thumbFor(p)} line={rowLine(p)} /></Moves>)}
         </Section>
       )}
 
       {groups.idea.length > 0 ? (
-        <section id="stage-idea" className="scroll-mt-20">
-          <CardStack eyebrow="Building blocks" title="Ideas" subtitle={ideasSummary} count={groups.idea.length} accent="lilac">
-            <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-2.5">
-                {groups.idea.map(p => <Moves key={p.id} id={p.id}><IdeaBlock project={p} thumb={thumbFor(p)} /></Moves>)}
-              </div>
-              <SpotlightCard />
-              <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
-                <ProjectIdeasHome />
-              </div>
-            </div>
-          </CardStack>
-        </section>
+        <Fold id="stage-idea" title="Ideas" count={groups.idea.length}>
+          {groups.idea.map(p => <Moves key={p.id} id={p.id}><ProjectRow project={p} thumb={thumbFor(p)} /></Moves>)}
+          <div className="pt-6 space-y-6">
+            <SpotlightCard />
+            <ProjectIdeasHome />
+          </div>
+        </Fold>
       ) : (
-        <section id="stage-idea" className="scroll-mt-20 pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
+        <section id="stage-idea" className="scroll-mt-20">
           <ProjectIdeasHome />
         </section>
       )}
 
       {doneCount > 0 && (
-        <section id="stage-done" className="scroll-mt-20">
-          <CardStack eyebrow="Archive" title="Done" subtitle={doneSummary} count={doneCount} accent="butter">
-            <div className="space-y-6">
-              {groups.done.length > 0 && (
-                <div className="grid grid-cols-3 gap-2.5">
-                  {groups.done.map(p => <Moves key={p.id} id={p.id}><DoneTile project={p} thumb={thumbFor(p)} /></Moves>)}
-                </div>
-              )}
-              <GraveyardSection projects={graveyard} onOpen={onOpen} onRevive={onRevive} />
-            </div>
-          </CardStack>
-        </section>
+        <Fold id="stage-done" title="Done" count={doneCount}>
+          {groups.done.map(p => <Moves key={p.id} id={p.id}><ProjectRow project={p} thumb={thumbFor(p)} /></Moves>)}
+          <GraveyardSection projects={graveyard} onOpen={onOpen} onRevive={onRevive} />
+        </Fold>
       )}
     </div>
     </LayoutGroup></MotionConfig>
