@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import { episodeArc, episodeSize } from './venn-arc'
+
+const base = { deep: false, lastTry: false, lens: 'LENS STEP' }
+
+describe('episodeArc', () => {
+  it('a story opens inside the story and comes back to how it ended', () => {
+    const a = episodeArc({ ...base, format: 'story' })
+    expect(a.split('\n')[0]).toMatch(/^1\. COLD OPEN, INSIDE THE STORY/)
+    expect(a).toContain('BACK TO THE STORY')
+    expect(a).not.toContain('LENS STEP')
+  })
+  it('a book opens on the book', () => {
+    expect(episodeArc({ ...base, format: 'book' }).split('\n')[0]).toMatch(/^1\. OPEN ON THE BOOK/)
+  })
+  it('a question opens on their own work and brings the lens in later', () => {
+    const a = episodeArc({ ...base, format: 'question' })
+    expect(a.split('\n')[0]).toMatch(/OPEN ON THEIR WORK/)
+    expect(a).toContain('THE OUTSIDE LENS: LENS STEP')
+  })
+  it('opens on how the last try went when they said, and goes deeper when long', () => {
+    const a = episodeArc({ ...base, format: 'question', lastTry: true, deep: true })
+    expect(a.split('\n')[0]).toMatch(/^1\. HOW IT WENT/)
+    expect(a).toContain('GOING DEEPER')
+    expect(a.trim().split('\n').at(-1)).toMatch(/TAKEAWAY/)
+  })
+  it('turns and words agree for each length', () => {
+    expect(episodeSize(false)).toEqual({ words: 720, turns: 'at least 32 turns', minutes: '5-minute' })
+    expect(episodeSize(true).words).toBeGreaterThan(1000)
+  })
+})

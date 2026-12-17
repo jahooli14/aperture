@@ -16,7 +16,7 @@
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { draftCheckedScript } from './venn-script.js'
+import { bookTitle, draftCheckedScript } from './venn-script.js'
 import { speakScript } from './walk-tts.js'
 import { HOSTS, type Who } from './walk-script.js'
 import { VOICE_BUCKET } from './voice-audio.js'
@@ -299,6 +299,7 @@ export async function handleVennPodcast(
       hasTaste: corpus.taste.length > 0,
       trace,
       past: corpus.pastEpisodes.map(e => ({ title: e.title, summary: e.summary })),
+      book: recipe.format === 'book' && recipe.far ? bookTitle(recipe.far.text) : null,
     })
 
     await updateRow({
