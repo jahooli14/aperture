@@ -519,7 +519,9 @@ describe('the mull channel, end to end', () => {
         stake: 'Solder one thing in one sitting.',
         project: null,
       }
-      respond({ draft: [WILD_SHARING, ONE_TAKE], judge: [ship(1), ship(2)] })
+      // The wild one scores lower: ONE_TAKE is set-up + question, marked
+      // down as the formula (take-shape.ts), so it needs a clear lead.
+      respond({ draft: [WILD_SHARING, ONE_TAKE], judge: [ship(1, { revelation: 1, specific: 3, answerable: 3 }), ship(2)] })
       const baked = await bakeMull(fakeSupabase(withSeason()).client, 'u1')
       expect(baked.map(b => b.text)).toEqual([ONE_TAKE.question])
     })

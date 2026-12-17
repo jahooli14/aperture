@@ -46,7 +46,8 @@ import { repairTake } from './fact-repair.js'
 import { loadPortrait, type Portrait } from './portrait.js'
 import { MODELS } from './models.js'
 import { loadFormStats, loadLandedLines } from './carry-signal.js'
-import { readForm, varyForms, circlesOf, sourceOf, touchesProject, formPenalty, isStacked, STACKED_PENALTY, ONE_CIRCLE_PENALTY, LIVE_BONUS, MAX_LIFT, type TakeForm } from './take-form.js'
+import { readForm, varyForms, circlesOf, sourceOf, touchesProject, formPenalty, ONE_CIRCLE_PENALTY, LIVE_BONUS, MAX_LIFT, type TakeForm } from './take-form.js'
+import { shapeOf, shapePenalty, freshShapes, shapesForDraft, type AskedShape } from './take-shape.js'
 import { loadSpotlight, type Spotlight } from './spotlight-load.js'
 
 /**
@@ -461,7 +462,7 @@ export function buildTasteAndIdeaSignals(corpus: Corpus): string {
  *  overrides the corpus for a small slice. */
 export function buildDraftPrompt(
   corpus: Corpus, echo: EchoContext, recentIds: Set<string>, recentTexts: string[],
-  o: { howMany: number; lens?: 'live' | 'elsewhere' | 'awe'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string]; withSpotlight?: boolean; ownFallback?: boolean },
+  o: { howMany: number; lens?: 'live' | 'elsewhere' | 'awe'; seedRef?: string; corpusText?: string; liveTitle?: string | null; recentRefs?: string[]; lean?: boolean; linePair?: [string, string]; withSpotlight?: boolean; ownFallback?: boolean; shapes?: AskedShape[] },
 ): string {
   const spotRef = o.withSpotlight && echo.spotlight
     ? corpus.rows.find(r => r.kind === 'project' && r.id === echo.spotlight!.id)?.ref
@@ -475,6 +476,7 @@ export function buildDraftPrompt(
     lines,
     linePair: o.linePair,
     ownFallback: o.ownFallback,
+    shapes: o.shapes,
     spotlight: spotRef && echo.spotlight ? { title: echo.spotlight.title, ref: spotRef } : undefined,
     corpusText: o.corpusText ?? corpus.text,
     howMany: o.howMany,
@@ -649,6 +651,15 @@ export async function generateMull(
   const recentTexts = creative ? [] : echo.recentTexts
 
   const parallel = !reach && deadline - Date.now() >= PARALLEL_DRAFT_MIN_MS
+  // How each candidate is built is set in code (take-shape.ts), least seen
+  // lately first, dealt round the parallel drafts so between them they
+  // cover every shape. Left to the prompt, three of three shipped as a
+  // set-up and a question.
+  const recentShapes = recentTexts.map(t => shapeOf(t))
+  const fresh = freshShapes(recentShapes)
+  const perCall = parallel ? CANDIDATES_PER_CALL : CANDIDATES_PER_RUN
+  const shapesFor = (call: number, lens?: 'live' | 'elsewhere' | 'awe') =>
+    shapesForDraft(fresh, call, perCall, lens === 'awe' ? ['one_line', 'side_by_side'] : [])
   // The map (take-form.ts): the material picks the form, never the day.
   // The live project is the default place to start, so one draft always
   // starts there; the rest cover the other places on the map.
@@ -657,11 +668,12 @@ export async function generateMull(
     withSpotlight: call === (parallel ? (echo.live ? 2 : 1) : 0),
     // Never more, season or not: every extra candidate is output the model
     // has to write inside the ceiling.
-    howMany: parallel ? CANDIDATES_PER_CALL : CANDIDATES_PER_RUN,
+    howMany: perCall,
     lens,
     seedRef,
     linePair,
     ownFallback: !parallel,
+    shapes: shapesFor(call, lens),
   })
   const prompt = promptFor(0, reach ? 'elsewhere' : parallel && echo.live ? 'live' : undefined)
   trace.push(`draft prompt: ${prompt.length} chars${echo.live ? `; live "${echo.live.title}"` : ''}${echo.spotlight ? `; spotlight "${echo.spotlight.title}"` : ''}`)
@@ -807,7 +819,7 @@ export async function generateMull(
         const lift = x.s.verdict === 'ship' && !rested ? Math.min(MAX_LIFT, Math.round((bonus(d) + (onLive ? LIVE_BONUS : 0)) / 5)) : 0
         const rank = judgeRank(x.s) + lift
           - (oneCircle ? ONE_CIRCLE_PENALTY : 0) - formPenalty(x.g.form, formStats)
-          - (isStacked(x.g.question) ? STACKED_PENALTY : 0)
+          - shapePenalty(shapeOf(x.g.question, x.g.form, x.g.outside), recentShapes)
         ranks.set(x.g, rank)
         percents.set(x.g, judgePercent(x.s))
         if (x.s.verdict !== 'ship') killed.add(x.g)
@@ -859,9 +871,12 @@ export async function generateMull(
   }
   // Best first, then the forms vary -- never over quality. Skipped when a
   // season has ordered them: the season's order already holds quality.
-  if (!seasonOn) ranked = varyForms(ranked, g => g.form, g => ranks.get(g) ?? 0, CROSSING_BONUS)
+  // Keyed on how each is built, which is finer than the form: four
+  // set-up-and-question takes were all one form, "A question".
+  const shapeKey = (g: Grounded) => shapeOf(g.question, g.form, g.outside)
+  if (!seasonOn) ranked = varyForms(ranked, shapeKey, g => ranks.get(g) ?? 0, CROSSING_BONUS)
   const now = new Date(Date.now())
-  trace.push(`map: ${ranked.map(g => `${sourceOf(g.rows, g.outside, liveId, now)}/${g.form ?? '?'}`).join(' > ') || 'none'}`)
+  trace.push(`map: ${ranked.map(g => `${sourceOf(g.rows, g.outside, liveId, now)}/${g.form ?? '?'}/${shapeKey(g)}`).join(' > ') || 'none'}`)
   if (liveId) {
     const n = (d: number) => ranked.filter(g => (depths.get(g) ?? 0) >= d).length
     trace.push(`crossing: ${n(1)} of ${ranked.length} shipped candidates cross "${echo.season?.main?.title ?? echo.live?.title}" (${n(2)} with a note and a list item)`)
