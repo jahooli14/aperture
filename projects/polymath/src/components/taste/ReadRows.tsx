@@ -1,11 +1,9 @@
 /**
  * Articles as tactile print rows: cover thumbnail when available, title,
- * Literata excerpt snippet, source/read-time metadata, and a clear `→`
- * affordance. Tap to read.
+ * Literata excerpt snippet and source/read-time metadata. Tap to read.
  */
 
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
 import type { Article } from '../../types/reading'
 import { readMeta } from '../../lib/savedReads'
 
@@ -63,17 +61,6 @@ export function ReadRows({ articles, empty }: { articles: Article[]; empty?: str
               {readMeta(a)}
             </p>
           </div>
-          <span
-            className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-transform group-hover:translate-x-0.5"
-            style={{
-              background: 'var(--raised-2)',
-              color: 'var(--txt)',
-              border: '1px solid var(--edge-bold)',
-            }}
-            aria-hidden="true"
-          >
-            <ArrowRight className="w-3.5 h-3.5" />
-          </span>
         </Link>
       ))}
     </div>

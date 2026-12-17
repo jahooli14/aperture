@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Plus, Star, BookmarkMinus, Loader2 } from 'lucide-react'
+import { Plus, Star, Loader2 } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useListStore } from '../stores/useListStore'
@@ -17,7 +17,6 @@ import { CreateListDialog } from '../components/lists/CreateListDialog'
 import { PasteLink } from '../components/taste/PasteLink'
 import { FindToRead } from '../components/taste/FindToRead'
 import { ReadRows } from '../components/taste/ReadRows'
-import { PutDownModal } from '../components/taste/PutDownModal'
 import { labelPastel } from '../lib/pastel'
 import { ListIcon } from '../lib/listTheme'
 import { hostOf, isGood, savedToRead } from '../lib/savedReads'
@@ -125,10 +124,8 @@ function TastePage() {
     })),
   )
   const { saveLink, saving, processing, cancel } = useArticleIntake()
-  const putDownListItem = useListStore(s => s.putDownListItem)
   const [createOpen, setCreateOpen] = useState(false)
   const [active, setActive] = useState<ActiveItem[]>([])
-  const [putDownItem, setPutDownItem] = useState<ActiveItem | null>(null)
   const [shelfLoading, setShelfLoading] = useState(false)
   const [readingVisible, setReadingVisible] = useState(READING_PAGE)
 
@@ -301,27 +298,6 @@ function TastePage() {
                           {item.content}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setPutDownItem(item)}
-                        aria-label={`Put down ${item.content}`}
-                        className="relative z-20 pointer-events-auto min-h-[38px] px-2.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.06em] inline-flex items-center gap-1 shrink-0 transition-colors hover:bg-black/10"
-                        style={{
-                          background: 'rgba(247, 243, 234, 0.72)',
-                          color: '#11152a',
-                          border: '1.5px solid #11152a',
-                        }}
-                      >
-                        <BookmarkMinus className="w-3.5 h-3.5" aria-hidden />
-                        <span className="hidden sm:inline">Put down</span>
-                      </button>
-                      <span
-                        className="relative z-10 pointer-events-none w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-                        style={{ background: '#11152a', color: '#f7f3ea' }}
-                        aria-hidden="true"
-                      >
-                        <ArrowRight className="w-4 h-4" />
-                      </span>
                     </div>
                   )
                 })}
@@ -357,13 +333,6 @@ function TastePage() {
                       <div className="p-3.5 w-full flex-1 flex flex-col justify-end">
                         <div className="flex items-start justify-between gap-2">
                           <span className="card-title leading-snug line-clamp-2" style={{ fontSize: 19 }}>{list.title}</span>
-                          <span
-                            className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-                            style={{ background: 'rgba(17, 21, 42, 0.14)', color: 'var(--ink)' }}
-                            aria-hidden="true"
-                          >
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </span>
                         </div>
                         <span
                           className="text-[12px] font-semibold mt-1"
@@ -381,19 +350,8 @@ function TastePage() {
               <button type="button" className="quiet-pill min-h-[44px] px-4 inline-flex items-center gap-1.5" onClick={() => setCreateOpen(true)}>
                 <Plus className="h-4 w-4" aria-hidden /> New shelf
               </button>
-              <Link
-                to="/favourites"
-                className="on-pastel min-h-[44px] px-4 rounded-full inline-flex items-center gap-2 text-[14px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
-                style={{
-                  background: 'var(--butter)',
-                  color: 'var(--ink)',
-                  border: '1.5px solid var(--ink)',
-                  boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.28)',
-                }}
-              >
-                <Star className="h-4 w-4 fill-current" aria-hidden />
-                <span>Favourites</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              <Link to="/favourites" className="quiet-pill min-h-[44px] px-4 inline-flex items-center gap-1.5">
+                <Star className="h-4 w-4" aria-hidden /> Favourites
               </Link>
             </div>
           </section>
@@ -434,21 +392,8 @@ function TastePage() {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setReadingFilter(f.id)}
-                    className="min-h-[38px] px-4 rounded-full text-[13px] font-semibold transition-colors"
-                    style={
-                      selected
-                        ? {
-                            background: 'var(--peach)',
-                            color: 'var(--ink)',
-                            border: '1.5px solid var(--ink)',
-                            boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.24)',
-                          }
-                        : {
-                            background: 'var(--raised)',
-                            color: 'var(--mut)',
-                            border: '1.5px solid var(--edge-bold)',
-                          }
-                    }
+                    data-on={selected ? 'true' : undefined}
+                    className="quiet-pill min-h-[38px] px-4"
                   >
                     {f.label}
                   </button>
@@ -484,32 +429,6 @@ function TastePage() {
       )}
 
       <CreateListDialog open={createOpen} onOpenChange={setCreateOpen} />
-      {putDownItem && (
-        <PutDownModal
-          open={!!putDownItem}
-          onOpenChange={(open) => { if (!open) setPutDownItem(null) }}
-          itemTitle={putDownItem.content}
-          listType={putDownItem.list?.type as ListType | undefined}
-          onConfirm={async ({ return_likelihood, stopped_reason, stopped_note, nextStatus }) => {
-            const target = putDownItem
-            await putDownListItem(target.id, {
-              status: nextStatus,
-              metadata: {
-                ...(target.metadata || {}),
-                return_likelihood,
-                ...(stopped_reason ? { stopped_reason } : {}),
-                ...(stopped_note ? { stopped_note } : {}),
-                stopped_at: new Date().toISOString(),
-              },
-            })
-            setActive(prev => prev.filter(a => a.id !== target.id))
-            fetch('/api/lists?scope=items&resource=active-items&limit=3')
-              .then(r => (r.ok ? r.json() : []))
-              .then((rows: ActiveItem[]) => setActive(Array.isArray(rows) ? rows : []))
-              .catch(() => {})
-          }}
-        />
-      )}
     </div>
   )
 }

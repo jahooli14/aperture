@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Headphones, Loader2, Radio, RefreshCw, RotateCcw } from 'lucide-react'
+import { Headphones, Loader2, Radio, RotateCcw } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
@@ -56,7 +56,7 @@ function PodcastStudioInner() {
   const [episodes, setEpisodes] = useState<VennEpisode[]>([])
   const [loading, setLoading] = useState(true)
   const [available, setAvailable] = useState(true)
-  const [length, setLength] = useState<VennLength>('quick')
+  const length: VennLength = 'quick'
   const [submitting, setSubmitting] = useState(false)
 
   const loadEpisodes = useCallback(async (silent = false) => {
@@ -229,30 +229,12 @@ function PodcastStudioInner() {
   return (
     <div className="min-h-screen pb-28">
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
-        {/* Studio Header */}
-        <header className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: 'var(--mut)' }}>
-              <Radio size={13} />
-              <span>Private Radio · Ana &amp; Cal</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => { void loadEpisodes() }}
-              className="inline-flex items-center gap-1.5 min-h-[40px] text-[11px] font-mono uppercase tracking-[0.1em] px-3.5 py-2 rounded-full transition-colors hover:bg-[var(--raised-2)]"
-              style={{
-                color: 'var(--mut)',
-                border: '1px solid var(--edge-bold)',
-              }}
-            >
-              <RefreshCw size={12} /> Refresh
-            </button>
-          </div>
+        <header className="space-y-2">
           <h1 className="font-display text-[28px] sm:text-[32px] font-bold leading-tight" style={{ color: 'var(--txt)' }}>
             Venn Podcast
           </h1>
-          <p className="text-[14px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-            Two hosts use your projects, notes and taste as the way into a question anyone who makes things has had. Good for you, and worth sending to a friend.
+          <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
+            Ana &amp; Cal take one of your projects and look at it through something from far away. About five minutes, good for a walk.
           </p>
         </header>
 
@@ -269,100 +251,34 @@ function PodcastStudioInner() {
           </div>
         )}
 
-        {/* Creator Card */}
+        {/* One button. Code picks the project, the question and the far
+            lens for each episode (venn-recipe.ts); a take's "Make an
+            episode" still sends its own. */}
         {available && (
-          <section
-            className="rounded-[16px] p-4 sm:p-5 space-y-4"
-            style={{
-              background: 'var(--raised)',
-              border: '1.5px solid var(--edge-bold)',
-              boxShadow: 'var(--shadow-offset)',
-            }}
-          >
-            {/* One button. Code picks the project, the question and the far
-                lens for each episode (venn-recipe.ts), so there's nothing to
-                choose here; a take's "Make an episode" still sends its own. */}
-            <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
-              Ana &amp; Cal pick one of your projects, a question about the work, and something from far away to look at it through.
-            </p>
-
+          <section className="space-y-3">
             {isColdStart && (
-              <p
-                className="text-[12.5px] leading-relaxed rounded-[10px] px-3 py-2"
-                style={{
-                  background: 'var(--raised-2)',
-                  border: '1px solid var(--edge)',
-                  color: 'var(--mut)',
-                }}
-              >
-                Episodes get sharper once you’ve added a project or a couple of notes — you can still try one now to hear how Ana &amp; Cal sound.
+              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--brand-text-muted)' }}>
+                Episodes get sharper once you've added a project or a few notes. You can still try one now.
               </p>
             )}
-
-            {/* Length + Make button */}
-            <div
-              className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t"
-              style={{ borderColor: 'var(--edge)' }}
+            <button
+              type="button"
+              disabled={submitting || Boolean(makingEpisode)}
+              onClick={() => { void handleCreate() }}
+              className="neon-button inline-flex items-center gap-2 min-h-[48px] px-5 disabled:opacity-50"
             >
-              <div
-                className="inline-flex items-center p-1 rounded-full gap-1"
-                style={{
-                  border: '1.5px solid var(--edge-bold)',
-                  background: 'var(--raised-2)',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setLength('quick')}
-                  aria-pressed={length === 'quick'}
-                  className="min-h-[40px] px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors"
-                  style={
-                    length === 'quick'
-                      ? { background: 'var(--txt)', color: 'var(--brand-bg)' }
-                      : { color: 'var(--mut)' }
-                  }
-                >
-                  Quick walk · 5m
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLength('deep')}
-                  aria-pressed={length === 'deep'}
-                  className="min-h-[40px] px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-colors"
-                  style={
-                    length === 'deep'
-                      ? { background: 'var(--txt)', color: 'var(--brand-bg)' }
-                      : { color: 'var(--mut)' }
-                  }
-                >
-                  Deep dive · 8m
-                </button>
-              </div>
-
-              <button
-                type="button"
-                disabled={submitting || Boolean(makingEpisode)}
-                onClick={() => { void handleCreate() }}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full text-[14px] font-semibold transition-transform active:scale-95 disabled:opacity-50"
-                style={{
-                  background: 'var(--txt)',
-                  color: 'var(--brand-bg)',
-                  boxShadow: 'var(--shadow-offset)',
-                }}
-              >
-                {submitting || makingEpisode ? (
-                  <>
-                    <Loader2 size={15} className="animate-spin" />
-                    Brewing…
-                  </>
-                ) : (
-                  <>
-                    <Radio size={15} />
-                    Make episode
-                  </>
-                )}
-              </button>
-            </div>
+              {submitting || makingEpisode ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" />
+                  Making it…
+                </>
+              ) : (
+                <>
+                  <Radio size={15} />
+                  Make an episode
+                </>
+              )}
+            </button>
           </section>
         )}
 
@@ -397,16 +313,9 @@ function PodcastStudioInner() {
 
         {/* Episodes shelf */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="section-header" style={{ margin: 0 }}>
-              your <span>episodes</span>
-            </h2>
-            {readyOrFailed.length > 0 && (
-              <span className="font-mono text-[11px]" style={{ color: 'var(--mut)' }}>
-                {readyOrFailed.length} saved
-              </span>
-            )}
-          </div>
+          <h2 className="section-header" style={{ margin: 0 }}>
+            your <span>episodes</span>
+          </h2>
 
           {loading ? (
             <div className="rounded-[14px] p-6 text-center text-[14px]" style={{ color: 'var(--mut)' }}>
@@ -425,7 +334,7 @@ function PodcastStudioInner() {
                 No episodes yet
               </p>
               <p className="text-[13px] max-w-sm mx-auto" style={{ color: 'var(--brand-text-secondary)' }}>
-                Tap <strong>Make episode</strong> above — Ana &amp; Cal will find a thread in your world that a stranger would get too.
+                Tap <strong>Make an episode</strong> above.
               </p>
             </div>
           ) : (

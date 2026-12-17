@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useState, useRef, useMemo, memo, useC
 import { createPortal } from 'react-dom'
 import { useParams, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Send, Trash2, Mic, MicOff, Check, ChevronRight, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X, MessageSquare } from 'lucide-react'
+import { Send, Trash2, Mic, MicOff, Check, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X, MessageSquare } from 'lucide-react'
 import {
     DndContext,
     DragOverlay,
@@ -670,6 +670,9 @@ function getMetaLine(item: ListItem, listType: string): string[] {
 // Standard item card
 // ============================================================================
 
+/** Below this many items the whole shelf fits on screen; search and sort only add noise. */
+const TOOLBAR_FROM = 9
+
 const ITEM_REACTIONS = [
     { id: 'sparked', label: 'sparked me' },
     { id: 'off', label: 'not for me' },
@@ -682,8 +685,6 @@ const StandardItemCard = memo(({
     item,
     listType,
     onItemClick,
-    onStatusChange,
-    onMarkDone,
     hasStatus = true,
     coverOverride,
 }: {
@@ -700,18 +701,6 @@ const StandardItemCard = memo(({
     const hasImage = Boolean(imageUrl)
     const isPosterType = listType === 'book' || listType === 'film' || listType === 'movie' || listType === 'show' || listType === 'tv'
     const isCompleted = item.status === 'completed'
-
-    // Status cycle: pending -> active -> completed -> pending
-    const handleStatusCycle = (e: React.MouseEvent) => {
-        e.stopPropagation()
-        if (item.status === 'pending' || item.status === 'abandoned') {
-            onStatusChange?.(item.id, 'active')
-        } else if (item.status === 'active') {
-            onMarkDone(item)
-        } else if (item.status === 'completed') {
-            onStatusChange?.(item.id, 'pending')
-        }
-    }
 
     return (
         <motion.div
@@ -786,41 +775,12 @@ const StandardItemCard = memo(({
                 >
                     {item.content}
                 </h3>
-                {/* Status pill — always visible, tap to cycle (only when status tracking is on) */}
-                {hasStatus && (() => {
-                    const labels = getStatusLabels(listType)
-                    const isPaused = item.status === 'pending' && item.metadata?.return_likelihood === 'likely'
-                    const label = isPaused ? 'Paused' : (labels[item.status as SectionStatus] ?? labels['pending'])
-                    const pillColor = hasImage
-                        ? (isCompleted ? '#bde8cf' : item.status === 'active' ? '#f6e3a0' : '#f7f3ea')
-                        : (isCompleted || item.status === 'active' ? '#11152a' : 'var(--brand-text-secondary)')
-                    const pillBg = hasImage
-                        ? 'rgba(17, 21, 42, 0.78)'
-                        : (isCompleted ? 'var(--mint)' : item.status === 'active' ? 'var(--butter)' : 'var(--raised-2)')
-                    const pillBorder = hasImage
-                        ? (isCompleted ? 'rgba(189, 232, 207, 0.55)' : item.status === 'active' ? 'rgba(246, 227, 160, 0.55)' : 'rgba(247, 243, 234, 0.3)')
-                        : (isCompleted || item.status === 'active' ? '#11152a' : 'var(--edge-bold)')
-                    return (
-                        <button
-                            type="button"
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={handleStatusCycle}
-                            className="self-start flex items-center gap-1.5 px-2.5 py-1.5 rounded-full active:scale-95 transition-all min-h-[32px]"
-                            style={{
-                                background: pillBg,
-                                border: `1.5px solid ${pillBorder}`,
-                                color: pillColor,
-                                fontSize: '11px',
-                                fontWeight: 800,
-                                letterSpacing: '0.08em',
-                                textTransform: 'uppercase',
-                            }}
-                        >
-                            {isCompleted ? <Check className="w-3 h-3 flex-shrink-0" /> : <ChevronRight className="w-3 h-3 flex-shrink-0" />}
-                            {label}
-                        </button>
-                    )
-                })()}
+                {/* The section heading already says the status; only "Paused" adds something */}
+                {hasStatus && item.status === 'pending' && item.metadata?.return_likelihood === 'likely' && (
+                    <span className="text-[12px] font-semibold" style={{ color: hasImage ? '#f7f3ea' : 'var(--brand-text-muted)' }}>
+                        Paused
+                    </span>
+                )}
                 {/* Star rating — shown quietly when the item has been rated */}
                 {item.user_rating ? (
                     <div className="mt-1.5">
@@ -1165,14 +1125,11 @@ function ItemDetailSheet({
                         <button
                             type="button"
                             onClick={() => { onClose(); void onDelete(item.id, item.list_id) }}
-                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors"
-                            style={{
-                                color: 'rgb(var(--color-error-rgb))',
-                                border: '1.5px solid rgba(var(--color-error-rgb), 0.35)',
-                            }}
+                            className="inline-flex items-center gap-2 min-h-[44px] text-[13px] font-semibold transition-colors"
+                            style={{ color: 'var(--brand-text-muted)' }}
                         >
                             <Trash2 className="h-3.5 w-3.5" />
-                            Remove from list
+                            Remove from shelf
                         </button>
                     </div>
                 </div>
@@ -1762,12 +1719,6 @@ export default function ListDetailPage() {
                 <header className="page-masthead">
                     <div className="page-masthead-text">
                         <h1 className="page-hero-sm mb-1 break-words">{list.title}</h1>
-                        <div className="page-eyebrow" style={{ color: 'var(--brand-text-muted)' }}>
-                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                                <ListIcon type={list.type} className="h-3 w-3" style={{ color: 'var(--txt)' }} />
-                                {list.type} · {displayItems.length} {displayItems.length === 1 ? 'item' : 'items'}
-                            </span>
-                        </div>
                         {list.description && (
                             <Suspense fallback={null}>
                                 <MarkdownRenderer content={list.description} className="text-[var(--brand-text-secondary)] text-sm max-w-xl mb-2 leading-relaxed" />
@@ -1862,8 +1813,8 @@ export default function ListDetailPage() {
                     </div>
             </div>
 
-            {/* Unified Search, Filter & Sort toolbar */}
-            {displayItems.length > 0 && (
+            {/* Search, filter and sort: only once a shelf is long enough to need them */}
+            {(displayItems.length >= TOOLBAR_FROM || searchQuery || statusFilter !== 'all') && (
                 <div className="px-4 sm:px-6 lg:px-8 max-w-5xl mb-5">
                     <div className="flex items-center gap-2">
                         {/* Search */}

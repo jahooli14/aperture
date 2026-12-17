@@ -14,7 +14,6 @@ import {
   ChevronUp,
   Compass,
   FileText,
-  Headphones,
   Pause,
   PenLine,
   Play,
@@ -25,7 +24,6 @@ import {
 } from 'lucide-react'
 import {
   formatDuration,
-  MODE_LABELS,
   readCachedVennAudio,
   type VennEpisode,
 } from '../../lib/vennPodcast'
@@ -262,7 +260,6 @@ export function VennEpisodePlayer({
   }
 
   const progress = totalDur > 0 ? Math.min(1, current / totalDur) : 0
-  const modeMeta = MODE_LABELS[episode.mode] ?? MODE_LABELS.venn
 
   return (
     <article
@@ -304,10 +301,6 @@ export function VennEpisodePlayer({
               className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em]"
               style={{ color: 'var(--mut)' }}
             >
-              <span>{modeMeta.short}</span>
-              <span>·</span>
-              <span>{episode.length === 'deep' ? 'Deep dive' : 'Quick walk'}</span>
-              <span>·</span>
               <span>{relativeDate(episode.created_at)}</span>
               {!expanded && totalDur > 0 && (
                 <>
@@ -339,51 +332,11 @@ export function VennEpisodePlayer({
               <Share2 size={16} />
             </button>
           )}
-          {onDelete && (
-            <button
-              type="button"
-              onClick={() => onDelete(episode.id)}
-              aria-label="Delete episode"
-              className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center transition-colors hover:bg-[var(--raised-2)] flex-shrink-0"
-              style={{ color: 'var(--mut)' }}
-            >
-              <Trash2 size={16} />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setExpanded(e => !e)}
-            aria-label={expanded ? 'Collapse episode' : 'Expand episode'}
-            aria-expanded={expanded}
-            className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center transition-colors hover:bg-[var(--raised-2)] flex-shrink-0"
-            style={{ color: 'var(--mut)' }}
-          >
-            {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-          </button>
         </div>
       </div>
 
       {expanded && (
         <>
-          {/* Connected threads */}
-          {episode.threads.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {episode.threads.map((t, idx) => (
-                <span
-                  key={`${t}-${idx}`}
-                  className="px-2.5 py-0.5 rounded-full text-[11px] font-medium"
-                  style={{
-                    background: 'var(--raised-2)',
-                    color: 'var(--txt)',
-                    border: '1px solid var(--edge)',
-                  }}
-                >
-                  {t}
-                </span>
-              ))}
-            </div>
-          )}
-
           {episode.summary && (
             <p className="text-[14px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
               {episode.summary}
@@ -501,17 +454,9 @@ export function VennEpisodePlayer({
               </div>
             </div>
           ) : (
-            <div
-              className="rounded-[12px] px-3.5 py-2.5 flex items-center gap-2 text-[13px]"
-              style={{
-                background: 'var(--raised-2)',
-                border: '1px solid var(--edge)',
-                color: 'var(--mut)',
-              }}
-            >
-              <Headphones size={15} className="flex-shrink-0" />
-              <span>Audio archived to save storage — notes and takeaway kept below.</span>
-            </div>
+            <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>
+              The audio is no longer kept. The notes are below.
+            </p>
           )}
 
           {/* Outside lens */}
@@ -680,6 +625,17 @@ export function VennEpisodePlayer({
                 </div>
               )}
             </div>
+          )}
+
+          {onDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(episode.id)}
+              className="inline-flex items-center gap-1.5 min-h-[40px] text-[13px] font-semibold"
+              style={{ color: 'var(--brand-text-muted)' }}
+            >
+              <Trash2 size={14} aria-hidden /> Delete episode
+            </button>
           )}
         </>
       )}

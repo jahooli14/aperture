@@ -33,9 +33,11 @@ export function PasteLink({ onSave, saving }: Props) {
           style={{ color: 'var(--txt)' }}
         />
       </label>
-      <button type="submit" disabled={!url.trim() || saving} className="neon-button min-h-[52px] px-5">
-        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
-      </button>
+      {(url.trim() || saving) && (
+        <button type="submit" disabled={saving} className="neon-button min-h-[52px] px-5">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+        </button>
+      )}
     </form>
   )
 }

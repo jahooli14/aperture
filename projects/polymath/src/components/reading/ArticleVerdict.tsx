@@ -59,11 +59,7 @@ export function ArticleVerdict({
 
         <button
           onClick={onDone}
-          className="mt-6 inline-flex items-center gap-2 px-7 py-3 rounded-full font-semibold text-[var(--brand-bg)] transition-all press-spring"
-          style={{
-            backgroundColor: 'var(--brand-primary)',
-            boxShadow: '0 8px 28px -10px rgba(var(--brand-primary-rgb), 0.7)',
-          }}
+          className="neon-button mt-6 inline-flex items-center gap-2 min-h-[48px] px-7"
         >
           Back to your reading
         </button>
@@ -71,15 +67,15 @@ export function ArticleVerdict({
         <div className="mt-4 flex items-center gap-5">
           <button
             onClick={onCaptureThought}
-            className="text-[13px] inline-flex items-center gap-1.5 opacity-70 hover:opacity-100 transition-opacity press-spring py-2"
+            className="text-[13px] inline-flex items-center gap-1.5 min-h-[44px]"
             style={{ color: 'var(--brand-text-secondary)' }}
           >
             <Mic className="h-3.5 w-3.5" /> Sparked something? Say it
           </button>
           <button
             onClick={onUndo}
-            className="text-[13px] opacity-45 hover:opacity-80 transition-opacity press-spring py-2"
-            style={{ color: 'var(--brand-text-secondary)' }}
+            className="text-[13px] min-h-[44px]"
+            style={{ color: 'var(--brand-text-muted)' }}
           >
             Undo
           </button>
@@ -96,22 +92,11 @@ export function ArticleVerdict({
       transition={{ duration: 0.5 }}
       className="mt-16 pt-10 border-t border-[var(--edge)] flex flex-col items-center text-center"
     >
-      <span
-        className="text-[11px] uppercase tracking-[0.14em] font-semibold mb-3"
-        style={{ color: 'var(--mut)' }}
-      >
-        You reached the end
-      </span>
       {/* The note comes first. What the app builds on is what you say, so
           anything that sparked an idea should be said now, while it's warm. */}
       <button
         onClick={onCaptureThought}
-        className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-semibold transition-all press-spring"
-        style={{
-          background: 'rgba(var(--brand-primary-rgb), 0.14)',
-          border: '1px solid rgba(var(--brand-primary-rgb), 0.4)',
-          color: 'rgb(var(--brand-primary-rgb))',
-        }}
+        className="neon-button inline-flex items-center justify-center gap-2 min-h-[48px] px-6"
       >
         <Mic className="h-4 w-4" /> Sparked something? Say it
       </button>
@@ -119,18 +104,14 @@ export function ArticleVerdict({
         className="text-[15px] mt-10 mb-5 max-w-sm"
         style={{ fontFamily: 'var(--brand-font-body)', color: 'var(--mut)' }}
       >
-        Worth keeping? Only the good ones feed into what the app suggests you make.
+        Worth keeping? Only the good ones shape what the app suggests.
       </p>
 
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full max-w-sm">
         <button
           onClick={() => choose('good')}
           disabled={saving}
-          className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-semibold text-[var(--brand-bg)] transition-all press-spring disabled:opacity-50"
-          style={{
-            backgroundColor: 'var(--brand-primary)',
-            boxShadow: '0 8px 28px -10px rgba(var(--brand-primary-rgb), 0.7)',
-          }}
+          className="quiet-pill flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-6 disabled:opacity-50"
         >
           <AnimatePresence mode="wait" initial={false}>
             {saving && pending === 'good' ? (
@@ -149,12 +130,7 @@ export function ArticleVerdict({
         <button
           onClick={() => choose('not_for_me')}
           disabled={saving}
-          className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-semibold transition-all press-spring disabled:opacity-50"
-          style={{
-            background: 'var(--raised)',
-            border: '1px solid var(--edge-bold)',
-            color: 'var(--txt)',
-          }}
+          className="quiet-pill flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-6 disabled:opacity-50"
         >
           {saving && pending === 'not_for_me' ? (
             <Loader2 className="h-4 w-4 animate-spin" />
