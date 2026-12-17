@@ -9,7 +9,7 @@
  * is built from their recent thoughts and "Do it" starts their first thing.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../../lib/apiClient'
 import { haptic } from '../../utils/haptics'
 import { useProjectStore } from '../../stores/useProjectStore'
@@ -23,6 +23,8 @@ interface Props {
   projectId: string | null
   projectTitle: string | null
   disabled?: boolean
+  /** Told when an offer is on screen, so the card can quiet its own button. */
+  onOpenChange?: (open: boolean) => void
 }
 
 type State =
@@ -35,12 +37,14 @@ type State =
   | { kind: 'none' }
   | { kind: 'closed' }
 
-export function TryItRow({ takeId, take, projectId, projectTitle, disabled }: Props) {
+export function TryItRow({ takeId, take, projectId, projectTitle, disabled, onOpenChange }: Props) {
   const [state, setState] = useState<State>({ kind: 'idle' })
   const [failed, setFailed] = useState(false)
   const [forTake, setForTake] = useState(takeId)
   // A new take on the card starts the row afresh.
   if (forTake !== takeId) { setForTake(takeId); setState({ kind: 'idle' }); setFailed(false) }
+  const open = state.kind === 'offer' || state.kind === 'editing' || state.kind === 'starting'
+  useEffect(() => { onOpenChange?.(open) }, [open, onOpenChange])
 
   const ask = async () => {
     haptic.light()

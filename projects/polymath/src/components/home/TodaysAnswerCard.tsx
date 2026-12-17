@@ -239,7 +239,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
               </div>
             ) : (
               <div className="relative z-10 pointer-events-none w-full h-32 sm:h-36 border-b-[1.5px] border-[#11152a]/20 overflow-hidden">
-                <MediumRisographMotif project={focusProject} showLabel />
+                <MediumRisographMotif project={focusProject} />
               </div>
             )}
 

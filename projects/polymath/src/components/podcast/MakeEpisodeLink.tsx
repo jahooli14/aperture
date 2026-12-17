@@ -14,15 +14,15 @@ export interface EpisodeRequest {
   project_ids?: string[]
 }
 
-export function MakeEpisodeLink({ request, label = 'Make it an episode' }: { request: EpisodeRequest; label?: string }) {
+export function MakeEpisodeLink({ request, label = 'Make it an episode', className }: { request: EpisodeRequest; label?: string; className?: string }) {
   const navigate = useNavigate()
   return (
     <button
       type="button"
       onClick={() => navigate('/podcast', { state: { make: request } })}
-      className="inline-flex items-center gap-1.5 text-[13px] font-semibold underline underline-offset-2 text-[#11152a] hover:opacity-80"
+      className={className ?? 'inline-flex items-center gap-1.5 text-[13px] font-semibold underline underline-offset-2 text-[#11152a] hover:opacity-80'}
     >
-      <Headphones size={14} aria-hidden />
+      {!className && <Headphones size={14} aria-hidden />}
       {label}
     </button>
   )

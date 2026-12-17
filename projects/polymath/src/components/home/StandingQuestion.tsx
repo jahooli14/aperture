@@ -13,7 +13,6 @@
  */
 
 import { ThreadTrail } from './ThreadTrail'
-import { Lightbulb } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { VoiceInput } from '../VoiceInput'
@@ -71,6 +70,9 @@ const STANCES: { id: Stance; label: string; hint: string }[] = [
   { id: 'sort_of', label: 'sort of', hint: 'Where does it break?' },
 ]
 
+/** A secondary action on the ticket: plain text, never a second button. */
+const quietLink = 'min-h-[40px] px-1 text-[13px] font-medium text-[#343a63] underline underline-offset-2 decoration-[#11152a]/25 hover:text-[#11152a] disabled:opacity-45'
+
 const ticketSurfaceStyle = {
   background: 'var(--butter)',
   color: '#11152a',
@@ -119,6 +121,7 @@ export function StandingQuestion() {
   })
   const [kept, setKept] = useState<'idle' | 'saving' | 'kept' | 'failed'>('idle')
   const [foldOpen, setFoldOpen] = useState(false)
+  const [tryOpen, setTryOpen] = useState(false)
   const [creatingIdea, setCreatingIdea] = useState(false)
   const [newIdeaTitle, setNewIdeaTitle] = useState('')
   const [folding, setFolding] = useState(false)
@@ -567,7 +570,7 @@ export function StandingQuestion() {
             <button
               type="button"
               aria-expanded={foldOpen}
-              className="min-h-[42px] px-3.5 py-2 rounded-full text-[13px] font-semibold bg-white/65 text-[#11152a] border-[1.5px] border-[#11152a]/40 hover:border-[#11152a] transition-colors disabled:opacity-45"
+              className={quietLink}
               disabled={furthering || folding}
               onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
             >
@@ -707,9 +710,11 @@ export function StandingQuestion() {
       {/* The episode sits behind "go further" (owner, 8 Dec 2026): once a
           thread is pulled there's enough to make one from. */}
 
-      {/* Tactile action controls */}
+      {/* One lit action (go further); the rest are quiet links. While a
+          "try it" offer is open, its Do it is the lit one and go further
+          steps back to a link. */}
       {!answering && (
-        <div className="mt-3.5 space-y-2.5">
+        <div className="mt-3.5 space-y-3">
           {/* First: the bridge from thinking to making (gate, 13 Dec 2026:
               it sat last, under three other buttons). */}
           <TryItRow
@@ -718,10 +723,11 @@ export function StandingQuestion() {
             projectId={tryOn?.id ?? null}
             projectTitle={tryOn?.title ?? null}
             disabled={furthering || rerolling}
+            onOpenChange={setTryOpen}
           />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
-              className="whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"
+              className={tryOpen ? quietLink : "whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"}
               disabled={furthering || rerolling}
               onClick={() => { haptic.light(); void further() }}
             >
@@ -735,7 +741,7 @@ export function StandingQuestion() {
               <span>{furthering ? 'following the thread…' : 'go further'}</span>
             </button>
             <button
-              className="whitespace-nowrap min-h-[42px] px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-white/55 text-[#11152a] border-[1.5px] border-[#11152a]/35 hover:border-[#11152a] transition-colors disabled:opacity-45"
+              className={quietLink}
               disabled={furthering || rerolling}
               onClick={() => { setStance(null); setAnswering(true) }}
             >
@@ -755,20 +761,20 @@ export function StandingQuestion() {
           )}
 
           {(spark.earlier?.length ?? 0) > 0 && (
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-0.5">
+            <div className="flex flex-wrap items-center gap-x-4">
               <button
                 type="button"
                 aria-expanded={foldOpen}
                 disabled={furthering || rerolling || folding}
-                className="min-h-[40px] inline-flex items-center gap-1.5 text-[13px] font-semibold underline underline-offset-2 text-[#11152a] hover:opacity-80 disabled:opacity-45"
+                className={quietLink}
                 onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
               >
-                <Lightbulb size={14} aria-hidden />
                 Fold into an idea
               </button>
               <MakeEpisodeLink
                 request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
                 label="Make an episode"
+                className={quietLink}
               />
             </div>
           )}
