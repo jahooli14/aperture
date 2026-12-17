@@ -42,6 +42,7 @@ export function GlobalPodcastPlayer() {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [src, setSrc] = useState<string | null>(null)
   const refreshedForIdRef = useRef<string | null>(null)
+  const refreshedAtRef = useRef(0)
   const lastHandledPlayReqRef = useRef<number>(0)
   const resumeAfterRefreshRef = useRef<{ time: number; shouldPlay: boolean } | null>(null)
 
@@ -79,10 +80,14 @@ export function GlobalPodcastPlayer() {
         return
       }
 
-      setSrc(episode.url)
+      // Read the url at this moment, not as a dependency: the list re-signs
+      // every url on each load, and reloading the <audio> for a new token
+      // of the same file stopped playback mid-episode.
+      const url = usePodcastPlayerStore.getState().episode?.url ?? null
+      setSrc(url)
 
-      if (episode.url) {
-        const saved = await cacheVennAudio(episode.id, episode.url)
+      if (url) {
+        const saved = await cacheVennAudio(episode.id, url)
         if (!active) {
           if (saved) URL.revokeObjectURL(saved)
           return
@@ -100,7 +105,9 @@ export function GlobalPodcastPlayer() {
       active = false
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [episode?.id, episode?.url])
+    // Only a new episode, or its first url, reloads the audio.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [episode?.id, Boolean(episode?.url)])
 
   // Sync playbackRate onto the <audio> element.
   useEffect(() => {
@@ -113,8 +120,11 @@ export function GlobalPodcastPlayer() {
   const refreshExpiredAudioUrl = useCallback(async () => {
     const activeEp = usePodcastPlayerStore.getState().episode
     if (!activeEp) return
-    if (refreshedForIdRef.current === activeEp.id) return
-    refreshedForIdRef.current = activeEp.id
+    // At most once a minute per episode, so a long listen can renew twice.
+    const key = activeEp.id
+    if (refreshedForIdRef.current === key && Date.now() - refreshedAtRef.current < 60_000) return
+    refreshedForIdRef.current = key
+    refreshedAtRef.current = Date.now()
 
     const resumeTime =
       audioRef.current && Number.isFinite(audioRef.current.currentTime) && audioRef.current.currentTime > 0
