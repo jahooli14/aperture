@@ -74,9 +74,6 @@ export function ReadingPage() {
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-5">
         <header className="pt-2 pb-1">
           <h1 className="page-hero-sm mb-1" style={{ color: 'var(--txt)' }}>Reading</h1>
-          <p className="meta-serif" style={{ color: 'var(--mut)' }}>
-            Saved pieces, quiet margins, no hurry.
-          </p>
         </header>
 
         <PasteLink onSave={saveLink} saving={saving} />
@@ -84,12 +81,7 @@ export function ReadingPage() {
         <div
           role="tablist"
           aria-label="Reading"
-          className="flex gap-1.5 p-1.5 rounded-2xl"
-          style={{
-            background: 'var(--raised)',
-            border: '1.5px solid var(--edge-bold)',
-            boxShadow: 'var(--shadow-offset)',
-          }}
+          className="flex items-center gap-2 flex-wrap"
         >
           {TABS.map(t => (
             <button
@@ -97,12 +89,8 @@ export function ReadingPage() {
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className="flex-1 min-h-[44px] rounded-xl text-[15px] font-semibold transition-colors"
-              style={
-                tab === t.id
-                  ? { background: 'var(--peach)', color: 'var(--ink)', border: '1.5px solid var(--ink)' }
-                  : { color: 'var(--mut)', border: '1.5px solid transparent' }
-              }
+              data-on={tab === t.id ? 'true' : undefined}
+              className="quiet-pill min-h-[38px] px-4"
             >
               {t.label}
             </button>
@@ -147,19 +135,6 @@ export function ReadingPage() {
                 }}
               >
                 <ArticleCard article={a} onClick={() => navigate(`/reading/${a.id}`)} />
-                <button
-                  type="button"
-                  onClick={() => navigate(`/reading/${a.id}`)}
-                  className="w-full px-4 py-2.5 flex items-center justify-between text-[13px] font-semibold transition-colors"
-                  style={{
-                    borderTop: '1px solid var(--edge)',
-                    color: 'var(--txt)',
-                    background: 'var(--raised-2)',
-                  }}
-                >
-                  <span>Read piece</span>
-                  <span aria-hidden>→</span>
-                </button>
               </div>
             ))}
             {visible < list.length && (

@@ -134,12 +134,7 @@ export function FindToRead({ onSave }: Props) {
 
   return (
     <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <h2 className="eyebrow">Something to read</h2>
-        {find && bank.length > 1 && (
-          <span className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>{bank.length - 1} more ready</span>
-        )}
-      </div>
+      <h2 className="eyebrow mb-2">Something to read</h2>
 
       <AnimatePresence mode="wait" initial={false}>
         {find ? (
