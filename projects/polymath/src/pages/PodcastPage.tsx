@@ -29,6 +29,7 @@ import {
 } from '../lib/vennPodcast'
 import { VennEpisodePlayer } from '../components/podcast/VennEpisodePlayer'
 import { BrewingStage } from '../components/podcast/BrewingStage'
+import { EpisodeTopicSheet } from '../components/podcast/EpisodeTopicSheet'
 import type { EpisodeRequest } from '../components/podcast/MakeEpisodeLink'
 import { useToast } from '../components/ui/toast'
 
@@ -58,6 +59,7 @@ function PodcastStudioInner() {
   const [available, setAvailable] = useState(true)
   const length: VennLength = 'quick'
   const [submitting, setSubmitting] = useState(false)
+  const [topicOpen, setTopicOpen] = useState(false)
 
   const loadEpisodes = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
@@ -280,6 +282,23 @@ function PodcastStudioInner() {
                 </>
               )}
             </button>
+            {!(submitting || makingEpisode) && (
+              <button
+                type="button"
+                onClick={() => setTopicOpen(true)}
+                className="block text-[15px] underline underline-offset-4 min-h-[44px]"
+                style={{ color: 'var(--brand-text-secondary)' }}
+              >
+                Or choose what it's about
+              </button>
+            )}
+            <EpisodeTopicSheet
+              open={topicOpen}
+              onOpenChange={setTopicOpen}
+              projects={allProjects ?? []}
+              notes={memories ?? []}
+              onPick={req => { void handleCreate({ mode: req.mode, project_id: req.project_id ?? null, prompt: req.prompt ?? null }) }}
+            />
           </section>
         )}
 

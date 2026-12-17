@@ -192,8 +192,12 @@ export async function gatherCorpus(
     if (o.made_on && (!cur.latest || o.made_on > cur.latest)) cur.latest = o.made_on
     outputs.set(o.project_id, cur)
   }
-  const making: MakingProject[] = ownWork
-    .filter(p => ((p.metadata ?? {}) as Record<string, unknown>).stage === 'active')
+  // A project they picked for this episode counts as being made, so the
+  // episode is about it even when it sits on the build list or in ideas.
+  const making: MakingProject[] = [
+    ...ownWork.filter(p => targetIds.has(p.id)),
+    ...ownWork.filter(p => !targetIds.has(p.id) && ((p.metadata ?? {}) as Record<string, unknown>).stage === 'active'),
+  ]
     .slice(0, 6)
     .map(p => ({
       id: p.id,

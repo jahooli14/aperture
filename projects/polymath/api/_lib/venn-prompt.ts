@@ -55,7 +55,7 @@ export function buildVennPrompt(
     .join('\n')
   const pastCarries = corpus.pastEpisodes.map(e => e.carry).filter((c): c is string => !!c)
   const making = makingBlock(corpus.making)
-  const recipeText = recipeBlock(recipe, corpus.lastTry)
+  const recipeText = recipeBlock(recipe, corpus.lastTry, mode === 'custom' && !!customPrompt)
   const makingTitles = corpus.making.map(p => `"${p.title}"`).join(', ')
 
   return `Write a sharp ${minutesLabel} two-voice audio episode. It is a WINDOW INTO ONE MAKER'S WORLD, made so a curious stranger would enjoy it as much as the maker would. The maker will listen, and so might their friends. Two hosts, ${HOSTS.A} and ${HOSTS.B}, use this one person's real projects, notes and taste as the case study for a question anyone who makes things has run into.
@@ -146,9 +146,17 @@ export function formatLens(recipe: Recipe | null): string {
 }
 
 /** This episode's picked starting points (venn-recipe.ts). Pure. */
-export function recipeBlock(recipe: Recipe | null, lastTry: CorpusBundle['lastTry']): string {
+export function recipeBlock(recipe: Recipe | null, lastTry: CorpusBundle['lastTry'], aboutTheirIdea = false): string {
   const lines: string[] = []
-  if (recipe?.anchor_title) {
+  // They chose what the episode is about: the project is only where the
+  // takeaway lands, not the subject.
+  if (recipe?.anchor_title && aboutTheirIdea) {
+    lines.push(`THIS EPISODE'S RECIPE (picked for this episode, don't swap any of it):`)
+    lines.push(`- THE SUBJECT is what they asked for above. Stay on it.`)
+    lines.push(`- THE TAKEAWAY is tried on "${recipe.anchor_title}", something they're making now. Only bring the project in at the takeaway, unless the subject is about it.`)
+    if (recipe.field) lines.push(`- THE OUTSIDE EXAMPLE COMES FROM: ${recipe.field}.`)
+    lines.push('')
+  } else if (recipe?.anchor_title) {
     lines.push(`THIS EPISODE'S RECIPE (picked for this episode, don't swap any of it):`)
     lines.push(`- THE PROJECT: "${recipe.anchor_title}". The episode is about this one. The takeaway is tried on it.`)
     if (recipe.problem) lines.push(`- THE OPEN PROBLEM, in their own last words on it: "${recipe.problem}". Find the real craft problem in these words and ask about that.`)

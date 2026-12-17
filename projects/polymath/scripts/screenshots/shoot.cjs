@@ -33,6 +33,7 @@ const OVERLAYS = {
   'ov-add-words': { url: '/memories?tab=made', go: async p => { await p.getByRole('button', { name: /add a few words/i }).first().click(); await p.waitForTimeout(900) } },
   'ov-piece': { url: '/projects/p-zine', go: async p => { await p.locator('.grid.grid-cols-3 button').first().click(); await p.waitForTimeout(900) } },
   'ov-ideas-stack': { url: '/projects', go: async p => { const b = p.locator('#stage-idea button').first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(900) } },
+  'ov-episode-topic': { url: '/podcast', go: async p => { await p.getByRole('button', { name: /choose what it's about/i }).click(); await p.waitForTimeout(800) } },
   'ov-podcast-update': { url: '/podcast', go: async p => { const b = p.getByRole('button', { name: /tried it\?/i }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800) } },
   'ov-row-update': { url: '/', go: async p => { const b = p.getByRole('button', { name: /^update /i }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800) } },
   'ov-film-item': { url: '/lists/l1', go: async p => { await p.getByText('La haine').first().click(); await p.waitForTimeout(900) } },
