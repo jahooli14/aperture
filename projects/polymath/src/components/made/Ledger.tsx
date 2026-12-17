@@ -61,7 +61,7 @@ export function Ledger({ projectId, ledger, offerBigger = true }: {
     <div className="space-y-2.5 pt-1">
       {ledger.can.length > 0 && (
         <div>
-          <p className="eyebrow mb-1">What these show</p>
+          <p className="text-[13px] font-semibold mb-1" style={muted}>What these show</p>
           <ul className="space-y-1">
             {ledger.can.map(c => (
               <li key={c.text} className="text-[15px] leading-snug">
@@ -76,10 +76,10 @@ export function Ledger({ projectId, ledger, offerBigger = true }: {
       )}
       {bigger && (
         <div className="pt-1 space-y-1.5">
-          <p className="eyebrow">Something bigger you could make</p>
+          <p className="text-[13px] font-semibold" style={muted}>Something bigger you could make</p>
           <p className="text-[15px] leading-snug">{ledger.size_up}</p>
           <div className="flex items-center gap-3">
-            <button type="button" className="quiet-pill" disabled={busy} onClick={() => void answerSizeUp('yes')}>Save it for later</button>
+            <button type="button" className="min-h-[44px] px-1 text-[13px] font-semibold underline underline-offset-4" disabled={busy} onClick={() => void answerSizeUp('yes')}>Save it for later</button>
             <button type="button" className="min-h-[40px] px-2 text-[13px] font-medium" style={muted} disabled={busy} onClick={() => void answerSizeUp('no')}>No thanks</button>
           </div>
         </div>
