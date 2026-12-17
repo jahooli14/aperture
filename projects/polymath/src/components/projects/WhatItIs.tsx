@@ -213,6 +213,11 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
           )}
         </button>
       ) : null}
+      {text && open && (
+        <button type="button" className="mt-1 min-h-[44px] text-[13px] font-semibold underline underline-offset-2" style={{ color: 'var(--brand-text-secondary)' }} onClick={() => { setDraft(text); setEditing(true) }}>
+          Change it
+        </button>
+      )}
       {hasTimeline && (
         <div className="mt-2">
           <button
@@ -272,7 +277,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
       )}
       {/* Only once it's open (or empty): a button under every paragraph
           was one more thing between the title and Update (8 Dec 2026). */}
-      {(!text || open) && (
+      {!text && (
       <div className={text ? 'mt-2' : ''}>
         <button
           type="button"
@@ -285,7 +290,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
           }}
           onClick={() => { setDraft(text); setEditing(true) }}
         >
-          {text ? 'Change what it is' : 'Say what it is'}
+          Say what it is
         </button>
       </div>
       )}
