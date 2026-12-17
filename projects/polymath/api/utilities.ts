@@ -2115,11 +2115,11 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
     const userId = await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
-    const { project_id, text, action } = req.body || {}
+    const { project_id, text, action, was } = req.body || {}
     if (typeof project_id !== 'string' || !project_id || typeof text !== 'string') return res.status(400).json({ error: 'project_id and text required' })
     if (action === 'edit') {
       const { editLastUpdate } = await import('./_lib/project-update.js')
-      const edited = await editLastUpdate(supabase, userId, project_id, text)
+      const edited = await editLastUpdate(supabase, userId, project_id, text, typeof was === 'string' ? was : undefined)
       return edited.ok ? res.status(200).json(edited) : res.status(edited.status).json({ error: edited.error })
     }
     const { saveProjectUpdate } = await import('./_lib/project-update.js')

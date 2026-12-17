@@ -219,6 +219,11 @@ const routes = {
   'lists?scope=items&listId=l1': filmItems,
   'lists?scope=items&listId=l2': bookItems,
   'utilities?resource=venn-podcast': { available: true, episodes },
+  // The book's last Update, with what was said a minute before it in the same sitting.
+  'utilities?resource=project-updates&project_id=p-book': { updates: [
+    { kind: 'note', text: 'Finished chapter 1, chapter 2 next.', at: daysAgo(3) },
+    { kind: 'note', text: 'Rewrote the opening so the town is smaller. 11 pages done out of 135.', at: new Date(Date.parse(daysAgo(3)) - 90_000).toISOString() },
+  ] },
   'utilities?resource=outputs': { items: made },
   'utilities?resource=take-act': { act: 'Write the first paragraph of chapter 2 without saying where the postman is going.', minutes: 15 },
   'utilities?resource=stuck': { fix: 'Long scenes usually drag because they make the same point twice. Cut to the moment something changes, and start the scene there.', step: 'Mark the line where the landlord first says no, and cut everything before it.', source: { title: 'Scene structure', url: 'https://example.com' } },

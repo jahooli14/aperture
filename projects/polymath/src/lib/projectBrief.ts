@@ -113,6 +113,10 @@ export function noticedFor(metadata: unknown, lastWords: string | null | undefin
   const n = (metadata as { update_insight?: { text?: unknown; for?: unknown } } | null | undefined)?.update_insight
   if (!n || typeof n.text !== 'string' || !n.text.trim() || typeof n.for !== 'string') return null
   if (!lastWords || !sameWords(n.for, lastWords)) return null
+  // Checked on read too: a line kept before the no-number rule (13 Dec 2026)
+  // still said "You finished chapter two today, after rewriting chapter one
+  // earlier today" under the book: their words again, and wrong.
+  if (!/\d/.test(n.text)) return null
   return n.text.trim()
 }
 

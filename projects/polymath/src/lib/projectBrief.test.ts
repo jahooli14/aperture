@@ -92,6 +92,10 @@ describe('noticedFor', () => {
     expect(noticedFor({}, said)).toBeNull()
     expect(noticedFor(null, said)).toBeNull()
   })
+  it('hides a line kept before the no-number rule (the book, 13 Dec)', () => {
+    const old = { update_insight: { text: 'You finished chapter two today, after rewriting chapter one earlier today.', at: '2026-12-13T11:03:01Z', for: said } }
+    expect(noticedFor(old, said)).toBeNull()
+  })
 })
 
 describe('noticedOn', () => {

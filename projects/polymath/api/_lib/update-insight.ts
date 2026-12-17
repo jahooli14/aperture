@@ -136,6 +136,10 @@ export function readInsight(raw: string, said: string, earlier: EarlierUpdate[],
   // Something noticed is a number that moved or a sum. With no number it was
   // their words again ("You finished chapter two today, after chapter one").
   if (!numbers(line).length) return null
+  // "Chapter 2" names a thing, it doesn't count one: "That is chapter 2
+  // finished since last night" was their words again (the book, 13 Dec,
+  // 1 run in 3). A line needs a number that counts something.
+  if (!countsSomething(line)) return null
   const n = line.split(' ').length
   if (n > MAX_INSIGHT_WORDS || n < 6) return null
   if (NOT_ALLOWED.test(line)) return null
@@ -143,6 +147,19 @@ export function readInsight(raw: string, said: string, earlier: EarlierUpdate[],
   if (!numbersAreTheirs(line, [said, ...earlier.map(e => e.text), parts ?? ''])) return null
   if (echoesSaid(line, said)) return null
   return line
+}
+
+/** Words that put a name on a number ("chapter 2", "mix 8", "No 5") rather than count with it. */
+const LABEL = /\b(chapter|chap|mix|no|number|part|piece|episode|track|step|draft|book|volume|vol|scene|act|round|version|v)\.?\s*#?$/i
+
+/** At least one number in the line counts something rather than naming it. Pure. */
+export function countsSomething(line: string): boolean {
+  const re = /\d[\d,]*(?:\.\d+)?/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(line))) {
+    if (!LABEL.test(line.slice(0, m.index).trimEnd())) return true
+  }
+  return false
 }
 
 /** Mostly their own words again: nothing noticed. A line with numbers must

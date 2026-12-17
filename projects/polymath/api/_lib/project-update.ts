@@ -15,6 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { processMemory } from './process-memory.js'
 import { refreshThemes } from './project-catchup-routes.js'
 import { moveFromUpdate } from './move-say.js'
+import { earlierInSitting, isCorrectedResend, noteToEdit, sittingWords } from './update-sitting.js'
 
 export const MAX_UPDATE_CHARS = 2000
 
@@ -79,9 +80,13 @@ export async function saveProjectUpdate(
     .gte('created_at', new Date(Date.now() - REPEAT_WINDOW_MS).toISOString())
     .order('created_at', { ascending: false })
     .limit(5)
-  if (((recent ?? []) as { orig_transcript: string | null }[]).some(r => isRepeatSend(r.orig_transcript, clean))) {
+  const recentRows = (recent ?? []) as { id: string; orig_transcript: string | null }[]
+  if (recentRows.some(r => isRepeatSend(r.orig_transcript, clean))) {
     return { ok: true, themes: [], changed: false }
   }
+  // The same update with a word or number fixed ("page 3 out of 1_7", then
+  // "147" 9s later) replaces the first note's words instead of adding one.
+  const correcting = recentRows.find(r => isCorrectedResend(r.orig_transcript, clean)) ?? null
 
   // Their earlier updates, for the one thing worth noticing.
   const { data: earlierRows } = await supabase
@@ -94,8 +99,18 @@ export async function saveProjectUpdate(
   const earlier: EarlierUpdate[] = ((earlierRows ?? []) as { orig_transcript: string | null; body: string | null; created_at: string }[])
     .map(r => ({ text: (r.orig_transcript || r.body || '').trim(), at: r.created_at }))
     .filter(e => e.text)
+  // What they said earlier in this sitting: the move and "Noticed" read the
+  // new words with it, so "and just to be clear…" isn't read on its own.
+  const before = earlierInSitting(earlier, now, clean)
+  const sitting = sittingWords(before, clean, MAX_UPDATE_CHARS)
+  const inSitting = new Set(before.map(b => b.at))
 
-  const { data: memory, error: insertErr } = await supabase
+  const { data: memory, error: insertErr } = correcting
+    ? await supabase.from('memories')
+      .update({ title: clean.slice(0, 60), body: clean, orig_transcript: clean, processed: false })
+      .eq('id', correcting.id).eq('user_id', userId)
+      .select('id').single()
+    : await supabase
     .from('memories')
     .insert({
       user_id: userId,
@@ -119,11 +134,18 @@ export async function saveProjectUpdate(
     return { ok: false, status: 500, error: "Couldn't save that. What you wrote is still here." }
   }
 
+  // Straight away, not after the reading: the page shows the new words on its
+  // next look, and an edit of "where you are" meanwhile fixes the right note.
+  await supabase
+    .from('projects')
+    .update({ last_active: now, last_closeout_text: clean.slice(0, 1000) })
+    .eq('id', projectId).eq('user_id', userId)
+
   // Starts now, beside the reading below: it only needs their words.
   const parts = readParts((project as { metadata?: unknown }).metadata)
   const insight = writeUpdateInsight({
     title: String((project as { title?: string }).title ?? ''),
-    said: clean, earlier, now,
+    said: sitting, earlier: earlier.filter(e => !inSitting.has(e.at)), now,
     parts: parts.length ? partsLine(parts) : null,
   }).catch((e: unknown) => {
     console.warn('[project-update] nothing noticed:', e instanceof Error ? e.message : e)
@@ -139,11 +161,6 @@ export async function saveProjectUpdate(
     }),
     Math.min(deadline, Date.now() + 15_000), undefined,
   )
-
-  await supabase
-    .from('projects')
-    .update({ last_active: now, last_closeout_text: clean.slice(0, 1000) })
-    .eq('id', projectId).eq('user_id', userId)
 
   // One after the other: both read-then-write the project's metadata, and
   // run together the second write would wipe the first.
@@ -162,7 +179,7 @@ export async function saveProjectUpdate(
     console.warn('[project-update] lines not re-read:', e instanceof Error ? e.message : e)
     return null
   }), deadline, null)
-  const moved = await within(moveFromUpdate(supabase, userId, projectId, clean).catch((e: unknown) => {
+  const moved = await within(moveFromUpdate(supabase, userId, projectId, sitting).catch((e: unknown) => {
     console.warn('[project-update] move not rewritten:', e instanceof Error ? e.message : e)
     return null
   }), deadline, null)
@@ -196,6 +213,8 @@ export async function saveProjectUpdate(
  */
 export async function editLastUpdate(
   supabase: SupabaseClient, userId: string, projectId: string, text: string,
+  /** The words on screen being fixed: says which note, if a newer Update is still saving. */
+  was?: string,
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const clean = text.replace(/\s+/g, ' ').trim().slice(0, MAX_UPDATE_CHARS)
   if (!clean) return { ok: false, status: 400, error: 'Say or type something first.' }
@@ -205,14 +224,15 @@ export async function editLastUpdate(
   if (projErr || !project) return { ok: false, status: 404, error: 'project not found' }
 
   const { data: notes, error: findErr } = await supabase
-    .from('memories').select('id')
+    .from('memories').select('id, orig_transcript')
     .eq('user_id', userId)
     .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
     .like('audiopen_id', 'update_%')
     .order('created_at', { ascending: false })
-    .limit(1)
+    .limit(5)
   if (findErr) return { ok: false, status: 500, error: findErr.message }
-  const noteId = (notes as { id: string }[] | null)?.[0]?.id
+  const target = noteToEdit((notes ?? []) as { id: string; orig_transcript: string | null }[], was)
+  const noteId = target?.id
 
   if (noteId) {
     const { error } = await supabase.from('memories')
@@ -220,6 +240,8 @@ export async function editLastUpdate(
       .eq('id', noteId).eq('user_id', userId)
     if (error) return { ok: false, status: 500, error: error.message }
   }
+  // A newer Update still saving owns the line on the card; it sets its own.
+  if (target && !target.newest) return { ok: true }
   const { error: projUpdErr } = await supabase.from('projects')
     .update({ last_closeout_text: clean.slice(0, 1000) })
     .eq('id', projectId).eq('user_id', userId)

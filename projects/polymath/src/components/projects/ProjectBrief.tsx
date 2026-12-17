@@ -30,6 +30,7 @@ import { moveRepeatsAThread, noticedFor, noticedOn, pickWhere, sinceLastTime, sp
 import { MoveTweak } from '../home/MoveTweak'
 import { ROW_ASK } from '../../lib/rowLine'
 import { UpdateBox } from './UpdateBox'
+import { lastUpdateAt, sameSitting } from '../../lib/lastUpdate'
 import { editLastUpdate } from './useUpdateSave'
 import type { Project } from '../../types'
 
@@ -91,8 +92,11 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
 
   const where = pickWhere({
     summary: summary?.where ? { text: summary.where.text, at: summary.basis_at } : null,
-    closeout: { text: project.last_closeout_text ?? null, at: project.last_active ?? null },
+    // The Update's own note dates it; last_active moves on every touch.
+    closeout: { text: project.last_closeout_text ?? null, at: lastUpdateAt(updates, project.last_closeout_text, project.last_active ?? null) },
   })
+  // "And just to be clear…" a minute after the real update: show both.
+  const before = where?.own ? sameSitting(updates, where.at, where.text) : []
   const since = sinceLastTime(updates, where?.at ?? null, where?.own ? where.text : null).slice(0, 3)
   const open = summary?.open ?? []
   const noticed = where?.own ? noticedFor(project.metadata, project.last_closeout_text) : null
@@ -122,6 +126,9 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
           <p className="eyebrow">Where you are</p>
           {where.own ? (
             <>
+              {before.map(b => (
+                <p key={b.at} className="text-[13px] leading-snug line-clamp-3" style={muted}>“{b.text}”</p>
+              ))}
               <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
               {noticed && (
                 <p className="text-[15px] leading-snug pt-2" style={{ color: 'var(--brand-text-primary)' }}>
@@ -206,7 +213,7 @@ function LastUpdate({ projectId, text, day }: { projectId: string; text: string;
     setSaving(true)
     setError(null)
     try {
-      await editLastUpdate(projectId, words)
+      await editLastUpdate(projectId, words, text)
       setEditing(false)
     } catch {
       setError("Couldn't save that. Your words are still here.")
