@@ -110,7 +110,12 @@ export function readLedger(raw: unknown, input: LedgerInput): Ledger | null {
   const still = stillRaw.length >= 6 && input.notes.some(n => squash(n).includes(squash(stillRaw))) ? stillRaw : null
 
   const sizeRaw = typeof obj.size_up === 'string' ? obj.size_up.replace(/\s+/g, ' ').trim() : ''
+  // Built from the pieces: it shares a real word with what they said about
+  // them (dates and numbers aside). Live, with nothing to go on, it wrote
+  // "a small series of canvases built around single, forbidden visual rules".
+  const piecesSaid = input.pieces.map(p => p.line.replace(/^\d{4}-\d{2}-\d{2}:\s*/, '')).join(' ').replace(/\d+/g, ' ')
   const size_up = sizeRaw && sizeRaw.split(' ').length <= 25 && !BOAST.test(sizeRaw) && hasOnlyKnownSpecifics(sizeRaw, haystack)
+    && comesFromSaid(sizeRaw.replace(/\d+/g, ' '), piecesSaid)
     ? sizeRaw : null
 
   const titleRaw = typeof obj.size_up_title === 'string' ? obj.size_up_title.replace(/\s+/g, ' ').trim().replace(/[.]+$/, '') : ''

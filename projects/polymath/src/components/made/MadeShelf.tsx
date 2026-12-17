@@ -16,6 +16,7 @@ import { AddMadeSheet } from './AddMadeSheet'
 import { PieceSheet } from './PieceSheet'
 import { MadeTile } from './MadeTile'
 import { pieceUnit } from '../../lib/pieceUnit'
+import { howItGrew } from '../../lib/howItGrew'
 import type { Project } from '../../types'
 
 const SHOWN = 9
@@ -84,6 +85,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
   // New ones change everyone's number, so re-read after any change.
   const reload = () => listOutputs(project.id).then(r => setRawItems(r.items)).catch(() => {})
   const shown = showAll || reordering ? items : items.slice(0, SHOWN)
+  const grew = howItGrew(rawItems, null)
 
   const persistOrder = async (ids: string[]) => {
     try {
@@ -182,6 +184,9 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
         </div>
       ) : (
         <>
+          {!reordering && grew && (
+            <p className="text-[13px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{grew}</p>
+          )}
           {reordering && (
             <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
               Drag tiles or tap the arrows to change the order. Tap Done when finished.
@@ -212,7 +217,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
           </div>
           {!reordering && items.slice(0, 6).some(i => !i.note?.trim()) && (
             <p className="text-[12px] pt-1" style={{ color: 'var(--brand-text-muted)' }}>
-              Tap any piece to set it as the cover or voice-note what worked — it feeds tomorrow's sparks.
+              Tap a piece to add a line about it, or to make it the cover.
             </p>
           )}
         </>

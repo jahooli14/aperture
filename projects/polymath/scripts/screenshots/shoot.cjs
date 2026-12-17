@@ -30,6 +30,7 @@ const OVERLAYS = {
   'ov-reader-settings': { url: '/settings', go: async p => { await p.click('text=Reader type, size and spacing'); await p.waitForTimeout(700) } },
   'ov-space-note': { url: '/projects/p-house', go: async p => { await p.getByRole('button', { name: /stairs creak/i }).first().click(); await p.waitForTimeout(900) } },
   'search-results': { url: '/search', go: async p => { await p.locator('input[type=search], input').first().fill('petrol'); await p.waitForTimeout(1500) } },
+  'ov-add-words': { url: '/memories?tab=made', go: async p => { await p.getByRole('button', { name: /add a few words/i }).first().click(); await p.waitForTimeout(900) } },
   'ov-piece': { url: '/projects/p-zine', go: async p => { await p.locator('.grid.grid-cols-3 button').first().click(); await p.waitForTimeout(900) } },
   'ov-ideas-stack': { url: '/projects', go: async p => { const b = p.locator('#stage-idea button').first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(900) } },
   'ov-podcast-update': { url: '/podcast', go: async p => { const b = p.getByRole('button', { name: /tried it\?/i }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800) } },

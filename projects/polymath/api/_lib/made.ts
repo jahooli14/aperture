@@ -93,3 +93,26 @@ export function madeSummary(items: { title?: string | null; note?: string | null
   const count = items.length === 1 ? 'Made 1 piece' : `Made ${items.length} pieces`
   return `${count}, the latest on ${dated[0].made_on}${worded.length ? `: ${worded.join('; ')}` : ''}.`
 }
+
+const MONTHS = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*$/
+const NAME_WORDS = new Set(['the', 'and', 'piece', 'part', 'final', 'version', 'take'])
+
+/**
+ * Do these words say something about the piece, beyond its name? "Stripe 1,
+ * 21 june 25" and "No 4" are a number and a date; the ledger built on them
+ * had nothing to read and invented ("a printed proof sequence pairing both
+ * entries"). Words count once two real ones are left after dropping numbers,
+ * months, "No", and the project's own title words. Pure.
+ */
+export function saysSomething(text: string | null | undefined, projectTitle = ''): boolean {
+  if (!text) return false
+  const own = new Set((projectTitle.toLowerCase().match(/[a-z]{3,}/g) ?? []).flatMap(w => [w, w.replace(/s$/, '')]))
+  const words = (text.toLowerCase().match(/[a-z]{3,}/g) ?? [])
+    .filter(w => !MONTHS.test(w) && !NAME_WORDS.has(w) && !own.has(w) && !own.has(w.replace(/s$/, '')))
+  return words.length >= 2
+}
+
+/** A piece with words of its own: its title or its note says something. Pure. */
+export function pieceHasWords(m: { title?: string | null; note?: string | null; link_meta?: LinkMeta | null }, projectTitle = ''): boolean {
+  return saysSomething(m.note, projectTitle) || saysSomething(m.title || m.link_meta?.title, projectTitle)
+}

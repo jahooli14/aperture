@@ -39,7 +39,14 @@ function appSuggested(p: ProjectLike): boolean {
   return !!(md && (md.from_idea || md.from_suggestion || md.shaped_from_intersection))
 }
 
-export function whereItStarted(project: ProjectLike, notes: NoteLike[]): Start | null {
+/**
+ * `firstMade` (YYYY-MM-DD, the first piece's day): words dated after the
+ * first piece aren't where it started. Abstract Art's paintings go back to
+ * 2019 and its description was typed in November 2026, so the tab read
+ * "Started as “Ongoing visual archive…” · 29 November" above seven years of
+ * work. Then there's no start, and the first piece speaks for itself.
+ */
+export function whereItStarted(project: ProjectLike, notes: NoteLike[], firstMade?: string | null): Start | null {
   const options: { text: string; at: number; iso: string }[] = []
   for (const n of notes) {
     if (noteProjectId(n) !== project.id) continue
@@ -56,6 +63,9 @@ export function whereItStarted(project: ProjectLike, notes: NoteLike[]): Start |
   }
   if (!options.length) return null
   const first = options.sort((a, b) => a.at - b.at)[0]
+  // A day's grace: a note said the evening the first piece was made counts.
+  const made1 = firstMade ? Date.parse(`${firstMade}T00:00:00Z`) : NaN
+  if (Number.isFinite(made1) && first.at > made1 + 86_400_000 * 2) return null
   return { quote: firstWords(first.text), at: first.iso }
 }
 

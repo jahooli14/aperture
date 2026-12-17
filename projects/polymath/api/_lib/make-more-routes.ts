@@ -18,7 +18,7 @@ import { writeTakeAct, NEW_TITLE } from './take-act.js'
 import { writeStuckFix } from './stuck-fix.js'
 import { writeFirstMakes } from './first-make.js'
 import { writeLedger, ledgerHash, MIN_WORDED_PIECES, type Ledger, type LedgerPiece } from './ledger.js'
-import { madeLine, numberPieces, type LinkMeta, type MadeKind } from './made.js'
+import { madeLine, numberPieces, pieceHasWords, type LinkMeta, type MadeKind } from './made.js'
 import { APP_AUTHORED_TAGS } from './corpus-provenance.js'
 import { isGraveyarded } from './project-state.js'
 
@@ -165,7 +165,7 @@ export async function handleMakeMore(
     const outs = byProject.get(p.id) ?? []
     const numbers = numberPieces(outs)
     const pieces: LedgerPiece[] = outs
-      .filter(o => o.title || o.note || o.link_meta?.title)
+      .filter(o => pieceHasWords(o, String(p.title ?? '')))
       .map(o => ({ n: numbers.get(o.id) ?? 0, line: madeLine(o) }))
       .sort((a, b) => a.n - b.n)
       .slice(-30)

@@ -17,6 +17,7 @@ export function PieceSheet({
   onChanged,
   onRemoved,
   onClose,
+  saveLabel = 'Save',
 }: {
   item: ProjectOutput
   total: number
@@ -28,6 +29,8 @@ export function PieceSheet({
   onChanged: (item: ProjectOutput) => void
   onRemoved: (id: string) => void
   onClose: () => void
+  /** "Save, next one" while walking through pieces with no words. */
+  saveLabel?: string
 }) {
   const [title, setTitle] = useState(item.title ?? '')
   const [note, setNote] = useState(item.note ?? '')
@@ -289,7 +292,7 @@ export function PieceSheet({
           {confirming ? 'Tap again to remove it' : 'Remove'}
         </button>
         <button onClick={() => { void save() }} disabled={busy || !changed} className="neon-button px-5 py-2.5 rounded-xl font-semibold text-[15px] flex items-center gap-2 disabled:opacity-40">
-          {busy && <Loader2 size={14} className="animate-spin" />} Save
+          {busy && <Loader2 size={14} className="animate-spin" />} {saveLabel}
         </button>
       </div>
     </Sheet>

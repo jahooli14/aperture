@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cleanLink, oembedUrl, readOembed, readOpenGraph, madeOn, numberPieces, madeLine } from './made.js'
+import { cleanLink, oembedUrl, readOembed, readOpenGraph, madeOn, numberPieces, madeLine, saysSomething, pieceHasWords } from './made.js'
 
 describe('cleanLink', () => {
   it('keeps https links, drops the rest', () => {
@@ -74,5 +74,22 @@ describe('readOpenGraph entities', () => {
   it('decodes &amp; in an image URL', async () => {
     const { readOpenGraph } = await import('./made')
     expect(readOpenGraph('<meta property="og:image" content="https://x.org/a.jpg?a=1&amp;b=2">').image).toBe('https://x.org/a.jpg?a=1&b=2')
+  })
+})
+
+describe('saysSomething', () => {
+  it('a number and a date are a name, not words', () => {
+    expect(saysSomething('Stripe 1, 21 june 25', 'Zebra Crossing — Stripes')).toBe(false)
+    expect(saysSomething('No 4')).toBe(false)
+    expect(saysSomething('Mix 8, Sep 26', 'DJ mixes')).toBe(false)
+  })
+  it('real words count', () => {
+    expect(saysSomething('Paraffin Jacklin')).toBe(true)
+    expect(saysSomething('Graham in Bosnia')).toBe(true)
+    expect(saysSomething('Chapter 1 draft')).toBe(true)
+  })
+  it('reads the note, then the title or link title', () => {
+    expect(pieceHasWords({ title: 'No 3', note: 'Graham in Bosnia' })).toBe(true)
+    expect(pieceHasWords({ title: null, note: null, link_meta: { title: 'Stripe 2, july 25' } as never }, 'Stripes')).toBe(false)
   })
 })

@@ -5,25 +5,21 @@
  * Notes (and what /made opens).
  */
 
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { listOutputs, type ProjectOutput } from '../../lib/projectOutputs'
 import { useProjectStore } from '../../stores/useProjectStore'
-import { MadeTile } from '../made/MadeTile'
 import { PieceSheet } from '../made/PieceSheet'
 import { AddMadeSheet } from '../made/AddMadeSheet'
 import { unitOf } from '../made/MadeShelf'
 import { projectStage } from '../../lib/projectStage'
 import { projectShape } from '../../lib/projectShape'
-import { StartedAs } from '../made/StartedAs'
-import { whereItStarted } from '../../lib/whereItStarted'
-import { Ledger, type LedgerData } from '../made/Ledger'
+import { MadeGroup, wordless } from '../made/MadeGroup'
+import type { LedgerData } from '../made/Ledger'
 import { api } from '../../lib/apiClient'
 import type { Memory, Project } from '../../types'
 
 export function MadeView({ notes = [] }: { notes?: Memory[] }) {
-  const navigate = useNavigate()
   const projects = useProjectStore(s => s.allProjects)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
   const [items, setItems] = useState<ProjectOutput[] | null>(null)
@@ -33,6 +29,9 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
   const [addingFor, setAddingFor] = useState<Project | null>(null)
   const [pickingProject, setPickingProject] = useState(false)
   const [ledgers, setLedgers] = useState<Record<string, LedgerData>>({})
+  // "Add a few words": which project's bare pieces are being walked through.
+  const wordsRun = useRef<string | null>(null)
+  const nextId = useRef<string | null>(null)
 
   const candidateProjects = useMemo(() => {
     const order: Record<string, number> = { active: 0, build: 1, idea: 2, done: 3 }
@@ -148,40 +147,46 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
 
       <div className="space-y-8">
         {groups.map(([projectId, list]) => (
-          <section key={projectId} className="space-y-3">
-            <div className="space-y-1">
-              <button className="type-lead text-left" onClick={() => navigate(`/projects/${projectId}`)}>{titleOf(projectId)}</button>
-              {(() => {
-                const p = projects.find(x => x.id === projectId)
-                return p ? <StartedAs start={whereItStarted(p, notes)} /> : null
-              })()}
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {list.map(item => <MadeTile key={item.id} item={item} showNumber={list.length > 1} onOpen={() => setOpenId(item.id)} />)}
-            </div>
-            {!ledgers[projectId] && list.length >= 2 && list.filter(i => i.note?.trim() || i.title?.trim()).length < 2 && (
-              <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
-                Add a few words to two pieces and this will say what they show you can do.
-              </p>
-            )}
-            {ledgers[projectId] && (
-              <Ledger
-                projectId={projectId}
-                ledger={ledgers[projectId]}
-                offerBigger={!bigUnderway || projectStage(projects.find(p => p.id === projectId) ?? { status: 'active' } as Project) === 'done'}
-              />
-            )}
-          </section>
+          <MadeGroup
+            key={projectId}
+            projectId={projectId}
+            project={projects.find(p => p.id === projectId)}
+            list={list}
+            notes={notes}
+            ledger={ledgers[projectId]}
+            bigUnderway={bigUnderway}
+            onOpen={setOpenId}
+            onAddWords={() => {
+              const first = wordless(list, titleOf(projectId))[0]
+              if (!first) return
+              wordsRun.current = projectId
+              setOpenId(first.id)
+            }}
+          />
         ))}
       </div>
       {open && (
         <PieceSheet
+          key={open.id}
           item={open}
+          saveLabel={wordsRun.current === open.project_id && wordless((items ?? []).filter(i => i.project_id === open.project_id && i.id !== open.id), titleOf(open.project_id)).length > 0 ? 'Save, next one' : 'Save'}
           total={(items ?? []).filter(i => i.project_id === open.project_id).length}
           projectTitle={titleOf(open.project_id)}
-          onChanged={() => { void load() }}
+          onChanged={updated => {
+            void load()
+            // In a words run, saving with words moves on to the next bare piece.
+            if (wordsRun.current === updated.project_id && wordless([updated], titleOf(updated.project_id)).length === 0) {
+              const list = (items ?? []).filter(i => i.project_id === updated.project_id && i.id !== updated.id)
+              nextId.current = wordless(list, titleOf(updated.project_id))[0]?.id ?? null
+            }
+          }}
           onRemoved={() => { void load() }}
-          onClose={() => setOpenId(null)}
+          onClose={() => {
+            const next = nextId.current
+            nextId.current = null
+            if (!next) wordsRun.current = null
+            setOpenId(next)
+          }}
         />
       )}
       {addingFor && (

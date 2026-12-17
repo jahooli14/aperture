@@ -168,6 +168,11 @@ const made = [
   { id: 'o1', project_id: 'p-book', kind: 'image', title: 'Chapter 1 draft', note: null, link: null, link_meta: null, made_on: '2026-11-20', created_at: now, number: 1, url: swatch('#3a4a6b', '#c9a46a') },
   { id: 'o2', project_id: 'p-book', kind: 'image', title: 'Chapter 2 draft', note: 'Same route as chapter 1, new street at the end.', link: null, link_meta: null, made_on: '2026-11-25', created_at: now, number: 2, url: swatch('#22343c', '#7fb8b0') },
   { id: 'o3', project_id: 'p-toy', kind: 'image', title: 'First cut', note: null, link: null, link_meta: null, made_on: '2026-11-10', created_at: now, number: 1, url: swatch('#5b3a3a', '#d9b38c') },
+  // A shelf of names and dates with a long gap: how it grew, years, "Add a few words".
+  { id: 'o7', project_id: 'p-mixes', kind: 'image', title: 'Mix 4, Nov 26', note: null, link: null, link_meta: null, made_on: '2026-11-02', created_at: now, number: 4, url: swatch('#4b3a6b', '#c9b3e3') },
+  { id: 'o6', project_id: 'p-mixes', kind: 'image', title: 'Mix 3, Feb 25', note: null, link: null, link_meta: null, made_on: '2025-02-01', created_at: now, number: 3, url: swatch('#2b3a5b', '#a9c3e3') },
+  { id: 'o5', project_id: 'p-mixes', kind: 'image', title: 'Mix 2, July 24', note: null, link: null, link_meta: null, made_on: '2024-07-20', created_at: now, number: 2, url: swatch('#3b2a4b', '#d3b3c3') },
+  { id: 'o4', project_id: 'p-mixes', kind: 'image', title: 'Mix 1, June 24', note: null, link: null, link_meta: null, made_on: '2024-06-14', created_at: now, number: 1, url: swatch('#1b2a3b', '#b3c3d3') },
 ]
 
 const episode = (id, extra) => ({

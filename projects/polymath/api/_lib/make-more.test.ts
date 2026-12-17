@@ -68,6 +68,10 @@ describe('ledger', () => {
     expect(readLedger({ can: [], size_up: 'Mixes 5 and 7 open slow: one set of both', size_up_title: 'One slow set' }, ledgerIn)?.size_up_title).toBe('One slow set')
     expect(readLedger({ can: [], size_up: 'A world-class festival set' }, ledgerIn)).toBeNull()
   })
+  it('drops a size up the pieces never mention', () => {
+    // Live, from a shelf of untitled paintings: nothing in the pieces says any of it.
+    expect(readLedger({ can: [], size_up: 'A small series of canvases built entirely around single, forbidden visual rules.' }, ledgerIn)).toBeNull()
+  })
   it('hashes what it read', () => {
     expect(ledgerHash(ledgerIn)).toBe(ledgerHash({ ...ledgerIn }))
     expect(ledgerHash(ledgerIn)).not.toBe(ledgerHash({ ...ledgerIn, notes: [] }))
