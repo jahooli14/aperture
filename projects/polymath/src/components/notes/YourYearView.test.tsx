@@ -63,18 +63,9 @@ describe('YourYearView unified room', () => {
       },
     })
 
-    const note = {
-      id: 'n1',
-      title: 'Morning walk',
-      body: 'Thought about attention.',
-      created_at: new Date().toISOString(),
-      tags: ['attention'],
-      themes: [],
-    } as never
-
     render(
       <MemoryRouter>
-        <YourYearView notes={[note]} onOpen={vi.fn()} />
+        <YourYearView />
       </MemoryRouter>,
     )
 

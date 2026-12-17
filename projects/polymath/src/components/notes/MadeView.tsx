@@ -128,7 +128,7 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
                 className="quiet-pill inline-flex items-center gap-1.5"
                 data-on="true"
               >
-                <Plus size={13} /> Add something you made
+                <Plus size={13} /> Add a piece
               </button>
             )}
           </div>

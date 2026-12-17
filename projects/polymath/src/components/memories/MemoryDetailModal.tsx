@@ -3,7 +3,7 @@ import { findWillCome } from '../../lib/noteFinds'
 import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Calendar, Edit, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical, Lightbulb, FolderPlus } from 'lucide-react'
+import { X, Edit, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical, Lightbulb, FolderPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 const MarkdownRenderer = lazy(() =>
@@ -19,6 +19,7 @@ import { useConfirmDialog } from '../ui/confirm-dialog'
 import { haptic } from '../../utils/haptics'
 import { EditMemoryDialog } from './EditMemoryDialog'
 import { TagEditor } from './TagEditor'
+import { NEVER_SHOWN_AS_TAG } from '../../lib/internalTags'
 import { GlassCard } from '../ui/GlassCard'
 import { CACHE_TTL } from '../../lib/cacheConfig'
 import { api } from '../../lib/apiClient'
@@ -291,17 +292,6 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                   </h2>
 
                   <div className="flex items-center gap-1.5 flex-shrink-0 z-20">
-                    <button
-                      type="button"
-                      onClick={() => setEditDialogOpen(true)}
-                      className="h-11 px-3.5 flex items-center gap-1.5 rounded-full text-sm font-semibold transition-colors bg-[var(--raised-2)] hover:opacity-90 active:scale-95"
-                      style={{ color: 'var(--brand-text-primary)', border: '1px solid var(--edge)' }}
-                      aria-label="Edit note"
-                    >
-                      <Edit className="h-4 w-4 flex-shrink-0" />
-                      <span>Edit</span>
-                    </button>
-
                     <div className="relative">
                       <button
                         type="button"
@@ -320,6 +310,7 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                             className="dialog-surface absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-3rem)] p-1.5 z-[70]"
                           >
                             {[
+                              { label: 'Edit', icon: Edit, run: () => setEditDialogOpen(true) },
                               { label: 'Copy text', icon: Copy, run: handleCopyText },
                               { label: 'Share', icon: Share2, run: handleShare },
                             ].map(({ label, icon: Icon, run }) => (
@@ -445,7 +436,10 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                 <NoteThread key={memory.id} memoryId={memory.id} autoStart={pull} createdAt={memory.created_at} />
               )}
 
-              <TagEditor memoryId={memory.id} initialTags={memory.tags ?? []} />
+              {/* Tags show once there are some; adding the first is in Edit. */}
+              {(memory.tags ?? []).some(t => !NEVER_SHOWN_AS_TAG.includes(t)) && (
+                <TagEditor memoryId={memory.id} initialTags={memory.tags ?? []} />
+              )}
 
               {/* Connected Thoughts (Bridges) */}
               {bridges.length > 0 && (
@@ -494,11 +488,10 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                     type="button"
                     disabled={turningIntoIdea}
                     onClick={() => { void handleTurnIntoIdea() }}
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-transform active:scale-[0.98] disabled:opacity-60"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors bg-[var(--raised-2)] hover:opacity-90 disabled:opacity-60"
                     style={{
-                      background: 'var(--butter)',
-                      color: '#11152a',
-                      border: '1.5px solid #11152a',
+                      color: 'var(--brand-text-primary)',
+                      border: '1px solid var(--edge)',
                     }}
                   >
                     <Lightbulb className="h-3.5 w-3.5 flex-shrink-0" />
@@ -559,10 +552,9 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
               </div>
 
               {/* Timestamp */}
-              <div className="flex items-center gap-2 text-xs pt-4 mt-4 border-t border-[var(--glass-surface-hover)]" style={{ color: "var(--brand-text-muted)" }}>
-                <Calendar className="h-3 w-3" />
-                <span>{format(new Date(memory.created_at), 'PPPp')}</span>
-              </div>
+              <p className="text-[13px] pt-4" style={{ color: 'var(--brand-text-muted)' }}>
+                {format(new Date(memory.created_at), 'PPPp')}
+              </p>
             </motion.div>
           </motion.div>
         )}

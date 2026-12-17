@@ -18,7 +18,6 @@ import { MemoryDetailModal } from '../components/memories/MemoryDetailModal'
 import { NoteGroups } from '../components/notes/NoteGroups'
 import { YourYearView } from '../components/notes/YourYearView'
 import { MadeView } from '../components/notes/MadeView'
-import { filterNotes, type NoteFilter } from '../lib/notesList'
 import type { Memory } from '../types'
 
 type Tab = 'notes' | 'made' | 'year'
@@ -26,11 +25,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'notes', label: 'Notes' },
   { id: 'made', label: 'Made' },
   { id: 'year', label: 'Your year' },
-]
-const FILTERS: { id: NoteFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'spoken', label: 'Spoken' },
-  { id: 'written', label: 'Written' },
 ]
 const PAGE_SIZE = 40
 
@@ -59,7 +53,6 @@ function NotesPage() {
     })),
   )
   const { addToast } = useToast()
-  const [filter, setFilter] = useState<NoteFilter>('all')
   const [visible, setVisible] = useState(PAGE_SIZE)
   const [selected, setSelected] = useState<Memory | null>(null)
 
@@ -108,8 +101,7 @@ function NotesPage() {
   const open = useCallback((m: Memory) => setSelected(m), [])
   const live = selected ? memories.find(m => m.id === selected.id) ?? selected : null
 
-  const shown = useMemo(() => filterNotes(memories, filter), [memories, filter])
-  useEffect(() => setVisible(PAGE_SIZE), [filter, tab])
+  useEffect(() => setVisible(PAGE_SIZE), [tab])
 
   return (
     <div className="max-w-2xl mx-auto px-[18px] pt-3 page-bottom">
@@ -130,14 +122,6 @@ function NotesPage() {
 
       {tab === 'notes' && (
         <>
-          <div className="flex items-center gap-2 mb-5">
-            {FILTERS.map(f => (
-              <button key={f.id} type="button" className="quiet-pill min-h-[44px] px-4" data-on={filter === f.id} onClick={() => setFilter(f.id)}>
-                {f.label}
-              </button>
-            ))}
-          </div>
-
           {loading && memories.length === 0 && <SkeletonCard variant="default" count={4} />}
 
           {!loading && memories.length === 0 && (
@@ -150,14 +134,8 @@ function NotesPage() {
             </div>
           )}
 
-          {memories.length > 0 && shown.length === 0 && (
-            <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
-              {filter === 'spoken' ? 'No spoken notes yet.' : 'No written notes yet.'}
-            </p>
-          )}
-
-          <NoteGroups notes={shown.slice(0, visible)} onOpen={open} />
-          {visible < shown.length && (
+          <NoteGroups notes={memories.slice(0, visible)} onOpen={open} />
+          {visible < memories.length && (
             <div className="flex justify-center py-6">
               <button type="button" className="quiet-pill min-h-[44px] px-5" onClick={() => setVisible(v => v + PAGE_SIZE)}>
                 Show more
@@ -168,7 +146,7 @@ function NotesPage() {
       )}
 
       {tab === 'made' && <MadeView notes={memories} />}
-      {tab === 'year' && <YourYearView notes={memories} onOpen={open} />}
+      {tab === 'year' && <YourYearView />}
 
       {live && <MemoryDetailModal memory={live} isOpen onClose={close} pull={live.id === linkedId && searchParams.get('pull') === '1'} />}
     </div>

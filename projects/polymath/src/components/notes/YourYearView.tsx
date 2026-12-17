@@ -3,20 +3,16 @@
  * (each thing made this year beside the words it started as), the note from a year ago
  * today (when there is one), the 52-week YearLedger days-worked grid, monthly
  * postcard, your Portrait ("How you've changed" and
- * "What you keep coming back to"), and the last twelve months of notes.
+ * "What you keep coming back to"). The notes themselves live on the Notes
+ * tab; they are not listed a second time here.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { YearAgo } from '../home/YearAgo'
 import { YearLedger } from '../you/YearLedger'
 import { api } from '../../lib/apiClient'
 import { useProjectStore } from '../../stores/useProjectStore'
-import type { Memory } from '../../types'
-import { noteDate } from '../../lib/notesList'
-import { NoteGroups } from './NoteGroups'
-
-const YEAR_MS = 365 * 86_400_000
 
 interface PortraitLineRow {
   kind: string
@@ -56,7 +52,7 @@ function formatPortraitMonth(iso?: string): string {
     : d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 }
 
-export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note: Memory) => void }) {
+export function YourYearView() {
   const projects = useProjectStore(s => s.allProjects)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
   const [postcard, setPostcard] = useState<{ monthLabel: string; lines: string[] } | null>(null)
@@ -131,11 +127,6 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
       setPortraitRefreshing(false)
     }
   }, [portraitRefreshing, applyPortrait])
-
-  const lastYear = useMemo(() => {
-    const cutoff = Date.now() - YEAR_MS
-    return notes.filter(n => noteDate(n).getTime() >= cutoff)
-  }, [notes])
 
   return (
     <div className="space-y-6">
@@ -340,22 +331,6 @@ export function YourYearView({ notes, onOpen }: { notes: Memory[]; onOpen: (note
       </section>
       )}
 
-      {lastYear.length === 0 ? (
-        <div className="space-y-3 py-4">
-          <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            Nothing from the last year yet. Say something and it lands here.
-          </p>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event('openVoiceCapture'))}
-            className="quiet-pill inline-flex items-center gap-1.5"
-          >
-            Say something
-          </button>
-        </div>
-      ) : (
-        <NoteGroups notes={lastYear} onOpen={onOpen} />
-      )}
     </div>
   )
 }

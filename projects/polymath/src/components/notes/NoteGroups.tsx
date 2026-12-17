@@ -1,15 +1,15 @@
 /**
  * Notes under "This week" / month headings. The newest group renders
- * directly; older month groups collapse into tactile Card Stacks so Notes
- * stays scannable while keeping all click/edit/play/delete actions working.
+ * directly; older months are one quiet line each ("November 2026 · 3")
+ * that opens in place, so the page stays short without a second screen.
  */
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useProjectStore } from '../../stores/useProjectStore'
 import type { Memory } from '../../types'
 import { groupNotes, noteProjectId } from '../../lib/notesList'
 import { labelPastel } from '../../lib/pastel'
-import { CardStack } from '../ui/CardStack'
 import { NoteRow } from './NoteRow'
 
 interface Props {
@@ -19,6 +19,7 @@ interface Props {
 
 export function NoteGroups({ notes, onOpen }: Props) {
   const projects = useProjectStore(s => s.allProjects)
+  const [open, setOpen] = useState<string | null>(null)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
   useEffect(() => {
     if (projects.length === 0) void fetchProjects()
@@ -56,30 +57,31 @@ export function NoteGroups({ notes, onOpen }: Props) {
       </section>
 
       {archived.length > 0 && (
-        <div className="grid grid-cols-2 gap-3">
-          {archived.map(g => {
-            const previewTitles = g.notes
-              .slice(0, 3)
-              .map(n => n.title?.trim() || n.body.slice(0, 40))
-              .filter(Boolean)
-              .join(' · ')
-
-            return (
-              <section key={g.key} className="min-w-0">
-                <CardStack
-                  eyebrow="Archive"
-                  title={g.label}
-                  subtitle={previewTitles}
-                  count={g.notes.length}
-                  accent="ink"
-                  footerHint="Open"
-                >
-                  {renderNoteList(g.notes)}
-                </CardStack>
-              </section>
-            )
-          })}
-        </div>
+        <section>
+          <h2 className="eyebrow mb-2" style={{ color: 'var(--brand-text-muted)' }}>Earlier</h2>
+          <div className="space-y-2">
+            {archived.map(g => {
+              const isOpen = open === g.key
+              return (
+                <div key={g.key}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpen(isOpen ? null : g.key)}
+                    className="w-full min-h-[48px] flex items-center justify-between gap-3 px-1 text-left"
+                  >
+                    <span className="text-[15px] font-semibold" style={{ color: 'var(--txt)' }}>{g.label}</span>
+                    <span className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>
+                      {g.notes.length}
+                      <ChevronDown className="h-4 w-4 transition-transform" style={{ transform: isOpen ? 'rotate(180deg)' : undefined }} aria-hidden="true" />
+                    </span>
+                  </button>
+                  {isOpen && renderNoteList(g.notes)}
+                </div>
+              )
+            })}
+          </div>
+        </section>
       )}
     </div>
   )
