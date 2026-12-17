@@ -71,8 +71,8 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
   const last = shown[shown.length - 1]
 
   return (
-    <section className="mb-6 rounded-xl p-4" style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }} aria-live="polite">
-      <p className="eyebrow mb-2">Something true to go with it</p>
+    <section className="mb-6 pt-5 border-t" style={{ borderColor: 'var(--edge)' }} aria-live="polite">
+      <p className="text-[13px] font-semibold mb-3" style={{ color: 'var(--brand-text-secondary)' }}>Something true to go with it</p>
       {shown.length > 0 && (
         <ol className="space-y-3 mb-3">
           {shown.map((s, i) => {
@@ -95,10 +95,10 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
       )}
       {busy ? (
         <p className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
-          <Loader2 size={13} className="animate-spin" /> Finding something true, and checking it. About 15 seconds. You can leave: a dot on Notes says when it lands.
+          <Loader2 size={13} className="animate-spin" /> Checking something true. You can leave: a dot on Notes says when it lands.
         </p>
       ) : (
-        <button type="button" onClick={() => void pull(last)} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">
+        <button type="button" onClick={() => void pull(last)} className="neon-button px-5 py-3 rounded-xl text-[15px] font-semibold">
           {shown.length ? 'Go further' : 'Find something true'}
         </button>
       )}

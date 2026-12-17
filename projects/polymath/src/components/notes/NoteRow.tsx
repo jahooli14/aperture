@@ -4,10 +4,9 @@
  * the day plus the project it is filed under. The whole row opens it.
  */
 
-import { Mic, Pencil } from 'lucide-react'
 import type { Memory } from '../../types'
 import { NoteAudioButton } from '../memories/NoteAudioButton'
-import { dayLabel, isSpoken } from '../../lib/notesList'
+import { dayLabel } from '../../lib/notesList'
 
 interface Props {
   note: Memory
@@ -17,32 +16,13 @@ interface Props {
 }
 
 export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
-  const spoken = isSpoken(note)
   const rawTitle = note.title?.trim()
   const body = (note.body ?? '').trim()
   const title = rawTitle || body.slice(0, 72) || 'Untitled note'
   const excerpt = rawTitle && body && body !== rawTitle ? body : !rawTitle && body.length > 72 ? body.slice(72).trim() : ''
 
   return (
-    <div className="flex items-start gap-3.5 py-3.5">
-      {note.audio_path ? (
-        <NoteAudioButton memoryId={note.id} hasAudio label={false} round />
-      ) : (
-        <span
-          className="flex items-center justify-center rounded-full flex-shrink-0 mt-0.5"
-          style={{
-            width: 44,
-            height: 44,
-            background: spoken ? 'var(--lilac)' : 'var(--butter)',
-            color: '#11152a',
-            border: '1.5px solid #11152a',
-          }}
-          aria-hidden="true"
-        >
-          {spoken ? <Mic className="h-5 w-5" /> : <Pencil className="h-5 w-5" />}
-        </span>
-      )}
-
+    <div className="flex items-center gap-3 py-4">
       <button
         type="button"
         data-memory-id={note.id}
@@ -87,8 +67,8 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
             )}
           </div>
         </div>
-
       </button>
+      {note.audio_path && <NoteAudioButton memoryId={note.id} hasAudio label={false} round />}
     </div>
   )
 }

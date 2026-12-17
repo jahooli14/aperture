@@ -31,7 +31,7 @@ export function NoteGroups({ notes, onOpen }: Props) {
   }
 
   const renderNoteList = (items: Memory[]) => (
-    <div className="glass-card px-4 divide-y" style={{ background: 'var(--raised)', borderColor: 'var(--edge)' }}>
+    <div className="divide-y" style={{ borderColor: 'var(--edge)' }}>
       {items.map(n => {
         const proj = projectOf(n)
         const colour = proj ? labelPastel([], proj.type ?? undefined, proj.title).bg : null
@@ -50,15 +50,15 @@ export function NoteGroups({ notes, onOpen }: Props) {
   if (!latest) return null
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <section key={latest.key}>
-        <h2 className="eyebrow mb-2" style={{ color: 'var(--brand-text-muted)' }}>{latest.label}</h2>
+        <h2 className="text-[13px] font-semibold mb-1" style={{ color: 'var(--brand-text-muted)' }}>{latest.label}</h2>
         {renderNoteList(latest.notes)}
       </section>
 
       {archived.length > 0 && (
         <section>
-          <h2 className="eyebrow mb-2" style={{ color: 'var(--brand-text-muted)' }}>Earlier</h2>
+          <h2 className="text-[13px] font-semibold mb-1" style={{ color: 'var(--brand-text-muted)' }}>Earlier</h2>
           <div className="space-y-2">
             {archived.map(g => {
               const isOpen = open === g.key

@@ -41,7 +41,7 @@ export function MadeGroup({ projectId, project, list, notes, ledger, bigUnderway
   const worded = list.length - bare.length
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <div className="space-y-1">
         <button className="type-lead text-left" onClick={() => navigate(`/projects/${projectId}`)}>{title}</button>
         <StartedAs start={start} />
@@ -51,12 +51,9 @@ export function MadeGroup({ projectId, project, list, notes, ledger, bigUnderway
         {list.map(item => <MadeTile key={item.id} item={item} showNumber={list.length > 1} onOpen={() => onOpen(item.id)} />)}
       </div>
       {!ledger && list.length >= 2 && worded < 2 && bare.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            Say a line about two of these, and this will say what they show you can do.
-          </p>
-          <button type="button" className="quiet-pill" onClick={onAddWords}>Add a few words</button>
-        </div>
+        <button type="button" className="min-h-[44px] text-[13px] text-left underline underline-offset-4" style={{ color: 'var(--brand-text-secondary)' }} onClick={onAddWords}>
+          Add a few words to two of these, and this will say what they show you can do.
+        </button>
       )}
       {ledger && (
         <Ledger

@@ -6,7 +6,6 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus } from 'lucide-react'
 import { listOutputs, type ProjectOutput } from '../../lib/projectOutputs'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { PieceSheet } from '../made/PieceSheet'
@@ -66,81 +65,41 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
 
   return (
     <div>
-      {items === null && <p className="text-[15px]" style={{ color: 'var(--brand-text-muted)' }}>Loading…</p>}
+      {items === null && <div className="space-y-3" aria-hidden="true"><div className="h-5 w-40 rounded" style={{ background: 'var(--raised)' }} /><div className="grid grid-cols-3 gap-2">{[0,1,2].map(i => <div key={i} className="aspect-square rounded-xl" style={{ background: 'var(--raised)' }} />)}</div></div>}
       {!available && <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>Not set up yet.</p>}
       {available && items?.length === 0 && (
-        <div
-          className="rounded-[14px] p-5 space-y-4"
-          style={{
-            background: 'var(--raised)',
-            border: '1.5px solid var(--edge-bold)',
-            boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.25)',
-          }}
-        >
-          <div>
-            <p className="eyebrow mb-1" style={{ color: 'var(--mut)' }}>What your ideas became</p>
-            <h3 className="font-display text-[20px] font-bold" style={{ color: 'var(--txt)' }}>
-              Nothing here yet
-            </h3>
-            <p className="text-[14px] mt-1 leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-              When something comes out of a project, keep a photo, a recording or a link of it here, next to the thought it started as.
-            </p>
-          </div>
+        <div className="py-8 space-y-3">
+          <p className="type-lead">Nothing made yet.</p>
+          <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
+            Keep a photo, a recording or a link of what comes out of a project, next to the thought it started as.
+          </p>
           {candidateProjects.length > 0 ? (
-            <div className="space-y-2">
-              <p className="eyebrow" style={{ color: 'var(--mut)' }}>
-                Pick a project to add to:
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {candidateProjects.slice(0, 6).map(p => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setAddingFor(p)}
-                    className="quiet-pill inline-flex items-center gap-1.5"
-                    data-on={projectStage(p) === 'active' ? 'true' : 'false'}
-                  >
-                    <Plus size={12} /> {p.title}
-                  </button>
-                ))}
-              </div>
+            <div className="flex flex-wrap gap-x-5">
+              {candidateProjects.slice(0, 4).map(p => (
+                <button key={p.id} type="button" onClick={() => setAddingFor(p)} className="min-h-[44px] text-[15px] font-semibold underline underline-offset-4">
+                  Add to {p.title}
+                </button>
+              ))}
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new Event('openVoiceCapture'))}
-              className="quiet-pill inline-flex items-center gap-1.5"
-            >
-              <Plus size={12} /> Start a project first
+            <button type="button" onClick={() => window.dispatchEvent(new Event('openVoiceCapture'))} className="min-h-[44px] text-[15px] font-semibold underline underline-offset-4">
+              Start a project first
             </button>
           )}
         </div>
       )}
 
-      {available && (items?.length ?? 0) > 0 && (
-        <div className="mb-5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="eyebrow" style={{ color: 'var(--mut)' }}>What your ideas became</p>
-            {candidateProjects.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setPickingProject(v => !v)}
-                className="quiet-pill inline-flex items-center gap-1.5"
-                data-on="true"
-              >
-                <Plus size={13} /> Add a piece
-              </button>
-            )}
+      {available && (items?.length ?? 0) > 0 && candidateProjects.length > 0 && (
+        <div className="mb-6">
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setPickingProject(v => !v)} aria-expanded={pickingProject} className="min-h-[44px] text-[13px] font-semibold" style={{ color: 'var(--brand-text-secondary)' }}>
+              {pickingProject ? 'Cancel' : 'Add a piece'}
+            </button>
           </div>
           {pickingProject && (
-            <div className="flex flex-wrap gap-2 mt-3">
+            <div className="flex flex-wrap gap-x-5 justify-end">
               {candidateProjects.slice(0, 8).map(p => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => { setPickingProject(false); setAddingFor(p) }}
-                  className="quiet-pill"
-                >
+                <button key={p.id} type="button" onClick={() => { setPickingProject(false); setAddingFor(p) }} className="min-h-[44px] text-[15px] font-medium underline underline-offset-4">
                   {p.title}
                 </button>
               ))}
@@ -149,7 +108,7 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
         </div>
       )}
 
-      <div className="space-y-8">
+      <div className="space-y-12">
         {groups.map(([projectId, list]) => (
           <MadeGroup
             key={projectId}

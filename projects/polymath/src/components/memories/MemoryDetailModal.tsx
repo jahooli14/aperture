@@ -3,7 +3,7 @@ import { findWillCome, seenFind } from '../../lib/noteFinds'
 import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical, Lightbulb, FolderPlus } from 'lucide-react'
+import { X, Trash2, Copy, Share2, CheckSquare, Square, MoreVertical, Lightbulb, FolderPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 const MarkdownRenderer = lazy(() =>
@@ -289,10 +289,10 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
               onClick={onClose}
             >
               <motion.div
-                initial={{ y: 20, opacity: 0, scale: 0.95 }}
-                animate={{ y: 0, opacity: 1, scale: 1 }}
-                exit={{ y: 20, opacity: 0, scale: 0.95 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                initial={{ y: 16, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: 16, opacity: 0 }}
+                transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
                 className="dialog-surface relative w-full max-w-2xl max-h-[calc(100vh-4rem)] sm:max-h-[calc(100vh-8rem)] p-5 sm:p-6 overflow-y-auto overscroll-contain"
                 onClick={(e) => e.stopPropagation()} // Prevent modal from closing when clicking inside
               >
@@ -354,8 +354,8 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                     <button
                       type="button"
                       onClick={onClose}
-                      className="h-11 w-11 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] bg-[var(--raised-2)] transition-colors"
-                      style={{ color: 'var(--brand-text-primary)' }}
+                      className="h-11 w-11 flex items-center justify-center rounded-full hover:bg-[var(--raised-2)] transition-colors"
+                      style={{ color: 'var(--brand-text-secondary)' }}
                       aria-label="Close"
                     >
                       <X className="h-5 w-5" />
@@ -462,12 +462,8 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
               {bridges.length > 0 && (
                 <div className="mb-6">
                   <div className="flex items-center gap-2 mb-3">
-                    <Link2 className="h-3.5 w-3.5" style={{ color: 'var(--brand-primary)' }} />
-                    <span className="text-xs font-medium" style={{ color: 'var(--brand-text-secondary)' }}>
-                      Connected Thoughts
-                    </span>
-                    <span className="text-[11px] px-1.5 py-0.5 rounded-full" style={{ background: 'var(--raised-2)', color: 'var(--brand-text-muted)' }}>
-                      {bridges.length}
+                    <span className="text-[13px] font-semibold" style={{ color: 'var(--brand-text-secondary)' }}>
+                      Connected notes
                     </span>
                   </div>
                   <div className="flex flex-col gap-2">
@@ -499,42 +495,33 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
               )}
 
               {/* Compact action bar: turn into an idea or add to an existing project */}
-              <div className="pt-5 mt-5 border-t border-[var(--glass-surface-hover)] space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="pt-4 mt-4 border-t border-[var(--glass-surface-hover)]">
+                <div className="flex flex-wrap items-center gap-x-5">
                   <button
                     type="button"
                     disabled={turningIntoIdea}
                     onClick={() => { void handleTurnIntoIdea() }}
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors bg-[var(--raised-2)] hover:opacity-90 disabled:opacity-60"
-                    style={{
-                      color: 'var(--brand-text-primary)',
-                      border: '1px solid var(--edge)',
-                    }}
+                    className="min-h-[44px] text-[13px] font-medium disabled:opacity-60"
+                    style={{ color: 'var(--brand-text-secondary)' }}
                   >
-                    <Lightbulb className="h-3.5 w-3.5 flex-shrink-0" />
-                    <span>{turningIntoIdea ? 'Creating idea…' : 'Turn into an idea'}</span>
+                    {turningIntoIdea ? 'Creating idea…' : 'Turn into an idea'}
                   </button>
                   <button
                     type="button"
                     aria-expanded={pickerOpen}
                     onClick={handleToggleProjectPicker}
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors bg-[var(--raised-2)] hover:opacity-90"
-                    style={{
-                      color: 'var(--brand-text-primary)',
-                      border: '1px solid var(--edge)',
-                    }}
+                    className="min-h-[44px] text-[13px] font-medium"
+                    style={{ color: 'var(--brand-text-secondary)' }}
                   >
-                    <FolderPlus className="h-3.5 w-3.5 flex-shrink-0" />
-                    <span>Add to project</span>
+                    Add to project
                   </button>
                 </div>
 
                 {pickerOpen && (
                   <div
-                    className="p-3 rounded-xl space-y-2"
-                    style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }}
+                    className="pt-1 space-y-2"
                   >
-                    <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
+                    <p className="text-[13px] font-semibold" style={{ color: 'var(--brand-text-secondary)' }}>
                       Link to a project or idea
                     </p>
                     {targetProjects.length === 0 ? (
@@ -569,7 +556,7 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
               </div>
 
               {/* Timestamp */}
-              <p className="text-[13px] pt-4" style={{ color: 'var(--brand-text-muted)' }}>
+              <p className="text-[13px] pt-2" style={{ color: 'var(--brand-text-muted)' }}>
                 {format(new Date(memory.created_at), 'PPPp')}
               </p>
             </motion.div>
