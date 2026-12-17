@@ -105,7 +105,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   const hasContent = (loading && !where) || !!where || open.length > 0 || since.length > 0 || (showMove && !!(move || fork || moveBusy))
 
   return (
-    <section aria-label="Where this project is" className={hasContent ? 'glass-card p-5 space-y-5' : ''}>
+    <section aria-label="Where this project is" className={hasContent ? 'glass-card p-5 space-y-6' : ''}>
       <div>
         {fork && showMove ? (
           <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">Answer it</button>
@@ -122,7 +122,6 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
 
       {where && (
         <div className="space-y-1">
-          <p className="eyebrow">Where you are</p>
           {where.own ? (
             <>
               <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />

@@ -26,9 +26,11 @@ export interface EditProjectDialogProps {
     project: Project
     isOpen: boolean
     onOpenChange: (open: boolean) => void
+    /** The page's own paragraph is where the description changes. */
+    hideDescription?: boolean
 }
 
-export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProjectDialogProps) {
+export function EditProjectDialog({ project, isOpen, onOpenChange, hideDescription }: EditProjectDialogProps) {
     const [loading, setLoading] = useState(false)
     const { updateProject } = useProjectStore()
     const { addToast } = useToast()
@@ -154,7 +156,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                     </div>
 
                     {/* Description */}
-                    <div className="space-y-2">
+                    {!hideDescription && <div className="space-y-2">
                         <Label htmlFor="description" className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">
                             description
                         </Label>
@@ -166,7 +168,7 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                             onFocus={handleInputFocus}
                             className="bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)]"
                         />
-                    </div>
+                    </div>}
 
                     {/* Definition of Done */}
                     <div className="space-y-2 pb-4">

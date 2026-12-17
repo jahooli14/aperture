@@ -31,7 +31,6 @@ import { UpdateSheet } from '../components/projects/UpdateSheet'
 import { useProjectUpdates } from '../components/projects/ProjectUpdates'
 import { isActivelyWorked, readThemes } from '../lib/projectThemes'
 import { projectShape, SHAPES } from '../lib/projectShape'
-import { projectRhythm, RHYTHMS } from '../lib/projectRhythm'
 import { Button } from '../components/ui/button'
 import { useToast } from '../components/ui/toast'
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
@@ -315,9 +314,7 @@ export function ProjectDetailPage() {
   // and "Finished it"; a big project leads with what it is now and the
   // things to tick off; something you keep at leads with its threads.
   const shape = projectShape(project)
-  const rhythm = projectRhythm(project)
   const shapeLabel = SHAPES.find(s => s.id === shape)?.label ?? 'One-off'
-  const paceLabel = RHYTHMS.find(r => r.id === rhythm)?.short ?? 'Dip in · 20m'
   const hasIdeaSummary = Boolean(
     (project.metadata as { summary?: { text?: unknown } } | null | undefined)?.summary?.text,
   )
@@ -333,7 +330,6 @@ export function ProjectDetailPage() {
   const stage = projectStage(project)
   const stageLabel = STAGES.find(s => s.id === stage)?.label ?? ''
   const waiting = stage === 'build' ? waitingLine(project) : null
-  const heroTags = ((project.metadata?.tags as string[] | undefined) ?? []).slice(0, 2)
   const lastWorked = lastTouched && stage === 'active' ? lastWorkedOn(lastTouched) : null
   const medium = inferProjectMedium(project)
   const statusLine = [
@@ -497,53 +493,23 @@ export function ProjectDetailPage() {
                       >
                         Edit details
                       </button>
-                      {(project.metadata as { cover_source?: string } | undefined)?.cover_source === 'output' && (
-                        <button
-                          onClick={async () => {
-                            if (!project || regeneratingCover) return
-                            setShowMenu(false)
-                            setRegeneratingCover(true)
-                            try {
-                              const url = await resetProjectCoverToAI(project.id)
-                              if (url) {
-                                await loadProjectDetails()
-                                addToast({ title: 'Switched back to AI cartoon cover', variant: 'success' })
-                              } else {
-                                addToast({ title: 'Could not switch cover', variant: 'destructive' })
-                              }
-                            } catch (error) {
-                              addToast({
-                                title: 'Failed to switch cover',
-                                description: error instanceof Error ? error.message : 'Try again in a moment.',
-                                variant: 'destructive',
-                              })
-                            } finally {
-                              setRegeneratingCover(false)
-                            }
-                          }}
-                          disabled={regeneratingCover}
-                          className="w-full px-3.5 py-3 text-left text-[14px] font-semibold transition-colors hover:bg-black/10 rounded-xl min-h-[44px] disabled:opacity-50"
-                          style={{ color: 'var(--txt)' }}
-                        >
-                          Use AI cartoon cover
-                        </button>
-                      )}
                       <button
                         onClick={async () => {
                           if (!project || regeneratingCover) return
                           setShowMenu(false)
                           setRegeneratingCover(true)
+                          const fromPhoto = (project.metadata as { cover_source?: string } | undefined)?.cover_source === 'output'
                           try {
-                            const url = await regenerateProjectCover(project.id)
+                            const url = fromPhoto ? await resetProjectCoverToAI(project.id) : await regenerateProjectCover(project.id)
                             if (url) {
                               await loadProjectDetails()
-                              addToast({ title: 'AI cover regenerated', variant: 'success' })
+                              addToast({ title: 'New cover', variant: 'success' })
                             } else {
-                              addToast({ title: 'Could not regenerate cover', variant: 'destructive' })
+                              addToast({ title: 'Could not change the cover', variant: 'destructive' })
                             }
                           } catch (error) {
                             addToast({
-                              title: 'Failed to regenerate cover',
+                              title: 'Could not change the cover',
                               description: error instanceof Error ? error.message : 'Try again in a moment.',
                               variant: 'destructive',
                             })
@@ -555,7 +521,7 @@ export function ProjectDetailPage() {
                         className="w-full px-3.5 py-3 text-left text-[14px] font-semibold transition-colors hover:bg-black/10 rounded-xl min-h-[44px] disabled:opacity-50"
                         style={{ color: 'var(--txt)' }}
                       >
-                        {regeneratingCover ? 'Regenerating cover…' : 'Regenerate AI cover'}
+                        {regeneratingCover ? 'Changing cover…' : 'New cover'}
                       </button>
                       {!isRetired(project.status) && (
                         <button
@@ -609,11 +575,6 @@ export function ProjectDetailPage() {
             )}
 
             <div className="p-4">
-              {(heroTags.length > 0 || heroPhoto) && (
-                <p className="eyebrow mb-1.5" style={{ color: '#1d2243' }}>
-                  {heroTags.length > 0 ? heroTags.join(' · ') : medium.label}
-                </p>
-              )}
               <h1 className="page-hero text-[28px] leading-tight break-words pr-10" style={{ color: pastel.ink }}>
                 {project.title}
               </h1>
@@ -649,17 +610,6 @@ export function ProjectDetailPage() {
             {stageOpen && !buried && (
               <div className="flex flex-wrap items-center gap-2">
                 <StagePicker project={project} />
-                {project.status !== 'completed' && (
-                  <button
-                    type="button"
-                    onClick={() => setShowEditDialog(true)}
-                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-[12px] font-medium"
-                    style={{ background: 'transparent', color: 'var(--brand-text-muted)', border: '1px solid var(--edge-bold)' }}
-                  >
-                    <span>{shapeLabel} · {paceLabel} ·</span>
-                    <span style={{ color: 'var(--txt)', fontWeight: 600 }}>Edit</span>
-                  </button>
-                )}
               </div>
             )}
           </div>
@@ -796,7 +746,7 @@ export function ProjectDetailPage() {
       {confirmDialog}
 
       {project && (
-        <EditProjectDialog project={project} isOpen={showEditDialog} onOpenChange={setShowEditDialog} />
+        <EditProjectDialog hideDescription={isActive && shape !== 'quick'} project={project} isOpen={showEditDialog} onOpenChange={setShowEditDialog} />
       )}
     </div>
   )
