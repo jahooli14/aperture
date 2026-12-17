@@ -179,10 +179,27 @@ export function ProjectThemes({ project, onGo, quiet, inFold }: { project: Proje
     )
   }
 
+  // Inside the page's Threads fold the fold is the heading: no second card.
+  if (inFold && heading === 'Threads') {
+    return (
+      <div className="space-y-2">
+        <ThemeList themes={themes} />
+        <ThemesUpdatedNote project={project} />
+        <button
+          onClick={() => open(themes.map(t => t.text))}
+          className="text-[13px] min-h-[44px]"
+          style={{ color: 'var(--brand-text-secondary)' }}
+        >
+          Edit threads
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div className="glass-card p-5 space-y-4">
-      <div className={`flex items-center ${inFold && heading === 'Threads' ? 'justify-end' : 'justify-between'}`}>
-        {!(inFold && heading === 'Threads') && <p className="eyebrow">{heading}</p>}
+      <div className="flex items-center justify-between">
+        <p className="eyebrow">{heading}</p>
         <button
           onClick={() => open(themes.map(t => t.text))}
           className="text-[13px] py-1 px-2 -mr-2"

@@ -50,11 +50,6 @@ function asSpaceNote(m: Memory, links: SpaceNote['links'] = []): SpaceNote {
 
 const ref = (projectId: string) => ({ type: 'project' as const, id: projectId })
 
-export async function addNote(projectId: string, words: string): Promise<SpaceNote> {
-  const m = await useMemoryStore.getState().createMemory({ body: words.trim(), source_reference: ref(projectId) })
-  return asSpaceNote(m)
-}
-
 export async function addPhotos(projectId: string, files: File[], words: string): Promise<SpaceNote> {
   const m = await useMemoryStore.getState().createMemory({
     body: words.trim() || PHOTO_ONLY_BODY,

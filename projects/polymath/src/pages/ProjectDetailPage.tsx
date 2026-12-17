@@ -336,6 +336,11 @@ export function ProjectDetailPage() {
   const heroTags = ((project.metadata?.tags as string[] | undefined) ?? []).slice(0, 2)
   const lastWorked = lastTouched && stage === 'active' ? lastWorkedOn(lastTouched) : null
   const medium = inferProjectMedium(project)
+  const statusLine = [
+    // "Up next" isn't repeated here: the stage pill under the card says it.
+    waiting ? `Waiting on ${waiting}` : null,
+    stage === 'active' && lastWorked ? `Last worked ${lastWorked}` : null,
+  ].filter(Boolean).join(' · ')
   const isIdea = stage === 'idea'
   const hideMove = steering || !!blockedReason(project) || isIdea
   const isActive = stage === 'active'
@@ -345,7 +350,7 @@ export function ProjectDetailPage() {
   const isDetailsOpen = detailsOpen ?? steering
   // On a project being made the Update box above is where words go, and its
   // newest Update shows there: the space doesn't repeat either.
-  const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} updateAbove={isActive} lastUpdateAbove={isActive && isOwnWords(project.last_closeout_text)} />
+  const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} lastUpdateAbove={isActive && isOwnWords(project.last_closeout_text)} />
 
   return (
     <div className="h1-project-detail min-h-screen page-bottom relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
@@ -415,28 +420,24 @@ export function ProjectDetailPage() {
         .h1-project-detail .h1-threads-wrap ul li {
           background: var(--butter);
           color: #11152a;
-          border: 1.5px solid #11152a;
-          box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.22);
+          border: 1px solid #11152a;
           font-weight: 700;
-        }
-        .h1-project-detail .h1-threads-wrap .flex.items-center.justify-between button {
-          padding: 4px 12px;
-          margin-right: 0;
-          border-radius: 9999px;
-          font-size: 12px;
-          font-weight: 600;
-          background: var(--raised-2);
-          color: var(--txt) !important;
-          border: 1.5px solid var(--edge-bold);
-          box-shadow: 2px 2px 0 rgba(17, 21, 42, 0.2);
         }
         .h1-project-detail section[aria-label="Your notes, photos and links"] .rich-text {
           background: var(--raised);
           color: var(--txt);
-          border: 1.5px solid var(--edge-bold);
+          border: 1px solid var(--edge);
           border-radius: 14px;
-          box-shadow: var(--shadow-offset);
-          padding: 14px 16px;
+          padding: 12px 16px;
+        }
+        .h1-project-detail .space-add {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 44px;
+          font-size: 13px;
+          font-weight: 600;
+          color: var(--brand-text-secondary);
         }
         .h1-project-detail section[aria-label="Your notes, photos and links"] .quiet-pill {
           background: var(--raised);
@@ -600,20 +601,10 @@ export function ProjectDetailPage() {
               </div>
             ) : (
               <div
-                className="px-4 py-3 pr-16 flex items-center justify-between border-b-[1.5px] border-[#11152a]/20 rounded-t-[16.5px]"
+                className="px-4 py-3 pr-16 flex items-center border-b-[1.5px] border-[#11152a]/20 rounded-t-[16.5px]"
                 style={{ background: 'rgba(255, 255, 255, 0.28)' }}
               >
                 <RisographMotif kind={medium.kind} />
-                <span
-                  className="font-mono text-[10px] font-bold tracking-[0.12em] uppercase px-2 py-0.5 rounded-md"
-                  style={{
-                    color: '#11152a',
-                    background: 'rgba(247, 243, 234, 0.72)',
-                    border: '1px solid rgba(17, 21, 42, 0.35)',
-                  }}
-                >
-                  {medium.label}
-                </span>
               </div>
             )}
 
@@ -626,33 +617,11 @@ export function ProjectDetailPage() {
               <h1 className="page-hero text-[28px] leading-tight break-words pr-10" style={{ color: pastel.ink }}>
                 {project.title}
               </h1>
-              {(waiting || (stage === 'build' && isBuildUpNext(project)) || (stage === 'active' && lastWorked)) && (
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {stage === 'build' && isBuildUpNext(project) && (
-                    <span
-                      className="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-bold"
-                      style={{ background: '#11152a', color: '#f7f3ea', border: '1.5px solid #11152a' }}
-                    >
-                      Up next
-                    </span>
-                  )}
-                  {waiting && (
-                    <span
-                      className="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-bold"
-                      style={{ background: '#11152a', color: '#f7f3ea', border: '1.5px solid #11152a' }}
-                    >
-                      Waiting on {waiting}
-                    </span>
-                  )}
-                  {stage === 'active' && lastWorked && (
-                    <span
-                      className="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-bold"
-                      style={{ background: '#11152a', color: '#f7f3ea', border: '1.5px solid #11152a' }}
-                    >
-                      Last worked {lastWorked}
-                    </span>
-                  )}
-                </div>
+              {/* One quiet line, not a row of solid chips. */}
+              {statusLine && (
+                <p className="text-[13px] font-semibold mt-2" style={{ color: '#1d2243' }}>
+                  {statusLine}
+                </p>
               )}
             </div>
           </div>

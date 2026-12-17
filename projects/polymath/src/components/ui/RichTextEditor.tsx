@@ -50,6 +50,8 @@ export interface RichTextEditorProps {
   autoFocus?: boolean
   /** Enable inline image paste / drop / picker. Off by default for compact fields. */
   enableImages?: boolean
+  /** Show the "Add image" row under the box. Off where the page has its own photo button; paste and drop still work. */
+  showImageRow?: boolean
   /** Scroll the surface into view on focus (mobile keyboard). */
   scrollOnFocus?: boolean
   className?: string
@@ -67,6 +69,7 @@ export function RichTextEditor({
   minHeight = '8rem',
   autoFocus = false,
   enableImages = false,
+  showImageRow = true,
   scrollOnFocus = false,
   className,
 }: RichTextEditorProps) {
@@ -223,7 +226,7 @@ export function RichTextEditor({
         <EditorContent editor={editor} />
       </div>
 
-      {enableImages && editable && (
+      {enableImages && showImageRow && editable && (
         <div className="flex items-center gap-3 mt-2.5 px-1">
           <label className="flex items-center gap-1.5 text-[12px] cursor-pointer transition-opacity hover:opacity-100" style={{ color: 'var(--brand-text-secondary)', opacity: 0.78 }}>
             <input
