@@ -116,7 +116,7 @@ export function LovesStep({ onAdded, dryRun = false }: { onAdded: (count: number
         </div>
       ))}
 
-      <p className="eyebrow mb-2 mt-5">{added.length === 0 ? 'Tap what fits' : 'Add another'}</p>
+      {added.length > 0 && <p className="text-[13px] mb-2 mt-5" style={{ color: 'var(--brand-text-muted)' }}>Add another</p>}
       <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="What kind of thing">
         {KINDS.map(k => (
           <button

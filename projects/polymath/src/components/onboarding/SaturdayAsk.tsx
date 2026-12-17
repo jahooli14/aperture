@@ -33,12 +33,12 @@ export function SaturdayAsk({ title, dryRun = false }: { title: string; dryRun?:
   const muted = { color: 'var(--brand-text-secondary)' }
 
   return (
-    <div className="rounded-2xl p-4 mb-4" style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)', color: 'var(--txt)' }}>
+    <div className="mb-4" style={{ color: 'var(--txt)' }}>
       {state === 'on' ? (
         <p className="text-[15px]">{NUDGE_DAYS[day]} morning, then. You can change it or turn it off in Settings.</p>
       ) : (
         <>
-          <p className="text-[15px]">Want one quiet nudge a week about it? Tap the morning that suits you. Never daily.</p>
+          <p className="text-[15px]">Want one quiet reminder a week about it? Tap the morning that suits you.</p>
           <div className="mt-3"><NudgeDayPicker day={state === 'busy' ? day : -1} onPick={d => void yes(d)} disabled={state === 'busy'} /></div>
           {state === 'failed' && <p className="text-[13px] mt-1" style={muted}>That didn’t switch on. It’s in Settings if you want it.</p>}
           <div className="mt-3 flex gap-5">

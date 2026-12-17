@@ -33,9 +33,7 @@ import { FirstMakes, type FirstMake } from '../components/onboarding/FirstMakes'
 const STARTERS = [
   "I'm writing a novel.",
   'Recording three rough tracks',
-  'Photos from my walk to work',
   'Knitting a scarf for my sister',
-  "I used to paint. I'd like to again.",
 ]
 
 function useOnline(): boolean {
@@ -261,15 +259,15 @@ export function OnboardingPage() {
           </button>
         </div>
       )}
-      <p className="eyebrow mt-4">Welcome · {step} of 3</p>
+      <p className="sr-only">Step {step} of 3</p>
 
       {step === 1 ? (
         <>
-          <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--txt)' }}>
+          <h1 className="mt-8 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--txt)' }}>
             What are you making, or want to make?
           </h1>
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            Something of your own, not work. One sentence is plenty. Say it, or type it.
+            Something of your own, not work. One sentence is plenty.
           </p>
 
           {!online && (
@@ -334,7 +332,7 @@ export function OnboardingPage() {
 
           {!hasWords && (
             <div className="mt-5">
-              <p className="eyebrow mb-2">Or start from one of these</p>
+              <p className="text-[13px] mb-2" style={{ color: 'var(--brand-text-muted)' }}>Or start from one of these</p>
               <div className="flex flex-wrap gap-2">
                 {STARTERS.map(s => (
                   <button
@@ -373,10 +371,10 @@ export function OnboardingPage() {
               <button
                 type="button"
                 onClick={skipFirst}
-                className="w-full min-h-[56px] rounded-2xl text-[16px] font-semibold mb-4 px-4"
-                style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)', color: 'var(--txt)' }}
+                className="w-full min-h-[56px] text-[16px] font-semibold mb-4 px-4 underline underline-offset-4"
+                style={{ color: 'var(--txt)' }}
               >
-                I don’t have one yet. Start from my thoughts
+                No project yet? Start from my thoughts
               </button>
             )}
             <Dots at={1} />
@@ -385,10 +383,10 @@ export function OnboardingPage() {
       ) : step === 2 ? (
         <>
           <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--txt)' }}>
-            {firstMade && !offering ? 'Something to make' : 'A few thoughts, about anything'}
+            {firstMade && !offering ? 'Something to make' : offering ? 'Pick something to make' : 'A few thoughts, about anything'}
           </h1>
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            {firstMade && !offering ? 'Started from what you said.' : projectId
+            {firstMade && !offering ? 'Started from what you said.' : offering ? 'Each one starts from something you said.' : projectId
               ? 'Whatever’s on your mind. It doesn’t have to be about what you’re making. This is what the app works from.'
               : 'Whatever’s on your mind. Small things count. From these, the app finds something you could make.'}
           </p>
@@ -399,11 +397,6 @@ export function OnboardingPage() {
             </div>
           ) : offering ? (
             <div className="mt-6">
-              <p className="eyebrow mb-2">You said</p>
-              <ul className="mb-5 space-y-1">
-                {thoughtTexts.map(t => <li key={t} className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>“{t}”</li>)}
-              </ul>
-              <p className="eyebrow mb-3">Something you could make from that</p>
               <FirstMakes thoughts={thoughtTexts} onPick={m => void pickFirstMake(m)} onNone={noneOfThese} />
               {error && <p role="alert" className="mt-3 text-[14px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>}
             </div>
@@ -451,7 +444,7 @@ export function OnboardingPage() {
             </button>
             <p role="status" className="text-center text-[15px] mt-3" style={{ color: 'var(--brand-text-secondary)' }}>
               {!started
-                ? (loves > 0 ? 'Your picks are saved.' : 'Optional. You can add these any time.')
+                ? (loves > 0 ? 'Your picks are saved.' : 'Optional. Add more any time.')
                 : ready ? 'Something to think about is ready.' : 'Reading your thoughts in the background.'}
             </p>
             <div className="mt-5"><Dots at={3} /></div>

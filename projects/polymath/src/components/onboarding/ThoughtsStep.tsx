@@ -106,8 +106,8 @@ export function ThoughtsStep({ onAdded, onDraft, dryRun = false }: {
               type="button"
               onClick={() => void keep()}
               disabled={text.trim().length < 3 || saving}
-              className="solid-button min-h-[40px] px-4 rounded-xl text-[15px]"
-              style={text.trim().length >= 3 && !saving ? { background: 'var(--peach)', color: '#11152a', border: '1.5px solid #11152a' } : {}}
+              className="min-h-[44px] px-3 text-[15px] font-semibold underline underline-offset-4"
+              style={{ color: text.trim().length >= 3 && !saving ? 'var(--txt)' : 'var(--mut)' }}
             >
               {saving ? 'Keeping…' : 'Keep it'}
             </button>
