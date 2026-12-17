@@ -110,6 +110,8 @@ async function main() {
       page.on('pageerror', e => failed.push(`${name}: ${e.message}`)); page.on('console', async m => { if (m.type() !== 'error') return; const parts = await Promise.all(m.args().map(a => a.jsonValue().catch(() => ''))); let i = 1; const text = String(parts[0] ?? m.text()).replace(/%s/g, () => String(parts[i++] ?? '')); failed.push(`${name} console: ${text.slice(0, 200)}`) })
       await page.goto(BASE + url, { waitUntil: 'networkidle' }).catch(() => {})
       await page.waitForTimeout(3400)
+      // Some pages are still on their loading blocks at 3.4s; wait them out.
+      await page.waitForFunction(() => !document.querySelector('main .shimmer, main .animate-pulse'), null, { timeout: 8000 }).catch(() => {})
       if (name === 'onboarding-2' || name === 'onboarding-3') { await page.getByRole('button', { name: /start from my thoughts/i }).click(); await page.waitForTimeout(300) }
       if (name === 'onboarding-3') { await page.getByRole('button', { name: 'Skip for now', exact: true }).click(); await page.waitForTimeout(300) }
       if (name === 'carry-card' || name === 'carry-full') { const b = page.getByRole('button', { name: /something to think about/i }).first(); if (await b.count()) { await b.click(); await page.waitForTimeout(900) } }

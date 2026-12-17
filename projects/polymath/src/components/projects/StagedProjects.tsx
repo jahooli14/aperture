@@ -132,12 +132,13 @@ function Fold({ id, title, count, children }: { id: string; title: string; count
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        className="w-full flex items-center justify-between min-h-[48px] text-left"
+        className="w-full flex items-center justify-between min-h-[48px] text-left border-b"
+        style={{ borderColor: 'var(--edge)' }}
       >
         <span className="eyebrow">{title} · {count}</span>
         <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} style={{ color: 'var(--brand-text-muted)' }} />
       </button>
-      {open && <div className="mt-1">{children}</div>}
+      {open && <div className="mt-1 mb-4">{children}</div>}
     </section>
   )
 }
@@ -246,6 +247,8 @@ export function StagedProjects({
         </Section>
       )}
 
+      {/* Ideas and Done sit together as two folded rows, not two sections. */}
+      <div>
       {groups.idea.length > 0 ? (
         <Fold id="stage-idea" title="Ideas" count={groups.idea.length}>
           {groups.idea.map(p => <Moves key={p.id} id={p.id}><ProjectRow project={p} thumb={thumbFor(p)} /></Moves>)}
@@ -266,6 +269,7 @@ export function StagedProjects({
           <GraveyardSection projects={graveyard} onOpen={onOpen} onRevive={onRevive} />
         </Fold>
       )}
+      </div>
     </div>
     </LayoutGroup></MotionConfig>
   )
