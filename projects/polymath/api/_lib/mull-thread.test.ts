@@ -8,7 +8,11 @@ import {
   collisionPrompt,
   parseCollision,
   comesBack,
+  numbered,
+  turnGround,
+  THREAD_MEMORY,
 } from './mull-thread.js'
+import { noteAnchorLine } from './thread-context.js'
 
 describe('the thread', () => {
   it('carries every step and what they said back', () => {
@@ -156,5 +160,42 @@ describe('borrow from another world', () => {
         borrowedFrom: 'Sourdough Club',
       }),
     ).toBeNull()
+  })
+
+  it('pulls every step against where it started, and asks for a turn back to their thing', () => {
+    const p = threadPrompt(['They said: "the dog in chapter two"', 'Argos waits twenty years.'], undefined, undefined, { project: 'Going Analogue — a novel' })
+    expect(p).toContain('WHERE IT STARTED (line 1, and <their_project>)')
+    expect(p).toContain('has wandered off: drop it')
+    expect(p).toContain('THE TURN')
+    expect(p).toMatch(/"turn":/)
+  })
+
+  it('keeps the turn a draft carries, and still reads one without it', () => {
+    const take = 'Horseflies crash into the stripes and cannot land.'
+    expect(readStep({ take, outside: 'x', turn: 'Your cover could do that.' })).toEqual({ take, outside: 'x', turn: 'Your cover could do that.' })
+    expect(readStep({ take, outside: 'x' })).toEqual({ take, outside: 'x' })
+  })
+
+  it('never loses line 1 of a long thread', () => {
+    const chain = Array.from({ length: 10 }, (_, i) => `step ${i + 1}`)
+    const shown = numbered(chain)
+    expect(shown.startsWith('1. step 1\n')).toBe(true)
+    expect(shown).toContain('10. step 10')
+    expect(shown).not.toContain('5. step 5')
+    expect(shown.split('\n')).toHaveLength(THREAD_MEMORY + 1)
+    expect(numbered(['a', 'b'])).toBe('1. a\n2. b')
+  })
+
+  it('stands the turn on line 1 and the project', () => {
+    const g = turnGround(['line one', 'step two'], { project: 'Going Analogue', corpusAnchors: '- note' })
+    expect(g.anchor).toContain('line one')
+    expect(g.anchor).toContain('Going Analogue')
+    expect(g.hasProject).toBe(true)
+    expect(g.theirs).toContain('step two')
+    expect(turnGround(['line one'], {}).hasProject).toBe(false)
+  })
+
+  it('anchors a note thread on their words', () => {
+    expect(noteAnchorLine({ id: 'n', body: 'tidied', orig_transcript: 'the dog in chapter two' })).toBe('They said: "the dog in chapter two"')
   })
 })

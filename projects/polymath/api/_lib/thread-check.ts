@@ -19,13 +19,13 @@ import type { FactCheck } from './fact-check.js'
 
 export interface StepCandidate { take: string; outside: string }
 
-export interface CheckedStep {
-  step: StepCandidate
+export interface CheckedStep<T extends StepCandidate = StepCandidate> {
+  step: T
   link?: { title: string; url: string }
 }
 
-export interface CheckOutcome {
-  checked: CheckedStep | null
+export interface CheckOutcome<T extends StepCandidate = StepCandidate> {
+  checked: CheckedStep<T> | null
   /** One line per failed candidate, handed to the redraft. */
   failed: string[]
 }
@@ -35,11 +35,11 @@ export function claimOf(c: StepCandidate): string {
   return (c.outside || c.take).trim()
 }
 
-export async function pickCheckedStep(
-  candidates: StepCandidate[],
+export async function pickCheckedStep<T extends StepCandidate>(
+  candidates: T[],
   check: (claim: string, timeoutMs: number) => Promise<FactCheck>,
   timeoutMs: number,
-): Promise<CheckOutcome> {
+): Promise<CheckOutcome<T>> {
   const results = await Promise.all(candidates.map(c => check(claimOf(c), timeoutMs)))
   const failed: string[] = []
   for (let i = 0; i < candidates.length; i++) {

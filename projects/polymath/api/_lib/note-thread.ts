@@ -13,32 +13,18 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateGroundedStep, loadFastThreadContext, THREAD_MEMORY } from './mull-thread.js'
+import { noteSeedLine, noteAnchorLine, loadProjectContext, type NoteRow } from './thread-context.js'
 import { SHELF_LIFE_HOURS } from './mull-generator.js'
 import { isAppAuthored } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
 import { fetchShownSparkTexts } from './fact-repeat.js'
+import { filedProjectId } from './mull-corpus.js'
+import { stepText } from './thread-turn.js'
 
 const BUDGET_MS = 24_000
-const SEED_CHARS = 260
 const MIN_WORDS = 3
 
-export interface NoteRow {
-  id: string
-  title?: string | null
-  body?: string | null
-  orig_transcript?: string | null
-  tags?: string[] | null
-}
-
-/** Pure: their own words, as the thread's first line. Transcript first, since processing tidies the body. */
-export function noteSeedLine(note: NoteRow): string {
-  const said = [note.orig_transcript, note.body].find(t => typeof t === 'string' && t.trim().length > 0)
-  const text = (said ?? note.title ?? '').replace(/\s+/g, ' ').trim()
-  if (text.length <= SEED_CHARS) return text
-  const cut = text.slice(0, SEED_CHARS)
-  const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '))
-  return (stop > 40 ? cut.slice(0, stop + 1) : cut.replace(/\s+\S*$/, '') + '…').trim()
-}
+export { noteSeedLine, type NoteRow }
 
 /** Pure: whether this note may start a thread. */
 export function canPullNote(note: NoteRow): { ok: true } | { ok: false; why: string } {
@@ -55,7 +41,7 @@ type Spark = Record<string, unknown> & { id: string; text: string }
 
 async function loadNote(supabase: SupabaseClient, userId: string, memoryId: string): Promise<NoteRow | null> {
   const { data } = await supabase.from('memories')
-    .select('id, title, body, orig_transcript, tags')
+    .select('id, title, body, orig_transcript, tags, source_reference, triage')
     .eq('user_id', userId).eq('id', memoryId).limit(1)
   return ((data as NoteRow[] | null) ?? [])[0] ?? null
 }
@@ -104,7 +90,9 @@ export async function startNoteThread(
   if (!allowed.ok) return { ok: false, status: 422, error: allowed.why }
 
   const seed = noteSeedLine(note)
-  const generated = await generateGroundedStep([`They said: "${seed}"`], undefined, context, deadline, trace, shown)
+  // A note filed under a project carries it, so the turn can land on it.
+  const threadContext = await loadProjectContext(supabase, userId, context, filedProjectId(note))
+  const generated = await generateGroundedStep([noteAnchorLine(note)], undefined, threadContext, deadline, trace, shown)
   if (!generated) return { ok: false, status: 200, error: 'nothing held up', slow: true }
   const { step, link } = generated
 
@@ -113,7 +101,7 @@ export async function startNoteThread(
   const row: Record<string, unknown> = {
     user_id: userId,
     type: 'mull',
-    text: step.take,
+    text: stepText(step),
     subject_id: note.id,
     subject_kind: 'note_thread',
     sources: [{ kind: 'note', title }, ...(link ? [{ kind: 'link', ...link }] : [])],
