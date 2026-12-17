@@ -105,7 +105,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   const hasContent = (loading && !where) || !!where || open.length > 0 || since.length > 0 || (showMove && !!(move || fork || moveBusy))
 
   return (
-    <section aria-label="Where this project is" className={hasContent ? 'glass-card p-5 space-y-6' : ''}>
+    <section aria-label="Where this project is" className={hasContent ? 'glass-card p-5 space-y-6' : ''} style={hasContent ? { boxShadow: 'none', border: '1px solid var(--edge)' } : undefined}>
       <div>
         {fork && showMove ? (
           <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">Answer it</button>

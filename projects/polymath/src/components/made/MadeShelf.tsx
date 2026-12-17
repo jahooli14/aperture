@@ -132,7 +132,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="eyebrow">what you made</p>
+        <p className="eyebrow">What you made</p>
         {isOnline && (
           <div className="flex items-center gap-3">
             {items.length > 1 && (
@@ -160,11 +160,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
 
       {items.length === 0 ? (
         <div
-          className="rounded-[14px] p-4 flex items-center justify-between gap-3"
-          style={{
-            background: 'var(--raised)',
-            border: '1.5px solid var(--edge-bold)',
-          }}
+          className="flex items-center justify-between gap-3 py-2"
         >
           <p className="text-[13px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
             {project.status === 'completed'
@@ -175,8 +171,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className="quiet-pill shrink-0 inline-flex items-center gap-1"
-              data-on="true"
+              className="text-[13px] font-semibold min-h-[44px] px-2 shrink-0 inline-flex items-center gap-1"
             >
               <Plus size={13} /> Add
             </button>
@@ -188,7 +183,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{grew}</p>
           )}
           {reordering && (
-            <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
+            <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>
               Drag tiles or tap the arrows to change the order. Tap Done when finished.
             </p>
           )}
@@ -216,7 +211,7 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
             ))}
           </div>
           {!reordering && items.slice(0, 6).some(i => !i.note?.trim()) && (
-            <p className="text-[12px] pt-1" style={{ color: 'var(--brand-text-muted)' }}>
+            <p className="text-[13px] pt-1" style={{ color: 'var(--brand-text-muted)' }}>
               Tap a piece to add a line about it, or to make it the cover.
             </p>
           )}

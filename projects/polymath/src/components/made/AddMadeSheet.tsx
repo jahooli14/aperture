@@ -108,7 +108,7 @@ export function AddMadeSheet({ projectId, projectTitle, unit, pieceName, onAdded
         <button
           type="button"
           onClick={() => { setMode(null); setFiles([]); setPreview(null); setLink(''); setError(null) }}
-          className="text-[12px] self-start"
+          className="text-[13px] self-start"
           style={{ color: 'var(--brand-text-muted)' }}
         >
           ← Choose photo, recording, or link

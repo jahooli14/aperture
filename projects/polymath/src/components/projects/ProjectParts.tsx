@@ -108,14 +108,6 @@ export function ProjectParts({ project }: { project: { id: string; metadata?: un
               >
                 {p.label}
               </span>
-              {isNext && (
-                <span
-                  className="ml-auto text-[11px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full flex-shrink-0"
-                  style={{ color: 'rgb(var(--brand-primary-rgb))', background: 'rgba(var(--brand-primary-rgb), 0.12)' }}
-                >
-                  Up next
-                </span>
-              )}
             </button>
           </li>
           )

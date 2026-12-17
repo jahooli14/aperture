@@ -58,11 +58,11 @@ export function Ledger({ projectId, ledger, offerBigger = true }: {
   if (!ledger.can.length && !ledger.still && !bigger) return null
 
   return (
-    <div className="space-y-2.5 pt-1">
+    <div className="space-y-4">
       {ledger.can.length > 0 && (
         <div>
           <p className="text-[13px] font-semibold mb-1" style={muted}>What these show</p>
-          <ul className="space-y-1">
+          <ul className="space-y-2">
             {ledger.can.map(c => (
               <li key={c.text} className="text-[15px] leading-snug">
                 {c.text}<span className="text-[13px]" style={muted}> · {pieceList(c.pieces)}</span>

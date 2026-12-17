@@ -81,7 +81,7 @@ export function ProjectNotes({ projectId, notesDoc, embedded }: ProjectNotesProp
       <div className={`flex items-center gap-2 ${embedded ? 'mb-1 justify-end h-4' : 'mb-4'}`}>
         {!embedded && <span className="eyebrow">Notes</span>}
         {!embedded && <div className="h-px flex-grow" style={{ background: 'var(--edge)' }} />}
-        <span className="flex items-center gap-1.5 text-[11px] tracking-wide" style={{ color: 'var(--brand-text-secondary)', opacity: saveState === 'idle' ? 0 : 0.55, transition: 'opacity 0.25s' }}>
+        <span className="flex items-center gap-1.5 text-[13px]" style={{ color: 'var(--brand-text-muted)', opacity: saveState === 'idle' ? 0 : 1, transition: 'opacity 0.25s' }}>
           {saveState === 'saving' ? <><Loader2 className="h-3 w-3 animate-spin" /> Saving</> : saveState === 'saved' ? <><Check className="h-3 w-3" /> Saved</> : null}
         </span>
       </div>

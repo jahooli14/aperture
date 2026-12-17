@@ -57,7 +57,7 @@ export function SpaceNoteSheet({ note, projectTitle, onChanged, onClose }: {
         <div key={url} className="space-y-2">
           <img src={url} alt={note.text || 'Photo'} className="w-full max-h-[44vh] object-contain rounded-xl" />
           {(note.images.length > 1 || words.trim() || note.links.length > 0) && (
-            <button type="button" onClick={() => { void removePhoto(url) }} disabled={busy} className="quiet-pill !text-[12px] disabled:opacity-40">
+            <button type="button" onClick={() => { void removePhoto(url) }} disabled={busy} className="quiet-pill disabled:opacity-40">
               Remove this photo
             </button>
           )}
