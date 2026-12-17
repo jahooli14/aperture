@@ -191,16 +191,7 @@ function TastePage() {
   return (
     <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
 
-      <div
-        role="tablist"
-        aria-label="Taste"
-        className="flex gap-1.5 p-1.5 rounded-2xl"
-        style={{
-          background: 'var(--raised)',
-          border: '1.5px solid var(--edge-bold)',
-          boxShadow: 'var(--shadow-offset)',
-        }}
-      >
+      <div role="tablist" aria-label="Taste" className="flex gap-6 border-b" style={{ borderColor: 'var(--edge)' }}>
         {TASTE_TABS.map(t => {
           const selected = tab === t.id
           return (
@@ -210,12 +201,11 @@ function TastePage() {
               role="tab"
               aria-selected={selected}
               onClick={() => setTab(t.id)}
-              className="flex-1 min-h-[44px] rounded-xl text-[15px] font-semibold transition-colors"
-              style={
-                selected
-                  ? { background: 'var(--butter)', color: 'var(--ink)', border: '1.5px solid var(--ink)' }
-                  : { color: 'var(--mut)', border: '1.5px solid transparent' }
-              }
+              className="min-h-[44px] text-[15px] font-bold -mb-px transition-colors duration-100"
+              style={{
+                color: selected ? 'var(--txt)' : 'var(--mut)',
+                borderBottom: `2px solid ${selected ? 'var(--ink)' : 'transparent'}`,
+              }}
             >
               {t.label}
             </button>
@@ -306,7 +296,6 @@ function TastePage() {
           )}
 
           <section>
-            <h2 className="eyebrow mb-2">Shelves</h2>
             {shelves.length === 0 ? (
               <p className="text-[15px] mb-3" style={{ color: 'var(--brand-text-secondary)' }}>
                 Films, books, records, places. Whatever you're into goes on a shelf.
@@ -346,11 +335,11 @@ function TastePage() {
                 })}
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-2 mt-3">
-              <button type="button" className="quiet-pill min-h-[44px] px-4 inline-flex items-center gap-1.5" onClick={() => setCreateOpen(true)}>
+            <div className="flex flex-wrap items-center gap-x-6 mt-2">
+              <button type="button" className="min-h-[44px] text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--mut)' }} onClick={() => setCreateOpen(true)}>
                 <Plus className="h-4 w-4" aria-hidden /> New shelf
               </button>
-              <Link to="/favourites" className="quiet-pill min-h-[44px] px-4 inline-flex items-center gap-1.5">
+              <Link to="/favourites" className="min-h-[44px] text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ color: 'var(--mut)' }}>
                 <Star className="h-4 w-4" aria-hidden /> Favourites
               </Link>
             </div>

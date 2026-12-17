@@ -123,20 +123,12 @@ export function ReadingPage() {
         ) : list.length === 0 ? (
           <EmptyState icon={BookOpen} title={EMPTY[tab].title} description={EMPTY[tab].description} />
         ) : (
-          <div className="space-y-4">
-            {list.slice(0, visible).map(a => (
-              <div
-                key={a.id}
-                className="rounded-[14px] overflow-hidden transition-transform active:translate-x-[1px] active:translate-y-[1px]"
-                style={{
-                  background: 'var(--raised)',
-                  border: '1.5px solid var(--edge-bold)',
-                  boxShadow: 'var(--shadow-offset)',
-                }}
-              >
-                <ArticleCard article={a} onClick={() => navigate(`/reading/${a.id}`)} />
-              </div>
-            ))}
+          <div>
+            <div className="border-t" style={{ borderColor: 'var(--edge)' }}>
+              {list.slice(0, visible).map(a => (
+                <ArticleCard key={a.id} article={a} onClick={() => navigate(`/reading/${a.id}`)} />
+              ))}
+            </div>
             {visible < list.length && (
               <div className="flex justify-center pt-1">
                 <button type="button" className="quiet-pill min-h-[44px] px-5" onClick={() => setVisible(v => v + PAGE)}>Show more</button>
