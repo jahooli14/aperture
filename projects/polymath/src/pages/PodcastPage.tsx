@@ -83,6 +83,17 @@ function PodcastStudioInner() {
 
   const makingEpisode = useMemo(() => episodes.find(e => e.status === 'making') ?? null, [episodes])
   const prevMakingIdRef = useRef<string | null>(null)
+  // The poll and the create call both see an episode finish; say it once.
+  const toldReadyRef = useRef<Set<string>>(new Set())
+  const tellReady = useCallback((ep: VennEpisode) => {
+    if (toldReadyRef.current.has(ep.id)) return
+    toldReadyRef.current.add(ep.id)
+    addToast({
+      title: 'Episode ready',
+      description: ep.title ?? 'Hit play whenever you’re ready.',
+      variant: 'success',
+    })
+  }, [addToast])
 
   // Poll gently while brewing, and refresh immediately when the user returns to the tab/phone
   useEffect(() => {
@@ -90,15 +101,9 @@ function PodcastStudioInner() {
     prevMakingIdRef.current = makingEpisode?.id ?? null
     if (wasMaking && !makingEpisode) {
       const finished = episodes.find(e => e.id === wasMaking)
-      if (finished?.status === 'ready') {
-        addToast({
-          title: 'Episode ready to listen',
-          description: finished.title ?? 'Your Venn episode is waiting.',
-          variant: 'success',
-        })
-      }
+      if (finished?.status === 'ready') tellReady(finished)
     }
-  }, [makingEpisode, episodes, addToast])
+  }, [makingEpisode, episodes, tellReady])
 
   useEffect(() => {
     if (!makingEpisode && !submitting) return
@@ -148,11 +153,7 @@ function PodcastStudioInner() {
         })
         if (res.episode.status === 'ready') {
           setActiveMakingId(null)
-          addToast({
-            title: 'Episode ready',
-            description: res.episode.title ?? 'Hit play whenever you’re ready.',
-            variant: 'success',
-          })
+          tellReady(res.episode)
         } else if (res.episode.status === 'failed') {
           setActiveMakingId(null)
           addToast({
@@ -313,10 +314,6 @@ function PodcastStudioInner() {
 
         {/* Episodes shelf */}
         <section className="space-y-4">
-          <h2 className="section-header" style={{ margin: 0 }}>
-            your <span>episodes</span>
-          </h2>
-
           {loading ? (
             <div className="rounded-[14px] p-6 text-center text-[14px]" style={{ color: 'var(--mut)' }}>
               Loading episodes…
