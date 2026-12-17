@@ -227,7 +227,7 @@ function PodcastStudioInner() {
     (memories?.length ?? 0) === 0
 
   return (
-    <div className="min-h-screen pb-28">
+    <div>
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
         {/* Studio Header */}
         <header className="space-y-1">

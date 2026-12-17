@@ -70,7 +70,7 @@ export function ReadingPage() {
   }, [articles, tab])
 
   return (
-    <PullToRefresh onRefresh={() => fetchArticles(undefined, true)} className="min-h-screen page-bottom bg-[var(--brand-bg)] text-[var(--txt)]">
+    <PullToRefresh onRefresh={() => fetchArticles(undefined, true)} className="bg-[var(--brand-bg)] text-[var(--txt)]">
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-5">
         <header className="pt-2 pb-1">
           <h1 className="page-hero-sm mb-1" style={{ color: 'var(--txt)' }}>Reading</h1>

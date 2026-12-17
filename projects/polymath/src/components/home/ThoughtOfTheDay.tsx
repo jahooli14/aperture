@@ -86,7 +86,7 @@ export function ThoughtOfTheDay() {
   if (!card) {
     if (memoryCount > 2) return null
     return (
-      <section className="pb-6">
+      <section>
         <h2 className="section-header">thought of the <span>day</span></h2>
         <div className="riso-slip p-5 pr-7">
           <p
@@ -105,7 +105,7 @@ export function ThoughtOfTheDay() {
   }
 
   return (
-    <section className="pb-6">
+    <section>
       <h2 className="section-header">thought of the <span>day</span></h2>
       <motion.blockquote
         initial={{ opacity: 0, y: 10 }}

@@ -155,7 +155,8 @@ export function LoginPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center px-5 relative overflow-hidden"
+      data-no-dock
+      className="min-h-[100dvh] flex flex-col items-center justify-center px-5 relative overflow-hidden"
       style={{ backgroundColor: 'var(--brand-bg)' }}
     >
       <motion.div

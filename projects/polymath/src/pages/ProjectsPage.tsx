@@ -88,7 +88,7 @@ function ProjectsPageInner() {
   }, [stageFilter, counts.active.length, counts.build.length, counts.idea.length, counts.done.length, graveyard.length])
 
   return (
-    <div className="min-h-screen">
+    <div>
       <div className="max-w-2xl mx-auto px-[18px]">
         <div className="flex items-center gap-2 overflow-x-auto pb-3 pt-1 -mx-[18px] px-[18px]">
           <CreateProjectDialog />
@@ -105,7 +105,7 @@ function ProjectsPageInner() {
           ))}
         </div>
         <motion.div
-          className="page-bottom relative z-10"
+          className="relative z-10"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}

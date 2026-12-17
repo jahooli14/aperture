@@ -463,7 +463,7 @@ export function SearchPage() {
       <SubtleBackground />
 
         {/* Dia-leaning search — single big soft input, page is mostly air */}
-        <div className="min-h-screen page-bottom">
+        <div>
           <div className="max-w-2xl mx-auto px-4 sm:px-6">
 
             <header className="page-masthead">

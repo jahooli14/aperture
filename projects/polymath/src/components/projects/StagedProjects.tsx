@@ -579,7 +579,7 @@ export function StagedProjects({
 
   return (
     <MotionConfig reducedMotion="user"><LayoutGroup>
-    <div className="space-y-7 pb-24">
+    <div className="space-y-7">
       {(stageFilter === 'all' || stageFilter === 'active') && groups.active.length > 0 && (
         <Section id="stage-active" title="Making now" note={groups.active.length > 1 ? 'Everything you’re making. One is on Today, the big card on your home page.' : undefined}>
           <div className={groups.active.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'space-y-3'}>

@@ -2,7 +2,8 @@
  * Clean top header:
  * - On top-level tabs (Today, Projects, Notes, Taste): page title + date (on Today)
  *   on the left, Search + Settings on the right.
- * - On deeper pages: `< Back` pill link (`state.backTo`) + Search/Settings.
+ * - On deeper pages: `< Back` pill link (`state.backTo`) only.
+ * - Settings and Search: just their name.
  */
 
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -165,7 +166,9 @@ export function AppHeader() {
                 ) : null}
               </button>
             )}
-            {pathname !== '/search' && (
+            {/* Search and Settings live on the four tabs only (Dec 2026, calm
+                pass): a deeper page has its back link and nothing to compete. */}
+            {isTopTab && (
               <button
                 type="button"
                 className="masthead-action"
@@ -175,7 +178,7 @@ export function AppHeader() {
                 <Search className="h-5 w-5" aria-hidden />
               </button>
             )}
-            {pathname !== '/settings' && (
+            {isTopTab && (
               <button
                 type="button"
                 className="masthead-action"

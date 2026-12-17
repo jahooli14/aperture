@@ -34,9 +34,6 @@
  *   .section-header       — older name for the same rule. Prefer the above.
  *
  * Layout:
- *   .page-bottom          — clears the floating nav + home-indicator inset.
- *                           Put it on a page's outer scroller instead of
- *                           picking a pb-* by eye.
  *   .shelf-fade           — softens the right edge of a horizontal card
  *                           row so the peeking card dissolves rather than
  *                           being cut mid-word.
@@ -110,7 +107,7 @@
      the page (Home's Settings link, most visibly) sat underneath the nav
      pill. The bar is ~56px of chrome plus a 1rem gap plus the inset, so
      this is that, plus room to breathe. */
-  --nav-clearance: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  --nav-clearance: calc(6rem + env(safe-area-inset-bottom, 0px));
 
   /* Surface radii */
   --soft-radius: 16px;
@@ -122,14 +119,6 @@
   --soft-surface-hover: rgba(255, 255, 255, 0.05);
   --soft-border: rgba(255, 255, 255, 0.06);
   --soft-border-focus: rgba(var(--brand-primary-rgb), 0.35);
-}
-
-/* ─── Bottom clearance ─────────────────────────────────────────── */
-/* Put this on a page's outermost scrolling container so its last row
-   clears the floating nav. Don't hand-pick a pb-* for this. */
-
-.page-bottom {
-  padding-bottom: var(--nav-clearance);
 }
 
 /* ─── Horizontal shelf edge ────────────────────────────────────── */

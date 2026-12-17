@@ -112,7 +112,7 @@ function NotesPage() {
   useEffect(() => setVisible(PAGE_SIZE), [filter, tab])
 
   return (
-    <div className="max-w-2xl mx-auto px-[18px] pt-3 page-bottom">
+    <div className="max-w-2xl mx-auto px-[18px] pt-3">
       <div role="tablist" aria-label="Notes" className="flex gap-1 p-1 rounded-2xl mb-5" style={{ background: 'var(--raised)', border: '1px solid var(--edge)' }}>
         {TABS.map(t => (
           <button

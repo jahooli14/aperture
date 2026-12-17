@@ -245,7 +245,7 @@ export function OnboardingPage() {
     : {}
 
   return (
-    <div className="min-h-screen flex flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] max-w-xl mx-auto w-full" style={{ background: 'var(--brand-bg)' }}>
+    <div data-no-dock className="min-h-[100dvh] flex flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] max-w-xl mx-auto w-full" style={{ background: 'var(--brand-bg)' }}>
       {isPreview && (
         <div
           className="mt-2 mb-1 px-3 py-2 rounded-xl flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em]"
