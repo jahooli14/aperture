@@ -120,6 +120,7 @@ export function StandingQuestion() {
     }
   })
   const [kept, setKept] = useState<'idle' | 'saving' | 'kept' | 'failed'>('idle')
+  const [moreOpen, setMoreOpen] = useState(false)
   const [foldOpen, setFoldOpen] = useState(false)
   const [tryOpen, setTryOpen] = useState(false)
   const [creatingIdea, setCreatingIdea] = useState(false)
@@ -764,18 +765,30 @@ export function StandingQuestion() {
             <div className="flex flex-wrap items-center gap-x-4">
               <button
                 type="button"
-                aria-expanded={foldOpen}
-                disabled={furthering || rerolling || folding}
+                aria-expanded={moreOpen}
                 className={quietLink}
-                onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
+                onClick={() => setMoreOpen(o => !o)}
               >
-                Fold into an idea
+                {moreOpen ? 'less' : 'more'}
               </button>
-              <MakeEpisodeLink
-                request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
-                label="Make an episode"
-                className={quietLink}
-              />
+              {moreOpen && (
+                <>
+                  <button
+                    type="button"
+                    aria-expanded={foldOpen}
+                    disabled={furthering || rerolling || folding}
+                    className={quietLink}
+                    onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
+                  >
+                    Fold into an idea
+                  </button>
+                  <MakeEpisodeLink
+                    request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
+                    label="Make an episode"
+                    className={quietLink}
+                  />
+                </>
+              )}
             </div>
           )}
 
