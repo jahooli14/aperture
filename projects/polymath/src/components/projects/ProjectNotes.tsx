@@ -93,6 +93,7 @@ export function ProjectNotes({ projectId, notesDoc, embedded }: ProjectNotesProp
           onBlurSave={onBlurSave}
           placeholder={embedded ? "Write about it in your own words…" : "Drop text, links, or images for this project…"}
           enableImages
+          showImageRow={!embedded}
           variant={embedded ? 'bare' : 'bordered'}
           minHeight={boxHeight}
         />

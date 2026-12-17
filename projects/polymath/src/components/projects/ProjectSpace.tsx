@@ -4,14 +4,14 @@
  * page for ideas and build-list items, where there's no next move to show
  * and the material IS the project (projectSpaceOps.materialLeads).
  *
- * Adding is one tap: a photo (camera or library), a link, a note said or
- * typed, or something made. Each becomes a note filed under the project
+ * Adding is one quiet link: a photo (camera or library), a link, or
+ * something made. Words go in the writing box, or the + (filed here). Each becomes a note filed under the project
  * (lib/projectSpace.ts), so it also feeds the takes. Made pieces open their
  * own sheet, where they're edited as before.
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Link2, Mic, PenLine, Plus } from 'lucide-react'
+import { Camera, Link2, Mic, Plus } from 'lucide-react'
 import { loadSpace } from '../../lib/projectSpace'
 import { entriesOf, photosOf, shortDate, stageOf, withoutLatestUpdate, type Entry, type SpaceData, type SpaceNote } from '../../lib/projectSpaceOps'
 import { projectShape } from '../../lib/projectShape'
@@ -29,13 +29,11 @@ const PHOTOS_SHOWN = 6
 const ENTRIES_SHOWN = 5
 const EMPTY: SpaceData = { notes: [], made: [], made_available: false }
 
-export function ProjectSpace({ project, addingMade, onAddingMadeChange, updateAbove, lastUpdateAbove }: {
+export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpdateAbove }: {
   project: Project
   /** "Made something?" after an Update opens the made sheet from here. */
   addingMade?: boolean
   onAddingMadeChange?: (open: boolean) => void
-  /** The page has an Update box above (an active project): no Note button. */
-  updateAbove?: boolean
   /** The newest Update already shows above as "where you are": don't repeat it. */
   lastUpdateAbove?: boolean
 }) {
@@ -104,14 +102,15 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, updateAb
       {/* Their own words come first: the project's free-writing page lives here, in the one space. */}
       {!editorBelow && <ProjectNotes embedded projectId={project.id} notesDoc={project.notes_doc} />}
 
-      <div className="flex flex-wrap gap-2">
-        <button className="quiet-pill min-h-[40px]" onClick={() => photoInput.current?.click()}><Camera size={13} /> Photo</button>
-        <button className="quiet-pill min-h-[40px]" onClick={() => setAdding('link')}><Link2 size={13} /> Link</button>
-        {!updateAbove && <button className="quiet-pill min-h-[40px]" onClick={() => setAdding('note')}><PenLine size={13} /> Note</button>}
+      {/* Quiet links, not a row of buttons: the writing box above and the +
+          (which files a note under this project) already take words. */}
+      <div className="flex flex-wrap items-center gap-x-5">
+        <button className="space-add" onClick={() => photoInput.current?.click()}><Camera size={14} /> Add a photo</button>
+        <button className="space-add" onClick={() => setAdding('link')}><Link2 size={14} /> Add a link</button>
         {/* An idea has nothing made yet: don't offer it. */}
         {data.made_available && stageOf(project) !== 'idea' && (
-          <button className="quiet-pill min-h-[40px]" onClick={() => onAddingMadeChange?.(true)}>
-            <Plus size={13} />{' '}
+          <button className="space-add" onClick={() => onAddingMadeChange?.(true)}>
+            <Plus size={14} />
             {ongoing
               ? (unit ? `Finished ${unit}` : 'Finished piece')
               : (unit ? `A ${unit} you made` : 'Something you made')}
