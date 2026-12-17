@@ -71,8 +71,8 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
   const last = shown[shown.length - 1]
 
   return (
-    <section className="mb-6 pt-5 border-t" style={{ borderColor: 'var(--edge)' }} aria-live="polite">
-      <p className="text-[13px] font-semibold mb-3" style={{ color: 'var(--brand-text-secondary)' }}>Something true to go with it</p>
+    <section className="mb-8 pt-6 border-t" style={{ borderColor: 'var(--edge)' }} aria-live="polite">
+      <p className="text-[13px] font-semibold mb-4" style={{ color: 'var(--brand-text-secondary)' }}>Something true to go with it</p>
       {shown.length > 0 && (
         <ol className="space-y-3 mb-3">
           {shown.map((s, i) => {
