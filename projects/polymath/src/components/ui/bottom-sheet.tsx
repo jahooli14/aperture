@@ -75,7 +75,7 @@ const BottomSheetOverlay = React.forwardRef<
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.15, ease: [0.32, 0.72, 0, 1] }}
+      transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
       className={cn(
         'fixed inset-0 z-[10000]',
         // Solid dim, no backdrop blur: a full-screen blur re-rendered under
@@ -169,12 +169,7 @@ const SheetPanel = React.forwardRef<
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
-        transition={{
-          type: 'spring',
-          damping: 38,
-          stiffness: 560,
-          mass: 0.4,
-        }}
+        transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
         onAnimationComplete={handleAnimationComplete}
         drag="y"
         dragListener={false}
@@ -188,7 +183,7 @@ const SheetPanel = React.forwardRef<
           opacity,
           bottom: keyboardInset,
           maxHeight: keyboardInset > 0 ? `calc(100vh - ${keyboardInset + 16}px)` : undefined,
-          transition: 'bottom 0.2s ease-out',
+          transition: 'bottom 0.22s cubic-bezier(0.2, 0, 0, 1)',
           // Solid panel. A blurred, translucent one cost a repaint on every
           // frame of the slide and visibly popped when it "settled".
           background: 'var(--raised)',
@@ -212,7 +207,7 @@ const SheetPanel = React.forwardRef<
         >
           <div
             className="w-12 h-1.5 rounded-full"
-            style={{ backgroundColor: 'var(--raised-2)' }}
+            style={{ backgroundColor: 'var(--edge-bold)' }}
           />
         </div>
 
@@ -223,13 +218,13 @@ const SheetPanel = React.forwardRef<
             onOpenChange(false)
           }}
           className={cn(
-            'absolute right-4 top-4',
+            'absolute right-4 top-3',
             'h-11 w-11',
             'flex items-center justify-center',
             'rounded-full',
             'focus:outline-none focus:ring-2 focus:ring-[var(--peach)]',
             'z-10',
-            'touch-manipulation active:scale-95 transition-transform'
+            'touch-manipulation row-press'
           )}
           style={{
             backgroundColor: 'var(--raised-2)',
@@ -260,7 +255,7 @@ const BottomSheetHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      'flex flex-col space-y-2 pt-2 pb-4',
+      'flex flex-col space-y-2 pt-2 pb-4 pr-14',
       className
     )}
     {...props}

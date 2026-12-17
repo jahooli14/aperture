@@ -103,7 +103,7 @@ export function CreateMenuModal({ isOpen, onClose, onAction, projectTitle }: Cre
                     >
                         {/* Drag handle */}
                         <div className="flex justify-center pt-3 pb-1" aria-hidden="true">
-                            <div className="w-10 h-1 rounded-full bg-[var(--raised-2)]" />
+                            <div className="w-10 h-1 rounded-full bg-[var(--edge-bold)]" />
                         </div>
 
                         {/* Header */}
@@ -139,7 +139,7 @@ export function CreateMenuModal({ isOpen, onClose, onAction, projectTitle }: Cre
                                             onClose()
                                             onAction(action.id)
                                         }}
-                                        className={`on-pastel flex flex-col justify-between gap-3 p-4 rounded-2xl text-left active:scale-[0.99] transition-transform min-h-[100px] ${lastOdd ? 'col-span-2' : ''}`}
+                                        className={`on-pastel flex flex-col justify-between gap-3 p-4 rounded-2xl text-left row-press-flat min-h-[100px] ${lastOdd ? 'col-span-2' : ''}`}
                                         style={{ background: action.tint, color: 'var(--ink)' }}
                                     >
                                         <Icon className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />

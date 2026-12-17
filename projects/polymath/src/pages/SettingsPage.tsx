@@ -212,7 +212,7 @@ export function SettingsPage() {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.1 }}
     >
-      <div className="max-w-2xl mx-auto px-5 pt-3 space-y-9">
+      <div className="max-w-2xl mx-auto px-5 pt-3 space-y-8">
         {/* What matters for a stretch of time. The card names itself. */}
         <section id="set-now" className="scroll-mt-4">
           <SeasonRow />
@@ -268,7 +268,8 @@ export function SettingsPage() {
                     setTheme(option.value)
                     setTheseusTheme(option.value)
                   }}
-                  className={`min-h-[44px] p-3 rounded-xl flex items-center justify-center gap-2.5 font-bold ${isSelected ? 'solid-button' : 'soft-button'}`}
+                  className="min-h-[44px] p-3 rounded-xl flex items-center justify-center gap-2.5 font-bold seg"
+                  data-on={isSelected ? 'true' : 'false'}
                 >
                   <span
                     aria-hidden="true"
@@ -289,7 +290,8 @@ export function SettingsPage() {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setFontSize(option.value)}
-                  className={`min-h-[44px] p-3 rounded-xl text-center font-bold ${isSelected ? 'solid-button' : 'soft-button'}`}
+                  className="min-h-[44px] p-3 rounded-xl text-center font-bold seg"
+                  data-on={isSelected ? 'true' : 'false'}
                   style={{ fontSize: option.value === 'small' ? '14px' : option.value === 'large' ? '18px' : '16px' }}
                 >
                   {option.label}

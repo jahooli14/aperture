@@ -22,6 +22,14 @@
   src: url('/fonts/bricolage-latin.woff2') format('woff2');
 }
 
+:root {
+  /* Spacing scale (4/8/12/16/24/32/48) and motion: use these in shared pieces */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --dur-fast: 120ms; --dur-base: 220ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
 :root,
 [data-theme="paper"] {
   /* Ink & Warm Archival Paper (default) */
@@ -263,7 +271,7 @@ body::before { display: none !important; }
   border-radius: 12px;
   box-shadow: var(--shadow-offset);
   overflow: visible;
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease, filter 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
 }
 .riso-btn-ink {
   background: var(--raised-2);
@@ -316,7 +324,7 @@ body::before { display: none !important; }
   background: var(--raised-2);
   border: 1.5px solid var(--edge-bold);
   box-shadow: var(--shadow-offset);
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease, background 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .quiet-pill:active {
   transform: translate(2px, 2px);
@@ -335,7 +343,7 @@ body::before { display: none !important; }
   font-weight: 700;
   border: 1.5px solid var(--edge-bold);
   box-shadow: var(--shadow-offset);
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .solid-button { background: var(--peach); color: var(--ink); border-color: var(--ink); }
 .soft-button { background: var(--raised-2); color: var(--txt); }
@@ -441,7 +449,7 @@ body::before { display: none !important; }
   color: var(--txt);
   border-radius: 12px;
   box-shadow: var(--shadow-offset);
-  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .masthead-action:hover { background: var(--glass-surface-active); }
 .masthead-action:active {
@@ -449,7 +457,34 @@ body::before { display: none !important; }
   box-shadow: var(--shadow-offset-pressed);
 }
 
+/* A choice among a few (theme, text size): flat, the chosen one filled. No lit button. */
+.seg {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; border-radius: 12px; font-size: 15px;
+  color: var(--txt); background: transparent; border: 1.5px solid var(--edge-bold);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.seg[data-on='true'] { background: var(--peach); color: var(--ink); border-color: var(--ink); }
+.seg:active { background: var(--raised-2); }
+.seg[data-on='true']:active { background: var(--peach); }
+
+/* Loading blocks: flat, a plain opacity pulse (no gradient sweep). */
+.shimmer {
+  background: var(--raised-2);
+  background-size: auto;
+  animation: calm-pulse 1.6s var(--ease-out) infinite alternate;
+}
+@keyframes calm-pulse { from { opacity: 1; } to { opacity: 0.55; } }
+.row-press-flat:active { filter: brightness(0.96); }
+
+/* Rows press with a flat colour shift, same beat as the buttons. */
+.row-press { transition: background var(--dur-fast) var(--ease-out); }
+.row-press:active { background: var(--raised-2); }
+
 @media (prefers-reduced-motion: reduce) {
+  .row-press,
+  .seg { transition: none; }
+  .shimmer { animation: none; }
   .mull-line { animation: none; opacity: 1; }
   .riso-stack,
   .riso-stack > button,
@@ -492,7 +527,7 @@ body::before { display: none !important; }
   color: var(--txt);
   font-weight: 700;
   font-size: 14px;
-  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .nav-pill:hover { background: var(--glass-surface-active); }
 .nav-pill:active {
@@ -652,7 +687,7 @@ body::before { display: none !important; }
 
 .riso-stack {
   position: relative;
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .riso-stack:active {
   transform: translate(1px, 1px);
