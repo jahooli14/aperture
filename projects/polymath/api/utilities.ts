@@ -863,10 +863,9 @@ async function handleGenerateProjectIdeas(req: VercelRequest, res: VercelRespons
 
     const tLlmStart = Date.now()
     const { generateProjectIdeas } = await import('./_lib/project-ideas/generator.js')
-    // User-triggered runs go through the FAST path: crossover-only on
-    // Flash-Lite, ~5–10s. The cron path keeps the full pipeline (Read +
-    // crossover, full Flash) — cron pre-bakes the wow ideas that user
-    // clicks unlock instantly via the queue short-circuit above.
+    // Both a press and the nightly bake go through the FAST path (one
+    // Flash call; craft × subject first, see project-ideas/craft-subject.ts).
+    // Cron pre-bakes the idea a press then serves instantly from the queue.
     //
     // Session feeling — when the user has tapped focused/scattered/restless
     // before re-rolling, pass it to the generator so the prompt knows what
@@ -878,11 +877,9 @@ async function handleGenerateProjectIdeas(req: VercelRequest, res: VercelRespons
 
     // Custom editorial brief for the fast path — settable per-user from
     // the Settings page. NULL / empty → generator falls back to its
-    // built-in default. Only the user path uses this; cron stays on the
-    // strict locked-pair pipeline so longitudinal Read mode keeps its
-    // full structure.
+    // built-in default. The nightly bake follows it too.
     let brief: string | null = null
-    if (!viaCron) {
+    {
       const { data: prefs } = await supabase
         .from('user_settings')
         .select('idea_prompt')
@@ -899,7 +896,12 @@ async function handleGenerateProjectIdeas(req: VercelRequest, res: VercelRespons
     // — the "no new idea for a month" deadlock. force=true lets cron fall
     // back to permissive (then a template floor) so each run produces
     // something to refresh the queue. fast stays cron/user-specific.
-    const genOpts = { force: true, fast: !viaCron, feeling, brief, scope }
+    //
+    // Cron runs the same path as a press since 17 Dec 2026: its Read +
+    // locked-pair pass had baked "a vocal take over track two" about 25
+    // times in 40 days, and a press serves the baked idea first. Read and
+    // the locked pairs are still the generator's non-fast path, unused.
+    const genOpts = { force: true, fast: true, feeling, brief, scope }
     let result = await generateProjectIdeas(gathered, genOpts)
     console.log(`[generate-project-ideas] generation finished in ${Date.now() - tLlmStart}ms: ${result.ideas.length} ideas, reason=${result.reason ?? 'ok'}`)
 

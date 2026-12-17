@@ -31,6 +31,7 @@ import { MODELS } from '../models.js'
 import { pickSeedPairs, tokenise, relatedness, parseEmbedding, type SeedCandidate } from './seed-picker.js'
 import { PLAIN_ENGLISH_RULES } from '../plain-english.js'
 import { DEFAULT_IDEA_BRIEF, HOUR_IDEA_BRIEF } from './default-prompt.js'
+import { buildCraftIdeaPrompt, parseCraftIdea, pickCraftPairs, subjectsFrom } from './craft-subject.js'
 import type { ArrivalKind, CentreKind, GatherResult, GenerationResult, IdeaEvidence, IdeaOutcome, ProjectIdea, SeedPair } from './types.js'
 
 /** Built ideas now carry their real outcome (see types.ts / gather.ts). The
@@ -351,10 +352,17 @@ async function runFastSingleAttempt(
   scope: IdeaScope,
   opts: { attempt: number; temperature: number; timeoutMs: number },
 ): Promise<ProjectIdea | null> {
+  // First choice: a craft they make × a subject from elsewhere, both picked
+  // in code (craft-subject.ts). Each attempt draws fresh pairs.
+  if (scope !== 'hour' && (gathered.crafts?.length ?? 0) > 0) {
+    const idea = await runCraftRounds(gathered, brief, opts)
+    if (idea || subjectsFrom(gathered).length > 0) return idea
+  }
   // With a picture of them (portrait.ts), the first try is the middle of
   // their lines: a brand-new project, every existing one off-limits.
   // Measured: given the lines inside the big prompt, three presses of three
-  // all revived the same abandoned project.
+  // all revived the same abandoned project. (Since 17 Dec 2026 only used
+  // when they have no craft with pieces yet: it made contraptions.)
   const fromLines = scope !== 'hour' && opts.attempt === 1 && (gathered.lines?.length ?? 0) >= 2
   const prompt = scope === 'hour'
     ? buildFastHourPrompt(gathered, feeling)
@@ -386,6 +394,54 @@ async function runFastSingleAttempt(
   }
   console.log(`[project-ideas] fast/single attempt ${opts.attempt} responded in ${Date.now() - t0}ms (${raw.length} chars)`)
   return parseFastIdea(raw, gathered, dormant, scope)
+}
+
+/** A round costs about a second, so a set of subjects that fits nothing
+ *  ("pair": null) gets two more fresh sets before giving up. */
+const CRAFT_ROUNDS = 3
+
+async function runCraftRounds(
+  gathered: GatherResult,
+  brief: string | null,
+  opts: { attempt: number; temperature: number; timeoutMs: number },
+): Promise<ProjectIdea | null> {
+  const started = Date.now()
+  const tried = new Set<string>()
+  for (let round = 0; round < CRAFT_ROUNDS; round++) {
+    const left = opts.timeoutMs - (Date.now() - started)
+    if (left < 3_000) return null
+    const subjects = subjectsFrom(gathered).filter(s => !tried.has(s.id))
+    const pairs = pickCraftPairs(gathered.crafts ?? [], subjects, 3, Math.random, new Set(gathered.recent_craft_ids ?? []))
+    if (!pairs.length) return null
+    pairs.forEach(p => tried.add(p.subject.id))
+    const idea = await runCraftAttempt(gathered, pairs, brief, { ...opts, timeoutMs: left })
+    if (idea) return idea
+  }
+  return null
+}
+
+async function runCraftAttempt(
+  gathered: GatherResult,
+  pairs: ReturnType<typeof pickCraftPairs>,
+  brief: string | null,
+  opts: { attempt: number; temperature: number; timeoutMs: number },
+): Promise<ProjectIdea | null> {
+  const prompt = buildCraftIdeaPrompt(pairs, gathered, PLAIN_ENGLISH_RULES, brief)
+  console.log(`[project-ideas] craft attempt ${opts.attempt}: ${pairs.map(p => `"${p.craft.title}" × ${p.subject.kind}:"${p.subject.label.slice(0, 40)}"`).join('; ')}`)
+  const t0 = Date.now()
+  try {
+    const raw = await withTimeout(
+      generateText(prompt, { model: MODELS.FLASH_CHAT, maxTokens: 2000, temperature: opts.temperature, responseFormat: 'json', thinkingLevel: 'low' }),
+      opts.timeoutMs,
+      `craft attempt ${opts.attempt}`,
+    )
+    const { idea, why } = parseCraftIdea(raw, pairs)
+    console.log(`[project-ideas] craft attempt ${opts.attempt} in ${Date.now() - t0}ms: ${idea ? `"${idea.title}"` : `dropped (${why})`}`)
+    return idea
+  } catch (err) {
+    console.error(`[project-ideas] craft attempt ${opts.attempt} threw after ${Date.now() - t0}ms:`, err)
+    return null
+  }
 }
 
 /** Format list_items grouped by type, weighting reactions and 5★ ratings and

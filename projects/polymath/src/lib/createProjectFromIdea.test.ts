@@ -48,4 +48,18 @@ describe('createProjectFromIdea', () => {
     expect(post).toHaveBeenCalledWith('utilities?resource=project-ideas-feedback', { id: 'idea-1', status: 'built' })
     expect(useProjectIdeasStore.getState().ideas).toHaveLength(0)
   })
+
+  it('starts it as Making now and keeps the first step as their move', async () => {
+    post.mockImplementation(async (url: string) => (url === 'utilities?resource=shape-project' ? { tasks: [] } : {}))
+    const createProject = vi.fn(async (data: Partial<Project>) => ({ id: 'p-new', ...data } as Project))
+
+    await createProjectFromIdea(sampleIdea, createProject)
+
+    expect(createProject).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'active',
+      metadata: expect.objectContaining({ stage: 'active', from_idea: 'idea-1' }),
+    }))
+    expect(post).toHaveBeenCalledWith('utilities?resource=move', { project_id: 'p-new', action: 'set', text: 'Pick four tracks in the same key.' })
+    expect(post).toHaveBeenCalledWith('utilities?resource=project-ideas-feedback', { id: 'idea-1', status: 'built' })
+  })
 })
