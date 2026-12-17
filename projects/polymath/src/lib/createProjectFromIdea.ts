@@ -21,7 +21,9 @@ export async function createProjectFromIdea(
   const description = [
     idea.mode === 'read' && idea.pattern ? idea.pattern : null,
     idea.pitch,
-    idea.next_step ? `First move: ${idea.next_step}` : null,
+    // Kept as an idea, the first step rides in the words; started, it is
+    // the move instead (below), so it isn't said twice.
+    options?.asIdea && idea.next_step ? `First move: ${idea.next_step}` : null,
   ].filter(Boolean).join('\n\n')
 
   if (options?.asIdea) {
@@ -82,6 +84,10 @@ export async function createProjectFromIdea(
       progress: 0,
       is_shaped: tasks.length > 0,
       from_idea: idea.id,
+      // "Start" means Making now, not the build list (17 Dec 2026: every
+      // idea started from here had sat on the list untouched). It never
+      // takes Today from what's there.
+      stage: 'active',
       ...(endGoal ? { end_goal: endGoal, end_goal_source: 'guide' as const } : {}),
       project_mode: endGoal ? 'completion' : 'recurring',
       ...(tags.length ? { tags } : {}),
@@ -90,6 +96,16 @@ export async function createProjectFromIdea(
       ...(idea.mode === 'hour' ? { scope: 'hour' } : {}),
     },
   })
+
+  // They tapped Start on this first step, so it is their move (only a
+  // move from their own words or taps is shown). Best-effort.
+  if (idea.next_step?.trim()) {
+    try {
+      await api.post('utilities?resource=move', { project_id: created.id, action: 'set', text: idea.next_step.trim() })
+    } catch (err) {
+      console.warn('[createProjectFromIdea] first step not kept:', err)
+    }
+  }
 
   // Mark it built so the server clears it from the pending queue and the
   // generator's avoid-list never re-proposes it. Best-effort — the
