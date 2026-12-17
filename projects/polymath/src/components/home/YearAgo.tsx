@@ -27,11 +27,11 @@ export function YearAgo() {
   const { note, label } = pick
   const [first, ...rest] = label.split(' ')
   return (
-    <section className="pb-6">
+    <section>
       <h2 className="section-header">{first} <span>{rest.join(' ')}</span></h2>
-      <div className="py-5 px-1 border-t border-b" style={{ borderColor: 'var(--edge-bold)' }}>
+      <div className="py-4 border-t border-b" style={{ borderColor: 'var(--edge)' }}>
         {note.title && (
-          <p className="eyebrow mb-2" style={{ color: 'var(--mut)' }}>{note.title}</p>
+          <p className="text-[15px] font-bold mb-1" style={{ color: 'var(--txt)' }}>{note.title}</p>
         )}
         <p
           className="text-[16px] leading-[1.55] line-clamp-8"
@@ -43,8 +43,8 @@ export function YearAgo() {
           {note.body}
         </p>
         <div className="flex items-center gap-3 mt-3">
-          <span className="font-mono text-[11px] uppercase tracking-[0.1em]" style={{ color: 'var(--mut)' }}>
-            {new Date(note.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+          <span className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>
+            {new Date(note.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
           </span>
           <NoteAudioButton memoryId={note.id} hasAudio={note.has_audio} />
         </div>

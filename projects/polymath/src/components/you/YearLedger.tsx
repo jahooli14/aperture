@@ -29,13 +29,13 @@ export function YearLedger() {
 
   const n = year.days.length
   return (
-    <section className="mb-8" aria-label="Your year">
+    <section aria-label="Your year">
       {n === 0 ? (
         <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
           Nothing yet. Every day you add a note to a project or tap Update shows up here.
         </p>
       ) : (
-        <div className="glass-card p-4">
+        <div>
           <p className="type-lead">The days you made or worked on something, this past year.</p>
           <div
             className="mt-3 grid gap-[2px]"
@@ -46,12 +46,12 @@ export function YearLedger() {
               <span
                 key={i} title={c.day ? shortDay(c.day) : undefined}
                 className="aspect-square rounded-[2px]"
-                style={{ background: c.on ? 'var(--brand-primary)' : c.day ? 'rgba(148,163,184,0.14)' : 'transparent' }}
+                style={{ background: c.on ? 'var(--brand-primary)' : c.day ? 'var(--edge)' : 'transparent' }}
               />
             ))}
           </div>
           {year.comebacks.length > 0 && (
-            <ul className="mt-4 space-y-1.5 border-t pt-3" style={{ borderColor: 'rgba(148,163,184,0.2)' }}>
+            <ul className="mt-4 space-y-1.5">
               {year.comebacks.map(c => (
                 <li key={c.project_id + c.day} className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
                   You went back to {c.title} on {shortDay(c.day)}, after {c.gap} days away.
