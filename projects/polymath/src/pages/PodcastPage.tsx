@@ -322,7 +322,7 @@ function PodcastStudioInner() {
                       : { color: 'var(--mut)' }
                   }
                 >
-                  Quick walk · 4m
+                  Quick walk · 5m
                 </button>
                 <button
                   type="button"

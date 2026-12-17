@@ -356,7 +356,8 @@ async function runFastSingleAttempt(
   // in code (craft-subject.ts). Each attempt draws fresh pairs.
   if (scope !== 'hour' && (gathered.crafts?.length ?? 0) > 0) {
     const idea = await runCraftRounds(gathered, brief, opts)
-    if (idea || subjectsFrom(gathered).length > 0) return idea
+    if (idea) return idea
+    // Nothing fit: fall back to the older prompt rather than say nothing (hand-over gate, 17 Dec).
   }
   // With a picture of them (portrait.ts), the first try is the middle of
   // their lines: a brand-new project, every existing one off-limits.

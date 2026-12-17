@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readTurn, stepText, sharesAWord } from './thread-turn'
+import { readTurn, stepText, sharesAWord, wantsTurn } from './thread-turn'
 
 const book = {
   anchor: 'The mention of the dog in chapter two is meant to hold all the way through.\nGoing Analogue — Your novel follows an insomniac man who goes analogue in a town',
@@ -57,5 +57,17 @@ describe('the turn after a thread step', () => {
   it('counts short real words, not little ones', () => {
     expect(sharesAWord('the slips in your mix', 'done mix eight')).toBe(true)
     expect(sharesAWord('your one way', 'the one way')).toBe(false)
+  })
+})
+
+describe('wantsTurn', () => {
+  it('never turns two steps in a row', () => {
+    expect(wantsTurn(2, 'Horseflies avoid striped hides.', 'a novel about sleep')).toBe(false)
+  })
+  it('skips the turn when the fact already names their thing', () => {
+    expect(wantsTurn(1, 'Zebra stripes confuse horseflies.', 'zebra stripes painting')).toBe(false)
+  })
+  it('turns when the link is not plain', () => {
+    expect(wantsTurn(1, 'Horseflies avoid striped hides.', 'a novel about sleep')).toBe(true)
   })
 })

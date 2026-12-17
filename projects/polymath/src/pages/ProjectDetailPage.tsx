@@ -791,7 +791,7 @@ export function ProjectDetailPage() {
               <div className="pt-3 space-y-5">
                 {showThemes && (
                   <div className="h1-threads-wrap">
-                    <ProjectThemes project={project} quiet />
+                    <ProjectThemes project={project} quiet inFold />
                   </div>
                 )}
 

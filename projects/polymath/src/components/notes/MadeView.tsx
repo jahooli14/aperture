@@ -54,7 +54,11 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
   const groups = useMemo(() => {
     const by = new Map<string, ProjectOutput[]>()
     for (const i of items ?? []) by.set(i.project_id, [...(by.get(i.project_id) ?? []), i])
-    return [...by.entries()].sort((a, b) => b[1][0].made_on.localeCompare(a[1][0].made_on))
+    // Newest first inside every group, so the order never flips between
+    // shelves (hand-over gate, 17 Dec: chapters read oldest first, mixes newest).
+    const newestFirst = (l: ProjectOutput[]) => [...l].sort((a, b) => b.made_on.localeCompare(a.made_on))
+    return [...by.entries()].map(([id, l]) => [id, newestFirst(l)] as [string, ProjectOutput[]])
+      .sort((a, b) => b[1][0].made_on.localeCompare(a[1][0].made_on))
   }, [items])
   // Something big still half made: no bigger offers anywhere until it's done.
   const bigUnderway = projects.some(p => projectStage(p) === 'active' && projectShape(p) === 'big')

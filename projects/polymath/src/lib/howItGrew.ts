@@ -56,8 +56,10 @@ export function howItGrew(pieces: DatedPiece[], start: Start | null, now = new D
   const first = sorted[0]
   if (start) {
     const gap = (at(first.made_on) - Date.parse(start.at)) / DAY
-    if (gap < 1) out.push('The first one was made the same day.')
-    else out.push(`The first one came ${span(gap)} later.`)
+    // One piece is not "the first one" (hand-over gate, 17 Dec).
+    const it = sorted.length === 1 ? 'Made' : 'The first one came'
+    if (gap < 1) out.push(sorted.length === 1 ? 'Made the same day.' : 'The first one was made the same day.')
+    else out.push(`${it} ${span(gap)} later.`)
   } else if (sorted.length > 1) {
     out.push(`The first one is from ${madeWhen(first.made_on, now)}.`)
   }

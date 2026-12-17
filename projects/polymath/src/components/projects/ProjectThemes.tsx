@@ -19,7 +19,8 @@ import { ThemesUpdatedNote, useRefreshThemes } from './ThemesFollowNotes'
 import type { Project } from '../../types'
 
 /** `quiet`: another card on the page already has the lit action, so this one steps back. */
-export function ProjectThemes({ project, onGo, quiet }: { project: Project; onGo?: () => void; quiet?: boolean }) {
+/** `inFold`: it sits under a fold already headed "Threads", so it doesn't say it again. */
+export function ProjectThemes({ project, onGo, quiet, inFold }: { project: Project; onGo?: () => void; quiet?: boolean; inFold?: boolean }) {
   const themes = readThemes(project.metadata)
   const ongoing = projectShape(project) === 'ongoing'
   const heading = ongoing ? 'Practising' : 'Threads'
@@ -180,8 +181,8 @@ export function ProjectThemes({ project, onGo, quiet }: { project: Project; onGo
 
   return (
     <div className="glass-card p-5 space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="eyebrow">{heading}</p>
+      <div className={`flex items-center ${inFold && heading === 'Threads' ? 'justify-end' : 'justify-between'}`}>
+        {!(inFold && heading === 'Threads') && <p className="eyebrow">{heading}</p>}
         <button
           onClick={() => open(themes.map(t => t.text))}
           className="text-[13px] py-1 px-2 -mr-2"

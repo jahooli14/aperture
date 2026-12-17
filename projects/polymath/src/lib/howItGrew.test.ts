@@ -17,8 +17,9 @@ describe('howItGrew', () => {
   })
   it('measures from the first words when there are some', () => {
     const start = { quote: 'Paint the petrol stations I pass.', at: '2026-03-02T09:00:00.000Z' }
-    expect(howItGrew([{ made_on: '2026-03-23', number: 1 }], start, now)).toBe('The first one came 3 weeks later.')
-    expect(howItGrew([{ made_on: '2026-03-02', number: 1 }], start, now)).toBe('The first one was made the same day.')
+    expect(howItGrew([{ made_on: '2026-03-23', number: 1 }], start, now)).toBe('Made 3 weeks later.')
+    expect(howItGrew([{ made_on: '2026-03-02', number: 1 }], start, now)).toBe('Made the same day.')
+    expect(howItGrew([{ made_on: '2026-03-23', number: 1 }, { made_on: '2026-04-01', number: 2 }], start, now)).toBe('The first one came 3 weeks later.')
   })
   it('says nothing about a single piece with no start', () => {
     expect(howItGrew([{ made_on: '2026-03-23', number: 1 }], null, now)).toBe('')

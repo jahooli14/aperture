@@ -92,6 +92,20 @@ export function sharesAWord(a: string, b: string): boolean {
 }
 
 /** Pure: what the card shows for one step: the fact, then the turn when there is one. */
+/**
+ * Whether this step gets a turn at all. The owner's complaint (15 Dec 2026)
+ * was takes that always tied back ("a then b then c"); a turn on every step
+ * is the same formula in the thread (hand-over gate, 17 Dec). So: never two
+ * in a row, and none when the fact already names something of theirs, since
+ * then the link is plain and spelling it out is homework. Pure.
+ */
+export function wantsTurn(stepNumber: number, fact: string, anchor: string): boolean {
+  if (stepNumber % 2 === 0) return false
+  const theirs = new Set(motifWords(anchor))
+  for (const w of motifWords(fact)) if (theirs.has(w)) return false
+  return true
+}
+
 export function stepText(step: { take: string; turn?: string | null }): string {
   return step.turn ? `${step.take} ${step.turn}` : step.take
 }

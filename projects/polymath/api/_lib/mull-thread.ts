@@ -35,7 +35,7 @@ import { SHELF_LIFE_HOURS } from './mull-generator.js'
 import { loadFastThreadContext, loadProjectWithNotes, loadProjectContext, loadNoteAnchor, buildProjectSeedLine, mergeProjectNotesIntoContext, type ThreadPromptContext } from './thread-context.js'
 import { MODELS } from './models.js'
 import { repeatsAFact, fetchShownSparkTexts } from './fact-repeat.js'
-import { readTurn, stepText, type TurnGround } from './thread-turn.js'
+import { readTurn, stepText, wantsTurn, type TurnGround } from './thread-turn.js'
 
 export { loadFastThreadContext, buildProjectSeedLine, mergeProjectNotesIntoContext, type ThreadPromptContext, type ProjectSeedInput } from './thread-context.js'
 export { collisionPrompt, parseCollision, startProjectCollision } from './project-collision.js'
@@ -256,7 +256,8 @@ export async function generateGroundedStep(
   if (!step) return null
   // The fact is checked; the turn is gated (thread-turn.ts). A turn that
   // fails is dropped and the fact ships alone.
-  const turn = readTurn(step.turn, step.take, turnGround(chain, threadContext))
+  const ground = turnGround(chain, threadContext)
+  const turn = wantsTurn(chain.length, step.take, ground.anchor) ? readTurn(step.turn, step.take, ground) : null
   if (step.turn && !turn) trace.push(`turn dropped: ${step.turn}`)
   const { turn: _raw, ...fact } = step
   return { step: turn ? { ...fact, turn } : fact, link }

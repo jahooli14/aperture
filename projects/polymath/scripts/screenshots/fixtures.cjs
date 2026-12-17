@@ -39,9 +39,9 @@ const projects = [
       themes: [{ text: 'Every chapter in the new voice', at: daysAgo(3) }, { text: 'Keep the town small', at: daysAgo(3) }],
       parts: [{ id: 'c1', label: 'Chapter 1', done: true }, { id: 'c2', label: 'Chapter 2', done: false }, { id: 'c3', label: 'Chapter 3', done: false }],
       summary: 'He leaves the city for a town with no signal. The twist is that he is the unnamed man.',
-      update_insight: { text: '8 more pages this time, and the book got 12 pages shorter.', at: daysAgo(3), for: 'Finished chapter 1, chapter 2 next.' },
+      update_insight: { text: '8 more pages this time, and the book got 12 pages shorter.', at: daysAgo(3), for: 'Finished chapter 1, now 46 pages. Chapter 2 next.' },
     },
-    last_closeout_text: 'Finished chapter 1, chapter 2 next.',
+    last_closeout_text: 'Finished chapter 1, now 46 pages. Chapter 2 next.',
   },
   {
     id: 'p-toy', user_id: 'u1', title: "Oscar's wooden duck", type: 'creative', status: 'active', state: 'mull',
@@ -124,7 +124,7 @@ const yearAgo = {
 
 const spark = {
   id: 's1', type: 'mull', project_id: null, projects: null,
-  text: 'Dazzle paint never hid a ship. It hid which way it was heading. Does your reader know which way the postman is heading in chapter 2?',
+  text: 'Dazzle paint never hid a ship. It made it hard to tell which way the ship was heading.',
   form: 'thought_experiment', score: 84, sources: [{ kind: 'memory', title: 'Dazzle ships and zebras' }, { kind: 'list_item', title: 'The Rings of Saturn' }],
 }
 
@@ -226,7 +226,7 @@ const routes = {
   'utilities?resource=venn-podcast': { available: true, episodes },
   // The book's last Update, with what was said a minute before it in the same sitting.
   'utilities?resource=project-updates&project_id=p-book': { updates: [
-    { kind: 'note', text: 'Finished chapter 1, chapter 2 next.', at: daysAgo(3) },
+    { kind: 'note', text: 'Finished chapter 1, now 46 pages. Chapter 2 next.', at: daysAgo(3) },
     { kind: 'note', text: 'Rewrote the opening so the town is smaller. 11 pages done out of 135.', at: new Date(Date.parse(daysAgo(3)) - 90_000).toISOString() },
   ] },
   'utilities?resource=outputs': { items: made },

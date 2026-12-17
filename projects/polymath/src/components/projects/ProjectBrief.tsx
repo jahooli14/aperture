@@ -26,7 +26,7 @@ import { api } from '../../lib/apiClient'
 import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
 import { splitDoneWhen } from '../../lib/moveText'
 import { daysQuiet, isLiveStatus, readThemes, UP_TO_SPEED_AFTER_DAYS, type UpToSpeed } from '../../lib/projectThemes'
-import { moveRepeatsAThread, noticedFor, noticedOn, pickWhere, sinceLastTime, spokenPart, type Dated } from '../../lib/projectBrief'
+import { moveRepeatsAThread, noticedFor, pickWhere, sinceLastTime, spokenPart, type Dated } from '../../lib/projectBrief'
 import { MoveTweak } from '../home/MoveTweak'
 import { ROW_ASK } from '../../lib/rowLine'
 import { UpdateBox } from './UpdateBox'
@@ -100,7 +100,6 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   const since = sinceLastTime(updates, where?.at ?? null, where?.own ? where.text : null).slice(0, 3)
   const open = summary?.open ?? []
   const noticed = where?.own ? noticedFor(project.metadata, project.last_closeout_text) : null
-  const noticedDay = noticed ? noticedOn(project.metadata) : null
 
   // With nothing to say yet it is just the button, not a box around it.
   const hasContent = (loading && !where) || !!where || open.length > 0 || since.length > 0 || (showMove && !!(move || fork || moveBusy))
@@ -132,7 +131,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
               <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
               {noticed && (
                 <p className="text-[15px] leading-snug pt-2" style={{ color: 'var(--brand-text-primary)' }}>
-                  <span className="eyebrow block mb-0.5">{noticedDay ? `Noticed on ${noticedDay}` : 'Noticed'}</span>
+                  <span className="eyebrow block mb-0.5">Noticed</span>
                   {noticed}
                 </p>
               )}
