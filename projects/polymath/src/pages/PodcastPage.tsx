@@ -227,7 +227,7 @@ function PodcastStudioInner() {
     (memories?.length ?? 0) === 0
 
   return (
-    <div className="min-h-screen pb-28">
+    <div>
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
         <header className="space-y-2">
           <h1 className="font-display text-[28px] sm:text-[32px] font-bold leading-tight" style={{ color: 'var(--txt)' }}>

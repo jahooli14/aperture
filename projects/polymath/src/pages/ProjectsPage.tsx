@@ -68,10 +68,10 @@ function ProjectsPageInner() {
   // No filter pills and no page-level +: every section is already on the
   // page (Ideas and Done fold into stacks), and the dock's + makes a project.
   return (
-    <div className="min-h-screen">
+    <div>
       <div className="max-w-2xl mx-auto px-[18px] pt-2">
         <motion.div
-          className="page-bottom relative z-10"
+          className="relative z-10"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}

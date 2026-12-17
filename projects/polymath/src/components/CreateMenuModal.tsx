@@ -110,9 +110,6 @@ export function CreateMenuModal({ isOpen, onClose, onAction, projectTitle }: Cre
                         <div className="flex items-center justify-between gap-3 px-5 pt-3 pb-4">
                             <div className="min-w-0 flex-1">
                                 <h2 id={headingId} className="page-hero-sm text-2xl leading-tight">What are you adding?</h2>
-                                <p className="text-[13px] mt-1" style={{ color: 'var(--brand-text-muted)' }}>
-                                    {projectTitle ? `Say it and write it are kept on ${projectTitle}` : 'Pick one.'}
-                                </p>
                             </div>
                             <button
                                 ref={closeButtonRef}
@@ -142,7 +139,7 @@ export function CreateMenuModal({ isOpen, onClose, onAction, projectTitle }: Cre
                                             onClose()
                                             onAction(action.id)
                                         }}
-                                        className={`on-pastel flex flex-col justify-between gap-5 p-4 rounded-2xl text-left active:scale-[0.99] transition-transform min-h-[116px] ${lastOdd ? 'col-span-2' : ''}`}
+                                        className={`on-pastel flex flex-col justify-between gap-3 p-4 rounded-2xl text-left active:scale-[0.99] transition-transform min-h-[100px] ${lastOdd ? 'col-span-2' : ''}`}
                                         style={{ background: action.tint, color: 'var(--ink)' }}
                                     >
                                         <Icon className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />

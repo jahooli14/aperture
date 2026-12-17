@@ -189,7 +189,7 @@ function TastePage() {
   const isReadingLoading = (articlesLoading && articles.length === 0) || (shelfLoading && filteredReading.length === 0)
 
   return (
-    <div className="max-w-2xl mx-auto px-[18px] pt-3 page-bottom space-y-6">
+    <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
 
       <div
         role="tablist"

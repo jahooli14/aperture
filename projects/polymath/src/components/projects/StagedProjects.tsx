@@ -337,7 +337,7 @@ export function StagedProjects({
 
   return (
     <MotionConfig reducedMotion="user"><LayoutGroup>
-    <div className="space-y-9 pb-24">
+    <div className="space-y-9">
       {groups.active.length > 0 && (
         <Section id="stage-active" title="Making now">
           <div className={groups.active.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'space-y-4'}>

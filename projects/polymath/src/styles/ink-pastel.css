@@ -115,7 +115,7 @@
   --page-rhythm: 22px;
   --shadow-offset: 3px 3px 0 rgba(17, 21, 42, 0.22);
   --shadow-offset-pressed: 1px 1px 0 rgba(17, 21, 42, 0.22);
-  --nav-clearance: calc(6.75rem + env(safe-area-inset-bottom, 0px));
+  --nav-clearance: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
 
 [data-theme="ink"] {
@@ -743,8 +743,20 @@ body::before { display: none !important; }
   z-index: 0;
 }
 
+/* The one place a page's end is set (Dec 2026, owner: "when you scroll to
+   the bottom of the list, it keeps scrolling"). <main> clears the dock once:
+   the dock (~72px) plus a 24px gap. Pages add no bottom padding, spacer or
+   min-h-screen of their own; those stacked up to 200-600px of blank. */
 .pb-floating-nav {
   padding-bottom: var(--nav-clearance);
+}
+/* No dock on these screens (reader, onboarding, login): nothing to clear. */
+.pb-floating-nav:has([data-no-dock]) {
+  padding-bottom: 0;
+}
+/* The podcast mini-player sits on top of the dock: clear it too. */
+body:has([aria-label="Podcast mini-player"]) .pb-floating-nav:not(:has([data-no-dock])) {
+  padding-bottom: calc(var(--nav-clearance) + 4.75rem);
 }
 
 /* A status change answers the tap: the new stage pops in (Dec 2026). */
@@ -755,3 +767,11 @@ body::before { display: none !important; }
 }
 .stage-pop { animation: stage-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 @media (prefers-reduced-motion: reduce) { .stage-pop { animation: none; } }
+
+/* A sheet, dialog or inner list that reaches its end stops there; the
+   page behind it doesn't start moving (scroll chaining). */
+.overflow-y-auto,
+.overflow-auto,
+.overflow-y-scroll {
+  overscroll-behavior-y: contain;
+}

@@ -210,7 +210,7 @@ export default function FavouritesPage() {
     }, [items])
 
     return (
-        <div className="min-h-screen page-bottom">
+        <div>
             <div className="px-5 sm:px-6 lg:px-8 pt-3 pb-4 max-w-7xl mx-auto">
                 <div className="flex items-center justify-between gap-3">
                     <p className="page-eyebrow">Five stars, across every collection</p>

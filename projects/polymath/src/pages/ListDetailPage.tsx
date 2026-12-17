@@ -1713,7 +1713,7 @@ export default function ListDetailPage() {
     }
 
     return (
-        <div className="min-h-screen flex flex-col">
+        <div className="flex flex-col">
             {/* Header */}
             <div className="px-4 sm:px-6 lg:px-8 pb-4">
                 <header className="page-masthead">
@@ -1963,7 +1963,7 @@ export default function ListDetailPage() {
             )}
 
             {/* Items Grid — sections per status, with long-press reorder */}
-            <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-48 max-w-5xl">
+            <div className="flex-1 px-4 sm:px-6 lg:px-8 max-w-5xl">
                 {filteredItems.length === 0 && loading && !hasCachedItems ? (
                     <div className="flex flex-wrap gap-3">
                         {[1, 2, 3, 4].map((i) => (
@@ -2318,8 +2318,9 @@ export default function ListDetailPage() {
                 )}
             </AnimatePresence>
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-48">
-                <div className="mt-12 pt-12 border-t border-[var(--glass-surface)] pb-20">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                {/* Hidden when the strip has nothing to say, so the page ends on the list */}
+                <div className="mt-10 pt-8 border-t border-[var(--glass-surface)] empty:hidden">
                     <ItemInsightStrip title={list.title} itemId={list.id} itemType="list" />
                 </div>
             </div>

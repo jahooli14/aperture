@@ -353,7 +353,7 @@ export function ProjectDetailPage() {
   const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} lastUpdateAbove={isActive && isOwnWords(project.last_closeout_text)} />
 
   return (
-    <div className="h1-project-detail min-h-screen page-bottom relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
+    <div className="h1-project-detail relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
       <style>{`
         .h1-project-detail .h1-stage-row .quiet-pill {
           background: var(--raised);
@@ -791,7 +791,6 @@ export function ProjectDetailPage() {
 
         {isActive && <FinishedItButton project={project} />}
 
-        <div className="pb-32" />
       </div>
 
       {confirmDialog}

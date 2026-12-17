@@ -476,6 +476,7 @@ export function ReaderPage() {
 
   return (
     <div
+      data-no-dock
       className="min-h-screen relative overflow-x-hidden"
       style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-secondary)' }}
     >

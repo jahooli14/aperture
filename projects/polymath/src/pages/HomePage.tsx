@@ -150,7 +150,7 @@ export function HomePage() {
     >
       <SubtleBackground />
 
-      <div className="min-h-screen page-bottom relative">
+      <div className="relative">
         {/* Vertical time-of-day wash — warm-top to cool-bottom. The trick
             that makes "now → later" feel like a real axis on the page. */}
 
