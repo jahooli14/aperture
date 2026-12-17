@@ -57,8 +57,15 @@ export function sameWords(a: string, b: string): boolean {
 /** The Update box holds words the server already saved as the latest Update (a slow save that timed out, or an app closed mid-save). */
 export function alreadySaved(boxText: string, lastSaved: unknown): boolean {
   const box = boxText.trim()
-  return !!box && typeof lastSaved === 'string' && !!lastSaved.trim() && sameWords(box, lastSaved)
+  if (!box || typeof lastSaved !== 'string' || !lastSaved.trim()) return false
+  // Both ways round: the box must hold the whole saved update, not just
+  // share a word with it. sameWords alone divides by the shorter side, so
+  // one typed word ("the") matched and the box emptied mid-typing (17 Dec 2026).
+  return sameWords(box, lastSaved) && sameWords(lastSaved, box)
+    && Math.min(distinct(box), distinct(lastSaved)) / Math.max(distinct(box), distinct(lastSaved)) >= 0.8
 }
+
+const distinct = (s: string) => new Set(norm(s).split(' ').filter(Boolean)).size
 
 /** An Update's note is saved a moment around the time it stamps, so allow this much. */
 const SAME_SAVE_MS = 2 * 60 * 1000

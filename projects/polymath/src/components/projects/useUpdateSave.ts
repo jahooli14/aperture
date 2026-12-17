@@ -71,12 +71,16 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
   // A save the phone gave up on (60s timeout, or the app closed mid-save)
   // often landed anyway: the words then sat in the box AND under "where you
   // are" (13 Dec 2026). Once the project says they're saved, empty the box.
+  // Checked when the page opens and when a new save lands, never while they
+  // type: a half-typed sentence must never be taken for a saved one.
   const lastSaved = project.last_closeout_text
+  const textNow = useRef(text)
+  textNow.current = text
   useEffect(() => {
-    if (!alreadySaved(text, lastSaved)) return
+    if (!alreadySaved(textNow.current, lastSaved)) return
     setText('')
     try { localStorage.removeItem(draftKey); localStorage.removeItem(pendingKey) } catch { /* private window */ }
-  }, [text, lastSaved, draftKey, pendingKey])
+  }, [lastSaved, draftKey, pendingKey])
   useEffect(() => {
     try {
       if (text.trim()) localStorage.setItem(draftKey, text)

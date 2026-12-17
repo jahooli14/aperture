@@ -12,4 +12,9 @@ describe('alreadySaved', () => {
     expect(alreadySaved('', saved)).toBe(false)
     expect(alreadySaved(saved, null)).toBe(false)
   })
+  it('never empties a box that is still being typed', () => {
+    for (const partial of ['F', 'First', 'Second chapter', 'I think', 'First two chapters seem']) {
+      expect(alreadySaved(partial, saved)).toBe(false)
+    }
+  })
 })
