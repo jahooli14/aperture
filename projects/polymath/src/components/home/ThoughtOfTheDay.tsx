@@ -176,7 +176,7 @@ export function ThoughtOfTheDay() {
         )}
         <footer className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
           <span>
-            {new Date(card.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+            {new Date(card.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
           </span>
           {!editing && (
             <button

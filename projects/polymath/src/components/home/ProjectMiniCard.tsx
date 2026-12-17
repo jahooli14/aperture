@@ -52,7 +52,6 @@ export function ProjectMiniCard({
   const noteThumb = projectPhoto(project)
   const coverUrl = useProjectCover(project, noteThumb)
   const pastel = useProjectPastel(project, coverUrl)
-  const primaryLabel = project.metadata?.tags?.[0]
 
   const isGhost = variant === 'ghost'
 
@@ -128,18 +127,8 @@ export function ProjectMiniCard({
           </button>
         )}
 
-        {/* Bottom row: the project's first label on the left, promote arrow right. */}
-        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-          {primaryLabel ? (
-            <span
-              className="text-[11px] uppercase tracking-[0.1em] font-semibold px-1.5 py-0.5 rounded-md truncate max-w-[60%]"
-              style={{ border: '1px solid currentColor', color: isGhost ? 'var(--brand-text-secondary)' : '#11152a' }}
-            >
-              {primaryLabel}
-            </span>
-          ) : (
-            <span aria-hidden />
-          )}
+        {/* Bottom row: the promote arrow, right. */}
+        <div className="mt-auto flex items-center justify-end gap-2 pt-2">
           {!blocked && <button
             type="button"
             // Puts this project on the home card, where Update lives.
