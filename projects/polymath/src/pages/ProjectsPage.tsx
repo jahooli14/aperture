@@ -1,14 +1,11 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useShallow } from 'zustand/react/shallow'
-import { StagedProjects, type ProjectStageFilter } from '../components/projects/StagedProjects'
-import { groupByStage } from '../lib/projectStage'
-import { CreateProjectDialog } from '../components/projects/CreateProjectDialog'
-import { useConfirmDialog } from '../components/ui/confirm-dialog'
+import { StagedProjects } from '../components/projects/StagedProjects'
 import { useToast } from '../components/ui/toast'
 import { isGraveyard } from '../utils/projectStatus'
 import type { Project } from '../types'
@@ -49,8 +46,6 @@ function ProjectsPageInner() {
     fetchProjects()
   }, [])
 
-  const { dialog: confirmDialog } = useConfirmDialog()
-
   // The tag-filter + search controls have moved off this page. All
   // active projects are shown directly; the global search icon in the
   // masthead handles look-ups.
@@ -60,7 +55,6 @@ function ProjectsPageInner() {
   // graveyard stays under "What you've built".
   const staged = React.useMemo(() => projects.filter(p => !isGraveyard(p.status)), [projects])
   const graveyard = React.useMemo(() => projects.filter(p => isGraveyard(p.status)), [projects])
-  const counts = React.useMemo(() => groupByStage(staged), [staged])
 
   const handleRevive = async (project: Project) => {
     try {
@@ -71,39 +65,11 @@ function ProjectsPageInner() {
     }
   }
 
-  const [stageFilter, setStageFilter] = useState<ProjectStageFilter>('all')
-
-  const pills: { id: ProjectStageFilter; label: string; show: boolean }[] = [
-    { id: 'all', label: 'All', show: true },
-    { id: 'active', label: 'Making now', show: counts.active.length > 0 },
-    { id: 'build', label: 'Build list', show: counts.build.length > 0 },
-    { id: 'idea', label: 'Ideas', show: true },
-    { id: 'done', label: 'Done', show: counts.done.length > 0 || graveyard.length > 0 },
-  ]
-
-  useEffect(() => {
-    if (stageFilter !== 'all' && !pills.some(p => p.id === stageFilter && p.show)) {
-      setStageFilter('all')
-    }
-  }, [stageFilter, counts.active.length, counts.build.length, counts.idea.length, counts.done.length, graveyard.length])
-
+  // No filter pills and no page-level +: every section is already on the
+  // page (Ideas and Done fold into stacks), and the dock's + makes a project.
   return (
     <div className="min-h-screen">
-      <div className="max-w-2xl mx-auto px-[18px]">
-        <div className="flex items-center gap-2 overflow-x-auto pb-3 pt-1 -mx-[18px] px-[18px]">
-          <CreateProjectDialog />
-          {pills.filter(x => x.show).map(x => (
-            <button
-              key={x.id}
-              type="button"
-              className="quiet-pill min-h-[40px] flex-shrink-0"
-              data-on={stageFilter === x.id ? 'true' : undefined}
-              onClick={() => setStageFilter(x.id)}
-            >
-              {x.label}
-            </button>
-          ))}
-        </div>
+      <div className="max-w-2xl mx-auto px-[18px] pt-2">
         <motion.div
           className="page-bottom relative z-10"
           initial={{ opacity: 0, y: 12 }}
@@ -112,12 +78,10 @@ function ProjectsPageInner() {
         >
           <StagedProjects
             projects={staged} graveyard={graveyard} loading={loading}
-            stageFilter={stageFilter}
             onOpen={(id) => navigate(`/projects/${id}`)} onRevive={handleRevive}
           />
         </motion.div>
       </div>
-      {confirmDialog}
     </div>
   )
 }
