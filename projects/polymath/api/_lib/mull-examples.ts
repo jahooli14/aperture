@@ -29,21 +29,29 @@ export interface MullExample {
 
 export const GOOD_EXAMPLES: readonly MullExample[] = [
   {
-    move: 'thought_experiment -- a "what if" on one of their things, with no right answer',
+    move: 'thought_experiment -- one bare question on one of their things, no set-up, no right answer',
     evidence: [
       { where: 'note, 2 April 2025', text: "I've replaced every string on the cello at least once" },
       { where: 'project "Cello recordings"', text: 'one piece a month, same cello' },
     ],
-    question: 'Every string on the cello has been swapped at least once. Keep going: the bridge, the pegs, then the body. Which swap makes next month a different cello?',
+    question: 'Which part of the cello would have to be swapped before next month is a different cello?',
   },
   {
-    move: 'fact -- one true, well-known fact that opens one of their things up',
+    move: 'fact -- one true, well-known fact told straight, with no sentence tying it back to them',
     evidence: [
       { where: 'note, 5 April 2024', text: 'a good map is one that leaves things out' },
       { where: 'project "Walking guide"', text: 'every route on one folded sheet' },
     ],
     outside: "Harry Beck's 1933 London Underground (Tube) map kept the order of the stations and dropped the real distances.",
-    question: "Harry Beck's 1933 Tube map kept the order of the stations and dropped the distances. The walking guide could keep the turns and lose the miles.",
+    question: "Harry Beck's 1933 Tube map kept the order of the stations and dropped the distances.",
+  },
+  {
+    move: 'side by side -- two things of theirs said apart, put next to each other, nothing explained',
+    evidence: [
+      { where: 'note, 5 April 2024', text: 'a good map is one that leaves things out' },
+      { where: 'note, 9 October 2025', text: 'the guide is too thick to fold now' },
+    ],
+    question: 'A good map leaves things out. The walking guide is too thick to fold now.',
   },
   {
     move: "idea -- a project only they would make, where two of their things meet",

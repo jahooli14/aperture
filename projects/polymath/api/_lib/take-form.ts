@@ -151,12 +151,12 @@ export function endsOnAChoice(text: string): boolean {
  * yet, only within `tolerance` of the best one left, so the bank isn't four
  * facts in a row. No form is ever pushed to the front by the day.
  */
-export function varyForms<T>(
-  ranked: T[], formOf: (t: T) => TakeForm | undefined, rankOf: (t: T) => number, tolerance: number,
+export function varyForms<T, K = TakeForm>(
+  ranked: T[], formOf: (t: T) => K | undefined, rankOf: (t: T) => number, tolerance: number,
 ): T[] {
   const left = [...ranked]
   const out: T[] = []
-  const used = new Set<TakeForm | undefined>()
+  const used = new Set<K | undefined>()
   while (left.length > 0) {
     const best = Math.max(...left.map(rankOf))
     const pick = out.length === 0
@@ -195,25 +195,5 @@ export function circlesOf(
  *  nothing better exists, never first over one that crosses. */
 export const ONE_CIRCLE_PENALTY = 4
 
-/**
- * The formula (owner, 15 Dec 2026: "they are all forced… they shouldn't
- * always be a then b then c"). Live, nearly every take had become: a dated
- * fact, a bridge, then "If your <project>…, which…?" -- "In 1925, Hemingway
- * wrote… If Going Analogue cuts deeper…, which clue…?". Marked down, never
- * banned, so a strong one can still win. Pure.
- */
-const YEAR_OPEN = /^\s*(?:in|by|back in|around)\s+(?:the\s+)?\d{3,4}s?\b/i
-const IF_QUESTION = /^\s*(?:if|when|as|once|now that)\b[^?]*\?\s*$/i
-
-export function isStacked(text: string): string | null {
-  const sentences = text.trim().split(/(?<=[.!?])\s+/).filter(Boolean)
-  if (sentences.length < 2) return null
-  const last = sentences[sentences.length - 1]
-  if (IF_QUESTION.test(last)) return 'set-up, then an "if…" question'
-  if (YEAR_OPEN.test(sentences[0]) && sentences.length >= 3) return 'a dated fact, a bridge, then more'
-  return null
-}
-
-/** Rank taken off a stacked take. As big as a cold form: something
- *  built differently leads unless the stacked one is clearly better. */
-export const STACKED_PENALTY = 14
+// The formula check (a set-up, a bridge, then a question) lives in
+// take-shape.ts, with the rest of how a take is built.

@@ -23,6 +23,7 @@ import { goodExamplesBlock, badExamplesBlock } from './mull-examples.js'
 import type { CorpusRow } from './mull-corpus.js'
 import type { Grounded } from './mull.js'
 import { DRAFT_FORMS, FORM_BRIEFS } from './take-form.js'
+import { SHAPE_BRIEFS, type AskedShape } from './take-shape.js'
 
 export interface DraftContext {
   corpusText: string
@@ -65,11 +66,16 @@ export interface DraftContext {
   linePair?: [string, string]
   /** This week's spotlight idea (spotlight.ts), by its corpus ref. */
   spotlight?: { title: string; ref: string }
+  /** How each candidate is built, picked in code (take-shape.ts), the
+   *  shapes they've seen least lately first. */
+  shapes?: AskedShape[]
 }
 
 export function draftPrompt(ctx: DraftContext): string {
   const avoid = ctx.recentQuestions.length > 0
-    ? `\nALREADY ASKED RECENTLY -- don't ask these again in new words:\n${ctx.recentQuestions.map(q => `- "${q}"`).join('\n')}\n`
+    ? `\nALREADY ASKED RECENTLY -- don't ask these again in new words. Don't copy how
+they are built either: most were a set-up and then a question, and that
+sameness is the problem.\n${ctx.recentQuestions.map(q => `- "${q}"`).join('\n')}\n`
     : ''
   const avoidRefs = ctx.recentRefs.length > 0
     ? `Recent questions were built on ${ctx.recentRefs.join(', ')}. Don't cite those rows.\n`
@@ -103,8 +109,8 @@ GOOD: "Each lighthouse flashes its own rhythm, so sailors can tell them apart
 at night. The light isn't the name; the rhythm is."
 BAD: "On your walk, pause at the first shop window. Memorise three
 reflections without looking at what makes them."
-GOOD: "A shop window shows you what's for sale and the street behind you, at
-the same time. Your sketchbook does that with the commute."
+GOOD: "A shop window shows you what's for sale and the street behind you at
+the same time."
 
 THE MAP -- find the material first, then the form. Never the other way round.
 1. FIRST, what it's built from: the strongest thing in their notebook today.
@@ -125,29 +131,37 @@ Examples of each form (foreign subjects; copy the move, never the wording):
 - idea: "A rag rug woven only from the shirts on the Lost Property list."
 
 NO FORMULA. The failure to avoid above all: every take built the same way,
-fact, then a bridge, then a question about their project:
+a set-up, then a bridge back to their project, then a question:
 BAD: "In 1925, a writer did X. If your book does Y, which Z works best?"
-BAD: "In 1917, a painter did X. The pattern worked by Y."
-BAD: "Sauconys soften every step. If you mic the soles on a walk, does it
-make a rhythm?"
-Each of your candidates must be built differently. Mix these:
+BAD: "A synth loop runs until the battery dies. If your character never
+wakes, what is the last voice he hears?"
+BAD: "Beckett wrote in French to keep his sentences bare. Cutting machine
+prose is the exact same discipline."
+BAD: "If sleep is like swimming to an air pocket, what does he see first?"
+Never a sentence whose job is to tie the last one back to them ("X works the
+same way", "the same idea", "Like X, your Y..."). Don't spell out the
+connection; if you have to explain why it's about them, it isn't. Never a
+question that needs a sentence before it to make sense.
+${ctx.shapes?.length ? `HOW EACH CANDIDATE IS BUILT -- set for this draft, in this order. Keep to it:
+${ctx.shapes.map((sh, i) => `${i + 1}. ${SHAPE_BRIEFS[sh]}`).join('\n')}
+If a shape has nothing real behind it, drop that candidate rather than force it.
+` : `Each of your candidates must be built differently. Mix these:
 - One sentence. A fact so plainly about their thing it needs no link.
 - A fact with no turn at all. Trust them to see why it's there.
 - A question on its own, no set-up.
 - Two things of theirs side by side, nothing from outside.
 - An idea: what a thing could be, in one line.
-At most ONE candidate may open on a year or a name from history. At most ONE
-may end on a question. Don't spell out the connection; if you have to explain
-why it's about them, it isn't.
-
+At most ONE candidate may end on a question.
+`}
 WHAT MAKES THEM STOP WALKING -- awe, said plainly. The fact does the work;
 your words get out of its way. It takes two things together:
 1. Something vast and true: deep time, huge numbers or distances, a lifetime
    spent on one thing, nature doing what looks impossible, a real person who did
    something astonishing. Told with one concrete detail (a place, a year, a
    number), never with adjectives.
-2. The turn (often best left unsaid): it is secretly about their thing, so their thing looks bigger or
-   stranger afterwards. One short sentence back to it.
+2. The turn: it is secretly about their thing, so their thing looks bigger or
+   stranger afterwards. Leave it unsaid; pick a case so close to their thing
+   that they see it at once.
 Awe is welcome, never required: a small true thing that fits beats a big one
 forced to fit. A true case beats any
 invented one: "imagine a man who..." is the weakest shape you can write, so
@@ -157,11 +171,9 @@ at a scale that's hard to hold. It must be textbook-true; it is checked on the w
 Examples (foreign subjects; copy the move, never the wording):
 - For a project recording one cello piece a month: "In a church in Halberstadt, an
   organ is playing one John Cage piece so slowly it won't finish until 2640.
-  People travel there to hear a single chord change. A piece a month is the same
-  idea, just faster."
+  People travel there to hear a single chord change."
 - For a table made from a felled oak: "Some bristlecone pines alive today were
-  already seedlings when the Great Pyramid was built. Every ring in the tabletop
-  is one summer that oak stood through."
+  already seedlings when the Great Pyramid was built."
 
 ${ctx.lines?.length ? `WHAT YOU KNOW ABOUT THEM -- the lines they keep coming back to, and the rows that show each:
 ${ctx.lines.map(l => `- ${l.name}: ${l.refs.join(', ')}`).join('\n')}
@@ -175,8 +187,8 @@ ${ctx.lines.map(l => `- ${l.name}: ${l.refs.join(', ')}`).join('\n')}
   forced is the worst failure there is.
 - Their projects are as they are NOW (each project row is its current summary).
   Never tell them what their work should say: ask, don't direct.
-- A question ends on one short open question. A fact needs no
-  question. An idea is one sentence saying what the thing is.
+- A question is one short open question, nothing before it. A fact needs
+  no question. An idea is one sentence saying what the thing is.
 - Never end on a choice of two ("X, or Y?"). Ask which day, how many, what would
   change, where it stops. Either/or takes are thrown away.
 - Shorter is better. One sentence is often the strongest version.
@@ -191,8 +203,7 @@ BANNED OPENING -- the notebook read back. Never start with "You noted", "You sai
 dream book notes, you...". Every one of these is thrown away unread.
 BAD: "You spend weeks researching comfortable shoes. In your dream book notes, you
 describe drifting off. Does comfort let someone sleep, or does it take an escape?"
-GOOD (same material): "The comfiest shoes are the ones you stop noticing.
-Sleep works the same way."
+GOOD (same material): "The comfiest shoes are the ones you stop noticing."
 BAD: "You noted zebras are like dazzle ships. In your painting project you use
 stripes. Is a stripe hiding, or showing?"
 GOOD (same material): "Dazzle paint never hid a ship. It made its heading hard to read."
@@ -296,9 +307,10 @@ ${history.trim()}
   Be strict, most drafts show off a little: an invented scene or character
   scores 3 at most; a punchline or turn of phrase ("it didn't ask them to
   sleep; it took the light until sleep was all that was left", "works by
-  misdirecting speed, not hiding shape") scores 5 at most. The formula (a fact, then a bridge, then "If your
-  <project>..., which...?") scores 4 at most, and so does any link to their
-  project that feels bolted on. 9-10 only when
+  misdirecting speed, not hiding shape") scores 5 at most. The formula (a
+  set-up, then a bridge, then "If your <project>..., which...?"), any question
+  that needs a sentence before it, and any sentence that only ties the last
+  one back to them ("X works the same way") score 4 at most. 9-10 only when
   nothing could be said more simply.
 - "overreach": true if it psychoanalyses them (a feeling, motive, value or trait),
   touches their health, family or habits, gives advice or a chore, or links two
