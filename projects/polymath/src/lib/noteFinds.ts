@@ -19,9 +19,14 @@ export function waitForFind(): void {
   window.dispatchEvent(new Event('note-find-wait'))
 }
 
-/** A note was just opened: look again so its dot goes. */
-export function seenFind(): void {
-  window.dispatchEvent(new Event('note-find-seen'))
+/** A note was just opened: its dot goes at once, then look again. */
+export function seenFind(memoryId?: string): void {
+  window.dispatchEvent(new CustomEvent('note-find-seen', { detail: memoryId ?? null }))
+}
+
+/** Pure: the landed list without a note just opened. */
+export function withoutSeen(landed: string[], memoryId: string | null | undefined): string[] {
+  return memoryId ? landed.filter(id => id !== memoryId) : landed
 }
 
 /** The toast line when a fact is on its way. */

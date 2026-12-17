@@ -56,8 +56,10 @@ export async function latestNoteThread(
   const first = ((data as Spark[] | null) ?? [])[0]
   if (!first) return null
   // Looking at it is opening it: the dot on Notes goes.
+  // Every find on this note, not only the newest, or an older one keeps the dot.
   if (!first.shown_at) {
-    await supabase.from('sparks').update({ shown_at: new Date().toISOString() }).eq('id', first.id).eq('user_id', userId)
+    await supabase.from('sparks').update({ shown_at: new Date().toISOString() })
+      .eq('user_id', userId).eq('subject_kind', 'note_thread').eq('subject_id', memoryId).is('shown_at', null)
   }
   const steps: Spark[] = [first]
   while (steps.length < THREAD_MEMORY * 3) {
@@ -150,5 +152,10 @@ export async function unopenedNoteFinds(supabase: SupabaseClient, userId: string
   const { data } = await supabase.from('sparks').select('subject_id, created_at')
     .eq('user_id', userId).eq('subject_kind', 'note_thread').is('shown_at', null).gte('created_at', since)
     .order('created_at', { ascending: false }).limit(20)
-  return ((data as { subject_id: string | null }[] | null) ?? []).map(r => r.subject_id).filter((x): x is string => !!x)
+  const ids = [...new Set(((data as { subject_id: string | null }[] | null) ?? []).map(r => r.subject_id).filter((x): x is string => !!x))]
+  if (!ids.length) return []
+  // A deleted note can't be opened, so its find would light the dot for 3 days.
+  const { data: notes } = await supabase.from('memories').select('id').eq('user_id', userId).in('id', ids)
+  const alive = new Set(((notes as { id: string }[] | null) ?? []).map(n => n.id))
+  return ids.filter(id => alive.has(id))
 }

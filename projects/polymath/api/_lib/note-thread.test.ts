@@ -40,6 +40,7 @@ function fake(rows: Record<string, any[]>) {
       select: () => q,
       eq: (k: string, v: unknown) => { list = list.filter(r => r[k] === v); return q },
       is: (k: string, v: unknown) => { list = list.filter(r => (r[k] ?? null) === v); return q },
+      in: (k: string, v: unknown[]) => { list = list.filter(r => v.includes(r[k])); return q },
       gte: () => q, order: () => q,
       limit: (n: number) => { list = list.slice(0, n); return q },
       insert: (row: any) => { inserted = { id: 's1', ...row }; rows[name] = [...(rows[name] ?? []), inserted]; return q },
@@ -67,5 +68,9 @@ describe('a note thread', () => {
     expect(await unopenedNoteFinds(db, 'u')).toEqual(['m1'])
     await latestNoteThread(db, 'u', 'm1')
     expect(await unopenedNoteFinds(db, 'u')).toEqual([])
+  })
+  it('never lights the dot for a deleted note', async () => {
+    const rows: Record<string, any[]> = { memories: [], sparks: [{ id: 's9', user_id: 'u', subject_kind: 'note_thread', subject_id: 'gone', shown_at: null }] }
+    expect(await unopenedNoteFinds(fake(rows), 'u')).toEqual([])
   })
 })

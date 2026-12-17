@@ -119,12 +119,14 @@ function isTransientFailure(error: unknown): boolean {
 export interface RequestOptions {
   timeout?: number
   invalidateCache?: boolean
+  /** Skip the one-minute GET cache: for answers that change the moment the user acts (the Notes dot). */
+  fresh?: boolean
 }
 
 export const api = {
   get: async (endpoint: string, options: RequestOptions = {}) => {
     // 1. Check Cache
-    const cached = cache.get(endpoint)
+    const cached = options.fresh ? undefined : cache.get(endpoint)
     if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
       return cached.data
     }

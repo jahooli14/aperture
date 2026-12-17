@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import { api } from '../lib/apiClient'
-import { WAIT_EVERY_MS, WAIT_FOR_MS } from '../lib/noteFinds'
+import { WAIT_EVERY_MS, WAIT_FOR_MS, withoutSeen } from '../lib/noteFinds'
 
 export function useNoteFinds(): string[] {
   const [landed, setLanded] = useState<string[]>([])
@@ -15,13 +15,19 @@ export function useNoteFinds(): string[] {
     let until = 0
     const look = async () => {
       try {
-        const r = await api.get('utilities?resource=spark-further&finds=1') as { landed?: string[] }
+        const r = await api.get('utilities?resource=spark-further&finds=1', { fresh: true }) as { landed?: string[] }
         if (live) setLanded(Array.isArray(r?.landed) ? r.landed : [])
       } catch { /* next time */ }
       if (live && Date.now() < until) timer = setTimeout(() => void look(), WAIT_EVERY_MS)
     }
     const wait = () => { until = Date.now() + WAIT_FOR_MS; if (timer) clearTimeout(timer); timer = setTimeout(() => void look(), WAIT_EVERY_MS) }
-    const now = () => { void look() }
+    // Opened: drop that note's dot now, then ask the server (never the cache,
+    // which held the old answer for a minute and kept the dot on).
+    const now = (e: Event) => {
+      const id = (e as CustomEvent<string | null>).detail
+      setLanded(prev => withoutSeen(prev, id))
+      void look()
+    }
     const front = () => { if (document.visibilityState === 'visible') void look() }
     void look()
     window.addEventListener('note-find-wait', wait)

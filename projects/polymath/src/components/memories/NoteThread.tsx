@@ -54,7 +54,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
           if (!got.length && fresh()) { waited.current = true; setBusy(true); timer = setTimeout(look, 5_000); return }
           setBusy(false)
           setSteps(got)
-          if (got.length) seenFind()
+          if (got.length) seenFind(memoryId)
           // It looked on its own and nothing held up: say so, not a bare button.
           else if (waited.current) setMiss('Nothing true held up to a check for this one. Try once more, or leave it.')
           if (!got.length && autoStart && !started.current) { started.current = true; void pull() }
