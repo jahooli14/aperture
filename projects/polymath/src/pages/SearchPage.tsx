@@ -446,6 +446,10 @@ export function SearchPage() {
     { id: 'article', label: 'Reading' },
   ]
 
+  // Only offer a filter for kinds that came back, and only when there is a choice.
+  const kindsFound = new Set(results?.results.map(r => r.type) ?? [])
+  const shownPills = filterPills.filter(p => p.id === 'all' || kindsFound.has(p.id))
+
   const filteredResults = results
     ? activeFilter === 'all'
       ? results.results
@@ -466,16 +470,7 @@ export function SearchPage() {
         <div className="min-h-screen page-bottom">
           <div className="max-w-2xl mx-auto px-4 sm:px-6">
 
-            <header className="page-masthead">
-              <div className="page-masthead-text">
-                <h1 className="page-hero-sm mb-2">What are you looking for?</h1>
-                <p className="meta-serif mb-10">
-                  Thoughts, projects, articles — anything you've kept.
-                </p>
-              </div>
-            </header>
-
-            <form onSubmit={handleTextSearch} className="flex gap-2.5 mb-4">
+            <form onSubmit={handleTextSearch} className="flex gap-2.5 mb-4 pt-4">
               <div className="flex-1 relative">
                 <Search
                   className="absolute left-5 top-1/2 transform -translate-y-1/2 h-5 w-5"
@@ -491,7 +486,7 @@ export function SearchPage() {
                   onChange={handleQueryChange}
                   onFocus={(e) => { setSearchFocused(true); handleInputFocus(e) }}
                   onBlur={() => setSearchFocused(false)}
-                  placeholder="Search…"
+                  placeholder="Notes, projects, reading…"
                   className="soft-input soft-input-lg pl-14 pr-5 h-14 w-full"
                   style={{
                     border: `1.5px solid ${searchFocused ? 'var(--ink)' : 'var(--edge-bold)'}`,
@@ -518,9 +513,10 @@ export function SearchPage() {
               </button>
             </form>
 
-            {/* Quick-filter pills */}
+            {/* Filters only once there is something to filter */}
+            {!loading && results && shownPills.length > 2 && (
             <div className="flex flex-wrap gap-2 mb-6" role="group" aria-label="Filter results">
-              {filterPills.map((pill) => (
+              {shownPills.map((pill) => (
                 <button
                   key={pill.id}
                   type="button"
@@ -532,6 +528,7 @@ export function SearchPage() {
                 </button>
               ))}
             </div>
+            )}
 
             {/* Voice search panel */}
             <AnimatePresence>
@@ -571,33 +568,6 @@ export function SearchPage() {
 
           {!loading && results && (
             <>
-              {/* Results Summary */}
-              <div
-                className="p-5 rounded-[14px] mb-5"
-                style={{
-                  background: 'var(--raised)',
-                  border: '1.5px solid var(--edge-bold)',
-                  boxShadow: 'var(--shadow-offset)',
-                }}
-              >
-                <h2 className="section-title mb-1.5" style={{ color: 'var(--txt)' }}>
-                  {filteredResults.length} {filteredResults.length === 1 ? 'result' : 'results'} for &ldquo;{results.query}&rdquo;
-                </h2>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm" style={{ color: 'var(--mut)' }}>
-                  <span>{results.breakdown.memories} {results.breakdown.memories === 1 ? 'note' : 'notes'}</span>
-                  <span>·</span>
-                  <span>{results.breakdown.projects} {results.breakdown.projects === 1 ? 'project' : 'projects'}</span>
-                  <span>·</span>
-                  <span>{results.breakdown.articles} reading</span>
-                  {results.breakdown.suggestions > 0 && (
-                    <>
-                      <span>·</span>
-                      <span>{results.breakdown.suggestions} taste</span>
-                    </>
-                  )}
-                </div>
-              </div>
-
               {/* Results List */}
               {results.answer && (
                 <div
@@ -710,34 +680,7 @@ export function SearchPage() {
                             </p>
                           )}
 
-                          {/* Tags */}
-                          {result.tags && result.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {result.tags.slice(0, 3).map((tag, i) => (
-                                <span
-                                  key={i}
-                                  className="text-xs font-medium px-2 py-0.5 rounded-full"
-                                  style={{
-                                    backgroundColor: 'var(--raised-2)',
-                                    color: 'var(--mut)',
-                                    border: '1px solid var(--edge)',
-                                  }}
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                            </div>
-                          )}
                         </div>
-
-                        {/* Tactile → affordance */}
-                        <span
-                          className="flex-shrink-0 text-[18px] font-bold mt-1"
-                          style={{ color: 'var(--txt)' }}
-                          aria-hidden
-                        >
-                          →
-                        </span>
                       </div>
                     </motion.div>
                   ))}

@@ -1,11 +1,10 @@
 /**
  * One note in the Notes list: a round button on the left (Play when a
- * recording was kept, Mic/Pencil otherwise), title, Literata excerpt
- * snippet, mini static waveform + badge on spoken notes, project colour
- * dot, and a clear `→` clickable affordance.
+ * recording was kept, Mic/Pencil otherwise), title, Literata excerpt, and
+ * the day plus the project it is filed under. The whole row opens it.
  */
 
-import { ArrowRight, Mic, Pencil } from 'lucide-react'
+import { Mic, Pencil } from 'lucide-react'
 import type { Memory } from '../../types'
 import { NoteAudioButton } from '../memories/NoteAudioButton'
 import { dayLabel, isSpoken } from '../../lib/notesList'
@@ -15,30 +14,6 @@ interface Props {
   projectTitle?: string | null
   projectColor?: string | null
   onOpen: (note: Memory) => void
-}
-
-function MiniWaveform({ seed }: { seed: string }) {
-  const bars = 14
-  const heights = Array.from({ length: bars }, (_, i) => {
-    const code = seed.charCodeAt(i % seed.length) || 42
-    const val = ((code * (i + 3)) % 13) + 4
-    return val
-  })
-
-  return (
-    <span className="inline-flex items-center gap-[2px] h-4" aria-hidden="true">
-      {heights.map((h, idx) => (
-        <span
-          key={idx}
-          className="w-[2px] rounded-full"
-          style={{
-            height: `${h}px`,
-            background: idx % 3 === 0 ? 'var(--peach)' : 'var(--mut)',
-          }}
-        />
-      ))}
-    </span>
-  )
 }
 
 export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
@@ -70,6 +45,7 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
 
       <button
         type="button"
+        data-memory-id={note.id}
         onClick={() => onOpen(note)}
         className="flex-1 min-w-0 text-left min-h-[44px] flex items-center gap-3 group"
       >
@@ -88,23 +64,6 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
             >
               {excerpt}
             </p>
-          )}
-
-          {spoken && (
-            <div className="flex items-center gap-2 mt-1.5">
-              <MiniWaveform seed={note.id} />
-              <span
-                className="text-[11px] uppercase tracking-[0.1em] px-1.5 py-0.5 rounded"
-                style={{
-                  fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
-                  background: 'var(--raised-2)',
-                  color: 'var(--brand-text-muted)',
-                  border: '1px solid var(--edge)',
-                }}
-              >
-                {note.audio_path ? 'VOICE' : 'SPOKEN'}
-              </span>
-            </div>
           )}
 
           <div
@@ -129,12 +88,6 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
           </div>
         </div>
 
-        <span
-          className="click-arrow"
-          aria-hidden="true"
-        >
-          <ArrowRight className="w-3.5 h-3.5" />
-        </span>
       </button>
     </div>
   )

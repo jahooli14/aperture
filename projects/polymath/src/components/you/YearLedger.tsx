@@ -30,7 +30,6 @@ export function YearLedger() {
   const n = year.days.length
   return (
     <section className="mb-8" aria-label="Your year">
-      <p className="eyebrow mb-2">Your year</p>
       {n === 0 ? (
         <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
           Nothing yet. Every day you add a note to a project or tap Update shows up here.

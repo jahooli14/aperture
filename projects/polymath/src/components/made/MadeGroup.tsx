@@ -53,7 +53,7 @@ export function MadeGroup({ projectId, project, list, notes, ledger, bigUnderway
       {!ledger && list.length >= 2 && worded < 2 && bare.length > 0 && (
         <div className="space-y-1.5">
           <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            A line on two of these, what you tried or who it was for, and this will say what they show you can do.
+            Say a line about two of these, and this will say what they show you can do.
           </p>
           <button type="button" className="quiet-pill" onClick={onAddWords}>Add a few words</button>
         </div>
