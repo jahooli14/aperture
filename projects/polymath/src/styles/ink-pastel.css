@@ -22,6 +22,22 @@
   src: url('/fonts/bricolage-latin.woff2') format('woff2');
 }
 
+/* The reading serif: notes and articles. Latin subset, OFL, from Google Fonts. */
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/literata-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Literata';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/literata-italic-latin.woff2') format('woff2');
+}
+
 :root {
   /* Spacing scale (4/8/12/16/24/32/48) and motion: use these in shared pieces */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
