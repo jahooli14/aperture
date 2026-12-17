@@ -1,9 +1,9 @@
 import { NoteThread } from './NoteThread'
-import { findWillCome } from '../../lib/noteFinds'
+import { findWillCome, seenFind } from '../../lib/noteFinds'
 import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Edit, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical, Lightbulb, FolderPlus } from 'lucide-react'
+import { X, Trash2, Copy, Share2, Link2, CheckSquare, Square, MoreVertical, Lightbulb, FolderPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 const MarkdownRenderer = lazy(() =>
@@ -57,6 +57,16 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
   useEffect(() => {
     setPickerOpen(false)
     setAddingToProjectId(null)
+  }, [memory?.id, isOpen])
+
+  // Opening a note is seeing its find, whether or not the find card shows
+  // here (the server and this sheet can disagree on which notes get one):
+  // asking for its thread marks it seen, then the Notes dot goes.
+  useEffect(() => {
+    if (!isOpen || !memory?.id || memory.id.startsWith('temp_')) return
+    const id = memory.id
+    api.get(`utilities?resource=spark-further&memory_id=${encodeURIComponent(id)}`, { fresh: true })
+      .then(() => seenFind(id)).catch(() => { /* the dot waits for next open */ })
   }, [memory?.id, isOpen])
 
   useEffect(() => {
@@ -292,6 +302,14 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                   </h2>
 
                   <div className="flex items-center gap-1.5 flex-shrink-0 z-20">
+                    <button
+                      type="button"
+                      onClick={() => setEditDialogOpen(true)}
+                      className="min-h-[44px] px-2 text-[13px] font-medium"
+                      style={{ color: 'var(--brand-text-secondary)' }}
+                    >
+                      Edit
+                    </button>
                     <div className="relative">
                       <button
                         type="button"
@@ -310,7 +328,6 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
                             className="dialog-surface absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-3rem)] p-1.5 z-[70]"
                           >
                             {[
-                              { label: 'Edit', icon: Edit, run: () => setEditDialogOpen(true) },
                               { label: 'Copy text', icon: Copy, run: handleCopyText },
                               { label: 'Share', icon: Share2, run: handleShare },
                             ].map(({ label, icon: Icon, run }) => (

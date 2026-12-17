@@ -231,7 +231,7 @@ function PodcastStudioInner() {
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
         <header className="space-y-2">
           <h1 className="font-display text-[28px] sm:text-[32px] font-bold leading-tight" style={{ color: 'var(--txt)' }}>
-            Venn Podcast
+            Your episodes
           </h1>
           <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
             Ana &amp; Cal take one of your projects and look at it through something from far away. About five minutes, good for a walk.

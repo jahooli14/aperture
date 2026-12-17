@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
-import { Clock, ExternalLink, Archive, Trash2, WifiOff, Copy, Share2, Edit, Download, CheckCircle, MoreVertical, Loader2 } from 'lucide-react'
+import { Clock, ExternalLink, Archive, Trash2, Copy, Share2, Edit, CheckCircle, MoreVertical, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
 import type { Article } from '../../types/reading'
 import { useReadingStore } from '../../stores/useReadingStore'
@@ -245,15 +245,6 @@ export const ArticleCard = React.memo(function ArticleCard({ article, onClick }:
           <div className={`flex-1 flex flex-col items-end justify-between ${article.thumbnail_url ? 'h-16' : 'min-h-[40px]'}`}>
             <div className="flex items-center gap-1">
 
-              {isContentFullyCached ? (
-                <div className="p-1 rounded-lg text-brand-text-secondary" style={{ background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.25)' }} title="Available offline">
-                  <Download className="h-3 w-3" />
-                </div>
-              ) : isMetadataCached ? (
-                <div className="p-1 rounded-lg text-brand-text-secondary" style={{ background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.25)' }} title="Partially cached">
-                  <WifiOff className="h-3 w-3" />
-                </div>
-              ) : null}
             </div>
 
             <div className="flex items-center gap-3 text-[11px] text-[var(--brand-text-secondary)] uppercase tracking-wider font-semibold">
@@ -304,13 +295,6 @@ export const ArticleCard = React.memo(function ArticleCard({ article, onClick }:
 
         {/* Action strip — always visible on mobile */}
         <div className="flex items-center gap-1 mt-1 pt-3 border-t border-[var(--edge)]">
-          <button
-            onClick={(e) => { e.stopPropagation(); openOriginal() }}
-            className="flex items-center gap-1.5 px-2.5 min-h-[36px] text-[11px] font-bold uppercase tracking-widest rounded-lg active:bg-[var(--raised-2)] transition-colors text-[var(--brand-text-secondary)]"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            Open
-          </button>
           <button
             onClick={(e) => { e.stopPropagation(); handleMarkAsRead() }}
             className="ml-auto flex items-center gap-1.5 px-2.5 min-h-[36px] text-[11px] font-bold uppercase tracking-widest rounded-lg active:bg-[var(--raised-2)] transition-colors text-[var(--brand-text-secondary)]"

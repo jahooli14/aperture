@@ -46,7 +46,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
     const born = createdAt ? Date.parse(createdAt) : NaN
     const fresh = () => Number.isFinite(born) && Date.now() - born < FRESH_MS
     const look = () => {
-      api.get(`utilities?resource=spark-further&memory_id=${encodeURIComponent(memoryId)}`)
+      api.get(`utilities?resource=spark-further&memory_id=${encodeURIComponent(memoryId)}`, { fresh: true })
         .then((r: unknown) => {
           if (!live) return
           const got = ((r as { steps?: Step[] })?.steps ?? [])
@@ -73,11 +73,6 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
   return (
     <section className="mb-6 rounded-xl p-4" style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }} aria-live="polite">
       <p className="eyebrow mb-2">Something true to go with it</p>
-      {shown.length === 0 && !busy && (
-        <p className="text-[15px] mb-3" style={{ color: 'var(--brand-text-secondary)' }}>
-          Something true from the world that goes with this. Checked before you see it.
-        </p>
-      )}
       {shown.length > 0 && (
         <ol className="space-y-3 mb-3">
           {shown.map((s, i) => {

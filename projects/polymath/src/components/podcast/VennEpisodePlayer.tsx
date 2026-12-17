@@ -468,7 +468,7 @@ export function VennEpisodePlayer({
               <Compass size={14} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
               <span>
                 <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
-                  Outside lens:
+                  From far away:
                 </strong>{' '}
                 {episode.outside_lens}
               </span>

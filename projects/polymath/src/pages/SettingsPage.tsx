@@ -306,6 +306,7 @@ export function SettingsPage() {
         <div className="border-t border-[var(--edge)]">
           <Fold id="set-tune" title="How it writes" open={tuneOpen} onToggle={() => setTuneOpen(o => !o)}>
             <div className="space-y-8">
+              <RepairRow title="What it knows about you" note="The lines it keeps seeing in what you say." onClick={() => navigate('/you')} />
               <div id="set-takes" className="scroll-mt-4">
                 <p className="eyebrow mb-3">What you want from takes</p>
                 <TakeBriefRow />
@@ -367,7 +368,7 @@ export function SettingsPage() {
             </div>
           </Fold>
 
-          <Fold id="set-repair" title="Repairs" open={repairOpen} onToggle={() => setRepairOpen(o => !o)}>
+          <Fold id="set-repair" title="Tidying up" open={repairOpen} onToggle={() => setRepairOpen(o => !o)}>
             <div className="space-y-2">
               <CatchUpRow />
               <RepairRow title="Find new connections" note="Re-scan everything for links between your ideas." busy={regenerating} onClick={handleRegenerateConnections} />

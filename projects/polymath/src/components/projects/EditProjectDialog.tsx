@@ -9,7 +9,6 @@ import { handleInputFocus } from '../../utils/keyboard'
 import {
     BottomSheet,
     BottomSheetContent,
-    BottomSheetDescription,
     BottomSheetFooter,
     BottomSheetHeader,
     BottomSheetTitle,
@@ -19,9 +18,8 @@ import { Label } from '../ui/label'
 import { useToast } from '../ui/toast'
 import { useProjectStore } from '../../stores/useProjectStore'
 import type { Project } from '../../types'
-import { PROJECT_TYPES } from '../../lib/projectTheme'
 import { SHAPES, projectShape, shapeMetadata, type ProjectShape } from '../../lib/projectShape'
-import { RHYTHMS, projectRhythm, type ProjectRhythm } from '../../lib/projectRhythm'
+import { projectRhythm, type ProjectRhythm } from '../../lib/projectRhythm'
 
 export interface EditProjectDialogProps {
     project: Project
@@ -115,9 +113,6 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
             <BottomSheetContent>
                 <BottomSheetHeader>
                     <BottomSheetTitle>Edit project</BottomSheetTitle>
-                    <BottomSheetDescription>
-                        Update your project details.
-                    </BottomSheetDescription>
                 </BottomSheetHeader>
 
                 <div className="mt-6 space-y-5">
@@ -157,50 +152,6 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                         </div>
                     </div>
 
-                    {/* Pace / Rhythm */}
-                    <div className="space-y-2">
-                        <Label className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">pace</Label>
-                        <div className="flex flex-wrap gap-2">
-                            {RHYTHMS.map((r) => (
-                                <button
-                                    key={r.id}
-                                    type="button"
-                                    onClick={() => setFormData({ ...formData, rhythm: r.id })}
-                                    title={r.hint}
-                                    aria-pressed={formData.rhythm === r.id}
-                                    className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition-all ${formData.rhythm === r.id
-                                        ? 'border-[var(--peach)] text-[var(--ink)]'
-                                        : 'border-[var(--glass-surface-hover)] text-[var(--brand-text-secondary)] hover:border-[var(--edge-bold)]'
-                                        }`}
-                                    style={formData.rhythm === r.id ? { background: 'var(--peach)' } : { background: 'var(--glass-surface)' }}
-                                >
-                                    {r.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Category */}
-                    <div className="space-y-2">
-                        <Label className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">category</Label>
-                        <div className="flex flex-wrap gap-2">
-                            {PROJECT_TYPES.map((cat) => (
-                                <button
-                                    key={cat}
-                                    type="button"
-                                    onClick={() => setFormData({ ...formData, type: cat })}
-                                    className={`px-3.5 py-2 rounded-xl text-sm font-medium border transition-all ${formData.type === cat
-                                        ? 'border-[var(--peach)] text-[var(--ink)]'
-                                        : 'border-[var(--glass-surface-hover)] text-[var(--brand-text-secondary)] hover:border-[var(--edge-bold)]'
-                                        }`}
-                                    style={formData.type === cat ? { background: 'var(--peach)' } : { background: 'var(--glass-surface)' }}
-                                >
-                                    {cat}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
                     {/* Description */}
                     <div className="space-y-2">
                         <Label htmlFor="description" className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">
@@ -219,11 +170,11 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                     {/* Definition of Done */}
                     <div className="space-y-2 pb-4">
                         <Label htmlFor="end_goal" className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">
-                            what finished looks like
+                            an end in mind, if there is one
                         </Label>
                         <Input
                             id="end_goal"
-                            placeholder="What does 'complete' look like?"
+                            placeholder="Leave blank if it just carries on"
                             value={formData.end_goal}
                             onChange={(e) => setFormData({ ...formData, end_goal: e.target.value })}
                             onFocus={handleInputFocus}
