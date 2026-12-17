@@ -15,7 +15,7 @@ import { useToast } from '../ui/toast'
 import { useProjectStore } from '../../stores/useProjectStore'
 import type { ProjectShape } from '../../lib/projectShape'
 import type { Project } from '../../types'
-import { alreadySaved } from '../../lib/projectBrief'
+import { restoreFailed, withoutSaved } from '../../lib/lastUpdate'
 
 /**
  * What the Update box asks. After a session people dump loose thoughts
@@ -52,10 +52,12 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
   const pendingKey = `update-pending:${project.id}`
   const [text, setText] = useState(() => {
     try {
-      const draft = localStorage.getItem(draftKey)
-      if (draft) return draft
+      const draft = localStorage.getItem(draftKey) ?? ''
       const pending = JSON.parse(localStorage.getItem(pendingKey) ?? 'null') as { text?: string; at?: number } | null
-      if (pending?.text && Date.now() - (pending.at ?? 0) > PENDING_DEAD_MS) return pending.text
+      // A save that died with the app closed: its words go back above any
+      // draft (it used to be dropped whenever a draft was waiting too).
+      if (pending?.text && Date.now() - (pending.at ?? 0) > PENDING_DEAD_MS) return restoreFailed(draft, pending.text)
+      return draft
     } catch { /* private window */ }
     return ''
   })
@@ -77,9 +79,14 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
   const textNow = useRef(text)
   textNow.current = text
   useEffect(() => {
-    if (!alreadySaved(textNow.current, lastSaved)) return
-    setText('')
-    try { localStorage.removeItem(draftKey); localStorage.removeItem(pendingKey) } catch { /* private window */ }
+    const left = withoutSaved(textNow.current, lastSaved)
+    if (left === textNow.current) return
+    setText(left)
+    try {
+      localStorage.removeItem(pendingKey)
+      if (left.trim()) localStorage.setItem(draftKey, left)
+      else localStorage.removeItem(draftKey)
+    } catch { /* private window */ }
   }, [lastSaved, draftKey, pendingKey])
   useEffect(() => {
     try {
@@ -101,11 +108,15 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
     void saveUpdateInBackground(said, title, repeating, {
       post: t => (api.post('utilities?resource=project-update', { project_id: id, text: t }, { timeout: 60_000 }) as Promise<UpdateReply>)
         .catch((e: unknown) => {
-          // Put the words back where they were typed.
-          try { localStorage.setItem(draftKey, t); localStorage.removeItem(pendingKey) } catch { /* private window */ }
-          if (mounted.current) setText(c => (c.trim() ? c : t))
+          // Put the words back where they were typed, above anything typed
+          // since (that used to win, and the failed words were lost).
+          try {
+            localStorage.setItem(draftKey, restoreFailed(localStorage.getItem(draftKey) ?? '', t))
+            localStorage.removeItem(pendingKey)
+          } catch { /* private window */ }
+          if (mounted.current) setText(c => restoreFailed(c, t))
           // A timeout often means it saved anyway: look again, and the box
-          // empties itself if it did (alreadySaved, above).
+          // empties itself if it did (withoutSaved, above).
           setTimeout(() => { void Promise.resolve(useProjectStore.getState().fetchProjects(true)).catch(() => {}) }, 5_000)
           throw e
         }),
@@ -146,8 +157,9 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
 }
 
 /** Correct the last Update's words in place. The note and the line on the card change; nothing is re-read. */
-export async function editLastUpdate(projectId: string, text: string): Promise<void> {
-  await api.post('utilities?resource=project-update', { project_id: projectId, action: 'edit', text })
+export async function editLastUpdate(projectId: string, text: string, was?: string): Promise<void> {
+  // `was` is the words on screen, so the server fixes that note even if a newer Update is still saving.
+  await api.post('utilities?resource=project-update', { project_id: projectId, action: 'edit', text, was })
   await Promise.resolve(useProjectStore.getState().fetchProjects(true)).catch(() => {})
   window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId } }))
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ago, readInsight, numbersAreTheirs, echoesSaid, earlierThan, buildInsightPrompt } from './update-insight'
+import { countsSomething, ago, readInsight, numbersAreTheirs, echoesSaid, earlierThan, buildInsightPrompt } from './update-insight'
 
 const said = "I've just finished the full rewrite on chapter one. That's 11 pages done out of 135. Taken me two hours, so probably another 20 hours."
 const earlier = [{ text: "Rewriting each line that comes across as AI, on page 3 out of 147.", at: '2026-12-12T08:10:00Z' }]
@@ -74,5 +74,23 @@ describe('ago', () => {
   })
   it('uses the clock it is given', () => {
     expect(ago('2026-12-13T02:00:00Z', '2026-12-13T11:02:00Z', 'America/Los_Angeles')).toBe('last night')
+  })
+})
+
+describe('countsSomething', () => {
+  it('a chapter or mix number names a thing, it does not count one', () => {
+    expect(countsSomething('That is chapter 2 finished since last night.')).toBe(false)
+    expect(countsSomething('Mix 8 is out, two weeks after mix 7.')).toBe(false)
+  })
+  it('a count passes, even beside a label', () => {
+    expect(countsSomething('You wrote 8 pages since last night, and the book is 12 pages shorter.')).toBe(true)
+    expect(countsSomething('Chapter 2 took 3 evenings.')).toBe(true)
+  })
+})
+
+describe('readInsight drops a labelled number', () => {
+  it('drops "chapter 2 finished" (the book, 13 Dec)', () => {
+    const raw = JSON.stringify({ noticed: 'That is chapter 2 finished since last night.' })
+    expect(readInsight(raw, 'First two chapters seem good. Second chapter is quite short.', [{ text: 'Finished chapter one, 11 pages done out of 135.', at: '2026-12-12T21:11:00Z' }])).toBeNull()
   })
 })

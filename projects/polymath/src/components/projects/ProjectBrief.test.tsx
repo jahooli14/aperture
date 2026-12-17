@@ -50,6 +50,17 @@ describe('ProjectBrief', () => {
     fireEvent.click(screen.getByLabelText('Edit your last update'))
     fireEvent.change(screen.getByLabelText('Your last update'), { target: { value: 'Shot No 4 on the A30' } })
     fireEvent.click(screen.getByText('Save'))
-    await waitFor(() => expect(post).toHaveBeenCalledWith('utilities?resource=project-update', { project_id: 'p', action: 'edit', text: 'Shot No 4 on the A30' }))
+    await waitFor(() => expect(post).toHaveBeenCalledWith('utilities?resource=project-update', { project_id: 'p', action: 'edit', text: 'Shot No 4 on the A30', was: 'Shot No 4 on the A3 at dusk, light right' }))
+  })
+  it('shows what they said just before the last update, in the same sitting', () => {
+    const clarify = "And just to be clear, the art for each track is stuff I've already made"
+    const mix8 = "I've done mix eight, first long mix I've done. Some transitions were a bit off."
+    render(<ProjectBrief
+      project={project({ last_closeout_text: clarify, last_active: '2026-12-14T09:00:00Z' })}
+      updates={[{ text: clarify, at: '2026-12-10T08:09:39Z' }, { text: mix8, at: '2026-12-10T08:08:46Z' }]}
+      onUpdate={() => {}} oneOff={false} />)
+    expect(screen.getByText(`“${mix8}”`)).toBeTruthy()
+    // Dated by the Update's own note, not by last_active.
+    expect(screen.getByText(/Your last update, (10 Dec|Dec 10)/)).toBeTruthy()
   })
 })

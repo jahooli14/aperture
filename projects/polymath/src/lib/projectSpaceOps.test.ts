@@ -103,4 +103,12 @@ describe('withoutLatestUpdate with a double save', () => {
     ], made: [], made_available: false }
     expect(withoutLatestUpdate(data).notes.map(x => x.id)).toEqual(['c'])
   })
+  it('drops what was said a minute before it too: the brief shows both', () => {
+    const data = { notes: [
+      n('a', '2026-12-10T08:09:39Z', 'And just to be clear, the art for each track is stuff I already made', true),
+      n('b', '2026-12-10T08:08:46Z', 'I have done mix eight, the first long mix', true),
+      n('c', '2026-12-03T08:00:00Z', 'Picked the records for mix eight', true),
+    ], made: [], made_available: false }
+    expect(withoutLatestUpdate(data).notes.map(x => x.id)).toEqual(['c'])
+  })
 })

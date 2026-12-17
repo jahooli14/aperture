@@ -6,6 +6,7 @@
 
 import type { ProjectOutput } from './projectOutputsOps'
 import { sameWords } from './projectBrief'
+import { sameSitting } from './lastUpdate'
 
 /** A photo added from the project page with no words of its own (mirrors api/_lib/project-space-ops.ts). */
 export const PHOTO_ONLY_BODY = '(photo)'
@@ -121,11 +122,14 @@ export function withoutPhoto(note: Pick<SpaceNote, 'text' | 'images' | 'links'>,
  * (ProjectBrief), in the words they said; the space showed it again,
  * reworded by processing. A save that went through twice (12 Dec: two
  * notes 9s apart) left a second copy, so near-identical Update notes from
- * around the same time go too.
+ * around the same time go too, and so does what they said just before it in
+ * the same sitting, which the brief shows above it.
  */
 export function withoutLatestUpdate(data: SpaceData): SpaceData {
   const latest = data.notes.filter(n => n.update).sort((a, b) => b.at.localeCompare(a.at))[0]
   if (!latest) return data
   const near = (n: SpaceNote) => Math.abs(Date.parse(n.at) - Date.parse(latest.at)) < 60 * 60 * 1000
-  return { ...data, notes: data.notes.filter(n => n !== latest && !(n.update && near(n) && sameWords(n.text, latest.text))) }
+  // What they said in the same sitting shows above it in the brief too (sameSitting).
+  const sitting = new Set(sameSitting(data.notes, latest.at, latest.text).map(n => n.at))
+  return { ...data, notes: data.notes.filter(n => n !== latest && !sitting.has(n.at) && !(n.update && near(n) && sameWords(n.text, latest.text))) }
 }
