@@ -392,7 +392,7 @@ export function OnboardingPage() {
           </p>
           {firstMade && !offering ? (
             <div className="mt-6">
-              <p className="type-lead mb-5" style={{ color: 'var(--txt)' }}>“{firstMade}”. Its first ten minutes are waiting on Today.</p>
+              <p className="type-lead mb-5" style={{ color: 'var(--txt)' }}>“{firstMade}”. It’s on your home page now, with a first ten-minute step.</p>
               <SaturdayAsk title={firstMade} dryRun={isPreview} />
             </div>
           ) : offering ? (
