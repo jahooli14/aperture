@@ -281,7 +281,8 @@ export function SettingsPage() {
               )
             })}
           </div>
-          <div className="grid grid-cols-3 gap-3 mt-3" role="group" aria-label="Text size">
+          <p className="eyebrow mt-4 mb-2">Text size</p>
+          <div className="grid grid-cols-3 gap-3" role="group" aria-label="Text size">
             {fontSizeOptions.map((option) => {
               const isSelected = fontSize === option.value
               return (

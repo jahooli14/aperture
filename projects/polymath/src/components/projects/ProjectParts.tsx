@@ -122,7 +122,7 @@ export function ProjectParts({ project }: { project: { id: string; metadata?: un
         })}
       </ul>
       <button className="text-[13px] min-h-[40px]" style={{ color: 'var(--brand-text-muted)' }} onClick={() => { setDraft(parts.map(p => p.label).join('\n')); setEditing(true) }}>
-        edit the list
+        Edit the list
       </button>
       {note && <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{note}</p>}
     </div>

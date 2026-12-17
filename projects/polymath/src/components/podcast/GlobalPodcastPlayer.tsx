@@ -316,7 +316,7 @@ export function GlobalPodcastPlayer() {
                   {episode.title ?? 'Venn Podcast'}
                 </span>
                 <span
-                  className="font-mono text-[10px] tabular-nums leading-tight mt-0.5 block"
+                  className="font-mono text-[11px] tabular-nums leading-tight mt-0.5 block"
                   style={{ color: 'var(--mut)' }}
                 >
                   {formatDuration(currentTime)} / {formatDuration(totalDur)}
@@ -331,7 +331,7 @@ export function GlobalPodcastPlayer() {
                 style={{ color: 'var(--txt)' }}
               >
                 <RotateCcw size={14} aria-hidden />
-                <span className="font-mono text-[9px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
+                <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
                   15
                 </span>
               </button>
@@ -344,7 +344,7 @@ export function GlobalPodcastPlayer() {
                 style={{ color: 'var(--txt)' }}
               >
                 <RotateCw size={14} aria-hidden />
-                <span className="font-mono text-[9px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
+                <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
                   15
                 </span>
               </button>

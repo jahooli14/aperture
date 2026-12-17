@@ -34,7 +34,7 @@ import { useToast } from '../ui/toast'
 import { InFieldMic } from '../VoiceInput'
 import { UpdateSheet } from '../projects/UpdateSheet'
 
-const BAR_COUNT = 38
+const BAR_COUNT = 24
 
 function makeBars(seed: string): number[] {
   let h = 2166136261
@@ -298,7 +298,7 @@ export function VennEpisodePlayer({
             className="min-w-0 flex-1 text-left space-y-1 rounded-lg py-0.5 transition-opacity"
           >
             <div
-              className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em]"
+              className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em]"
               style={{ color: 'var(--mut)' }}
             >
               <span>{relativeDate(episode.created_at)}</span>
@@ -361,7 +361,7 @@ export function VennEpisodePlayer({
                   style={{ color: 'var(--txt)' }}
                 >
                   <RotateCcw size={14} aria-hidden />
-                  <span className="font-mono text-[9px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
+                  <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
                     15
                   </span>
                 </button>
@@ -392,7 +392,7 @@ export function VennEpisodePlayer({
                   style={{ color: 'var(--txt)' }}
                 >
                   <RotateCw size={14} aria-hidden />
-                  <span className="font-mono text-[9px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
+                  <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
                     15
                   </span>
                 </button>
@@ -412,7 +412,7 @@ export function VennEpisodePlayer({
                     onPointerUp={handleWaveformPointerUp}
                     onPointerCancel={handleWaveformPointerUp}
                     onKeyDown={handleWaveformKeyDown}
-                    className="flex items-end gap-[2.5px] h-10 py-1 cursor-pointer select-none touch-none rounded-md"
+                    className="flex items-end gap-[3px] h-11 py-1 cursor-pointer select-none touch-none rounded-md"
                   >
                     {bars.map((h, i) => {
                       const filled = i / BAR_COUNT <= progress
@@ -423,7 +423,7 @@ export function VennEpisodePlayer({
                           className="flex-1 rounded-full transition-colors"
                           style={{
                             height: `${h}%`,
-                            background: filled ? 'var(--txt)' : 'var(--edge-bold)',
+                            background: filled ? 'var(--txt)' : 'var(--brand-text-muted)',
                           }}
                         />
                       )
@@ -511,7 +511,7 @@ export function VennEpisodePlayer({
                     return (
                       <div key={i} className="text-[13px] leading-relaxed">
                         <span
-                          className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] mr-2"
+                          className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] mr-2"
                           style={{ color: 'var(--mut)' }}
                         >
                           {who}
@@ -535,7 +535,7 @@ export function VennEpisodePlayer({
               }}
             >
               <p
-                className="font-mono text-[10px] uppercase tracking-[0.12em]"
+                className="font-mono text-[11px] uppercase tracking-[0.12em]"
                 style={{ color: 'var(--mut)' }}
               >
                 {carryProject ? `Try it on ${carryProject.title}` : 'Try or notice on your walk'}
