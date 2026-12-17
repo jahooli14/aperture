@@ -306,7 +306,6 @@ export function SettingsPage() {
         <div className="border-t border-[var(--edge)]">
           <Fold id="set-tune" title="How it writes" open={tuneOpen} onToggle={() => setTuneOpen(o => !o)}>
             <div className="space-y-8">
-              <RepairRow title="What it knows about you" note="The lines it keeps seeing in what you say." onClick={() => navigate('/you')} />
               <div id="set-takes" className="scroll-mt-4">
                 <p className="eyebrow mb-3">What you want from takes</p>
                 <TakeBriefRow />

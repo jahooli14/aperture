@@ -14,6 +14,7 @@ import {
     BottomSheetTitle,
 } from '../ui/bottom-sheet'
 import { Input } from '../ui/input'
+import { Textarea } from '../ui/textarea'
 import { Label } from '../ui/label'
 import { useToast } from '../ui/toast'
 import { useProjectStore } from '../../stores/useProjectStore'
@@ -157,13 +158,13 @@ export function EditProjectDialog({ project, isOpen, onOpenChange }: EditProject
                         <Label htmlFor="description" className="text-xs font-medium tracking-wide text-[var(--brand-text-secondary)]">
                             description
                         </Label>
-                        <Input
+                        <Textarea
                             id="description"
+                            rows={3}
                             value={formData.description}
                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                             onFocus={handleInputFocus}
-                            className="h-12 bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)]"
-                            autoComplete="off"
+                            className="bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)]"
                         />
                     </div>
 
