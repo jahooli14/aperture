@@ -271,7 +271,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                   className="flex-shrink-0 px-5 min-h-[46px] rounded-[12px] font-bold text-[15px] flex items-center gap-2 bg-[#11152a] text-[#f1f2fa] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.35)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                 >
                   <Mic className="h-4 w-4" />
-                  {!upNext && !nextMove && fork ? 'Answer it' : 'Update'}
+                  {!upNext && !nextMove && fork ? 'Answer it' : 'Say how it went'}
                 </button>
                 {!upNext && nextMove && (
                   <button

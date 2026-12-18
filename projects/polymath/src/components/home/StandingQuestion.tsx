@@ -596,7 +596,7 @@ export function StandingQuestion() {
   const origin = (spark.sources ?? []).filter(x => x.kind !== 'link')
   const link = (spark.sources ?? []).find(x => x.kind === 'link' && x.url)
   const freshNote = freshNoteLabel(spark.sources)
-  const fromLine = carryFromLine(origin, projectTitle)
+  const fromLine = carryFromLine(origin, projectTitle, spark.text)
   const steps = (spark.earlier?.length ?? 0) + 1
 
 

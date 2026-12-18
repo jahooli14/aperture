@@ -359,7 +359,7 @@ export function VoiceFAB({
           className="bottom-dock-tab"
         >
           <Heart className="h-[18px] w-[18px]" strokeWidth={2.1} aria-hidden />
-          <span>Taste</span>
+          <span>Likes</span>
         </button>
       </motion.nav>
     </div>,

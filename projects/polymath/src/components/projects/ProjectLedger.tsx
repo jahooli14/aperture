@@ -33,7 +33,7 @@ export function ProjectLedger({ project, made }: { project: Project; made: Proje
   if (worded < 2) {
     return (
       <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
-        Add a few words to two pieces and this will say what they show you can do.
+        Want to see what these show? Add a few words to two pieces.
       </p>
     )
   }

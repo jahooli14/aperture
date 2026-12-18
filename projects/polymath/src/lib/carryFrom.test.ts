@@ -22,4 +22,11 @@ describe('carryFromLine', () => {
     expect(carryFromLine(null)).toBeNull()
     expect(carryFromLine([{ kind: 'project', title: 'Going Analogue' }], 'Going Analogue')).toBeNull()
   })
+  it('drops a later source the take never mentions, keeps the first', () => {
+    const src = [{ kind: 'memory', title: 'Dazzle ships and zebras' }, { kind: 'memory', title: 'The Rings of Saturn' }]
+    expect(carryFromLine(src, null, 'Dazzle paint never hid a ship. It made it hard to tell which way it was heading.'))
+      .toBe('From “Dazzle ships and zebras”')
+    expect(carryFromLine(src, null, 'Rings of ice around Saturn are younger than the dinosaurs.'))
+      .toBe('From “Dazzle ships and zebras” + “The Rings of Saturn”')
+  })
 })

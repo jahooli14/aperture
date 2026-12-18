@@ -52,7 +52,7 @@ export function MadeGroup({ projectId, project, list, notes, ledger, bigUnderway
       </div>
       {!ledger && list.length >= 2 && worded < 2 && bare.length > 0 && (
         <button type="button" className="min-h-[44px] text-[13px] text-left underline underline-offset-4" style={{ color: 'var(--brand-text-secondary)' }} onClick={onAddWords}>
-          Add a few words to two of these, and this will say what they show you can do.
+          Want to see what these show? Add a few words to two of them.
         </button>
       )}
       {ledger && (

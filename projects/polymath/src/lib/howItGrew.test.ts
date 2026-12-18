@@ -12,8 +12,8 @@ const stripes = ['2025-06-21', '2025-07-01', '2025-09-01', '2026-01-01', '2026-0
 
 describe('howItGrew', () => {
   it('names the first one and the longest quiet stretch', () => {
-    expect(howItGrew(art, null, now)).toBe('The first one is from January 2019. Quiet for 3 years, then No 6 in June 2025.')
-    expect(howItGrew(stripes, null, now)).toBe('The first one is from June 2025. Quiet for 6 months, then No 5 on 1 July.')
+    expect(howItGrew(art, null, now)).toBe('The first one is from January 2019. Came back to it with No 6 in June 2025.')
+    expect(howItGrew(stripes, null, now)).toBe('The first one is from June 2025. Came back to it with No 5 on 1 July.')
   })
   it('measures from the first words when there are some', () => {
     const start = { quote: 'Paint the petrol stations I pass.', at: '2026-03-02T09:00:00.000Z' }

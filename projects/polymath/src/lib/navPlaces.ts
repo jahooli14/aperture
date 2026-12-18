@@ -21,7 +21,7 @@ export const PLACES: Place[] = [
   { id: 'today', label: 'Today', path: '/', colour: 'var(--butter)', blurb: 'One thing to carry' },
   { id: 'projects', label: 'Projects', path: '/projects', colour: 'var(--mint)', blurb: 'What you make' },
   { id: 'notes', label: 'Notes', path: '/memories', colour: 'var(--lilac)', blurb: 'Notes, made, your year' },
-  { id: 'taste', label: 'Taste', path: '/lists', colour: 'var(--lime)', blurb: 'Lists and reading' },
+  { id: 'taste', label: 'Likes', path: '/lists', colour: 'var(--lime)', blurb: 'Lists and reading' },
 ]
 
 export interface HeaderState {
@@ -58,7 +58,7 @@ export function headerFor(pathname: string): HeaderState {
   if (pathname === '/podcast') return deeper('Today', '/', 'today')
   if (pathname.startsWith('/projects/')) return deeper('Projects', '/projects', 'projects')
   if (pathname.startsWith('/lists/') || pathname === '/favourites' || pathname === '/reading') {
-    return deeper('Taste', '/lists', 'taste')
+    return deeper('Likes', '/lists', 'taste')
   }
   if (pathname === '/you') return deeper('Settings', '/settings', null)
 

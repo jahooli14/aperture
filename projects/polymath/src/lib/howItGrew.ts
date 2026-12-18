@@ -8,7 +8,7 @@
  * gap before No 5. Saying that plainly shows an idea can wait and still come
  * back, which is the inspiring part, without a tally or praise:
  *
- *   "The first one is from January 2019. Quiet for 3 years, then No 25 in June 2025."
+ *   "The first one is from January 2019. Came back to it with No 25 in June 2025."
  *
  * Only dates the person gave (made_on) and the numbers the shelf already
  * shows. No counts of pieces, no "busiest", no streaks.
@@ -73,7 +73,7 @@ export function howItGrew(pieces: DatedPiece[], start: Start | null, now = new D
   if (best) {
     const which = best.piece.number ? `No ${best.piece.number}` : 'the next one'
     const when = madeWhen(best.piece.made_on, now)
-    out.push(`Quiet for ${span(best.days)}, then ${which} ${/^\d/.test(when) ? 'on' : 'in'} ${when}.`)
+    out.push(`Came back to it with ${which} ${/^\d/.test(when) ? 'on' : 'in'} ${when}.`)
   }
   return out.join(' ')
 }
