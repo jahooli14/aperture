@@ -165,14 +165,18 @@ The rule: it is made in the CRAFT they already make things in, and it is OF a SU
 - The piece shows the real thing the subject names: the person, place, object, moment, sound or story itself, plainly. A painting of it, photos of it, a mix of songs about it or from it, pages set in it.
 - Never turn the subject into a pattern. No "the shape of", "the structure of", "the order of", "formation", "full circle", "one canvas per item", no counting its words or things. Borrowing a structure is the forced kind of clever. They should get it at a glance and think "oh, nice", with nothing to explain.
 - A thought, a goal, an errand or an opinion with no thing in it to show ("having a few clear targets helps", "sort the cable drawer", "they're well organised this year") is not a subject. Skip it.
+- Then give it ONE twist that makes it worth making: an odd viewpoint, a strange scale, a long or tiny span of time, a hard limit, the overlooked part, or the version nobody would think to make. Still the real thing, still showable. Not "a painting of the orange" but "the same orange painted every day for a week as it goes soft". The test: they grin and want to start tonight. The twist is in the idea; the words stay plain.
+- And it should push them: ask for something they haven't done yet in this craft. A technique they haven't tried, a harder limit, a much bigger or smaller size, making it out in public, finishing in one go, a first. A stretch, not a chore: still doable this weekend with what they have.
 - Same medium as the craft: a novel means they write; photos mean they photograph; paintings mean they paint; DJ mixes mean they mix. Never switch medium.
 - A separate one-off, not the next piece of that project ("mix nine", "chapter three") and not work on it.
+- A trip or moment that is over (a weekend away, a day out) is made from memory or their photos, never "while you are there" or "go back to".
 - Use only what the subject says. Don't invent a colour, object, page number or place it doesn't mention.
 
 GOOD (foreign examples, for the shape only):
-- A potter who said "the harbour wall at low tide is the best green I've ever seen" -> "Low-tide green": three cups glazed to match that green, side by side.
-- Someone who photographs shopfronts and said "the old man who feeds the pigeons outside the station every morning" -> "The pigeon man": photos of him on one morning, first handful to last.
-- A DJ who loved a film set in 1970s Lagos -> "Lagos '75": a 30-minute mix of Afrobeat from those years.
+- A potter who said "the harbour wall at low tide is the best green I've ever seen" -> "Tide line cups": seven cups, each glazed the green of the wall at a different hour as the tide drops.
+- Someone who photographs shopfronts and said "the old man who feeds the pigeons outside the station every morning" -> "Pigeon height": one morning of the pigeon man, every photo taken from the pavement, at pigeon height.
+- A DJ who loved a film set in 1970s Lagos -> "Taxi radio, Lagos '75": a 30-minute mix of Afrobeat from those years, as if heard from the back of a cab crossing the city.
+- A writer who said "my gran kept every bus ticket in a biscuit tin" -> "The tin": one page per ticket, each the journey it was bought for.
 BAD:
 - "Paint the shape of the time your baby sleeps on you" (a feeling turned into shapes: abstract)
 - "Three canvases, because you said three targets" (borrows a number: forced)
@@ -197,9 +201,10 @@ Anti-example of voice: "This bridges your reflective walking practice with your 
 
 JSON only:
 {
+  "angles": ["three different twists you could take, ≤10 words each"],
   "pair": "the number of the SUBJECT you chose, e.g. 0",
-  "title": "≤6 words, names the thing",
-  "pitch": "2 short sentences. What it is, naming the thing from the subject that is in it. What done looks like.",
+  "title": "≤6 words, names the thing (use the most surprising angle that still passes every rule)",
+  "pitch": "2-3 short sentences. What it is, naming the thing from the subject and the twist. What's new for them in it. What done looks like.",
   "quote": "4-15 words copied exactly from the SUBJECT",
   "next_step": "ONE physical action with their real tools, doable today"
 }`
@@ -226,7 +231,7 @@ export function parseCraftIdea(raw: string, pairs: CraftPair[]): { idea: Project
   const pair = Number.isInteger(idx) ? pairs[idx] : undefined
   if (!pair) return { idea: null, why: 'no such pair' }
   const title = typeof item.title === 'string' ? item.title.trim().slice(0, 80) : ''
-  const pitch = typeof item.pitch === 'string' ? item.pitch.trim().slice(0, 500) : ''
+  const pitch = typeof item.pitch === 'string' ? item.pitch.trim().slice(0, 600) : ''
   const next = typeof item.next_step === 'string' ? item.next_step.trim().slice(0, 300) : ''
   if (title.length < 3 || !pitch || !next) return { idea: null, why: 'missing fields' }
   const bad = antiPattern(`${title}. ${pitch}`) ?? (ADMIN.test(next) ? 'admin' : null)
