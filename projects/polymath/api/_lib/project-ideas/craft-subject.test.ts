@@ -152,3 +152,17 @@ describe('work on what they already have', () => {
     expect(parseCraftIdea('{"pair": null}', pairs).why).toBe('none of these subjects fit')
   })
 })
+
+describe('antiPattern: abstract borrowing (18 Dec 2026, real misses)', () => {
+  it('drops a structure or number borrowed from a note', () => {
+    expect(antiPattern('Paint three canvases using only the exact formation positions from the match')).toBe('abstract')
+    expect(antiPattern('Paint one canvas using the exact shape of the time Oscar is asleep on you')).toBe('abstract')
+    expect(antiPattern('Arrange the next four station photos in that exact sequence')).toBe('abstract')
+    expect(antiPattern('Take the idea of coming full circle from your weekend in Lewis')).toBe('abstract')
+  })
+  it('keeps a piece that is simply of the thing', () => {
+    expect(antiPattern('Photograph a petrol station against the scenery in Lewis')).toBeNull()
+    expect(antiPattern('A painting of dazzle camouflage on ships, black and white blocks')).toBeNull()
+    expect(antiPattern('A 30-minute mix of Austrian electronic music and Salzburg classical pieces')).toBeNull()
+  })
+})

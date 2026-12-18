@@ -125,10 +125,11 @@ const ANTI_PATTERNS: [RegExp, string][] = [
   [/\b(newsletter|podcast|zine|course|digital garden|second brain|directory of)\b/i, 'cliché format'],
   [/\b(sensor|arduino|led strip|motor|circuit|that plays|that lights|that hums|that responds|when you tilt)\b/i, 'contraption'],
   [/\b(research|look up|make a list|create a (file|folder|document)|open settings|plan out)\b/i, 'admin'],
+  [/\b(the (exact )?(shape|structure|order|sequence|rhythm|pattern|logic|essence) of|formation|full circle|matching the number|based on the (lines|structure|shape)|in (that|the same|the) (exact )?(order|sequence)|translat\w+|represent\w*|evok\w+)\b/i, 'abstract'],
   [/\b(rewrite|redraft|revise|re-?edit|proofread)\b|\b(manuscript|chapter (one|two|three|four|five|\d+)|next mix|mix (nine|ten|\d+))\b/i, 'work on what they already have'],
 ]
 
-const ADMIN = ANTI_PATTERNS[3][0]
+const ADMIN = ANTI_PATTERNS.find(([, why]) => why === 'admin')![0]
 
 /** Pure: the first anti-pattern an idea hits, or null. */
 export function antiPattern(text: string): string | null {
@@ -156,24 +157,29 @@ export function buildCraftIdeaPrompt(pairs: CraftPair[], g: GatherResult, plainR
   const subjects = pairs.map((p, i) => `  ${i}. (${p.subject.kind === 'memory' ? `they said, ${sayDate(p.subject.date)}` : p.subject.kind === 'list_item' ? 'on their lists, loved' : 'an article they voted good'}) "${p.subject.text.slice(0, 600)}"`).join('\n')
   const pairBlock = `THE CRAFT: "${craft.title}"${craft.description ? ` — ${craft.description}` : ''} (${madeLine(craft)})
 
-THE SUBJECTS (code picked these; choose the ONE that truly shapes a piece, not decoration stuck on. If none of them would really change what gets made, answer {"pair": null} and nothing else: another set comes next):
+THE SUBJECTS (code picked these; choose the ONE with a real thing in it worth making a piece of. If none has one, answer {"pair": null} and nothing else: another set comes next):
 ${subjects}`
   return `A friend who knows this person is suggesting ONE new thing for them to make.
 
-The rule: it is made in the CRAFT they already make things in, and it is ABOUT a SUBJECT from somewhere else in their life. One medium, one subject. Small enough to finish in a sitting or a weekend with what they already have.
+The rule: it is made in the CRAFT they already make things in, and it is OF a SUBJECT from somewhere else in their life. One medium, one subject. Small enough to finish in a sitting or a weekend with what they already have.
+- The piece shows the real thing the subject names: the person, place, object, moment, sound or story itself, plainly. A painting of it, photos of it, a mix of songs about it or from it, pages set in it.
+- Never turn the subject into a pattern. No "the shape of", "the structure of", "the order of", "formation", "full circle", "one canvas per item", no counting its words or things. Borrowing a structure is the forced kind of clever. They should get it at a glance and think "oh, nice", with nothing to explain.
+- A thought, a goal, an errand or an opinion with no thing in it to show ("having a few clear targets helps", "sort the cable drawer", "they're well organised this year") is not a subject. Skip it.
 - Same medium as the craft: a novel means they write; photos mean they photograph; paintings mean they paint; DJ mixes mean they mix. Never switch medium.
 - A separate one-off, not the next piece of that project ("mix nine", "chapter three") and not work on it.
-- The subject must change what gets made, not just give it a name. Take what the subject really has: its order, its shape, its sounds, its place, its rule, its story. Colours only if it names colours.
 - Use only what the subject says. Don't invent a colour, object, page number or place it doesn't mention.
 
 GOOD (foreign examples, for the shape only):
-- A potter who said "the harbour wall at low tide is the best green I've ever seen" -> "Low-tide glaze test": three cups glazed to match that green, side by side.
-- Someone who makes street photos and loves a book about a lighthouse keeper -> "One night, one lamp": twelve photos of the same lit window from dusk to midnight.
+- A potter who said "the harbour wall at low tide is the best green I've ever seen" -> "Low-tide green": three cups glazed to match that green, side by side.
+- Someone who photographs shopfronts and said "the old man who feeds the pigeons outside the station every morning" -> "The pigeon man": photos of him on one morning, first handful to last.
+- A DJ who loved a film set in 1970s Lagos -> "Lagos '75": a 30-minute mix of Afrobeat from those years.
 BAD:
+- "Paint the shape of the time your baby sleeps on you" (a feeling turned into shapes: abstract)
+- "Three canvases, because you said three targets" (borrows a number: forced)
+- "Lay the photos out in the order of your walk" (borrows a sequence: forced)
 - "A wooden box that plays a loop when you tilt water in a tube" (a contraption: two media glued together)
 - "A web app that counts your stencil sprays" (software)
 - "Open chapter one and check every mention of the dog" (admin on work they already have)
-- "A zine exploring memory" (cliché format, no subject)
 
 ${pairBlock}
 
@@ -193,7 +199,7 @@ JSON only:
 {
   "pair": "the number of the SUBJECT you chose, e.g. 0",
   "title": "≤6 words, names the thing",
-  "pitch": "2 short sentences. What it is, saying what from the subject goes into it. What done looks like.",
+  "pitch": "2 short sentences. What it is, naming the thing from the subject that is in it. What done looks like.",
   "quote": "4-15 words copied exactly from the SUBJECT",
   "next_step": "ONE physical action with their real tools, doable today"
 }`

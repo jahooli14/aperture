@@ -412,7 +412,7 @@ async function runCraftRounds(
     const left = opts.timeoutMs - (Date.now() - started)
     if (left < 3_000) return null
     const subjects = subjectsFrom(gathered).filter(s => !tried.has(s.id))
-    const pairs = pickCraftPairs(gathered.crafts ?? [], subjects, 3, Math.random, new Set(gathered.recent_craft_ids ?? []))
+    const pairs = pickCraftPairs(gathered.crafts ?? [], subjects, 5, Math.random, new Set(gathered.recent_craft_ids ?? []))
     if (!pairs.length) return null
     pairs.forEach(p => tried.add(p.subject.id))
     const idea = await runCraftAttempt(gathered, pairs, brief, { ...opts, timeoutMs: left })
@@ -432,7 +432,7 @@ async function runCraftAttempt(
   const t0 = Date.now()
   try {
     const raw = await withTimeout(
-      generateText(prompt, { model: MODELS.FLASH_CHAT, maxTokens: 2000, temperature: opts.temperature, responseFormat: 'json', thinkingLevel: 'low' }),
+      generateText(prompt, { model: MODELS.FLASH, maxTokens: 2000, temperature: opts.temperature, responseFormat: 'json', thinkingLevel: 'low' }),
       opts.timeoutMs,
       `craft attempt ${opts.attempt}`,
     )
