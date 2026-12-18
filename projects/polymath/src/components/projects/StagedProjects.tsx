@@ -242,7 +242,7 @@ export function StagedProjects({
         </Section>
       )}
       {later.length > 0 && (
-        <Section id={upNext.length > 0 ? 'stage-later' : 'stage-build'} title={upNext.length > 0 ? 'Later' : 'Build list'}>
+        <Section id={upNext.length > 0 ? 'stage-later' : 'stage-build'} title={upNext.length > 0 ? 'Later' : 'Coming up'}>
           {later.map(p => <Moves key={p.id} id={p.id}><ProjectRow project={p} thumb={thumbFor(p)} line={rowLine(p)} /></Moves>)}
         </Section>
       )}

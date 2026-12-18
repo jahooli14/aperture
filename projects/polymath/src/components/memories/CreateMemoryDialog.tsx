@@ -676,30 +676,6 @@ export function CreateMemoryDialog({
                 )}
               </div>
 
-              {/* Type pills (text mode only) */}
-              {!isChecklistMode && (
-                <div className="flex items-center gap-0.5 mr-2">
-                  {([
-                    { value: '', label: 'Auto' },
-                    { value: 'event', label: 'Event' },
-                    { value: 'insight', label: 'Insight' },
-                  ] as const).map((type) => (
-                    <button
-                      key={type.value}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, memory_type: type.value as '' | 'foundational' | 'event' | 'insight' | 'quick-note' })}
-                      className="px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-all flex-shrink-0"
-                      style={{
-                        background: formData.memory_type === type.value ? 'var(--peach)' : 'transparent',
-                        color: formData.memory_type === type.value ? 'var(--ink)' : 'var(--brand-text-secondary)',
-                      }}
-                    >
-                      {type.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
               {/* Done — explicit save shortcut. Close-to-save still works without it. */}
               <button
                 type="submit"

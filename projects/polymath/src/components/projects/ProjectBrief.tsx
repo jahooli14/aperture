@@ -132,7 +132,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
               ))}
               {noticed && (
                 <p className="text-[15px] leading-snug pt-2" style={{ color: 'var(--brand-text-primary)' }}>
-                  <span className="eyebrow block mb-0.5">Noticed</span>
+                  <span className="eyebrow block mb-0.5">Since last time</span>
                   {noticed}
                 </p>
               )}

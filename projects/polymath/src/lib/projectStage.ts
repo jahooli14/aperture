@@ -18,7 +18,7 @@ export type Stage = 'idea' | 'build' | 'active' | 'done'
 
 export const STAGES: { id: Stage; label: string }[] = [
   { id: 'idea', label: 'Idea' },
-  { id: 'build', label: 'Build list' },
+  { id: 'build', label: 'Coming up' },
   { id: 'active', label: 'Active' },
   { id: 'done', label: 'Done' },
 ]

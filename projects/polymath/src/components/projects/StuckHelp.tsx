@@ -69,7 +69,7 @@ export function StuckHelp({ projectId, problem, waiting, onClose }: {
       )}
       {fix.step && (
         <div className="space-y-2">
-          <p className="eyebrow">One small step</p>
+          <p className="eyebrow">Try this</p>
           <p className="text-[15px] leading-snug">{fix.step}</p>
           {waiting
             ? <p className="text-[13px]" style={muted}>Saving your words first…</p>

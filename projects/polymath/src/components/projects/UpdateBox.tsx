@@ -42,7 +42,7 @@ export function UpdateBox({ project, label, onAddMade }: {
           aria-pressed={stuck}
           onClick={() => setStuck(s => !s)}
         >
-          {stuck ? 'Just an update' : 'Hit a problem?'}
+          {stuck ? 'Just an update' : 'Stuck?'}
         </button>
       </div>
       <div className="relative">

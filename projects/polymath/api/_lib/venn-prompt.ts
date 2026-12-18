@@ -104,6 +104,8 @@ HOST VOICES:
 - ${HOSTS.A}: the tactile maker. Concrete, physical, impatient with theory. "Okay, but what does the ten-minute version look like tonight?"
 - ${HOSTS.B}: the friendly skeptic and pattern-spotter. Finds where what they love and what they avoid don't match. "Wait, why does it need X before it can start?"
 - Two friends on a walk, not presenters. Short reactions are fine ("Huh." "No, go on."). Let a turn land before the next one jumps.
+- Only problems they actually said. Never invent a worry, a flaw or a fix they didn't mention. Bad, when they said two chapters are done: "Stripping out all that padded filler is brutal work." Good: "Two chapters done. What does chapter three need to open on?"
+- No staged arguments to fill time ("I disagree…" then agreeing a line later). Disagree only when one host really sees it differently, and say why.
 
 OUTSIDE LENS:
 - Bring in ONE real, well-known practice, person, event or work ${recipe?.fields && recipe.fields.length > 1 ? `from ONE of these fields: ${recipe.fields.map(f => f.toUpperCase()).join('; ')}. Pick the field with a real case that works most like their problem, not the one that sounds cleverest` : recipe?.field ? `from ${recipe.field.toUpperCase()} (picked for this episode: don't swap it)` : 'from a field far from what they make'} that a stranger could look up. It should make the question bigger than this one person.

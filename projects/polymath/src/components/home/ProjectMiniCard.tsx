@@ -22,7 +22,7 @@ import { haptic } from '../../utils/haptics'
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 import { MediumRisographMotif } from '../ui/MediumRisographMotif'
 import type { Project } from '../../types'
-import type { RowLine } from '../../lib/rowLine'
+import { ROW_AWAY, type RowLine } from '../../lib/rowLine'
 
 export type MiniCardVariant = 'glass' | 'ghost'
 
@@ -116,7 +116,8 @@ export function ProjectMiniCard({
         )}
 
         {/* Their words, or the one quiet ask. Tap = Update, without leaving Home. */}
-        {line && onUpdate && !blocked && (
+        {/* A project away a while shows no line: any wording read as "you didn't". */}
+        {line && line.text !== ROW_AWAY && onUpdate && !blocked && (
           <button
             type="button"
             onClick={() => { haptic.light(); onUpdate() }}
@@ -133,16 +134,14 @@ export function ProjectMiniCard({
             type="button"
             // Puts this project on the home card, where Update lives.
             onClick={() => { haptic.medium(); showOnHome(project.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
-            aria-label={`Put ${project.title} on the home card`}
+            aria-label={`Put ${project.title} on Today`}
             // 44px to hit, 28px to look at.
-            className="relative z-20 pointer-events-auto h-11 w-11 -m-2 flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
+            className="relative z-20 pointer-events-auto h-11 px-1 -my-2 flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
             style={{ color: isGhost ? 'var(--peach-ink)' : '#11152a' }}
           >
-            <span
-              className="h-7 w-7 rounded-full flex items-center justify-center"
-              style={{ border: '1.5px solid currentColor' }}
-            >
-              <ArrowUp className="h-3.5 w-3.5" />
+            <span className="flex items-center gap-1 text-[13px] font-semibold underline underline-offset-4 whitespace-nowrap">
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+              Put on Today
             </span>
           </button>}
         </div>

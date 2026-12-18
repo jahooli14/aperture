@@ -31,7 +31,7 @@ beforeEach(() => {
 async function answer(stance: string) {
   render(<MemoryRouter><StandingQuestion /></MemoryRouter>)
   await screen.findByText(/one slow sitting/)
-  fireEvent.click(screen.getByText('say something'))
+  fireEvent.click(screen.getByText('say what you think'))
   fireEvent.click(await screen.findByText(stance))
   fireEvent.click(await screen.findByText('Done'))
 }

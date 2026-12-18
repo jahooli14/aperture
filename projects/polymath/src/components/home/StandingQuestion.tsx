@@ -467,7 +467,7 @@ export function StandingQuestion() {
     <div className="mt-2.5 p-3 rounded-xl bg-white/60 border-[1.5px] border-[#11152a]/25 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#343a63]">
-          Fold into an idea or project
+          Add to an idea or project
         </p>
         <button
           type="button"
@@ -566,7 +566,7 @@ export function StandingQuestion() {
                   <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
                 </span>
               )}
-              <span>{furthering ? 'following the thread…' : lastAnswer ? 'go further from what you said' : 'go further'}</span>
+              <span>{furthering ? 'following the thread…' : lastAnswer ? 'more on what you said' : 'tell me more'}</span>
             </button>
             <button
               type="button"
@@ -575,7 +575,7 @@ export function StandingQuestion() {
               disabled={furthering || folding}
               onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
             >
-              Fold into an idea
+              Add to an idea
             </button>
           </div>
           {furthering && (
@@ -621,7 +621,7 @@ export function StandingQuestion() {
             disabled={rerolling || furthering}
             onClick={() => { haptic.light(); void reroll() }}
           >
-            {rerolling ? 'finding another…' : 'something else'}
+            {rerolling ? 'finding another…' : 'another one'}
           </button>
         </div>
         {projectTitle && (
@@ -739,14 +739,14 @@ export function StandingQuestion() {
                   <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
                 </span>
               )}
-              <span>{furthering ? 'following the thread…' : 'go further'}</span>
+              <span>{furthering ? 'following the thread…' : 'tell me more'}</span>
             </button>
             <button
               className={quietLink}
               disabled={furthering || rerolling}
               onClick={() => { setStance(null); setAnswering(true) }}
             >
-              say something
+              say what you think
             </button>
           </div>
 
@@ -769,7 +769,7 @@ export function StandingQuestion() {
                 className={quietLink}
                 onClick={() => setMoreOpen(o => !o)}
               >
-                {moreOpen ? 'close' : 'keep this…'}
+                {moreOpen ? 'close' : 'more…'}
               </button>
               {moreOpen && (
                 <>
@@ -780,7 +780,7 @@ export function StandingQuestion() {
                     className={quietLink}
                     onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
                   >
-                    Fold into an idea
+                    Add to an idea
                   </button>
                   <MakeEpisodeLink
                     request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}

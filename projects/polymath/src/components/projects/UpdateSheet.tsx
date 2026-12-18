@@ -182,7 +182,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
                 className="w-full min-h-[44px] text-[13px] font-medium underline underline-offset-2"
                 style={{ color: 'var(--brand-text-secondary)' }}
               >
-                {stuck ? 'Just an update' : 'Hit a problem?'}
+                {stuck ? 'Just an update' : 'Stuck?'}
               </button>
             )}
           </div>
