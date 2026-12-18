@@ -252,16 +252,11 @@ export function StagedProjects({
       {groups.idea.length > 0 ? (
         <Fold id="stage-idea" title="Ideas" count={groups.idea.length}>
           {groups.idea.map(p => <Moves key={p.id} id={p.id}><ProjectRow project={p} thumb={thumbFor(p)} /></Moves>)}
-          <div className="pt-6 space-y-6">
+          <div className="pt-6">
             <SpotlightCard />
-            <ProjectIdeasHome />
           </div>
         </Fold>
-      ) : (
-        <section id="stage-idea" className="scroll-mt-20">
-          <ProjectIdeasHome />
-        </section>
-      )}
+      ) : null}
 
       {doneCount > 0 && (
         <Fold id="stage-done" title="Done" count={doneCount}>
@@ -270,6 +265,11 @@ export function StagedProjects({
         </Fold>
       )}
       </div>
+
+      {/* "Suggest a project" stays in sight, never inside a fold. */}
+      <section id="stage-suggest" className="scroll-mt-20">
+        <ProjectIdeasHome />
+      </section>
     </div>
     </LayoutGroup></MotionConfig>
   )
