@@ -192,7 +192,7 @@ const episodes = [
   episode('e1', {
     url: silentWav, audio_expired: false,
     title: 'Why every smooth mix needs an abrupt cut', project_id: 'p-mixes', threads: ['DJ mixes', 'The novel'],
-    summary: 'A maker who blends DJ transitions while plotting sharp turns in a novel. Why do we hide the seams?',
+    summary: 'Why the DJ mixes might sound better with the seams showing.',
     outside_lens: 'In Breathless (1960), Godard cut frames out of continuous takes, leaving jumps.',
     carry: 'Practise the first transition of mix 8 by cutting the next track in on beat one, no blend.',
   }),
