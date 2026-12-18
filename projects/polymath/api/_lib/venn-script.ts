@@ -171,6 +171,28 @@ export function wrongBookNote(title: string): string {
   return `\n\nYOUR LAST DRAFT TALKED ABOUT A DIFFERENT BOOK. This episode is about "${title}", by name, and no other book. Same rules as above.`
 }
 
+/**
+ * A quoted span in a pattern episode that isn't in their captures. Pure.
+ * Why: the one episode that reads their words back must not put words in
+ * their mouth. Only quotes of four words or more count, so a title in quote
+ * marks isn't flagged; the check is on the words, not the punctuation.
+ */
+export function strayQuote(script: ParsedVennScript, captures: string[]): string | null {
+  const theirs = ` ${bare(captures.join(' '))} `
+  for (const t of script.turns) {
+    for (const m of t.line.matchAll(/[“"]([^”"]{15,})[”"]/g)) {
+      const words = bare(m[1])
+      if (words.split(' ').length >= 4 && !theirs.includes(` ${words} `)) return m[1].trim()
+    }
+  }
+  return null
+}
+
+/** Told to the redraft when it quoted words they never said. Pure. */
+export function strayQuoteNote(quote: string): string {
+  return `\n\nYOUR LAST DRAFT QUOTED WORDS THEY NEVER SAID: "${quote}". Quote only words copied exactly from THEIR OWN WORDS above, or paraphrase without quote marks. Same rules as above.`
+}
+
 const episodeText = (e: { title: string; summary: string | null }) => `${e.title}. ${e.summary ?? ''}`
 
 const liveDeps = (maxTokens: number, past: PastEpisode[]): DraftDeps => ({
@@ -198,7 +220,7 @@ const REDRAFT_ROOM_MS = 120_000
  */
 export async function draftCheckedScript(
   prompt: string,
-  opts: { maxTurns: number; maxTokens: number; deadline: number; hasTaste: boolean; trace: string[]; past?: PastEpisode[]; book?: string | null },
+  opts: { maxTurns: number; maxTokens: number; deadline: number; hasTaste: boolean; trace: string[]; past?: PastEpisode[]; book?: string | null; captures?: string[] },
   deps: DraftDeps = liveDeps(opts.maxTokens, opts.past ?? []),
 ): Promise<ParsedVennScript> {
   const { maxTurns, deadline, hasTaste, trace } = opts
@@ -209,6 +231,7 @@ export async function draftCheckedScript(
   // Kept on every later redraft too: a redraft for a repeat or a fact had
   // swapped the book straight back (17 Dec 2026).
   let bookNote = ''
+  let redraftedForQuote = false
 
   while (unreadable < 2) {
     const left = deadline - Date.now()
@@ -226,6 +249,16 @@ export async function draftCheckedScript(
       trace.push(`swapped the book "${opts.book}": redrafting`)
       note = bookNote
       continue
+    }
+    // A pattern episode may only quote what they actually said: one redraft, if there's time.
+    if (opts.captures?.length && !redraftedForQuote) {
+      const stray = strayQuote(script, opts.captures)
+      if (stray && deadline - Date.now() > REDRAFT_ROOM_MS) {
+        redraftedForQuote = true
+        trace.push(`quoted words they never said (“${stray.slice(0, 50)}”): redrafting`)
+        note = bookNote + strayQuoteNote(stray)
+        continue
+      }
     }
     // The same question as a past episode gets one redraft, if there's time.
     if (!redraftedForRepeat && deps.repeats && deadline - Date.now() > REDRAFT_ROOM_MS) {

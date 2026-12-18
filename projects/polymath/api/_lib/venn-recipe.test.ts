@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eligibleFields, pickAnchor, pickFar, pickFormat, pickRecipe, varietyReport, NOT_THE_WORK, type PastRecipe } from './venn-recipe'
+import { eligibleFields, freshPatterns, pickAnchor, pickFar, pickFormat, pickRecipe, varietyReport, NOT_THE_WORK, type PastRecipe } from './venn-recipe'
 
 const making = [
   { id: 'book', title: 'Going Analogue' },
@@ -60,6 +60,7 @@ describe('pickFar', () => {
 describe('pickFormat', () => {
   it('rotates formats, and only offers a book when there is one', () => {
     expect(pickFormat([], false)).toBe('question')
+    expect(pickFormat([], false, true)).toBe('pattern')
     expect(pickFormat([{ format: 'question' }], false)).toBe('story')
     expect(pickFormat([{ format: 'story' }, { format: 'question' }], true)).toBe('book')
     expect(pickFormat([{ format: 'story' }, { format: 'question' }], false)).toBe('question')
@@ -101,5 +102,37 @@ describe('NOT_THE_WORK', () => {
   it('is the app itself, not a project with the word in it', () => {
     expect(NOT_THE_WORK.test('Aperture')).toBe(true)
     expect(NOT_THE_WORK.test('Aperture priority photos')).toBe(false)
+  })
+})
+
+describe('pattern episodes', () => {
+  const pat = {
+    name: 'You end the thing on a quiet note',
+    evidence: ['"Mix 6 outro" (Mar 2026)', '"Chapter 1 ending" (Apr 2026)', '"Stripe 3" (May 2026)'],
+    project_ids: ['mix'],
+  }
+  const input = {
+    making: making.map(p => ({ ...p, description: '', lastSaid: null })),
+    liveId: 'book', farPool: [], books: [], past: [] as PastRecipe[], patterns: [pat],
+  }
+  it('is told first when a pattern is ready, and lands on the project it shows up in', () => {
+    const r = pickRecipe(input, () => 0)
+    expect(r.format).toBe('pattern')
+    expect(r.anchor_id).toBe('mix')
+    expect(r.pattern).toEqual({ name: pat.name, evidence: pat.evidence })
+    expect(r.far).toBeNull()
+  })
+  it('needs three real captures and a project being made', () => {
+    expect(freshPatterns([{ ...pat, evidence: pat.evidence.slice(0, 2) }], [])).toHaveLength(0)
+    expect(freshPatterns([{ ...pat, project_ids: [] }], [])).toHaveLength(0)
+  })
+  it('never tells the same pattern twice in a row', () => {
+    expect(freshPatterns([pat], [{ pattern: { name: pat.name } }])).toHaveLength(0)
+    expect(pickRecipe({ ...input, past: [{ format: 'pattern', pattern: { name: pat.name } }] }, () => 0).format).not.toBe('pattern')
+  })
+  it('falls back to a plain episode when asked about a project the pattern misses', () => {
+    const r = pickRecipe({ ...input, forcedAnchorId: 'petrol' }, () => 0)
+    expect(r.format).not.toBe('pattern')
+    expect(r.anchor_id).toBe('petrol')
   })
 })

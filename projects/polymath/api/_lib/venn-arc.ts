@@ -36,6 +36,11 @@ export function episodeArc({ format, deep, lastTry, lens }: ArcOptions): string 
     steps.push('THE TURN: one line on what they are making and where it is stuck. A stranger is caught up in one sentence.')
     steps.push(`THE FRICTION: ${HOSTS.B} says what makes their problem hard; ${HOSTS.A} pushes back with something physical about the work.`)
     steps.push('BACK TO THE STORY: how it came out, told properly, and what that does to their problem.')
+  } else if (format === 'pattern') {
+    steps.push('SAY THE CONNECTION: open by quoting two or three of their own captures, with the months, and then name what they have in common in one plain sentence ("That is the same worry in three places."). This is the one part where their words are read back: it is the point. Keep it to a few turns. Do not say why they do it.')
+    steps.push(`THE QUESTION: ${HOSTS.B} asks what the pattern does to the work. Is it helping or costing them? ${HOSTS.A} answers from how making actually feels in the hands.`)
+    steps.push(`THE OUTSIDE CASE: ${lens}`)
+    steps.push('THE TURN: what the outside case says about what they keep saying, in two or three turns, and which way it points for the project in the recipe. A hunch to try, not a verdict.')
   } else if (format === 'book') {
     steps.push('OPEN ON THE BOOK: what it is and the one thing it really does, in a turn or two. If it is on a list to read, say they haven\'t read it yet.')
     steps.push('THE TURN: one line on what they are making and where it is stuck.')

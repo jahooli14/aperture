@@ -6,7 +6,7 @@ import type { Recipe } from './venn-recipe'
 const corpus: CorpusBundle = {
   focusProjects: [], otherProjects: [], recentNotes: [], olderNotes: [], taste: [], reading: [], pastEpisodes: [],
   making: [{ id: 'book', title: 'Going Analogue', description: 'A novel', lastSaid: 'Rewriting every line', made: null }],
-  liveId: 'book', farPool: [], books: [], pastRecipes: [], lastTry: null,
+  liveId: 'book', farPool: [], books: [], patterns: [], pastRecipes: [], lastTry: null,
 }
 const recipe: Recipe = {
   anchor_id: 'book', anchor_title: 'Going Analogue', problem: 'Rewriting every line',
@@ -40,5 +40,27 @@ describe('the podcast prompt', () => {
   it('a story runs long and a book is taken seriously', () => {
     expect(formatLens({ ...recipe, format: 'story' })).toMatch(/TOLD IN FULL/)
     expect(formatLens({ ...recipe, format: 'book', field: null, far: { kind: 'list', text: "Cat's cradle" } })).toContain("Cat's cradle")
+  })
+})
+
+describe('the pattern episode', () => {
+  const pattern: Recipe = {
+    ...recipe, far: null, format: 'pattern', field: 'aviation', fields: ['aviation', 'law and courts', 'astronomy'],
+    pattern: { name: 'You end things on a quiet note', evidence: ['"Mix 6 outro" (Mar 2026)', '"Chapter 1 ending" (Apr 2026)', '"Stripe 3" (May 2026)'] },
+  }
+  it('tells them what they keep doing, from real captures only', () => {
+    const p = buildVennPrompt('venn', 'quick', corpus, null, pattern)
+    expect(p).toContain('You end things on a quiet note')
+    expect(p).toContain('"Chapter 1 ending" (Apr 2026)')
+    expect(p).toContain('Never say why they do it or what they feel')
+    expect(p).toContain('SAY THE CONNECTION')
+    expect(p).toContain('READ BACK ONLY IN THE OPENING')
+  })
+  it('asks the outside case to repeat like the pattern, and checks it like any fact', () => {
+    expect(formatLens(pattern)).toContain('same habit')
+    expect(formatLens(pattern)).toContain('checked')
+  })
+  it('adds no pattern lines to an ordinary episode', () => {
+    expect(buildVennPrompt('venn', 'quick', corpus, null, recipe)).not.toContain('THE PATTERN')
   })
 })

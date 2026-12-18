@@ -84,7 +84,9 @@ ONE THREAD, START TO FINISH (the most important rule):
 WHO IT'S FOR — A STRANGER CAN FOLLOW IT:
 - Talk to the audience, not just the maker. Call the maker "they" (never invent a name, never "our maker", "someone", "this man", "this woman" or "a maker who": it sounds like they're being watched). Name the thing instead: "the quilt", "the novel". Only now and then turn to them directly as "you".
 - Assume the listener has never heard of any of these projects. Say what the project is in ONE plain line, once ("they're writing a novel about a man who gets off the internet"), then get on with it.
-- DON'T READ THEIR WORDS BACK TO THEM. The maker will be listening and already knows what they wrote. Quote their own words at most once in the whole episode. Never say "their note says", "they logged", "in their notes" or "their last update". The new things are the outside example and the craft, so spend the time there.
+${recipe?.pattern
+  ? `- THEIR WORDS ARE READ BACK ONLY IN THE OPENING CONNECTION (their words from different months, put side by side, are the point of this episode). After that, never quote them again. Never say "their note says", "they logged", "in their notes" or "their last update": say "in March they said".`
+  : `- DON'T READ THEIR WORDS BACK TO THEM. The maker will be listening and already knows what they wrote. Quote their own words at most once in the whole episode. Never say "their note says", "they logged", "in their notes" or "their last update". The new things are the outside example and the craft, so spend the time there.`}
 - Every specific needs a door out. Tie each one to something most people have felt: putting off the thing you care about most, loving work you'd never make yourself, a hobby that quietly became a chore. The specific is the window; the shared feeling is why a stranger keeps listening.
 - Pick the angle a friend would tell someone else about at dinner, not the one that only makes sense from inside their head.
 
@@ -150,10 +152,24 @@ export function formatLens(recipe: Recipe | null): string {
   if (recipe?.format === 'story') {
     return 'ONE TRUE STORY, TOLD IN FULL. The real case from the outside field, told properly: who, where, what went wrong, what they did, how it came out. Take several turns over it, then try it on their actual project.'
   }
+  if (recipe?.format === 'pattern' && recipe.pattern) {
+    return 'ONE TRUE CASE where a maker or a field had the same habit, told in a few turns: who, what the habit was, and what it did to the work, good or bad. The habit in the case must work like THE PATTERN (it repeats, it comes back to the same thing), whatever it looks like on the surface. This is the outside fact, checked like any other.'
+  }
   if (recipe?.format === 'book' && recipe.far) {
     return `A BOOK FROM THEIR LIST, TAKEN SERIOUSLY: ${recipe.far.text}. This book, not another of their favourites. Say what the book is and one thing it really does (that is the outside fact, checked like any other), then what that move would do to their project. No flattery of the book.`
   }
   return 'The real practice from another field, and what it does to the question. Try it on their actual project.'
+}
+
+/** What they keep doing and where it shows, for the 'pattern' format. Pure. */
+export function patternLines(p: { name: string; evidence: string[] }): string {
+  return [
+    `- A THEME THE APP THINKS RUNS THROUGH THEIR NOTES (it may be loosely worded, or wrong): "${p.name}"`,
+    `- THEIR OWN WORDS, from different months, in order:\n${p.evidence.map(e => `  * ${e}`).join('\n')}`,
+    '- This episode tells them one thing back that they have never said in one sentence: what TWO OR THREE of these captures have in common. Find it in their words, not in the theme above. Use only the captures that truly belong together and ignore the rest; if none do, say the one thing the most recent ones are circling.',
+    '- Say it the way a friend who has been listening would: "In March you said X. In September, Y. That is the same thing." Quote their words exactly and briefly (under twelve words each, copied from above, in quote marks), with the month. Any other quoted words are an error.',
+    '- Never say why they do it or what they feel. Say what they said and where it repeats. It is a pattern, not a flaw and not a gift: no praise, no diagnosis, no advice yet.',
+  ].join('\n')
 }
 
 function fieldLine(recipe: Recipe): string {
@@ -178,6 +194,7 @@ export function recipeBlock(recipe: Recipe | null, lastTry: CorpusBundle['lastTr
     if (recipe.problem) lines.push(`- THE OPEN PROBLEM, in their own last words on it: "${recipe.problem}". Find the real craft problem in these words and ask about that.`)
     else lines.push(`- THE OPEN PROBLEM: they haven't said where they are on it. Ask about the craft of making the next piece of it: how one part actually gets made. Nothing about what goes with it or around it.`)
     lines.push(fieldLine(recipe))
+    if (recipe.pattern) lines.push(patternLines(recipe.pattern))
     lines.push('')
   }
   if (lastTry) {

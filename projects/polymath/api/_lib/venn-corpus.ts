@@ -10,7 +10,11 @@ import { isSensitive } from './sensitive.js'
 import { lastSaid, madeLine, type MakingProject } from './venn-carry.js'
 import { isAppSuggested } from './mull-corpus.js'
 import { loadPortrait } from './portrait.js'
-import { NOT_THE_WORK, type FarThing, type PastRecipe } from './venn-recipe.js'
+import { NOT_THE_WORK, type FarThing, type PastRecipe, type PatternLine } from './venn-recipe.js'
+
+/** Captures shown per pattern, spread over time, and how much of each. */
+export const PATTERN_CAPTURES = 6
+export const PATTERN_SAID_CHARS = 280
 
 export type VennMode = 'venn' | 'project' | 'weekly' | 'custom'
 
@@ -30,6 +34,8 @@ export interface CorpusBundle {
   farPool: FarThing[]
   /** Books on their lists, read or not. */
   books: string[]
+  /** What they keep coming back to, with the real captures behind each. */
+  patterns: PatternLine[]
   /** Past episodes' recipes, newest first. Old rows only know their project. */
   pastRecipes: PastRecipe[]
   /** The last takeaway and what they said after trying it, if they did. */
@@ -277,6 +283,38 @@ export async function gatherCorpus(
     const aboutTheApp = (l.rows ?? []).some(r => r.kind === 'project' && NOT_THE_WORK.test((r.title ?? '').trim()))
     if (l.name?.trim() && !aboutTheApp) farPool.push({ kind: 'line', text: l.name.trim().slice(0, 160) })
   }
+  // What they keep coming back to: the picture's lines, each with the real
+  // captures behind it. Only a line that touches something being made can anchor an episode.
+  const makingIds = new Set(making.map(m => m.id))
+  const monthOf = (iso?: string) => {
+    const t = iso ? Date.parse(iso) : NaN
+    return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : ''
+  }
+  const patterns: PatternLine[] = []
+  // What they actually said in the captures a line rests on, so the episode can
+  // find the connection in their words rather than in the app's titles.
+  const patternLines = (portrait?.lines ?? []).filter(l => l.name?.trim() && !(l.rows ?? []).some(r => r.kind === 'project' && NOT_THE_WORK.test((r.title ?? '').trim())))
+  const spread = (rows: { id: string; title: string; at?: string }[]) => {
+    const dated = rows.filter(r => r.at && Date.parse(r.at)).sort((a, b) => Date.parse(a.at!) - Date.parse(b.at!))
+    if (dated.length <= PATTERN_CAPTURES) return dated
+    return Array.from({ length: PATTERN_CAPTURES }, (_, i) => dated[Math.round((i * (dated.length - 1)) / (PATTERN_CAPTURES - 1))])
+  }
+  const picked = new Map<string, { id: string; title: string; at?: string }[]>()
+  for (const l of patternLines) picked.set(l.name, spread((l.rows ?? []).filter(r => r.kind === 'memory' && (r.title ?? '').trim())))
+  const ids = [...new Set([...picked.values()].flat().map(r => r.id))]
+  const said = new Map<string, string>()
+  if (ids.length) {
+    const { data } = await supabase.from('memories').select('id, body').eq('user_id', userId).in('id', ids)
+    for (const m of (data ?? []) as { id: string; body: string | null }[]) if (m.body?.trim()) said.set(m.id, m.body.replace(/\s+/g, ' ').trim().slice(0, PATTERN_SAID_CHARS))
+  }
+  for (const l of patternLines) {
+    const rows = l.rows ?? []
+    const evidence = (picked.get(l.name) ?? [])
+      .filter(r => said.has(r.id))
+      .map(r => `${monthOf(r.at)}: "${said.get(r.id)}"`)
+    const project_ids = rows.filter(r => r.kind === 'project' && makingIds.has(r.id)).map(r => r.id)
+    patterns.push({ name: l.name.trim().slice(0, 160), evidence, project_ids })
+  }
   const books: string[] = []
   for (const t of (allListRes.data ?? []) as { content?: string; user_rating?: number | null; lists?: { title?: string; type?: string } | null }[]) {
     const content = typeof t.content === 'string' ? t.content.trim() : ''
@@ -299,5 +337,5 @@ export async function gatherCorpus(
   })
   const lastTry = await loadLastTry(supabase, userId, pastRows, titles).catch(() => null)
 
-  return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes, making, liveId, farPool, books, pastRecipes, lastTry }
+  return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes, making, liveId, farPool, books, patterns, pastRecipes, lastTry }
 }

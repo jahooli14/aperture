@@ -26,10 +26,15 @@
  *   list taken seriously. Rotates.
  */
 
-export type EpisodeFormat = 'question' | 'story' | 'book'
+export type EpisodeFormat = 'question' | 'story' | 'book' | 'pattern'
 export type FarKind = 'line' | 'list' | 'note'
 
 export interface FarThing { kind: FarKind; text: string }
+
+/** Something they keep coming back to, from the picture of them: the line,
+ *  the real captures it rests on (title and month, nothing invented), and the
+ *  Making now projects among them. */
+export interface PatternLine { name: string; evidence: string[]; project_ids: string[] }
 
 export interface Recipe {
   anchor_id: string | null
@@ -40,6 +45,8 @@ export interface Recipe {
   /** Up to three far fields to choose from; the draft picks the truest fit. `field` is the first. */
   fields?: string[]
   format: EpisodeFormat
+  /** Set for the 'pattern' format: what they keep doing, and where it shows. */
+  pattern?: { name: string; evidence: string[] } | null
 }
 
 /** A past episode's recipe as stored (any field may be missing on old rows). */
@@ -49,6 +56,7 @@ export interface PastRecipe {
   far?: FarThing | null
   field?: string | null
   format?: EpisodeFormat | null
+  pattern?: { name: string } | null
 }
 
 /**
@@ -153,9 +161,21 @@ export function pickFar(pool: FarThing[], past: PastRecipe[], rand: Rand = Math.
   return ofKind[Math.floor(rand() * ofKind.length) % ofKind.length]
 }
 
-/** The format used least lately. "book" only when there's a book on their list. */
-export function pickFormat(past: PastRecipe[], hasBook: boolean): EpisodeFormat {
-  const formats: EpisodeFormat[] = hasBook ? ['question', 'story', 'book'] : ['question', 'story']
+export const PATTERN_COOLDOWN = 6
+
+/** A pattern not told back lately. Rests on three real captures or it isn't one. */
+export function freshPatterns(patterns: PatternLine[], past: PastRecipe[]): PatternLine[] {
+  const used = new Set(past.slice(0, PATTERN_COOLDOWN).map(p => (p.pattern?.name ? norm(p.pattern.name) : '')).filter(Boolean))
+  return patterns.filter(p => p.evidence.length >= 3 && p.project_ids.length > 0 && !used.has(norm(p.name)))
+}
+
+/** The format used least lately. "book" only when there's a book on their list,
+ *  "pattern" only when something they keep doing is ready to be told back. A
+ *  format never used yet goes first, in this order: pattern, question, story, book. */
+export function pickFormat(past: PastRecipe[], hasBook: boolean, hasPattern = false): EpisodeFormat {
+  const formats: EpisodeFormat[] = ['question', 'story']
+  if (hasBook) formats.push('book')
+  if (hasPattern) formats.unshift('pattern')
   const lastOf = (f: EpisodeFormat) => {
     // Episodes from before formats existed were all "question".
     const i = past.findIndex(p => (p.format ?? 'question') === f)
@@ -172,14 +192,38 @@ export interface RecipeInput {
   farPool: FarThing[]
   books: string[]
   past: PastRecipe[]
+  /** Things they keep coming back to, with the captures behind each. */
+  patterns?: PatternLine[]
 }
 
 export function pickRecipe(input: RecipeInput, rand: Rand = Math.random): Recipe {
   const forced = input.forcedAnchorId ? input.making.find(p => p.id === input.forcedAnchorId) : undefined
-  const picked = forced ?? pickAnchor(input.making, input.liveId, input.past)
+  const fresh = freshPatterns(input.patterns ?? [], input.past)
+  const format = pickFormat(input.past, input.books.length > 0, fresh.length > 0)
+  // A pattern episode starts from the pattern: it is about the project the pattern
+  // shows up in, so the takeaway lands on something real.
+  let pattern: PatternLine | null = null
+  if (format === 'pattern') {
+    const onForced = forced ? fresh.filter(p => p.project_ids.includes(forced.id)) : []
+    const pool = onForced.length ? onForced : forced ? [] : fresh
+    pattern = pool.length ? pool[Math.floor(rand() * pool.length) % pool.length] : null
+  }
+  const fromPattern = pattern ? input.making.filter(p => pattern!.project_ids.includes(p.id)) : []
+  const picked = forced ?? (fromPattern.length ? pickAnchor(fromPattern, input.liveId, input.past) : pickAnchor(input.making, input.liveId, input.past))
   const anchor = picked ? input.making.find(p => p.id === picked.id) ?? null : null
-  const format = pickFormat(input.past, input.books.length > 0)
   const anchorText = anchor ? `${anchor.title} ${anchor.description}` : ''
+  if (format === 'pattern' && !pattern) {
+    // Asked about a project the patterns don't touch: fall back to a plain question.
+    return pickRecipe({ ...input, patterns: [] }, rand)
+  }
+  if (format === 'pattern' && pattern) {
+    const options = pickFields(anchorText, input.past, rand)
+    return {
+      anchor_id: anchor?.id ?? null, anchor_title: anchor?.title ?? null, problem: anchor?.lastSaid ?? null,
+      far: null, field: options[0] ?? null, fields: options, format,
+      pattern: { name: pattern.name, evidence: pattern.evidence.slice(0, 6) },
+    }
+  }
   if (format === 'book') {
     // The book is both the far thing and the lens: no far field this time.
     const book = input.books[Math.floor(rand() * input.books.length) % input.books.length]

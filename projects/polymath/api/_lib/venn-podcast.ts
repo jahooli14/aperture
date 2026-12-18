@@ -282,9 +282,10 @@ export async function handleVennPodcast(
       forcedAnchorId: projectId,
       farPool: corpus.farPool,
       books: corpus.books,
+      patterns: corpus.patterns,
       past: corpus.pastRecipes,
     })
-    trace.push(`recipe: ${recipe.format} on ${recipe.anchor_title ?? 'no project'} | field ${recipe.field ?? 'none'} | far ${recipe.far ? `${recipe.far.kind}: ${recipe.far.text.slice(0, 60)}` : 'none'}${corpus.lastTry ? ' | opens on the last try' : ''}`)
+    trace.push(`recipe: ${recipe.format}${recipe.pattern ? ` (“${recipe.pattern.name.slice(0, 50)}” · ${recipe.pattern.evidence.length} captures)` : ''} on ${recipe.anchor_title ?? 'no project'} | field ${recipe.field ?? 'none'} | far ${recipe.far ? `${recipe.far.kind}: ${recipe.far.text.slice(0, 60)}` : 'none'}${corpus.lastTry ? ' | opens on the last try' : ''}`)
     trace.push(varietyReport([recipe, ...corpus.pastRecipes]).line)
     // The recipe column comes with 20261213_venn_recipe.sql; without it, carry on.
     const { error: recipeErr } = await updateRow({ stage: 'writing', recipe })
@@ -300,6 +301,7 @@ export async function handleVennPodcast(
       trace,
       past: corpus.pastEpisodes.map(e => ({ title: e.title, summary: e.summary })),
       book: recipe.format === 'book' && recipe.far ? bookTitle(recipe.far.text) : null,
+      captures: recipe.pattern?.evidence,
     })
 
     await updateRow({

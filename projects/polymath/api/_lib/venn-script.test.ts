@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, bookTitle, namesBook, type DraftDeps } from './venn-script'
+import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, bookTitle, namesBook, strayQuote, type DraftDeps } from './venn-script'
 import type { FactCheck } from './fact-check'
 
 const turns = Array.from({ length: 12 }, (_, i) => ({ who: i % 2 ? 'B' : 'A', line: `Line number ${i} about the work.` }))
@@ -161,5 +161,26 @@ describe('the book note sticks', () => {
     expect(prompts).toHaveLength(3)
     expect(prompts[2]).toContain('"Range"')
     expect(prompts[2]).toContain('FAILED A WEB CHECK')
+  })
+})
+
+describe('quotes in a pattern episode', () => {
+  const said = ['Mar 2026: "I keep ending the chapter on a quiet note and it feels right"', 'Sep 2026: "the mix needs to finish quiet, like the last page"']
+  const withLine = (line: string) =>
+    JSON.stringify({ title: 'T', summary: 'S', threads: [], outside_lens: '', outside_fact: 'A fact.', carry: 'Look at one thing.', turns: [...turns.slice(0, 11), { who: 'B', line }] })
+  it('lets through words they said, give or take case and punctuation', () => {
+    const sc = parseVennJson(withLine('In March: "I keep ending the chapter on a quiet note". Then in September, "the mix needs to finish quiet".'), 44)!
+    expect(strayQuote(sc, said)).toBeNull()
+  })
+  it('flags quoted words they never said, but not a short title', () => {
+    expect(strayQuote(parseVennJson(withLine('You said "I always run away from loud endings in everything".'), 44)!, said)).toMatch(/run away/)
+    expect(strayQuote(parseVennJson(withLine('It is like "Dazzle Ships" on that sleeve.'), 44)!, said)).toBeNull()
+  })
+  it('a draft with an invented quote gets one redraft told so', async () => {
+    const { d, prompts } = deps([withLine('You said "I always run away from loud endings in everything".'), withLine('In March, "I keep ending the chapter on a quiet note".')], ['true'])
+    const out = await draftCheckedScript('P', { ...opts(), captures: said }, d)
+    expect(prompts).toHaveLength(2)
+    expect(prompts[1]).toContain('QUOTED WORDS THEY NEVER SAID')
+    expect(out.turns.some(t => t.line.includes('keep ending'))).toBe(true)
   })
 })
