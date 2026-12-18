@@ -37,6 +37,8 @@ export interface Recipe {
   problem: string | null
   far: FarThing | null
   field: string | null
+  /** Up to three far fields to choose from; the draft picks the truest fit. `field` is the first. */
+  fields?: string[]
   format: EpisodeFormat
 }
 
@@ -125,6 +127,14 @@ export function pickField(anchorText: string, past: PastRecipe[], rand: Rand = M
   return fields[Math.floor(rand() * fields.length) % fields.length]
 }
 
+/** Three different far fields, in random order, so the draft can pick the one with a real case that fits. */
+export function pickFields(anchorText: string, past: PastRecipe[], rand: Rand = Math.random, n = 3): string[] {
+  const pool = [...eligibleFields(anchorText, past)]
+  const out: string[] = []
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length) % pool.length, 1)[0])
+  return out
+}
+
 const farKey = (t: string) => norm(t).slice(0, 60)
 
 /** One thing from elsewhere in their world: the kind used least lately, an item not used lately. */
@@ -178,12 +188,16 @@ export function pickRecipe(input: RecipeInput, rand: Rand = Math.random): Recipe
       far: { kind: 'list', text: book }, field: null, format,
     }
   }
+  const options = pickFields(anchorText, input.past, rand)
   return {
     anchor_id: anchor?.id ?? null,
     anchor_title: anchor?.title ?? null,
     problem: anchor?.lastSaid ?? null,
-    far: pickFar(input.farPool, input.past, rand),
-    field: pickField(anchorText, input.past, rand),
+    // No far thing: dropped in on the side, it read as a non sequitur
+    // ("think about how recorded voices get dropped into electronic tracks").
+    far: null,
+    field: options[0] ?? null,
+    fields: options,
     format,
   }
 }

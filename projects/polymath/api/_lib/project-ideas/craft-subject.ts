@@ -124,7 +124,7 @@ const ANTI_PATTERNS: [RegExp, string][] = [
   [/\b(app|web ?app|website|tracker|dashboard|database|script|bot|plugin|qr code)\b/i, 'software'],
   [/\b(newsletter|podcast|zine|course|digital garden|second brain|directory of)\b/i, 'cliché format'],
   [/\b(sensor|arduino|led strip|motor|circuit|that plays|that lights|that hums|that responds|when you tilt)\b/i, 'contraption'],
-  [/\b(research|look up|make a list|create a (file|folder|document)|open settings|plan out)\b/i, 'admin'],
+  [/\b(research|look up|look online|search (for|online)|google( maps)?|open (your|a) map|make a list|create a (file|folder|document)|open settings|plan out)\b/i, 'admin'],
   [/\b(the (exact )?(shape|structure|order|sequence|rhythm|pattern|logic|essence) of|formation|full circle|matching the number|based on the (lines|structure|shape)|in (that|the same|the) (exact )?(order|sequence)|translat\w+|represent\w*|evok\w+)\b/i, 'abstract'],
   [/\b(rewrite|redraft|revise|re-?edit|proofread)\b|\b(manuscript|chapter (one|two|three|four|five|\d+)|next mix|mix (nine|ten|\d+))\b/i, 'work on what they already have'],
 ]
@@ -206,7 +206,7 @@ JSON only:
   "title": "≤6 words, names the thing (use the most surprising angle that still passes every rule)",
   "pitch": "2-3 short sentences. What it is, naming the thing from the subject and the twist. What's new for them in it. What done looks like.",
   "quote": "4-15 words copied exactly from the SUBJECT",
-  "next_step": "ONE physical action with their real tools, doable today"
+  "next_step": "ONE physical action with what they already have, done in under ten minutes, nothing to buy or set up first. A real start on the piece, not prep."
 }`
 }
 

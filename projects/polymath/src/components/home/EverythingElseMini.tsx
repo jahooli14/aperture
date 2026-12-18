@@ -14,17 +14,14 @@ import { rowLine } from '../../lib/rowLine'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import type { Project } from '../../types'
 
+/** Only fresh work gets a day. An age like "3 weeks ago" read as a nag
+ *  (Katie, 18 Dec 2026: "it shows me what I haven't done"). */
 function relative(dateStr?: string): string {
-  if (!dateStr) return 'not started yet'
-  const ms = Date.now() - new Date(dateStr).getTime()
-  const days = Math.floor(ms / (1000 * 60 * 60 * 24))
+  if (!dateStr) return ''
+  const days = Math.floor((Date.now() - new Date(dateStr).getTime()) / (1000 * 60 * 60 * 24))
   if (days <= 0) return 'today'
   if (days === 1) return 'yesterday'
-  if (days < 7) return `${days} days ago`
-  const weeks = Math.floor(days / 7)
-  if (days < 30) return weeks === 1 ? 'a week ago' : `${weeks} weeks ago`
-  const months = Math.floor(days / 30)
-  return months === 1 ? 'a month ago' : `${months} months ago`
+  return ''
 }
 
 /** Build-list things wait without a day count; ideas never sit in this row. */

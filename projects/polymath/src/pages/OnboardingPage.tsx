@@ -267,7 +267,7 @@ export function OnboardingPage() {
             What are you making, or want to make?
           </h1>
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            Something of your own, not work. One sentence is plenty.
+            Or something you used to love doing. Not work. One sentence is plenty.
           </p>
 
           {!online && (

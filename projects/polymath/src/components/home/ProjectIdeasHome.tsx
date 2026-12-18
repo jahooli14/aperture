@@ -708,7 +708,8 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
                     className="block text-[11px] uppercase tracking-[0.14em] mb-2 font-semibold"
                     style={{ color: `rgb(${accent})` }}
                   >
-                    your move
+                    {/* Craft ideas are asked for a first step under ten minutes (craft-subject.ts). */}
+                    {active.why_now?.startsWith('A one-off') ? 'first ten minutes' : 'your move'}
                   </span>
                   <p
                     className="text-[15.5px] sm:text-[17px] leading-[1.45] font-medium"

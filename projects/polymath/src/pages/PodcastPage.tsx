@@ -237,7 +237,7 @@ function PodcastStudioInner() {
             Your episodes
           </h1>
           <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-            Ana &amp; Cal take one of your projects and look at it through something from far away. About five minutes, good for a walk.
+            A five-minute chat about one thing you’re making, with one thing to try after. Good for a walk.
           </p>
         </header>
 

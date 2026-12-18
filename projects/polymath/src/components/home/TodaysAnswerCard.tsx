@@ -255,9 +255,13 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                   →
                 </span>
               </div>
-              <p className="font-mono text-[11px] mt-1 mb-3.5 text-[#343a63]">
-                {formatRelativeTime(focusProject.last_active || focusProject.updated_at)}
-              </p>
+              {/* Only fresh work gets a day; "3 weeks ago" read as a nag (Katie, 18 Dec 2026). */}
+              {(() => {
+                const when = formatRelativeTime(focusProject.last_active || focusProject.updated_at)
+                return when === 'today' || when === 'yesterday'
+                  ? <p className="font-mono text-[11px] mt-1 mb-3.5 text-[#343a63]">{when}</p>
+                  : <div className="mb-3.5" />
+              })()}
 
               {readout && <div className="mb-4">{readout}</div>}
 

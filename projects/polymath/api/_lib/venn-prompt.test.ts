@@ -14,13 +14,19 @@ const recipe: Recipe = {
 }
 
 describe('the podcast prompt', () => {
-  it('carries the picked project, problem, far thing and field', () => {
+  it('carries the picked project, problem and field, and no side thing', () => {
     const p = buildVennPrompt('venn', 'quick', corpus, null, recipe)
     expect(p).toContain('THE PROJECT: "Going Analogue"')
     expect(p).toContain('"Rewriting every line"')
-    expect(p).toContain('Memory and forgetting')
+    expect(p).not.toContain('Memory and forgetting')
+    expect(p).toContain('ONE THREAD, START TO FINISH')
+    expect(p).not.toContain('any listener could try on their own thing')
     expect(p).toContain('from AVIATION')
     expect(p).toContain('done ON "Going Analogue"')
+  })
+  it('offers three fields and lets the draft pick the truest fit', () => {
+    const p = buildVennPrompt('venn', 'quick', corpus, null, { ...recipe, fields: ['aviation', 'law and courts', 'astronomy'] })
+    expect(p).toContain('ONE OF: aviation; law and courts; astronomy')
   })
   it('no longer plants the old rut in its own examples', () => {
     const p = buildVennPrompt('venn', 'quick', corpus, null, recipe).toLowerCase()

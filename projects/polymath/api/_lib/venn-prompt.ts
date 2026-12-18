@@ -56,6 +56,9 @@ export function buildVennPrompt(
   const pastCarries = corpus.pastEpisodes.map(e => e.carry).filter((c): c is string => !!c)
   const making = makingBlock(corpus.making)
   const recipeText = recipeBlock(recipe, corpus.lastTry, mode === 'custom' && !!customPrompt)
+  // One project, one problem: side material only gave the draft things to
+  // wander off to, and Katie heard four topics in one walk.
+  const anchored = !!recipe?.anchor_title
   const makingTitles = corpus.making.map(p => `"${p.title}"`).join(', ')
 
   return `Write a sharp ${minutesLabel} two-voice audio episode. It is a WINDOW INTO ONE MAKER'S WORLD, made so a curious stranger would enjoy it as much as the maker would. The maker will listen, and so might their friends. Two hosts, ${HOSTS.A} and ${HOSTS.B}, use this one person's real projects, notes and taste as the case study for a question anyone who makes things has run into.
@@ -65,12 +68,18 @@ ${modeDirective[mode]}
 ${recipeText}
 ${making ? `WHAT THEY'RE MAKING NOW (the takeaway is tried on one of these):\n${making}\n` : ''}
 ${focusBlock ? `FOCUS PROJECTS:\n${focusBlock}\n` : ''}
-${otherBlock ? `OTHER PROJECTS IN THEIR WORLD:\n${otherBlock}\n` : ''}
-${recentNotesBlock ? `RECENT THOUGHTS & NOTES:\n${recentNotesBlock}\n` : ''}
-${olderNotesBlock ? `OLDER NOTES (use to challenge or contrast with their current self):\n${olderNotesBlock}\n` : ''}
-${tasteBlock ? `4–5★ TASTE (books, films, music, art they love):\n${tasteBlock}\n` : ''}
-${readingBlock ? `RECENT READING:\n${readingBlock}\n` : ''}
+${!anchored && otherBlock ? `OTHER PROJECTS IN THEIR WORLD:\n${otherBlock}\n` : ''}
+${!anchored && recentNotesBlock ? `RECENT THOUGHTS & NOTES:\n${recentNotesBlock}\n` : ''}
+${!anchored && olderNotesBlock ? `OLDER NOTES (use to challenge or contrast with their current self):\n${olderNotesBlock}\n` : ''}
+${!anchored && tasteBlock ? `4–5★ TASTE (books, films, music, art they love):\n${tasteBlock}\n` : ''}
+${!anchored && readingBlock ? `RECENT READING:\n${readingBlock}\n` : ''}
 ${pastBlock ? `PAST EPISODES ALREADY MADE. Ask a DIFFERENT question from every one of these, not the same question in new words. Bad, after "Why bakers stop trusting recipes": "Why every baker ends up ignoring the method". Also no repeated lens or takeaway:\n${pastBlock}\n` : ''}
+
+ONE THREAD, START TO FINISH (the most important rule):
+- The whole episode is one question about one thing: the project in the recipe, or what they asked for. Say the question plainly in the first minute, and the last turns answer it.
+- Only two things are in it: that one thing and ONE outside example. No second fact, no aside about another project, note or favourite of theirs, no "speaking of", no coda for other listeners.
+- Every turn moves the same question on. If a turn could be cut without losing the thread, cut it.
+- Bad: a fact about words, then the quilt, then "think about her note on tide pools", then a second fact, then "for anyone else at home…". Good: the quilt's problem, one true story that works the same way told properly, back to the quilt, one thing to try.
 
 WHO IT'S FOR — A STRANGER CAN FOLLOW IT:
 - Talk to the audience, not just the maker. Call the maker "they" (never invent a name, never "our maker"). Only now and then turn to them directly as "you".
@@ -97,7 +106,7 @@ HOST VOICES:
 - Two friends on a walk, not presenters. Short reactions are fine ("Huh." "No, go on."). Let a turn land before the next one jumps.
 
 OUTSIDE LENS:
-- Bring in ONE real, well-known practice, person, event or work ${recipe?.field ? `from ${recipe.field.toUpperCase()} (picked for this episode: don't swap it)` : 'from a field far from what they make'} that a stranger could look up. It should make the question bigger than this one person.
+- Bring in ONE real, well-known practice, person, event or work ${recipe?.fields && recipe.fields.length > 1 ? `from ONE of these fields: ${recipe.fields.map(f => f.toUpperCase()).join('; ')}. Pick the field with a real case that works most like their problem, not the one that sounds cleverest` : recipe?.field ? `from ${recipe.field.toUpperCase()} (picked for this episode: don't swap it)` : 'from a field far from what they make'} that a stranger could look up. It should make the question bigger than this one person.
 - It must work the SAME WAY as their problem while looking nothing like it. Not art, design, film, music, museums or archives. Bad, for a baker who can't get a loaf the same twice: "Another famous baker also struggled with consistency." (same surface) Good: "Hospitals cut surgical mistakes with a checklist read aloud before the first cut." (same problem, far away)
 - It will be checked on the web before anyone hears it. Say it like an encyclopedia: only what a reference page plainly says, nothing bigger. Bad: "Bridge engineers have a strict rule to test every bolt three times." (no such rule) Bad: "The Tacoma Narrows Bridge was destroyed by the loudest wind ever recorded." (overstated) Good: "The Tacoma Narrows Bridge in Washington collapsed in 1940, four months after it opened, after twisting in the wind."
 - The hosts say nothing about the lens beyond that one fact. Their opinions about it are fine.
@@ -106,7 +115,7 @@ OUTSIDE LENS:
 EPISODE ARC (${size.turns}, about ${size.words} words in all. Drafts keep coming out a third short: write the full length, a short episode ends the walk early):
 ${episodeArc({ format: recipe?.format ?? 'question', deep: isDeep, lastTry: !!corpus.lastTry, lens: formatLens(recipe) })}
 
-THE TAKEAWAY: ONE concrete thing to try in under 15 minutes (under 22 words)${making ? `, done ON ${recipe?.anchor_title ? `"${recipe.anchor_title}"` : `one thing they're making now (${makingTitles})`}, named in it. Build it from their last words on that project when there are some, so it's the next bit of real work seen through this episode's idea.${recipe?.anchor_title ? '' : " Not the same project as the last episode's takeaway, unless nothing else fits."} Bad: "Play a favourite song and refuse to give the quilt a label." (touches nothing being made) Good: "Re-cut the quilt's third square in the darker blue and pin it beside the first." Then one host says the version any listener could try on their own thing` : ', said so any listener could try their own version'}.
+THE TAKEAWAY: ONE concrete thing to try in under 15 minutes (under 22 words)${making ? `, done ON ${recipe?.anchor_title ? `"${recipe.anchor_title}"` : `one thing they're making now (${makingTitles})`}, named in it. Build it from their last words on that project when there are some, so it's the next bit of real work seen through this episode's idea.${recipe?.anchor_title ? '' : " Not the same project as the last episode's takeaway, unless nothing else fits."} Bad: "Play a favourite song and refuse to give the quilt a label." (touches nothing being made) Good: "Re-cut the quilt's third square in the darker blue and pin it beside the first."` : ', said so any listener could try their own version'}. The episode ends on it: no extra line for other listeners.
    - The work is theirs to fill. Name the action and the part; never add a character, plot point, colour, track or object of your own. Bad: "Write chapter four's first page and give the baker a broken oven." Good: "Write chapter four's first page with the oven from chapter one still in the room."
    - Real work on the thing, not an exercise beside it: a photo taken, a mark made, a transition run through, a paragraph written. Vary the kind of action from past takeaways.
    - Never tell them to strip out, stop or undo part of something they're making.
@@ -145,6 +154,11 @@ export function formatLens(recipe: Recipe | null): string {
   return 'The real practice from another field, and what it does to the question. Try it on their actual project.'
 }
 
+function fieldLine(recipe: Recipe): string {
+  if (recipe.fields && recipe.fields.length > 1) return `- THE OUTSIDE EXAMPLE COMES FROM ONE OF: ${recipe.fields.join('; ')}. Pick the one with a real case that works most like their problem.`
+  return recipe.field ? `- THE OUTSIDE EXAMPLE COMES FROM: ${recipe.field}.` : ''
+}
+
 /** This episode's picked starting points (venn-recipe.ts). Pure. */
 export function recipeBlock(recipe: Recipe | null, lastTry: CorpusBundle['lastTry'], aboutTheirIdea = false): string {
   const lines: string[] = []
@@ -154,15 +168,14 @@ export function recipeBlock(recipe: Recipe | null, lastTry: CorpusBundle['lastTr
     lines.push(`THIS EPISODE'S RECIPE (picked for this episode, don't swap any of it):`)
     lines.push(`- THE SUBJECT is what they asked for above. Stay on it.`)
     lines.push(`- THE TAKEAWAY is tried on "${recipe.anchor_title}", something they're making now. Only bring the project in at the takeaway, unless the subject is about it.`)
-    if (recipe.field) lines.push(`- THE OUTSIDE EXAMPLE COMES FROM: ${recipe.field}.`)
+    lines.push(fieldLine(recipe))
     lines.push('')
   } else if (recipe?.anchor_title) {
     lines.push(`THIS EPISODE'S RECIPE (picked for this episode, don't swap any of it):`)
     lines.push(`- THE PROJECT: "${recipe.anchor_title}". The episode is about this one. The takeaway is tried on it.`)
     if (recipe.problem) lines.push(`- THE OPEN PROBLEM, in their own last words on it: "${recipe.problem}". Find the real craft problem in these words and ask about that.`)
     else lines.push(`- THE OPEN PROBLEM: they haven't said where they are on it. Ask about the craft of making the next piece of it: how one part actually gets made. Nothing about what goes with it or around it.`)
-    if (recipe.far && recipe.format !== 'book') lines.push(`- ONE THING FROM ELSEWHERE IN THEIR WORLD, if it earns a place: ${recipe.far.text}. Bring it in once, and only if it changes how the problem looks. If the link needs "it's like" to work, leave it out: a forced link is worse than none. Bad: "It's like her note about tide pools: everything blurs."`)
-    if (recipe.field) lines.push(`- THE OUTSIDE EXAMPLE COMES FROM: ${recipe.field}.`)
+    lines.push(fieldLine(recipe))
     lines.push('')
   }
   if (lastTry) {
