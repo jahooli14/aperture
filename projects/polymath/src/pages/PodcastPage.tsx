@@ -237,7 +237,7 @@ function PodcastStudioInner() {
             Your episodes
           </h1>
           <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-            A five-minute chat about one thing you’re making, with one thing to try after. Good for a walk.
+            A short chat about one thing you’re making, with one thing to try after. Good for a walk.
           </p>
         </header>
 

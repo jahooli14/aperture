@@ -124,8 +124,9 @@ const ANTI_PATTERNS: [RegExp, string][] = [
   [/\b(app|web ?app|website|tracker|dashboard|database|script|bot|plugin|qr code)\b/i, 'software'],
   [/\b(newsletter|podcast|zine|course|digital garden|second brain|directory of)\b/i, 'cliché format'],
   [/\b(sensor|arduino|led strip|motor|circuit|that plays|that lights|that hums|that responds|when you tilt)\b/i, 'contraption'],
-  [/\b(research|look up|look online|search (for|online)|google( maps)?|open (your|a) map|make a list|create a (file|folder|document)|open settings|plan out)\b/i, 'admin'],
+  [/\b(research|look up|look online|search (for|online)|google( maps)?|open (your|a) map|camera roll|new album|sort (through|your)|pull the (shots|photos)|make a list|create a (file|folder|document)|open settings|plan out)\b/i, 'admin'],
   [/\b(the (exact )?(shape|structure|order|sequence|rhythm|pattern|logic|essence) of|formation|full circle|matching the number|based on the (lines|structure|shape)|in (that|the same|the) (exact )?(order|sequence)|translat\w+|represent\w*|evok\w+)\b/i, 'abstract'],
+  [/\b(paired with|plus (a|an|one) [\w-]+ (cover|sleeve|painting)|(cover|sleeve) (painting|art)|painted sleeve|its sleeve|with a (cover|sleeve))\b/i, 'two jobs'],
   [/\b(rewrite|redraft|revise|re-?edit|proofread)\b|\b(manuscript|chapter (one|two|three|four|five|\d+)|next mix|mix (nine|ten|\d+))\b/i, 'work on what they already have'],
 ]
 
@@ -167,6 +168,8 @@ The rule: it is made in the CRAFT they already make things in, and it is OF a SU
 - A thought, a goal, an errand or an opinion with no thing in it to show ("having a few clear targets helps", "sort the cable drawer", "they're well organised this year") is not a subject. Skip it.
 - Then give it ONE twist that makes it worth making: an odd viewpoint, a strange scale, a long or tiny span of time, a hard limit, the overlooked part, or the version nobody would think to make. Still the real thing, still showable. Not "a painting of the orange" but "the same orange painted every day for a week as it goes soft". The test: they grin and want to start tonight. The twist is in the idea; the words stay plain.
 - And it should push them: ask for something they haven't done yet in this craft. A technique they haven't tried, a harder limit, a much bigger or smaller size, making it out in public, finishing in one go, a first. A stretch, not a chore: still doable this weekend with what they have.
+- One piece, one job. No cover, sleeve or painting alongside a mix, no second thing paired with it.
+- A limit must make the piece better, not be an exercise for its own sake. Bad: "describe it without naming a single thought", "everything at exactly 115 BPM".
 - Same medium as the craft: a novel means they write; photos mean they photograph; paintings mean they paint; DJ mixes mean they mix. Never switch medium.
 - A separate one-off, not the next piece of that project ("mix nine", "chapter three") and not work on it.
 - A trip or moment that is over (a weekend away, a day out) is made from memory or their photos, never "while you are there" or "go back to".

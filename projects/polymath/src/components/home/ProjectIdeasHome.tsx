@@ -427,11 +427,10 @@ export function ProjectIdeasHome({ startExpanded = false, onClose }: { startExpa
             <button
               type="button"
               onClick={revealHour}
-              className="group inline-flex items-center gap-2 px-3 py-1.5 rounded-full transition-colors hover:text-[var(--txt)]"
+              className="group inline-flex items-center gap-2 px-3 min-h-[44px] rounded-full transition-colors hover:text-[var(--txt)]"
               style={{ color: 'var(--mut)' }}
             >
-              <span aria-hidden className="text-[11px] leading-none">◷</span>
-              <span className="text-[11px] tracking-wide">or do a self-contained hour</span>
+              <span className="text-[13px] underline underline-offset-4">or something to finish in one hour</span>
             </button>
             {insufficientSignals !== null ? (
               <p className="text-[11px] italic" style={{ color: 'var(--mut)' }}>

@@ -82,7 +82,7 @@ ONE THREAD, START TO FINISH (the most important rule):
 - Bad: a fact about words, then the quilt, then "think about her note on tide pools", then a second fact, then "for anyone else at home…". Good: the quilt's problem, one true story that works the same way told properly, back to the quilt, one thing to try.
 
 WHO IT'S FOR — A STRANGER CAN FOLLOW IT:
-- Talk to the audience, not just the maker. Call the maker "they" (never invent a name, never "our maker"). Only now and then turn to them directly as "you".
+- Talk to the audience, not just the maker. Call the maker "they" (never invent a name, never "our maker", "someone", "this man", "this woman" or "a maker who": it sounds like they're being watched). Name the thing instead: "the petrol station book", "the novel". Only now and then turn to them directly as "you".
 - Assume the listener has never heard of any of these projects. Say what the project is in ONE plain line, once ("they're writing a novel about a man who gets off the internet"), then get on with it.
 - DON'T READ THEIR WORDS BACK TO THEM. The maker will be listening and already knows what they wrote. Quote their own words at most once in the whole episode. Never say "their note says", "they logged", "in their notes" or "their last update". The new things are the outside example and the craft, so spend the time there.
 - Every specific needs a door out. Tie each one to something most people have felt: putting off the thing you care about most, loving work you'd never make yourself, a hobby that quietly became a chore. The specific is the window; the shared feeling is why a stranger keeps listening.
@@ -133,7 +133,7 @@ ${PLAIN_ENGLISH_RULES}
 Reply with JSON only:
 {
   "title": "5–9 word title a stranger would click on, about the shared question, not a project name",
-  "summary": "1–2 plain sentences a stranger could read: whose world, and the question everyone has",
+  "summary": "1–2 plain sentences a stranger could read: the thing being made (by name, never \"someone\" or \"a maker who\"), and the question everyone has",
   "threads": ["2 to 4 short labels of the exact projects/taste/notes connected"],
   "outside_lens": "One plain-English sentence naming the outside craft principle brought in",
   "outside_fact": "The one claim about the outside lens the hosts make, as one plain encyclopedia sentence: who or what, and what actually happened",
