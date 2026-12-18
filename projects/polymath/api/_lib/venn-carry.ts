@@ -46,6 +46,18 @@ export function clipSaid(text: string, max = SAID_MAX): string {
   return `${(space > 0 ? head.slice(0, space) : head).replace(/[,;:\s]+$/, '')}…`
 }
 
+/**
+ * A capture as it can be read aloud: whole sentences only. A note that trails
+ * off ("…no rush to do mix nine, just can do a bit mo") is cut back to its last
+ * finished sentence, so a half word is never put in their mouth. Pure.
+ */
+export function wholeSaid(text: string, max = SAID_MAX): string {
+  const t = clipSaid(text, max).replace(/…$/, '').trim()
+  if (/[.!?]["”')]?$/.test(t)) return t
+  const end = Math.max(t.lastIndexOf('. '), t.lastIndexOf('? '), t.lastIndexOf('! '))
+  return end >= 12 ? t.slice(0, end + 1) : t
+}
+
 /** Their own last words on a project, never app-written text. */
 export function lastSaid(lastCloseout: string | null | undefined, metadata: Record<string, unknown> | null | undefined): string | null {
   const said = (lastCloseout ?? '').trim()

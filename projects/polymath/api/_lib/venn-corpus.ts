@@ -7,7 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { userSaid } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
-import { lastSaid, madeLine, type MakingProject } from './venn-carry.js'
+import { lastSaid, madeLine, wholeSaid, type MakingProject } from './venn-carry.js'
 import { isAppSuggested } from './mull-corpus.js'
 import { loadPortrait } from './portrait.js'
 import { NOT_THE_WORK, type FarThing, type PastRecipe, type PatternLine } from './venn-recipe.js'
@@ -305,7 +305,7 @@ export async function gatherCorpus(
   const said = new Map<string, string>()
   if (ids.length) {
     const { data } = await supabase.from('memories').select('id, body').eq('user_id', userId).in('id', ids)
-    for (const m of (data ?? []) as { id: string; body: string | null }[]) if (m.body?.trim()) said.set(m.id, m.body.replace(/\s+/g, ' ').trim().slice(0, PATTERN_SAID_CHARS))
+    for (const m of (data ?? []) as { id: string; body: string | null }[]) if (m.body?.trim()) said.set(m.id, wholeSaid(m.body.replace(/\s+/g, ' '), PATTERN_SAID_CHARS))
   }
   for (const l of patternLines) {
     const rows = l.rows ?? []

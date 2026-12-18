@@ -37,7 +37,7 @@ export function episodeArc({ format, deep, lastTry, lens }: ArcOptions): string 
     steps.push(`THE FRICTION: ${HOSTS.B} says what makes their problem hard; ${HOSTS.A} pushes back with something physical about the work.`)
     steps.push('BACK TO THE STORY: how it came out, told properly, and what that does to their problem.')
   } else if (format === 'pattern') {
-    steps.push('SAY THE CONNECTION: open by quoting two or three of their own captures, with the months, and then name what they have in common in one plain sentence ("That is the same worry in three places."). This is the one part where their words are read back: it is the point. Keep it to a few turns. Do not say why they do it.')
+    steps.push('SAY THE CONNECTION: open by quoting two of their own captures at most, whole sentences, with the months. Then say what they have in common in one plain sentence, naming the gap (what they said they would do against what a later note shows, or two notes that pull apart), never a theme. Before writing it, point to the exact words in each quote that prove it. If you cannot, open on the single strongest quote and say what is odd about it instead of claiming a pattern. Never say "same instinct", "same pause" or "same worry". This is the one part where their words are read back. Do not say why they do it.')
     steps.push(`THE QUESTION: ${HOSTS.B} asks what the pattern does to the work. Is it helping or costing them? ${HOSTS.A} answers from how making actually feels in the hands.`)
     steps.push(`THE OUTSIDE CASE: ${lens}`)
     steps.push('THE TURN: what the outside case says about what they keep saying, in two or three turns, and which way it points for the project in the recipe. A hunch to try, not a verdict.')

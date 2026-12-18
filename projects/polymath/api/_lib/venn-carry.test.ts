@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clipSaid, lastSaid, madeLine, makingBlock, matchCarryProject } from './venn-carry'
+import { clipSaid, wholeSaid, lastSaid, madeLine, makingBlock, matchCarryProject } from './venn-carry'
 
 const projects = [
   { id: 'a', title: 'Going Analogue' },
@@ -67,5 +67,17 @@ describe('clipSaid', () => {
   })
   it('with no sentence end, stops on a whole word', () => {
     expect(clipSaid('one two three four five six seven', 20)).toBe('one two three four…')
+  })
+})
+
+describe('wholeSaid', () => {
+  it('drops a trailing fragment after the last finished sentence', () => {
+    expect(wholeSaid('Mix eight is done. No rush to do mix nine, just can do a bit mo')).toBe('Mix eight is done.')
+  })
+  it('keeps a single short line whole', () => {
+    expect(wholeSaid('Chapter 1 is done')).toBe('Chapter 1 is done')
+  })
+  it('never ends on an ellipsis', () => {
+    expect(wholeSaid('one two three four five six seven', 20)).toBe('one two three four')
   })
 })
