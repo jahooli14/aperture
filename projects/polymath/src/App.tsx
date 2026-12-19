@@ -48,6 +48,8 @@ const ListDetailPage = lazy(lazyRetry(() => import('./pages/ListDetailPage')))
 const FavouritesPage = lazy(lazyRetry(() => import('./pages/FavouritesPage')))
 const PodcastPage = lazy(lazyRetry(() => import('./pages/PodcastPage').then(m => ({ default: m.PodcastPage }))))
 const LoginPage = lazy(lazyRetry(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage }))))
+const ListenEpisodePage = lazy(lazyRetry(() => import('./pages/ListenEpisodePage').then(m => ({ default: m.ListenEpisodePage }))))
+const SharedPiecePage = lazy(lazyRetry(() => import('./pages/SharedPiecePage').then(m => ({ default: m.SharedPiecePage }))))
 
 // Loading fallback component with skeleton
 
@@ -234,6 +236,92 @@ function AuthenticatedSync() {
   return null
 }
 
+function AppShell() {
+  const location = useLocation()
+  const isPublicShare =
+    location.pathname.startsWith('/listen/') || location.pathname.startsWith('/piece/')
+
+  if (isPublicShare) {
+    return (
+      <div className="min-h-[100dvh] flex flex-col overflow-x-clip">
+        <main className="flex-1">
+          <ErrorBoundary>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                <Route path="/listen/:token" element={<ListenEpisodePage />} />
+                <Route path="/piece/:token" element={<SharedPiecePage />} />
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <ScrollToTop />
+      <RouteTitle />
+      <RouteTracker />
+
+      {/* Floating Navigation - Placed high in DOM for robust fixed positioning */}
+      <ErrorBoundary fallback={null}>
+        <FloatingNav />
+      </ErrorBoundary>
+
+      {/* Persistent global podcast audio element & floating mini-player */}
+      <ErrorBoundary fallback={null}>
+        <GlobalPodcastPlayer />
+      </ErrorBoundary>
+
+      {/* Extraction Summary - Shows AI processing results after memory creation */}
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <ExtractionSummary />
+        </Suspense>
+      </ErrorBoundary>
+
+      <div className="min-h-[100dvh] flex flex-col overflow-x-clip">
+        {/* In the page flow (sticky), so it pushes content down instead of covering headers */}
+        <OfflineIndicator />
+        <PWAInstallBanner />
+        <AppHeader />
+
+        <main className="flex-1 pb-floating-nav">
+          <ErrorBoundary>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                <Route path="/" element={<AnimatedPage page="home"><HomePage /></AnimatedPage>} />
+                <Route path="/onboarding" element={<OnboardingPage />} />
+                <Route path="/memories" element={<AnimatedPage page="thoughts"><MemoriesPage /></AnimatedPage>} />
+                <Route path="/reading" element={<AnimatedPage page="reading"><ReadingPage /></AnimatedPage>} />
+                <Route path="/reading/:id" element={<AnimatedPage page="reading"><ReaderPage /></AnimatedPage>} />
+                {/* /suggestions route removed — content folded into home page carousel */}
+                <Route path="/projects" element={<AnimatedPage page="projects"><ProjectsPage /></AnimatedPage>} />
+                <Route path="/projects/:id" element={<AnimatedPage page="projects"><ProjectDetailPage /></AnimatedPage>} />
+                <Route path="/settings" element={<AnimatedPage page="settings"><SettingsPage /></AnimatedPage>} />
+                <Route path="/made" element={<Navigate to="/memories?tab=made" replace />} />
+                <Route path="/you" element={<AnimatedPage page="settings"><WhatItKnowsPage /></AnimatedPage>} />
+                <Route path="/search" element={<AnimatedPage page="search"><SearchPage /></AnimatedPage>} />
+                <Route path="/lists" element={<AnimatedPage page="lists"><ListsPage /></AnimatedPage>} />
+                <Route path="/lists/:id" element={<AnimatedPage page="lists"><ListDetailPage /></AnimatedPage>} />
+                <Route path="/favourites" element={<AnimatedPage page="lists"><FavouritesPage /></AnimatedPage>} />
+                <Route path="/podcast" element={<AnimatedPage page="home"><PodcastPage /></AnimatedPage>} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/share-target" element={<ShareTargetFallback />} />
+                <Route path="/listen/:token" element={<ListenEpisodePage />} />
+                <Route path="/piece/:token" element={<SharedPiecePage />} />
+                {/* Old bookmarks (/timeline, /replay, /fixes, /session, /projects/drawer) */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
+    </>
+  )
+}
+
 export default function App() {
   // Apply theme on mount and when preferences change
   useTheme()
@@ -332,62 +420,7 @@ export default function App() {
             v7_startTransition: true,
             v7_relativeSplatPath: true,
           }}>
-            <ScrollToTop />
-            <RouteTitle />
-            <RouteTracker />
-
-            {/* Floating Navigation - Placed high in DOM for robust fixed positioning */}
-            <ErrorBoundary fallback={null}>
-              <FloatingNav />
-            </ErrorBoundary>
-
-            {/* Persistent global podcast audio element & floating mini-player */}
-            <ErrorBoundary fallback={null}>
-              <GlobalPodcastPlayer />
-            </ErrorBoundary>
-
-            {/* Extraction Summary - Shows AI processing results after memory creation */}
-            <ErrorBoundary fallback={null}>
-              <Suspense fallback={null}>
-                <ExtractionSummary />
-              </Suspense>
-            </ErrorBoundary>
-
-            <div className="min-h-[100dvh] flex flex-col overflow-x-clip">
-              {/* In the page flow (sticky), so it pushes content down instead of covering headers */}
-              <OfflineIndicator />
-              <PWAInstallBanner />
-              <AppHeader />
-
-              <main className="flex-1 pb-floating-nav">
-                <ErrorBoundary>
-                  <Suspense fallback={<PageLoader />}>
-                    <Routes>
-                      <Route path="/" element={<AnimatedPage page="home"><HomePage /></AnimatedPage>} />
-                      <Route path="/onboarding" element={<OnboardingPage />} />
-                      <Route path="/memories" element={<AnimatedPage page="thoughts"><MemoriesPage /></AnimatedPage>} />
-                      <Route path="/reading" element={<AnimatedPage page="reading"><ReadingPage /></AnimatedPage>} />
-                      <Route path="/reading/:id" element={<AnimatedPage page="reading"><ReaderPage /></AnimatedPage>} />
-                      {/* /suggestions route removed — content folded into home page carousel */}
-                      <Route path="/projects" element={<AnimatedPage page="projects"><ProjectsPage /></AnimatedPage>} />
-                      <Route path="/projects/:id" element={<AnimatedPage page="projects"><ProjectDetailPage /></AnimatedPage>} />
-                      <Route path="/settings" element={<AnimatedPage page="settings"><SettingsPage /></AnimatedPage>} />
-                      <Route path="/made" element={<Navigate to="/memories?tab=made" replace />} />
-                      <Route path="/you" element={<AnimatedPage page="settings"><WhatItKnowsPage /></AnimatedPage>} />
-                      <Route path="/search" element={<AnimatedPage page="search"><SearchPage /></AnimatedPage>} />
-                      <Route path="/lists" element={<AnimatedPage page="lists"><ListsPage /></AnimatedPage>} />
-                      <Route path="/lists/:id" element={<AnimatedPage page="lists"><ListDetailPage /></AnimatedPage>} />
-                      <Route path="/favourites" element={<AnimatedPage page="lists"><FavouritesPage /></AnimatedPage>} />
-                      <Route path="/podcast" element={<AnimatedPage page="home"><PodcastPage /></AnimatedPage>} />
-                      <Route path="/login" element={<LoginPage />} />
-                      <Route path="/share-target" element={<ShareTargetFallback />} />
-                      {/* Old bookmarks (/timeline, /replay, /fixes, /session, /projects/drawer) */}
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                  </Suspense>
-                </ErrorBoundary>
-              </main>
-            </div>
+            <AppShell />
           </Router>
         </ToastProvider>
     </AuthProvider>

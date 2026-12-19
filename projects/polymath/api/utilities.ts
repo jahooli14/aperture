@@ -91,6 +91,22 @@ export const config = {
 async function route(req: VercelRequest, res: VercelResponse) {
   const resource = req.query.resource as string
 
+  // Private "audience of one" share links: public reads MUST run before any getUserId gate.
+  if (resource === 'public-episode') {
+    const { handlePublicEpisode } = await import('./_lib/public-share.js')
+    return handlePublicEpisode(req, res, getSupabaseClient())
+  }
+  if (resource === 'public-piece') {
+    const { handlePublicPiece } = await import('./_lib/public-share.js')
+    return handlePublicPiece(req, res, getSupabaseClient())
+  }
+  if (resource === 'share-link') {
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const { handleCreateShareLink } = await import('./_lib/public-share.js')
+    return handleCreateShareLink(req, res, getSupabaseClient(), userId)
+  }
+
   // Execution rebuild (SPEC.md) — routed by disjoint resource-name sets so
   // none of the checks below cost anything extra for the pre-existing
   // utilities resources.

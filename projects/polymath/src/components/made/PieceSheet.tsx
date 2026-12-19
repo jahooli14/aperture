@@ -1,7 +1,8 @@
 /** One piece, big: the photo, the player or the link, and its title, words and day, all editable. */
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ExternalLink, Image as ImageIcon, Loader2, RotateCcw, RotateCw } from 'lucide-react'
+import { Check, ExternalLink, Image as ImageIcon, Loader2, RotateCcw, RotateCw, Share2 } from 'lucide-react'
+import { api } from '../../lib/apiClient'
 import { editOutput, listOutputs, removeOutput, replaceOutputImage, rotateOutputImage, type ProjectOutput } from '../../lib/projectOutputs'
 import { pieceLabel, pieceName } from '../../lib/projectOutputsOps'
 import { Sheet, PieceFieldsForm } from './Sheet'
@@ -41,6 +42,7 @@ export function PieceSheet({
   const [rotation, setRotation] = useState<0 | 90 | 180 | 270>(0)
   const [busy, setBusy] = useState(false)
   const [coverBusy, setCoverBusy] = useState(false)
+  const [shareState, setShareState] = useState<'idle' | 'working' | 'copied'>('idle')
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(item.url)
@@ -129,6 +131,53 @@ export function PieceSheet({
     } catch {
       setError("Couldn't remove it. Try again.")
       setBusy(false)
+    }
+  }
+
+  const handleSendToSomeone = async () => {
+    if (shareState === 'working') return
+    setShareState('working')
+    setError(null)
+    try {
+      const res = await api.post('utilities?resource=share-link', {
+        kind: 'piece',
+        id: item.id,
+      }, { invalidateCache: false }) as { path?: string }
+      if (!res?.path) throw new Error('No share link returned')
+      const url = `${window.location.origin}${res.path}`
+      const shareTitle = pieceName(item)
+      const shareText = item.note?.trim() || projectTitle || shareTitle
+
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: shareTitle, text: shareText, url })
+          if (mountedRef.current) setShareState('idle')
+          return
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            if (mountedRef.current) setShareState('idle')
+            return
+          }
+        }
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
+        if (mountedRef.current) {
+          setShareState('copied')
+          window.setTimeout(() => {
+            if (mountedRef.current) setShareState('idle')
+          }, 2600)
+        }
+        return
+      }
+
+      if (mountedRef.current) setShareState('idle')
+    } catch {
+      if (mountedRef.current) {
+        setError("Couldn't make a link right now. Try again.")
+        setShareState('idle')
+      }
     }
   }
 
@@ -282,6 +331,25 @@ export function PieceSheet({
           )}
         </div>
       )}
+
+      <div className="flex flex-wrap items-center gap-x-4">
+        <button
+          type="button"
+          disabled={busy || shareState === 'working'}
+          onClick={() => { void handleSendToSomeone() }}
+          className={`${LINK} disabled:opacity-50`}
+          style={{ color: shareState === 'copied' ? 'var(--txt)' : 'var(--brand-text-secondary)' }}
+        >
+          {shareState === 'working' ? (
+            <Loader2 size={13} className="animate-spin" />
+          ) : shareState === 'copied' ? (
+            <Check size={13} strokeWidth={2.5} />
+          ) : (
+            <Share2 size={13} />
+          )}
+          {shareState === 'copied' ? 'Link copied' : 'Send to someone'}
+        </button>
+      </div>
 
       <PieceFieldsForm
         title={title} setTitle={setTitle} note={note} setNote={f => setNote(f)} madeOn={madeOn} setMadeOn={setMadeOn}

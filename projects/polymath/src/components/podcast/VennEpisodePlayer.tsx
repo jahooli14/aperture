@@ -37,10 +37,11 @@ import {
 import { useMemoryStore } from '../../stores/useMemoryStore'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { usePodcastPlayerStore } from '../../stores/usePodcastPlayerStore'
-import { stageWrite } from '../../lib/projectStage'
+import { api } from '../../lib/apiClient'
 import { useToast } from '../ui/toast'
 import { InFieldMic } from '../VoiceInput'
 import { UpdateSheet } from '../projects/UpdateSheet'
+import { MakeFirstBitSheet } from '../made/MakeFirstBitSheet'
 
 const BAR_COUNT = 32
 const LOGGED_STORAGE_PREFIX = 'theseus:podcast-logged:'
@@ -163,8 +164,9 @@ export function VennEpisodePlayer({
   const [talkText, setTalkText] = useState('')
   const [savingTalk, setSavingTalk] = useState(false)
   const [talkSaved, setTalkSaved] = useState(false)
-  const [startingTinyMake, setStartingTinyMake] = useState(false)
+  const [makeFirstOpen, setMakeFirstOpen] = useState(false)
   const [tinyMakeCreated, setTinyMakeCreated] = useState<{ id: string; title: string } | null>(null)
+  const [sharing, setSharing] = useState(false)
   const [updateOpen, setUpdateOpen] = useState(false)
   const [takeawayLogged, setTakeawayLogged] = useState(() => readLoggedFlag(episode.id))
   const [clipping, setClipping] = useState(false)
@@ -246,56 +248,46 @@ export function VennEpisodePlayer({
     }
   }
 
-  // Send the audio itself (signed links expire in an hour), else copy notes or download on desktop.
-  const shareEpisode = async () => {
-    const title = episode.title ?? 'A podcast from my notebook'
-    const summary = episode.summary ?? ''
-    const carry = episode.carry ? `Takeaway: ${episode.carry}` : ''
-    const formattedText = [title, summary, carry].filter(Boolean).join('\n\n')
+  // Private "audience of one" link: signed token resolves fresh audio on /listen/:token.
+  const handleShare = async () => {
+    if (sharing) return
+    setSharing(true)
+    try {
+      const res = await api.post('utilities?resource=share-link', {
+        kind: 'episode',
+        id: episode.id,
+      }, { invalidateCache: false }) as { path?: string }
+      if (!res?.path) throw new Error('No share link returned')
 
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        const audioSrc = (await readCachedVennAudio(episode.id)) ?? episode.url
-        if (audioSrc) {
-          try {
-            const blob = await (await fetch(audioSrc)).blob()
-            const isMp3 = blob.type.includes('mpeg') || blob.type.includes('mp3') || episode.url?.includes('.mp3')
-            const ext = isMp3 ? 'mp3' : 'wav'
-            const mime = blob.type || (isMp3 ? 'audio/mpeg' : 'audio/wav')
-            const file = new File([blob], `${safeFilenameBase}.${ext}`, { type: mime })
-            if (navigator.canShare?.({ files: [file] })) {
-              await navigator.share({ title, text: summary || title, files: [file] })
-              return
-            }
-          } finally {
-            if (audioSrc.startsWith('blob:')) URL.revokeObjectURL(audioSrc)
-          }
+      const url = `${window.location.origin}${res.path}`
+      const title = episode.title ?? 'A podcast from my notebook'
+      const text = episode.summary?.trim() || title
+
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title, text, url })
+          return
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') return
         }
-        await navigator.share({ title, text: formattedText })
-        return
-      } catch (err) {
-        // User cancelled native share sheet
-        if (err instanceof Error && err.name === 'AbortError') return
       }
-    }
 
-    // Desktop fallback: copy title + summary + takeaway to clipboard, or download audio.
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(formattedText)
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
         addToast({
-          title: 'Copied episode notes',
-          description: 'Title, summary and takeaway copied to your clipboard.',
+          title: 'Link copied — anyone with it can listen',
           variant: 'success',
         })
         return
-      } catch {
-        // Fall through to audio download
       }
-    }
-
-    if (episode.url) {
-      await downloadEpisodeAudio()
+    } catch {
+      addToast({
+        title: "Couldn't make a share link",
+        description: 'Try again in a moment.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSharing(false)
     }
   }
 
@@ -454,42 +446,6 @@ export function VennEpisodePlayer({
     }
   }
 
-  const handleStartTinyMake = async () => {
-    if (startingTinyMake || tinyMakeCreated) return
-    setStartingTinyMake(true)
-    try {
-      const title = (episode.title ?? '10-minute make').trim().slice(0, 120)
-      const description = (episode.carry ?? episode.summary ?? '').trim()
-      const activeWrite = stageWrite('active')
-      const created = await useProjectStore.getState().createProject({
-        title,
-        description,
-        status: activeWrite.status,
-        state: activeWrite.state,
-        metadata: {
-          stage: 'active',
-          is_shaped: false,
-          source: 'podcast-carry',
-          episode_id: episode.id,
-        },
-      })
-      setTinyMakeCreated({ id: created.id, title: created.title })
-      addToast({
-        title: 'Started a tiny make',
-        description: created.title,
-        variant: 'success',
-      })
-    } catch {
-      addToast({
-        title: "Couldn't start that make",
-        description: 'Try again in a moment.',
-        variant: 'destructive',
-      })
-    } finally {
-      setStartingTinyMake(false)
-    }
-  }
-
   const progress = totalDur > 0 ? Math.min(1, current / totalDur) : 0
 
   return (
@@ -586,11 +542,12 @@ export function VennEpisodePlayer({
           {(hasAudio || episode.summary || episode.carry) && (
             <button
               type="button"
+              disabled={sharing}
               onClick={() => {
-                void shareEpisode()
+                void handleShare()
               }}
               aria-label="Share episode"
-              className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center transition-colors hover:bg-[var(--raised-2)]"
+              className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center transition-colors hover:bg-[var(--raised-2)] disabled:opacity-40"
               style={{ color: 'var(--mut)' }}
             >
               <Share2 size={16} />
@@ -977,11 +934,8 @@ export function VennEpisodePlayer({
                   ) : (
                     <button
                       type="button"
-                      disabled={startingTinyMake}
-                      onClick={() => {
-                        void handleStartTinyMake()
-                      }}
-                      className="on-pastel inline-flex items-center gap-1.5 min-h-[40px] text-[13px] font-semibold px-3.5 py-2 rounded-full transition-transform active:scale-95 disabled:opacity-50"
+                      onClick={() => setMakeFirstOpen(true)}
+                      className="on-pastel inline-flex items-center gap-1.5 min-h-[40px] text-[13px] font-semibold px-3.5 py-2 rounded-full transition-transform active:scale-95"
                       style={{
                         border: '1.5px solid var(--ink)',
                         background: 'var(--peach)',
@@ -990,7 +944,7 @@ export function VennEpisodePlayer({
                       }}
                     >
                       <Plus size={14} aria-hidden />
-                      {startingTinyMake ? 'Starting…' : 'Start this as a tiny make'}
+                      Make the first bit now
                     </button>
                   )
                 )}
@@ -1040,6 +994,19 @@ export function VennEpisodePlayer({
                     setTakeawayLogged(true)
                   }}
                   onClose={() => setUpdateOpen(false)}
+                />
+              )}
+
+              {!carryProject && (
+                <MakeFirstBitSheet
+                  open={makeFirstOpen}
+                  onClose={() => setMakeFirstOpen(false)}
+                  prompt={episode.carry}
+                  suggestedTitle={(episode.title ?? '10-minute make').trim().slice(0, 120)}
+                  projectId={null}
+                  onCreated={({ projectId, projectTitle }) => {
+                    setTinyMakeCreated({ id: projectId, title: projectTitle })
+                  }}
                 />
               )}
 
