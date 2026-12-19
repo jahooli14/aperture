@@ -62,6 +62,7 @@ export function buildVennPrompt(
   // One project, one problem: side material only gave the draft things to
   // wander off to, and Katie heard four topics in one walk.
   const anchored = !!recipe?.anchor_title
+  const noProject = !recipe?.anchor_title && corpus.making.length === 0
   const makingTitles = corpus.making.map(p => `"${p.title}"`).join(', ')
 
   return `Write a sharp ${minutesLabel} two-voice audio episode. It is a WINDOW INTO ONE MAKER'S WORLD, made so a curious stranger would enjoy it as much as the maker would. The maker will listen, and so might their friends. Two hosts, ${HOSTS.A} and ${HOSTS.B}, use this one person's real projects, notes and taste as the case study for a question anyone who makes things has run into.
@@ -81,7 +82,11 @@ ${pastBlock ? `PAST EPISODES ALREADY MADE. Ask a DIFFERENT question from every o
 ${thread ? `ONE THREAD, START TO FINISH (the most important rule):
 - The whole episode is one question that their things raise together, said plainly in the first minute and answered by the last turns.
 - It is made of exactly these: THEIR THINGS in the recipe (the source note and what it links to) and the OUTSIDE MATERIAL in the recipe. Nothing else: no other project, note or favourite of theirs, no second topic, no "speaking of", no coda for other listeners.
-- Every turn moves the same question on. If a turn could be cut without losing the thread, cut it. If the material is thin, the episode is shorter; never pad it.` : `ONE THREAD, START TO FINISH (the most important rule):
+- Every turn moves the same question on. If a turn could be cut without losing the thread, cut it. If the material is thin, the episode is shorter; never pad it.` : noProject ? `ONE THREAD, START TO FINISH (the most important rule):
+- The whole episode is one question sparked by one concrete thing in their note or favourite, or what they asked for. Say the question plainly in the first minute, and the last turns answer it.
+- Only two things are in it: that one thing from their notes or favourites and ONE outside example. No second fact, no aside about another note or favourite of theirs, no "speaking of", no coda for other listeners.
+- Every turn moves the same question on. If a turn could be cut without losing the thread, cut it.
+- Bad: a fact about words, then their note on rain, then "think about their favourite film too", then a second fact, then "for anyone else at home…". Good: the concrete detail in their note, one true story that works the same way told properly, what it sparks for them, one tiny thing to try.` : `ONE THREAD, START TO FINISH (the most important rule):
 - The whole episode is one question about one thing: the project in the recipe, or what they asked for. Say the question plainly in the first minute, and the last turns answer it.
 - Only two things are in it: that one thing and ONE outside example. No second fact, no aside about another project, note or favourite of theirs, no "speaking of", no coda for other listeners.
 - Every turn moves the same question on. If a turn could be cut without losing the thread, cut it.
@@ -138,16 +143,21 @@ ${thread ? outsideMaterialBlock(thread.outside) : `OUTSIDE LENS:
 - Never invent studies, statistics, quotes, dates or rules.`}
 
 EPISODE ARC (${size.turns}, about ${size.words} words in all.${thread ? ' Write the full length: it has the material for it. Every minute comes from their things and the outside cases, never from invention.' : recipe?.format === 'pattern' ? ' This one is short on purpose: say only what is true and checked, and stop. Do not pad it.' : ' Drafts keep coming out a third short: write the full length, a short episode ends the walk early'}):
-${episodeArc({ format: recipe?.format ?? 'question', deep: isDeep, lastTry: !!corpus.lastTry, lens: formatLens(recipe) })}
+${episodeArc({ format: recipe?.format ?? 'question', deep: isDeep, lastTry: !!corpus.lastTry, lens: formatLens(recipe, noProject), noProject })}
 
-THE TAKEAWAY: ONE concrete thing to try in under 15 minutes (under 22 words)${making ? `, done ON ${recipe?.anchor_title ? `"${recipe.anchor_title}"` : `one thing they're making now (${makingTitles})`}, named in it. Build it from their last words on that project when there are some, so it's the next bit of real work seen through this episode's idea.${recipe?.anchor_title ? '' : " Not the same project as the last episode's takeaway, unless nothing else fits."} Bad: "Play a favourite song and refuse to give the quilt a label." (touches nothing being made) Good: "Re-cut the quilt's third square in the darker blue and pin it beside the first."` : ', said so any listener could try their own version'}. It is ONE plain sentence that starts with an action verb and does one thing (no "and" joining two actions); read it aloud and check it is grammatical. The episode ends on it, said once in one natural turn, the way a friend would put it, not read out like an instruction twice: no extra line for other listeners.
+${noProject
+  ? `THE TAKEAWAY: ONE tiny, concrete creative thing they can make or try in 10 minutes with what's around them (under 22 words), sparked directly by their note or favourite. It is ONE plain sentence that starts with an action verb and does one thing (no "and" joining two actions); read it aloud and check it is grammatical. The episode ends on it, said once in one natural turn, the way a friend would suggest it, never like homework or a writing prompt, and no extra line for other listeners.
+   - Make or try something real in 10 minutes with what is already to hand: a phone photo, a 30-second voice memo, a quick sketch, a five-line list, rearranging one corner.
+   - Keep it tied to the concrete thing in their note or favourite: no clichés, no generic advice, no "tonight", no invented tools or materials.
+   - NEVER default to "write three sentences on a scrap of paper" or repeat any medium/action already used in PAST EPISODES${pastCarries.length ? ` (already used: ${pastCarries.slice(0, 5).map(c => `"${c}"`).join('; ')})` : ''}.`
+  : `THE TAKEAWAY: ONE concrete thing to try in under 15 minutes (under 22 words)${making ? `, done ON ${recipe?.anchor_title ? `"${recipe.anchor_title}"` : `one thing they're making now (${makingTitles})`}, named in it. Build it from their last words on that project when there are some, so it's the next bit of real work seen through this episode's idea.${recipe?.anchor_title ? '' : " Not the same project as the last episode's takeaway, unless nothing else fits."} Bad: "Play a favourite song and refuse to give the quilt a label." (touches nothing being made) Good: "Re-cut the quilt's third square in the darker blue and pin it beside the first."` : ', said so any listener could try their own version'}. It is ONE plain sentence that starts with an action verb and does one thing (no "and" joining two actions); read it aloud and check it is grammatical. The episode ends on it, said once in one natural turn, the way a friend would put it, not read out like an instruction twice: no extra line for other listeners.
    - The work is theirs to fill. Name the action and the part; never add a character, plot point, colour, track or object of your own. Bad: "Write chapter four's first page and give the baker a broken oven." Good: "Write chapter four's first page with the oven from chapter one still in the room."
    - Real work on the thing, not an exercise beside it: a photo taken, a mark made, a transition run through, a paragraph written. Vary the kind of action from past takeaways.
    - Never paste the project's title into the sentence as a label ("the next Abstract Art canvas"): say "your painting", "the book", "the mix".
    - Doable now in ten minutes with what they have: never "tonight", never "using only the X", and no object, character or detail of your own.
    - Add nothing they didn't say: no material, colour, tool, number or technique of your own ("raw umber", "on beat one"). Use only the nouns in their words and the project.
    - Never tell them to strip out, stop or undo part of something they're making.
-   - NEVER default to "write three sentences on a scrap of paper" or repeat any medium/action already used in PAST EPISODES${pastCarries.length ? ` (already used: ${pastCarries.slice(0, 5).map(c => `"${c}"`).join('; ')})` : ''}.
+   - NEVER default to "write three sentences on a scrap of paper" or repeat any medium/action already used in PAST EPISODES${pastCarries.length ? ` (already used: ${pastCarries.slice(0, 5).map(c => `"${c}"`).join('; ')})` : ''}.`}
 
 DELIVERY RULES:
 - Natural speech with contractions, mostly 14 to 30 words a turn, with the odd one- or two-word reaction.
@@ -161,30 +171,36 @@ ${PLAIN_ENGLISH_RULES}
 Reply with JSON only:
 {
   "title": "5–9 word title a stranger would click on, about the shared question, not a project name",
-  "summary": "1–2 plain sentences a stranger could read: the thing being made (by name, never \"someone\" or \"a maker who\"), and the question everyone has. Never name the hosts and never write \"they ask\": say what the question is, and make no claim the checked fact doesn't back",
+  "summary": "1–2 plain sentences a stranger could read: ${noProject ? 'the concrete thing in their note or favourite (never \\"someone\\" or \\"a maker who\\")' : 'the thing being made (by name, never \\"someone\\" or \\"a maker who\\")'}, and the question everyone has. Never name the hosts and never write \"they ask\": say what the question is, and make no claim the checked fact doesn't back",
   "threads": ["2 to 4 short labels of the exact projects/taste/notes connected"],
   "outside_lens": "One plain-English sentence naming the outside craft principle brought in",
   ${thread
     ? `"outside_facts": [${thread.outside.length ? 'each outside paragraph the hosts used, copied EXACTLY from OUTSIDE MATERIAL above, no more than two' : ''}],`
     : `"outside_fact": "The one claim about the outside lens the hosts make, as one plain encyclopedia sentence: who or what, and what actually happened",`}
-  "carry": "The one thing to try (under 22 words), matching the final turn${making ? ', done on one thing they are making now' : ', doable by any listener'}",
+  "carry": "${noProject ? 'The one tiny thing to make or try in 10 minutes (under 22 words), matching the final turn, sparked by their note or favourite' : `The one thing to try (under 22 words), matching the final turn${making ? ', done on one thing they are making now' : ', doable by any listener'}`}",
   "carry_project": "${making ? 'The exact title of the project the takeaway is tried on, copied from WHAT THEY\'RE MAKING NOW' : ''}",
   "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]
 }`
 }
 
 /** How the outside lens section runs for this episode's format. Pure. */
-export function formatLens(recipe: Recipe | null): string {
+export function formatLens(recipe: Recipe | null, noProject = false): string {
   if (recipe?.format === 'story') {
-    return 'ONE TRUE STORY, TOLD IN FULL. The real case from the outside field, told properly: who, where, what went wrong, what they did, how it came out. Take several turns over it, then try it on their actual project.'
+    return noProject
+      ? 'ONE TRUE STORY, TOLD IN FULL. The real case from the outside field, told properly: who, where, what went wrong, what they did, how it came out. Take several turns over it, then turn back to what it sparks from their note or favourite.'
+      : 'ONE TRUE STORY, TOLD IN FULL. The real case from the outside field, told properly: who, where, what went wrong, what they did, how it came out. Take several turns over it, then try it on their actual project.'
   }
   if (recipe?.format === 'pattern' && recipe.pattern) {
     return 'ONE TRUE CASE where a maker or a field had the same habit, told in a few turns: who, what the habit was, and what it did to the work, good or bad. The habit in the case must work like THE PATTERN (it repeats, it comes back to the same thing), whatever it looks like on the surface. This is the outside fact, checked like any other.'
   }
   if (recipe?.format === 'book' && recipe.far) {
-    return `A BOOK FROM THEIR LIST, TAKEN SERIOUSLY: ${recipe.far.text}. This book, not another of their favourites. Say what the book is and one thing it really does (that is the outside fact, checked like any other), then what that move would do to their project. No flattery of the book.`
+    return noProject
+      ? `A BOOK FROM THEIR LIST, TAKEN SERIOUSLY: ${recipe.far.text}. This book, not another of their favourites. Say what the book is and one thing it really does (that is the outside fact, checked like any other), then what that move sparks from their note. No flattery of the book.`
+      : `A BOOK FROM THEIR LIST, TAKEN SERIOUSLY: ${recipe.far.text}. This book, not another of their favourites. Say what the book is and one thing it really does (that is the outside fact, checked like any other), then what that move would do to their project. No flattery of the book.`
   }
-  return 'The real practice from another field, and what it does to the question. Try it on their actual project.'
+  return noProject
+    ? 'The real practice from another field, and what it does to the question. Turn it back to what their note or favourite sparks.'
+    : 'The real practice from another field, and what it does to the question. Try it on their actual project.'
 }
 
 /** What they keep doing and where it shows, for the 'pattern' format. Pure. */

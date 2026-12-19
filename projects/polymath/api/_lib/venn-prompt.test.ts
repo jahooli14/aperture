@@ -108,3 +108,23 @@ describe('the thread prompt (20 Dec 2026)', () => {
     expect(p).toContain('"outside_fact":')
   })
 })
+
+describe('0-project episode prompt', () => {
+  const zeroCorpus: CorpusBundle = {
+    focusProjects: [], otherProjects: [],
+    recentNotes: [{ title: 'Rain on bus glass', body: 'Streetlights blur through wet glass in a way I want to keep.', created_at: '2026-12-19T21:15:00Z' }],
+    olderNotes: [], taste: ['Sans Soleil (5★)'], reading: [], pastEpisodes: [],
+    making: [], liveId: null, farPool: [], books: [], patterns: [], pastRecipes: [], lastTry: null,
+  }
+  const zeroRecipe: Recipe = {
+    anchor_id: null, anchor_title: null, problem: null,
+    far: null, field: 'optics', format: 'story',
+  }
+  it('never demands a stuck project and gives a 10-minute concrete creative takeaway', () => {
+    const p = buildVennPrompt('venn', 'quick', zeroCorpus, null, zeroRecipe)
+    expect(p).not.toContain('what they are making and where it is stuck')
+    expect(p).toContain('concrete thing in their note or favourite')
+    expect(p).toContain('make or try in 10 minutes')
+    expect(p).toContain('never like homework')
+  })
+})

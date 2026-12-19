@@ -1001,17 +1001,18 @@ async function handleResurfacing(res: VercelResponse, supabase: any, userId: str
           ? new Date(memory.last_reviewed_at)
           : createdAt
 
-        const daysSinceReview = Math.floor(
-          (now.getTime() - lastReviewed.getTime()) / (1000 * 60 * 60 * 24)
-        )
+        const msSinceReview = now.getTime() - lastReviewed.getTime()
+        const daysSinceReview = Math.floor(msSinceReview / (1000 * 60 * 60 * 24))
 
-        // Spaced repetition intervals
+        // Spaced repetition intervals (days; first resurfacing is overnight, >= 8h)
         const intervals = [1, 3, 7, 14, 30, 60, 90]
         const reviewCount = memory.review_count || 0
         const targetInterval = intervals[Math.min(reviewCount, intervals.length - 1)]
 
-        // Should resurface if days since review >= target interval
-        const shouldReview = daysSinceReview >= targetInterval
+        // Should resurface after 8h overnight for never-reviewed thoughts, else targetInterval days
+        const shouldReview = reviewCount === 0
+          ? msSinceReview >= 8 * 60 * 60 * 1000
+          : daysSinceReview >= targetInterval
 
         // Priority score: entity count + recency factor
         const entityCount = memory.entities?.[0]?.count || 0

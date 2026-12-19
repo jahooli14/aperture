@@ -28,4 +28,12 @@ describe('episodeArc', () => {
     expect(episodeSize(false)).toEqual({ words: 720, turns: 'at least 32 turns', minutes: '5-minute' })
     expect(episodeSize(true).words).toBeGreaterThan(1000)
   })
+  it('0-project arc never demands what they are making or where it is stuck', () => {
+    for (const format of ['story', 'book', 'question', 'thread', 'pattern'] as const) {
+      const a = episodeArc({ ...base, format, noProject: true })
+      expect(a).not.toContain('what they are making and where it is stuck')
+    }
+    expect(episodeArc({ ...base, format: 'question', noProject: true }).split('\n')[0]).toMatch(/OPEN ON THEIR NOTE/)
+    expect(episodeArc({ ...base, format: 'story', noProject: true })).toContain('concrete thing in their note or favourite')
+  })
 })

@@ -126,6 +126,37 @@ describe('pickThread', () => {
   it('returns null with nothing to start from', () => {
     expect(pickThread([node('a', 'memory', 0, 2)], new Map(), [], NOW)).toBeNull()
   })
+  it('0-project fallback pairs newest unused note with highest-rated unused list item when nothing clears LINK_FLOOR', () => {
+    const disjoint = [
+      node('olderNote', 'memory', 0, 4),
+      node('newestNote', 'memory', 90, 1),
+      node('film3', 'list_item', 180, 1, { rating: 3 }),
+      node('film5', 'list_item', 180, 3, { rating: 5 }),
+    ]
+    const pick = pickThread(disjoint, new Map(), [], NOW)!
+    expect(pick).not.toBeNull()
+    expect(pick.pool).toBe('recent')
+    expect(pick.trigger.id).toBe('newestNote')
+    expect(pick.links.map(l => l.node.id)).toEqual(['film5'])
+  })
+  it('0-project fallback pairs newest unused note with a second unused note when no list items exist', () => {
+    const disjoint = [
+      node('n1', 'memory', 0, 5),
+      node('n2', 'memory', 90, 1),
+    ]
+    const pick = pickThread(disjoint, new Map(), [], NOW)!
+    expect(pick).not.toBeNull()
+    expect(pick.trigger.id).toBe('n2')
+    expect(pick.links.map(l => l.node.id)).toEqual(['n1'])
+  })
+  it('does not trigger 0-project fallback when a making project exists', () => {
+    const withProject = [
+      node('n1', 'memory', 0, 1),
+      node('film5', 'list_item', 90, 1, { rating: 5 }),
+      node('proj', 'project', 180, 10, { making: true }),
+    ]
+    expect(pickThread(withProject, new Map(), [], NOW)).toBeNull()
+  })
 })
 
 describe('nearestMaking / threadRecipe / usage', () => {

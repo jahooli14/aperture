@@ -16,6 +16,8 @@
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { waitUntil } from '@vercel/functions'
+import webpush from 'web-push'
 import { bookTitle, draftCheckedScript } from './venn-script.js'
 import { speakScript } from './walk-tts.js'
 import { HOSTS, type Who } from './walk-script.js'
@@ -133,6 +135,41 @@ async function toView(supabase: SupabaseClient, row: EpisodeRow) {
     error: status === 'failed' ? (stale ? 'Timed out while brewing — tap to try again.' : row.error) : null,
     created_at: row.created_at,
     updated_at: row.updated_at,
+  }
+}
+
+async function notifyEpisodeReady(supabase: SupabaseClient, userId: string, title: string | null): Promise<void> {
+  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
+  const priv = process.env.VAPID_PRIVATE_KEY
+  if (!pub || !priv) return
+  try {
+    webpush.setVapidDetails('mailto:your@email.com', pub, priv)
+    const { data: subscriptions } = await supabase
+      .from('push_subscriptions')
+      .select('id, endpoint, p256dh, auth')
+      .eq('user_id', userId)
+    if (!subscriptions?.length) return
+    const payload = JSON.stringify({
+      title: 'Your walk episode is ready',
+      body: title || 'Ready to play',
+      url: '/podcast',
+    })
+    await Promise.allSettled(
+      (subscriptions as { id: string; endpoint: string; p256dh: string; auth: string }[]).map(async sub => {
+        try {
+          await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            payload,
+          )
+        } catch (err: any) {
+          if (err?.statusCode === 410 || err?.statusCode === 404) {
+            await supabase.from('push_subscriptions').delete().eq('id', sub.id)
+          }
+        }
+      }),
+    )
+  } catch {
+    // Silent fallback: push issues must never affect episode creation.
   }
 }
 
@@ -384,6 +421,9 @@ export async function handleVennPodcast(
       .single()
 
     if (readyErr || !readyRow) throw new Error(readyErr?.message ?? 'Could not finalise episode')
+
+    // Quiet push notification when the episode finishes brewing.
+    waitUntil(notifyEpisodeReady(supabase, userId, (readyRow as EpisodeRow).title).catch(() => {}))
 
     // Only a finished episode uses up its material (podcast_uses; a missing table is fine).
     if (pick) await recordUse(supabase, userId, usage, pick).catch(() => {})

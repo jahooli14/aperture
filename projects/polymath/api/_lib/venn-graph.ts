@@ -35,6 +35,8 @@ export interface GraphNode {
   making?: boolean
   /** An Update note: a progress log. It can be linked to, never the trigger. */
   update?: boolean
+  /** Optional star rating on a list item (1–5), used to pick favourites first in 0-project fallback. */
+  rating?: number
 }
 
 export interface UseRecord { uses: number; last_used_at: string | null }
@@ -184,6 +186,33 @@ export function pickThread(
     for (const trigger of rankTriggers(pools[pool], usage, rand).slice(0, 25)) {
       const links = linksFor(trigger, nodes, usage, now)
       if (links.length) return { pool, trigger, links }
+    }
+  }
+  // 0-project fallback: a brand-new user with a few notes and loves may not
+  // have any pair clearing LINK_FLOOR yet. Pair the newest unused note with
+  // their highest-rated/newest unused list item, or a second unused note.
+  const hasMakingProject = nodes.some(n => n.kind === 'project' && n.making)
+  if (!hasMakingProject) {
+    const timeMs = (iso: string | null) => {
+      const t = iso ? Date.parse(iso) : NaN
+      return Number.isFinite(t) ? t : -Infinity
+    }
+    const isUnused = (n: GraphNode) => (usage.get(nodeKey(n))?.uses ?? 0) === 0
+    const unusedNotes = nodes
+      .filter(n => n.kind === 'memory' && !n.update && isUnused(n))
+      .sort((a, b) => timeMs(b.at) - timeMs(a.at))
+    const trigger = unusedNotes[0]
+    if (trigger) {
+      const unusedLists = nodes
+        .filter(n => n.kind === 'list_item' && isUnused(n))
+        .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || timeMs(b.at) - timeMs(a.at))
+      const partner = unusedLists[0] ?? unusedNotes[1] ?? null
+      if (partner) {
+        const age = trigger.at ? (now - Date.parse(trigger.at)) / DAY : 0
+        const pool: 'recent' | 'old' = Number.isFinite(age) && age > RECENT_DAYS ? 'old' : 'recent'
+        const sim = trigger.vec && partner.vec ? cos(trigger.vec, partner.vec) : 0
+        return { pool, trigger, links: [{ node: partner, sim }] }
+      }
     }
   }
   return null

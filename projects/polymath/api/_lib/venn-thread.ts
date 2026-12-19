@@ -49,7 +49,7 @@ export async function loadGraphNodes(supabase: SupabaseClient, userId: string): 
   }[]
   for (const m of mems) {
     const body = clean(m.body ?? '')
-    if (body.length < 60 || isSensitive(body) || isSensitive(m.title ?? '')) continue
+    if (body.length < 30 || isSensitive(body) || isSensitive(m.title ?? '')) continue
     nodes.push({
       kind: 'memory', id: m.id, title: (m.title || 'A note').slice(0, 80), said: wholeSaid(body, SAID_CHARS),
       at: m.created_at, vec: parseVec(m.embedding), update: typeof m.audiopen_id === 'string' && m.audiopen_id.startsWith('update_'),
@@ -68,6 +68,7 @@ export async function loadGraphNodes(supabase: SupabaseClient, userId: string): 
       kind: 'list_item', id: it.id, title: content.slice(0, 80),
       said: `Added to their "${list?.title ?? 'list'}" list${rated}.`,
       at: it.created_at ?? null, vec: parseVec(it.embedding),
+      ...(typeof it.user_rating === 'number' && it.user_rating > 0 ? { rating: it.user_rating } : {}),
     })
   }
 
