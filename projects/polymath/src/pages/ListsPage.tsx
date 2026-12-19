@@ -91,7 +91,7 @@ function ShelfCover({ list }: { list: List }) {
       }}
       aria-hidden="true"
     >
-      <ListIcon type={list.type} className="w-8 h-8 opacity-45" />
+      <ListIcon type={list.type} title={list.title} className="w-8 h-8 opacity-45" />
     </div>
   )
 }
@@ -270,7 +270,7 @@ function TastePage() {
                             className="w-7 h-7 rounded-md flex items-center justify-center"
                             style={{ background: 'var(--butter)', color: '#11152a' }}
                           >
-                            <ListIcon type={listType} className="w-4 h-4" />
+                            <ListIcon type={listType} title={item.list?.title} className="w-4 h-4" />
                           </span>
                         </div>
                       )}
@@ -298,7 +298,7 @@ function TastePage() {
           <section>
             {shelves.length === 0 ? (
               <p className="text-[15px] mb-3" style={{ color: 'var(--brand-text-secondary)' }}>
-                Films, books, records, places. Whatever you're into goes on a shelf.
+                Films, books, podcasts, records, places. Whatever you're into goes on a shelf.
               </p>
             ) : (
               <div className="grid grid-cols-2 gap-3">

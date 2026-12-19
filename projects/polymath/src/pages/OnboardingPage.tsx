@@ -1,11 +1,11 @@
 /**
  * Onboarding: three screens.
- *   ("I don’t have one yet" on screen 1 skips the project; after their thoughts,
- *   screen 2 offers two or three things to make from them: FirstMakes.)
+ *   ("No project yet? Start from my thoughts" on screen 1 skips the project
+ *   and flows straight through thoughts -> loves -> home with zero pressure.)
  *   1. What are you making, or want to make? Said or typed, one sentence.
  *   2. A few thoughts, about anything (13 Dec 2026, owner: "the gradual
  *      bridge here is feeding it thoughts"). Saved as ordinary notes.
- *   3. A few things you love (a film, a book, a record, a place). Optional.
+ *   3. A few things you love (a film, a book, a podcast, a record, a place). Optional.
  * The first take is baked once the thoughts are in, so it can put one of
  * them next to the project: the first thing they see is their own thought
  * coming back sharper. startThingsMoving does the work: the project becomes
@@ -13,22 +13,23 @@
  * guest path, so signed-out visitors go to sign in first.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Mic, Pencil, WifiOff, Loader2 } from 'lucide-react'
 import { useAuthContext } from '../contexts/AuthContext'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
 import { useJourneyStore } from '../stores/useJourneyStore'
+import { usePodcastPlayerStore } from '../stores/usePodcastPlayerStore'
 import { useMediaRecorderVoice } from '../hooks/useMediaRecorderVoice'
 import { startThingsMoving } from '../lib/startThingsMoving'
 import { setOnboardingSkipped } from '../lib/breadcrumbs'
 import { api } from '../lib/apiClient'
+import { listVennEpisodes, setActiveMakingId, type VennEpisode } from '../lib/vennPodcast'
 import { titleFromWords } from '../lib/onboardingWords'
 import { LovesStep } from '../components/onboarding/LovesStep'
 import { ThoughtsStep, MAX_THOUGHTS } from '../components/onboarding/ThoughtsStep'
 import { SaturdayAsk } from '../components/onboarding/SaturdayAsk'
-import { FirstMakes, type FirstMake } from '../components/onboarding/FirstMakes'
 
 const STARTERS = [
   "I'm writing a novel.",
@@ -55,6 +56,7 @@ export function OnboardingPage() {
   const { isAuthenticated, loading: authLoading } = useAuthContext()
   const createProject = useProjectStore(s => s.createProject)
   const createMemory = useMemoryStore(s => s.createMemory)
+  const updateMemory = useMemoryStore(s => s.updateMemory)
   const online = useOnline()
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
@@ -65,20 +67,13 @@ export function OnboardingPage() {
   // Typed on screen 2 but not kept yet: Next keeps it (gate, 13 Dec 2026: the
   // big Next button was the obvious one, and it dropped the words).
   const draftRef = useRef('')
-  // "Not sure yet": once their thoughts are in, offer things to make from them.
-  const [offering, setOffering] = useState(false)
   const [words, setWords] = useState('')
   const [typing, setTyping] = useState(false)
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loves, setLoves] = useState(0)
-  // The first thing they picked to make, for the one Saturday offer.
-  const [firstMade, setFirstMade] = useState<string | null>(null)
   const moving = useRef<Promise<void> | null>(null)
-  // Stable for FirstMakes' effect; reads the latest afterThoughts.
-  const afterRef = useRef<() => void>(() => {})
-  const noneOfThese = useCallback(() => { setOffering(false); afterRef.current() }, [])
 
   const voice = useMediaRecorderVoice({
     onTranscript: t => { setWords(w => (w ? `${w} ${t}` : t).trim()); setTyping(true); setVoiceNote(null) },
@@ -155,50 +150,47 @@ export function OnboardingPage() {
     setStep(3)
   }
 
-  afterRef.current = afterThoughts
-
-  /** They picked a thing to make out of their own thought: it's their project,
-   *  and its first ten minutes are their next step (they tapped it). */
-  const pickFirstMake = async (m: FirstMake) => {
-    setFirstMade(m.title)
-    if (isPreview) { setOffering(false); setProjectId('preview'); setProjectTitle(m.title); return }
-    setSaving(true)
-    try {
-      const thought = thoughtTexts.find(t => t.toLowerCase().includes(m.quote.toLowerCase().slice(0, 12))) ?? m.quote
-      const project = await createProject({
-        title: m.title,
-        description: thought,
-        status: 'active',
-        metadata: { stage: 'active', is_shaped: false, source: 'onboarding' } as Record<string, unknown>,
-      })
-      try {
-        await api.post('utilities?resource=move', { project_id: project.id, action: 'set', text: m.first })
-      } catch (e) { console.warn('[onboarding] first step not kept', e) }
-      setOffering(false)
-      setProjectId(project.id)
-      setProjectTitle(project.title)
-      // Stay on this screen for the one weekly-nudge offer (gate, Gwen: on
-      // the "things you love" screen it read as part of a different question).
-    } catch {
-      setError('That did not save. Check your connection and try again.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
   const leaveThoughts = async () => {
     let count = thoughts
+    let markedOnboarding = false
     const said = draftRef.current.trim()
     if (said.length >= 3 && thoughtTexts.length < MAX_THOUGHTS) {
       draftRef.current = ''
       try {
-        if (!isPreview) await createMemory({ title: titleFromWords(said), body: said })
+        if (!isPreview) {
+          await createMemory({
+            title: titleFromWords(said),
+            body: said,
+            ...(!projectId ? { memory_type: 'foundational' as const, tags: ['onboarding'] } : {}),
+          })
+          if (!projectId) markedOnboarding = true
+        }
         count += 1
         setThoughts(count)
         setThoughtTexts(t => [...t, said])
       } catch (e) { console.warn('[onboarding] thought not kept', e) }
     }
-    if (!projectId && count > 0 && online) { if (voice.isRecording) voice.stopRecording(); setOffering(true); return }
+    // When skipping Step 1 (no project), ensure at least one onboarding thought
+    // carries the foundational + onboarding marker so the guard knows onboarding finished.
+    if (!isPreview && !projectId && !markedOnboarding && thoughtTexts.length > 0) {
+      const storeMemories = useMemoryStore.getState().memories
+      const alreadyMarked = storeMemories.some(
+        m => m.memory_type === 'foundational' && Array.isArray(m.tags) && m.tags.includes('onboarding'),
+      )
+      if (!alreadyMarked) {
+        const target = storeMemories.find(m => thoughtTexts.includes(m.body))
+        if (target) {
+          try {
+            await updateMemory(target.id, {
+              title: target.title,
+              body: target.body,
+              memory_type: 'foundational',
+              tags: Array.from(new Set([...(target.tags ?? []), 'onboarding'])),
+            })
+          } catch (e) { console.warn('[onboarding] thought marker not saved', e) }
+        }
+      }
+    }
     afterThoughts()
   }
 
@@ -241,6 +233,29 @@ export function OnboardingPage() {
         // Ignore storage errors
       }
     }
+
+    // Auto-brew a quick 4-minute personal episode when they shared enough
+    // material so Episode #1 is already waiting for them on Home.
+    if (thoughts >= 2 || (thoughts >= 1 && loves >= 1)) {
+      void api
+        .post('utilities?resource=venn-podcast', { mode: 'venn', length: 'quick' }, { timeout: 250_000 })
+        .then(async (res: unknown) => {
+          const ep = (res as { episode?: VennEpisode | null } | null)?.episode
+          if (ep?.status === 'making') {
+            setActiveMakingId(ep.id)
+          } else if (ep?.status === 'ready') {
+            setActiveMakingId(null)
+            const listRes = await listVennEpisodes().catch(() => null)
+            if (listRes?.available) {
+              usePodcastPlayerStore.getState().syncReadyEpisodes(listRes.episodes)
+            } else {
+              usePodcastPlayerStore.getState().syncReadyEpisodes([ep])
+            }
+          }
+        })
+        .catch(() => undefined)
+    }
+
     useJourneyStore.getState().startJourney()
     navigate('/', { replace: true })
   }
@@ -390,31 +405,25 @@ export function OnboardingPage() {
       ) : step === 2 ? (
         <>
           <h1 className="mt-3 text-[34px] leading-[1.1]" style={{ fontFamily: 'var(--brand-font-display)', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--txt)' }}>
-            {firstMade && !offering ? 'Something to make' : offering ? 'Pick something to make' : 'A few thoughts, about anything'}
+            A few thoughts, about anything
           </h1>
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            {firstMade && !offering ? 'Started from what you said.' : offering ? 'Each one starts from something you said.' : projectId
+            {projectId
               ? 'Whatever’s on your mind. It doesn’t have to be about what you’re making. This is what the app works from.'
-              : 'Whatever’s on your mind. Small things count. From these, the app finds something you could make.'}
+              : 'A passing thought, something you noticed, a half-idea. Two or three is plenty.'}
           </p>
-          {firstMade && !offering ? (
-            <div className="mt-6">
-              <p className="type-lead mb-5" style={{ color: 'var(--txt)' }}>“{firstMade}”. It’s on your home page now, with a first ten-minute step.</p>
-              <SaturdayAsk title={firstMade} dryRun={isPreview} />
-            </div>
-          ) : offering ? (
-            <div className="mt-6">
-              <FirstMakes thoughts={thoughtTexts} onPick={m => void pickFirstMake(m)} onNone={noneOfThese} />
-              {error && <p role="alert" className="mt-3 text-[14px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>{error}</p>}
-            </div>
-          ) : (
-            <div className="mt-6"><ThoughtsStep onAdded={(n, texts) => { setThoughts(n); setThoughtTexts(texts) }} onDraft={t => { draftRef.current = t }} dryRun={isPreview} /></div>
-          )}
+          <div className="mt-6">
+            <ThoughtsStep
+              onAdded={(n, texts) => { setThoughts(n); setThoughtTexts(texts) }}
+              onDraft={t => { draftRef.current = t }}
+              dryRun={isPreview}
+            />
+          </div>
 
-          {!offering && <div className="mt-auto pt-8">
+          <div className="mt-auto pt-8">
             <button
               type="button"
-              onClick={() => { if (firstMade) setStep(3); else void leaveThoughts() }}
+              onClick={() => void leaveThoughts()}
               className="solid-button w-full min-h-[56px] rounded-2xl text-[17px] mb-4"
               style={pill(thoughts > 0)}
             >
@@ -422,13 +431,13 @@ export function OnboardingPage() {
             </button>
             <div className="flex items-center justify-between">
               <Dots at={2} />
-              {thoughts === 0 && !firstMade && (
+              {thoughts === 0 && (
                 <button type="button" onClick={afterThoughts} className="min-h-[44px] px-1 text-[15px]" style={{ color: 'var(--mut)' }}>
                   Skip for now
                 </button>
               )}
             </div>
-          </div>}
+          </div>
         </>
       ) : (
         <>
@@ -436,11 +445,11 @@ export function OnboardingPage() {
             A few things you love
           </h1>
           <p className="mt-3 text-[16px]" style={{ color: 'var(--brand-text-secondary)' }}>
-            A film, a book, a record. They shape what you get to think about.
+            A film, a book, a podcast, a record. They shape what you get to think about.
           </p>
           <div className="mt-6"><LovesStep onAdded={setLoves} dryRun={isPreview} /></div>
 
-          {projectId && !firstMade && (
+          {projectId && (
             <div className="mt-5">
               <SaturdayAsk title={projectTitle || 'your project'} dryRun={isPreview} />
             </div>

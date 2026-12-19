@@ -1,8 +1,8 @@
 /**
- * Onboarding screen 2: a few things you love. A film, a book, a record, a
- * place. They go straight into the matching Taste list, and they shape what
- * you get to think about. Books search Google Books so a title comes with its
- * author; the rest are added as typed.
+ * Onboarding screen 3: a few things you love. A film, a book, a podcast, a
+ * record, a place. They go straight into the matching Taste list, and they
+ * shape what you get to think about. Books search Google Books so a title
+ * comes with its author; the rest are added as typed.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -10,11 +10,12 @@ import { Plus, Loader2 } from 'lucide-react'
 import { useListStore } from '../../stores/useListStore'
 import type { BookSearchResult, ListType } from '../../types'
 
-type Kind = 'film' | 'book' | 'music' | 'place'
+type Kind = 'film' | 'book' | 'podcast' | 'music' | 'place'
 
-const KINDS: { id: Kind; chip: string; label: string; list: string; type: ListType }[] = [
+const KINDS: { id: Kind; chip: string; label: string; list: string; type: ListType; placeholder?: string }[] = [
   { id: 'film', chip: 'Films', label: 'Film', list: 'Films', type: 'film' },
-  { id: 'book', chip: 'Books', label: 'Book', list: 'Books', type: 'book' },
+  { id: 'book', chip: 'Books', label: 'Book', list: 'Books', type: 'book', placeholder: 'Search for a book' },
+  { id: 'podcast', chip: 'Podcasts', label: 'Podcast', list: 'Podcasts', type: 'generic', placeholder: 'e.g. Heavyweight, Desert Island Discs' },
   { id: 'music', chip: 'Records', label: 'Record', list: 'Music', type: 'music' },
   { id: 'place', chip: 'Places', label: 'Place', list: 'Places', type: 'place' },
 ]
@@ -91,7 +92,9 @@ export function LovesStep({ onAdded, dryRun = false }: { onAdded: (count: number
     setSaving(true)
     setFailed(false)
     try {
-      let listId = lists.find(l => l.type === meta.type)?.id
+      let listId = meta.type === 'generic'
+        ? lists.find(l => l.type === 'generic' && l.title.trim().toLowerCase() === meta.list.toLowerCase())?.id
+        : lists.find(l => l.type === meta.type)?.id
       if (!listId) listId = await createList({ title: meta.list, type: meta.type })
       await addListItem({ list_id: listId, content: clean, status: 'completed' })
       const next = [...added, { name: clean, kind }]
@@ -137,7 +140,7 @@ export function LovesStep({ onAdded, dryRun = false }: { onAdded: (count: number
         <input
           value={text}
           onChange={e => onText(e.target.value)}
-          placeholder={kind === 'book' ? 'Search for a book' : `Add a ${meta.label.toLowerCase()}`}
+          placeholder={meta.placeholder ?? `Add a ${meta.label.toLowerCase()}`}
           aria-label={`Add a ${meta.label.toLowerCase()}`}
           autoComplete="off"
           className="field flex-1 min-h-[52px] px-4 rounded-2xl text-[16px]"

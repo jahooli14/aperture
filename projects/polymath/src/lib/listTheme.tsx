@@ -4,10 +4,13 @@
  */
 
 import React from 'react'
-import { Film, Music, Monitor, Book, MapPin, Gamepad2, Box, Calendar, Quote, FileText } from 'lucide-react'
+import { Film, Music, Monitor, Book, MapPin, Gamepad2, Box, Calendar, Quote, FileText, Headphones } from 'lucide-react'
 import type { ListType } from '../types'
 
-export const ListIcon = ({ type, className, style }: { type: ListType, className?: string, style?: React.CSSProperties }) => {
+export const ListIcon = ({ type, title, className, style }: { type: ListType, title?: string, className?: string, style?: React.CSSProperties }) => {
+    if (type === 'generic' && title && /podcast/i.test(title)) {
+        return <Headphones className={className} style={style} />
+    }
     switch (type) {
         case 'film': return <Film className={className} style={style} />
         case 'music': return <Music className={className} style={style} />

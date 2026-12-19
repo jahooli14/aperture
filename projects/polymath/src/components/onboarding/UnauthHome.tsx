@@ -33,10 +33,10 @@ const DEMO_STORIES: DemoStory[] = [
   },
   {
     voiceNote:
-      "Watched ants carry a leaf in shifts. Could the standup format work the same way…",
+      "My favourite podcast always starts with one small mystery and works backwards. What if I tried that with old family photos…",
     project: {
-      title: 'Standup rewrite',
-      status: 'draft outline ready',
+      title: 'Attic Audio Postcards',
+      status: 'next step: pick one photo to start',
       color: 'var(--peach)',
     },
     fromCount: 4,
