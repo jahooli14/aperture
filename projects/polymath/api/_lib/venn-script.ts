@@ -198,8 +198,31 @@ export function stagedFight(script: ParsedVennScript): string | null {
   return null
 }
 
+/**
+ * A figure the checked fact doesn't contain: only the headline sentence was
+ * web-checked, so "the shortest pier is under two hundred feet" got through
+ * wrong (three testers caught it). Big figures and measures must come from
+ * the checked sentence or their own words. Returns the first stray one. Pure.
+ */
+const FIGURE = /\b(?:\d[\d,.]*|(?:[a-z]+-)?[a-z]+(?: [a-z]+)?) (?:hundred|thousand|million|billion)\b|\b\d[\d,.]* ?(?:feet|foot|metres|meters|miles|km|kilometres|percent|%|tons|tonnes|years)\b/gi
+export function strayFigure(script: ParsedVennScript, allowed: string[]): string | null {
+  const norm = (x: string) => x.toLowerCase().replace(/(?<=\d),(?=\d)/g, '')
+  const ok = ` ${norm(allowed.join(' '))} `
+  for (const t of script.turns) {
+    for (const m of norm(t.line).matchAll(FIGURE)) {
+      const tail = m[0].split(' ').slice(-2).join(' ')
+      if (!ok.includes(m[0]) && !ok.includes(tail)) return m[0]
+    }
+  }
+  return null
+}
+
+export function strayFigureNote(fig: string): string {
+  return `\n\nYOUR LAST DRAFT STATED A FIGURE NOBODY CHECKED: "${fig}". Only the one checked fact sentence was verified. Use no number, height, distance or date that is not in that sentence or in their words. Same rules as above.`
+}
+
 /** The hosts telling them what they felt, did or were taught, which only they can say. */
-const MIND_READING = /\b(you (race|rush|rushed|tend|always|never|keep (doing|on)|probably|must have|secretly|avoid|are afraid|were afraid)|taught you|you('re| are) (really|actually) (trying|avoiding)|just to (mark|get) (it )?(down|done))\b/i
+const MIND_READING = /\b(you (race|rush|rushed|tend|always|never|keep (doing|on)|probably|must have|secretly|avoid|assume|only think|believe|expect|are afraid|were afraid)|taught you|you('re| are) (really|actually) (trying|avoiding)|just to (mark|get) (it )?(down|done))\b/i
 // "You wondered about saying less" became "you started paring the text back":
 // a deed they never reported (five testers, 20 Dec 2026). Only flagged when the
 // verb isn't in their own words.
@@ -298,10 +321,11 @@ export async function draftCheckedScript(
     if (!redraftedForFight) {
       const fight = stagedFight(script)
       const reads = fight ? null : mindReading(script, opts.captures)
-      if ((fight || reads) && deadline - Date.now() > REDRAFT_ROOM_MS) {
+      const fig = fight || reads ? null : strayFigure(script, [script.outside_fact ?? '', ...(opts.captures ?? [])])
+      if ((fight || reads || fig) && deadline - Date.now() > REDRAFT_ROOM_MS) {
         redraftedForFight = true
-        trace.push(`${fight ? 'staged argument' : 'read their mind'} (“${(fight ?? reads)!.slice(0, 50)}”): redrafting`)
-        note = bookNote + (fight ? stagedFightNote(fight) : mindReadingNote(reads!))
+        trace.push(`${fight ? 'staged argument' : reads ? 'read their mind' : 'unchecked figure'} (“${(fight ?? reads ?? fig)!.slice(0, 50)}”): redrafting`)
+        note = bookNote + (fight ? stagedFightNote(fight) : reads ? mindReadingNote(reads) : strayFigureNote(fig!))
         continue
       }
     }

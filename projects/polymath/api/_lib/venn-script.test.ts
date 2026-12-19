@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, bookTitle, namesBook, strayQuote, stagedFight, mindReading, type DraftDeps } from './venn-script'
+import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, bookTitle, namesBook, strayQuote, stagedFight, mindReading, strayFigure, type DraftDeps } from './venn-script'
 import type { FactCheck } from './fact-check'
 
 const turns = Array.from({ length: 12 }, (_, i) => ({ who: i % 2 ? 'B' : 'A', line: `Line number ${i} about the work.` }))
@@ -209,5 +209,18 @@ describe('mindReading', () => {
   })
   it('lets plain talk through', () => {
     expect(mindReading(sc('In November you said chapter one is done.'))).toBeNull()
+  })
+})
+
+describe('strayFigure', () => {
+  const sc = (line: string) => parseVennJson(JSON.stringify({ title: 't', summary: 's', outside_fact: '', outside_lens: '', carry: 'c', carry_project: '', turns: Array.from({ length: 44 }, (_, i) => ({ speaker: i % 2 ? 'B' : 'A', line: i === 3 ? line : 'Okay so what does that look like.' })) }), 44)!
+  const fact = 'The Millau Viaduct opened in 2004 and its tallest pier is 343 metres.'
+  it('flags a figure the checked fact lacks', () => {
+    expect(strayFigure(sc('The shortest pier is under two hundred feet.'), [fact])).toMatch(/two hundred/)
+    expect(strayFigure(sc('The tallest pier is 343 metres.'), [fact])).toBeNull()
+  })
+  it('lets small counts and their own words through', () => {
+    expect(strayFigure(sc('Do it in ten minutes on chapter 2.'), [fact])).toBeNull()
+    expect(strayFigure(sc('You said 19 pages and 123 pages.'), ['19 pages done out of 123 pages'])).toBeNull()
   })
 })
