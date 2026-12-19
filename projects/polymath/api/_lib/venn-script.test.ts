@@ -202,6 +202,11 @@ describe('mindReading', () => {
     expect(mindReading(sc('Snow taught you that light comes from the ground.'))).toMatch(/taught/)
     expect(mindReading(sc('When you wait weeks you race to the end just to mark it down.'))).toMatch(/race/)
   })
+  it('flags a deed they only wondered about', () => {
+    const said = ['Dec: "I wonder if saying less would make things more interesting."']
+    expect(mindReading(sc('You kept the structure, but you started paring the text back.'), said)).toMatch(/paring/)
+    expect(mindReading(sc('You said you wonder if saying less would help.'), said)).toBeNull()
+  })
   it('lets plain talk through', () => {
     expect(mindReading(sc('In November you said chapter one is done.'))).toBeNull()
   })

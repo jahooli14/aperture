@@ -200,13 +200,21 @@ export function stagedFight(script: ParsedVennScript): string | null {
 
 /** The hosts telling them what they felt, did or were taught, which only they can say. */
 const MIND_READING = /\b(you (race|rush|rushed|tend|always|never|keep (doing|on)|probably|must have|secretly|avoid|are afraid|were afraid)|taught you|you('re| are) (really|actually) (trying|avoiding)|just to (mark|get) (it )?(down|done))\b/i
-export function mindReading(script: ParsedVennScript): string | null {
-  for (const t of script.turns) if (MIND_READING.test(t.line)) return t.line.trim()
+// "You wondered about saying less" became "you started paring the text back":
+// a deed they never reported (five testers, 20 Dec 2026). Only flagged when the
+// verb isn't in their own words.
+const DEEDS = /\byou(?:'ve)? (kept|started|decided|began|chose|made|cut|trimmed|stopped|switched|rewrote|dropped|gave up|pared)\b/gi
+export function mindReading(script: ParsedVennScript, captures: string[] = []): string | null {
+  const theirs = captures.join(' ').toLowerCase()
+  for (const t of script.turns) {
+    if (MIND_READING.test(t.line)) return t.line.trim()
+    for (const m of t.line.matchAll(DEEDS)) if (captures.length && !theirs.includes(m[1].toLowerCase())) return t.line.trim()
+  }
   return null
 }
 
 export function mindReadingNote(line: string): string {
-  return `\n\nYOUR LAST DRAFT SAID WHAT THEY DID OR FELT: "${line.slice(0, 120)}". Only they can say that. Say what they wrote, and what the outside case shows. Same rules as above.`
+  return `\n\nYOUR LAST DRAFT SAID WHAT THEY DID OR FELT: "${line.slice(0, 120)}". Only they can say that. If they wrote "I wonder" or "maybe", say "you wondered", never that they did it. Say what they wrote, and what the outside case shows. Same rules as above.`
 }
 
 export function stagedFightNote(line: string): string {
@@ -289,7 +297,7 @@ export async function draftCheckedScript(
     // Scripted arguing gets one redraft, if there's time.
     if (!redraftedForFight) {
       const fight = stagedFight(script)
-      const reads = fight ? null : mindReading(script)
+      const reads = fight ? null : mindReading(script, opts.captures)
       if ((fight || reads) && deadline - Date.now() > REDRAFT_ROOM_MS) {
         redraftedForFight = true
         trace.push(`${fight ? 'staged argument' : 'read their mind'} (“${(fight ?? reads)!.slice(0, 50)}”): redrafting`)
