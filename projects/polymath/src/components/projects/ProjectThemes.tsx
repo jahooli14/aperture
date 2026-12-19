@@ -23,7 +23,7 @@ import type { Project } from '../../types'
 export function ProjectThemes({ project, onGo, quiet, inFold }: { project: Project; onGo?: () => void; quiet?: boolean; inFold?: boolean }) {
   const themes = readThemes(project.metadata)
   const ongoing = projectShape(project) === 'ongoing'
-  const heading = ongoing ? 'Practising' : 'Threads'
+  const heading = ongoing ? 'Practising' : 'Keep in mind'
   useRefreshThemes(project)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<string[]>([])
@@ -180,7 +180,7 @@ export function ProjectThemes({ project, onGo, quiet, inFold }: { project: Proje
   }
 
   // Inside the page's Threads fold the fold is the heading: no second card.
-  if (inFold && heading === 'Threads') {
+  if (inFold && heading === 'Keep in mind') {
     return (
       <div className="space-y-2">
         <ThemeList themes={themes} />
@@ -190,7 +190,7 @@ export function ProjectThemes({ project, onGo, quiet, inFold }: { project: Proje
           className="text-[13px] min-h-[44px]"
           style={{ color: 'var(--brand-text-secondary)' }}
         >
-          Edit threads
+          Edit these
         </button>
       </div>
     )

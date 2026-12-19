@@ -18,7 +18,7 @@ const PICKER_OPTIONS: { id: PickerOption; label: string }[] = [
   { id: 'idea', label: 'Idea' },
   { id: 'later', label: 'Later' },
   { id: 'up-next', label: 'Up next' },
-  { id: 'active', label: 'Making now' },
+  { id: 'active', label: 'Working on' },
   { id: 'done', label: 'Done' },
 ]
 

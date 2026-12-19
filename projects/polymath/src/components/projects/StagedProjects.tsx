@@ -226,7 +226,7 @@ export function StagedProjects({
     <MotionConfig reducedMotion="user"><LayoutGroup>
     <div className="space-y-8">
       {groups.active.length > 0 && (
-        <Section id="stage-active" title="Making now">
+        <Section id="stage-active" title="Working on">
           <div className={groups.active.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'space-y-4'}>
             {groups.active.map(p => <Moves key={p.id} id={p.id}><ActiveCard project={p} thumb={thumbFor(p)} onPutOnToday={makeNow} /></Moves>)}
           </div>

@@ -45,15 +45,6 @@ import { isGraveyard } from '../utils/projectStatus'
 
 import { SubtleBackground } from '../components/SubtleBackground'
 
-/** A date, not "3 months ago": the date is a fact about the project, the
- *  count of months reads as an accusation (SPEC.md: never show time since
- *  last touched as a number). */
-function lastWorkedOn(iso: string): string {
-  const d = new Date(iso)
-  const sameYear = d.getFullYear() === new Date().getFullYear()
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
-}
-
 export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -141,7 +132,6 @@ export function ProjectDetailPage() {
   }
 
   const buried = isGraveyard(project.status)
-  const lastTouched = project.last_active || project.updated_at || null
   // Its shape decides the page (projectShape.ts): quick job = move + "Finished it";
   // big project = what it is now + things to tick off; keep at = threads.
   const shape = projectShape(project)
@@ -161,18 +151,16 @@ export function ProjectDetailPage() {
   const stage = projectStage(project)
   const stageLabel = STAGES.find(s => s.id === stage)?.label ?? ''
   const waiting = stage === 'build' ? waitingLine(project) : null
-  const lastWorked = lastTouched && stage === 'active' ? lastWorkedOn(lastTouched) : null
   const statusLine = [
     // "Up next" isn't repeated here: the stage pill under the card says it.
     waiting ? `Waiting on ${waiting}` : null,
-    stage === 'active' && lastWorked ? `Last worked ${lastWorked}` : null,
   ].filter(Boolean).join(' · ')
   const isIdea = stage === 'idea'
   const hideMove = steering || !!blockedReason(project) || isIdea
   const isActive = stage === 'active'
   const showThemes = (isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried
   const hasDetailsAndHistory = showThemes || sparkedByMemories.length > 0
-  const detailsLabel = showThemes ? 'Threads' : 'Sparked by'
+  const detailsLabel = showThemes ? 'Keep in mind' : 'Sparked by'
   const isDetailsOpen = detailsOpen ?? steering
   // On a project being made the Update box above is where words go, and its
   // newest Update shows there: the space doesn't repeat either.
@@ -210,7 +198,7 @@ export function ProjectDetailPage() {
                 {(() => {
                   // isBuildUpNext, not isUpNext: a project pinned by position
                   // read "Later" here while the picker said Up next.
-                  const where = stage === 'build' ? (isBuildUpNext(project) ? 'Up next' : 'Later') : stage === 'active' ? 'Making now' : stageLabel
+                  const where = stage === 'build' ? (isBuildUpNext(project) ? 'Up next' : 'Later') : stage === 'active' ? 'Working on' : stageLabel
                   return <span key={where} className="stage-pop inline-block">{where}</span>
                 })()}
                 {project.status !== 'completed' && ` · ${shapeLabel}`} {stageOpen ? '▴' : '▾'}
