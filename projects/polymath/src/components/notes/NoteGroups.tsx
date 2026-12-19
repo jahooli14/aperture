@@ -4,9 +4,10 @@
  * that opens in place, so the page stays short without a second screen.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useProjectStore } from '../../stores/useProjectStore'
+import { useNoteFinds } from '../../hooks/useNoteFinds'
 import type { Memory } from '../../types'
 import { groupNotes, noteProjectId } from '../../lib/notesList'
 import { labelPastel } from '../../lib/pastel'
@@ -21,6 +22,8 @@ export function NoteGroups({ notes, onOpen }: Props) {
   const projects = useProjectStore(s => s.allProjects)
   const [open, setOpen] = useState<string | null>(null)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
+  const landed = useNoteFinds()
+  const landedSet = useMemo(() => new Set(landed), [landed])
   useEffect(() => {
     if (projects.length === 0) void fetchProjects()
   }, [projects.length, fetchProjects])
@@ -35,8 +38,17 @@ export function NoteGroups({ notes, onOpen }: Props) {
       {items.map(n => {
         const proj = projectOf(n)
         const colour = proj ? labelPastel([], proj.type ?? undefined, proj.title).bg : null
+        const hasFind = landedSet.has(n.id)
         return (
-          <div key={n.id} style={{ borderColor: 'var(--edge)' }}>
+          <div key={n.id} className="relative" style={{ borderColor: 'var(--edge)' }}>
+            {hasFind && (
+              <span
+                className="absolute right-0 top-4 w-2 h-2 rounded-full pointer-events-none"
+                style={{ background: 'var(--peach)' }}
+                title="Something came back on this note"
+                aria-label="Something came back on this note"
+              />
+            )}
             <NoteRow note={n} projectTitle={proj?.title ?? null} projectColor={colour} onOpen={onOpen} />
           </div>
         )

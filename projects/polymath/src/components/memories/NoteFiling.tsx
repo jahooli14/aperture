@@ -14,20 +14,32 @@ const rank = (p: Project): number => {
   return stage === 'active' ? 0 : stage === 'build' ? 1 : stage === 'idea' ? 2 : 3
 }
 
-export function NoteFiling({ memory, onClose }: { memory: Memory; onClose: () => void }) {
+export function NoteFiling({
+  memory,
+  onClose,
+  onTurnIntoIdea,
+  turningIntoIdea,
+}: {
+  memory: Memory
+  onClose: () => void
+  onTurnIntoIdea?: () => Promise<void> | void
+  turningIntoIdea?: boolean
+}) {
   const navigate = useNavigate()
   const { addToast } = useToast()
   const allProjects = useProjectStore((s) => s.allProjects) ?? []
-  const [turning, setTurning] = useState(false)
+  const [localTurning, setLocalTurning] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [showAllProjects, setShowAllProjects] = useState(false)
   const [adding, setAdding] = useState<string | null>(null)
+  const turning = turningIntoIdea ?? localTurning
 
-  useEffect(() => { setPickerOpen(false); setAdding(null) }, [memory.id])
+  useEffect(() => { setPickerOpen(false); setShowAllProjects(false); setAdding(null) }, [memory.id])
 
-  const targets = useMemo(() => allProjects
+  const allTargets = useMemo(() => allProjects
     .filter(p => p.status !== 'completed' && p.status !== 'graveyard' && p.status !== 'archived' && p.status !== 'abandoned')
-    .sort((a, b) => rank(a) - rank(b))
-    .slice(0, 6), [allProjects])
+    .sort((a, b) => rank(a) - rank(b)), [allProjects])
+  const targets = showAllProjects ? allTargets : allTargets.slice(0, 6)
 
   const fail = (title: string, error: unknown) => {
     haptic.error()
@@ -35,8 +47,12 @@ export function NoteFiling({ memory, onClose }: { memory: Memory; onClose: () =>
   }
 
   const turnIntoIdea = async () => {
-    if (turning) return
-    setTurning(true)
+    if (onTurnIntoIdea) {
+      await onTurnIntoIdea()
+      return
+    }
+    if (localTurning) return
+    setLocalTurning(true)
     try {
       const title = (memory.title || memory.body.slice(0, 48)).trim() || 'Untitled idea'
       const created = await useProjectStore.getState().createProject(newIdeaInput(title, memory.body))
@@ -44,7 +60,7 @@ export function NoteFiling({ memory, onClose }: { memory: Memory; onClose: () =>
       addToast({ title: 'Turned into an idea', description: `"${created.title}" is ready in Projects.`, variant: 'success' })
       onClose()
       navigate(`/projects/${created.id}`)
-    } catch (error) { fail("Couldn't create idea", error) } finally { setTurning(false) }
+    } catch (error) { fail("Couldn't create idea", error) } finally { setLocalTurning(false) }
   }
 
   const togglePicker = () => {
@@ -86,24 +102,36 @@ export function NoteFiling({ memory, onClose }: { memory: Memory; onClose: () =>
       </div>
       {pickerOpen && (
         <div className="pb-2">
-          {targets.length === 0 ? (
+          {allTargets.length === 0 ? (
             <p className="text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>No active projects or ideas yet. Try “Turn into an idea” instead.</p>
           ) : (
-            <ul>
-              {targets.map((project) => (
-                <li key={project.id} className="border-b" style={{ borderColor: 'var(--edge)' }}>
-                  <button
-                    type="button"
-                    disabled={adding !== null}
-                    onClick={() => { void addToProject(project) }}
-                    className="w-full text-left min-h-[44px] py-2 text-[15px] font-medium disabled:opacity-50"
-                    style={{ color: 'var(--brand-text-primary)' }}
-                  >
-                    {adding === project.id ? 'Adding…' : project.title}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul>
+                {targets.map((project) => (
+                  <li key={project.id} className="border-b" style={{ borderColor: 'var(--edge)' }}>
+                    <button
+                      type="button"
+                      disabled={adding !== null}
+                      onClick={() => { void addToProject(project) }}
+                      className="w-full text-left min-h-[44px] py-2 text-[15px] font-medium disabled:opacity-50"
+                      style={{ color: 'var(--brand-text-primary)' }}
+                    >
+                      {adding === project.id ? 'Adding…' : project.title}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {allTargets.length > 6 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllProjects(v => !v)}
+                  className="min-h-[40px] mt-1 text-[13px] font-medium underline underline-offset-2 hover:opacity-80"
+                  style={{ color: 'var(--brand-text-secondary)' }}
+                >
+                  {showAllProjects ? 'Show fewer' : `Show all (${allTargets.length})`}
+                </button>
+              )}
+            </>
           )}
         </div>
       )}

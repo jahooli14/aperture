@@ -59,6 +59,7 @@ export function OnboardingPage() {
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [projectId, setProjectId] = useState<string | null>(null)
+  const [projectTitle, setProjectTitle] = useState<string | null>(null)
   const [thoughts, setThoughts] = useState(0)
   const [thoughtTexts, setThoughtTexts] = useState<string[]>([])
   // Typed on screen 2 but not kept yet: Next keeps it (gate, 13 Dec 2026: the
@@ -72,8 +73,6 @@ export function OnboardingPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loves, setLoves] = useState(0)
-  const [ready, setReady] = useState(false)
-  const [started, setStarted] = useState(false)
   // The first thing they picked to make, for the one Saturday offer.
   const [firstMade, setFirstMade] = useState<string | null>(null)
   const moving = useRef<Promise<void> | null>(null)
@@ -111,6 +110,7 @@ export function OnboardingPage() {
     if (!hasWords || saving) return
     if (isPreview) {
       setProjectId('preview')
+      setProjectTitle(titleFromWords(words.trim()))
       setStep(2)
       return
     }
@@ -130,8 +130,9 @@ export function OnboardingPage() {
       try {
         await createMemory({ title: titleFromWords(said), body: said, memory_type: 'foundational', tags: ['onboarding'] })
       } catch (e) { console.warn('[onboarding] note not saved', e) }
-      // The first take waits for their thoughts (step 2), so it can use them.
+      // The first take waits for their loves (step 3) so it can use everything they shared.
       setProjectId(project.id)
+      setProjectTitle(project.title)
       setStep(2)
     } catch {
       setError('That did not save. Check your connection and try again.')
@@ -148,19 +149,9 @@ export function OnboardingPage() {
     setStep(2)
   }
 
-  /** Leaving the thoughts step: now there's enough to bake the first take from. */
+  /** Leaving the thoughts step: move on to loves; the first take bakes after step 3 so it knows what they love. */
   const afterThoughts = () => {
     if (voice.isRecording) voice.stopRecording()
-    if (projectId && !isPreview && !moving.current) {
-      moving.current = startThingsMoving([projectId]).catch(() => undefined)
-      setStarted(true)
-      void moving.current.then(() => setReady(true))
-    } else if (isPreview && projectId) {
-      setStarted(true)
-      setReady(true)
-    } else {
-      setReady(true)
-    }
     setStep(3)
   }
 
@@ -170,7 +161,7 @@ export function OnboardingPage() {
    *  and its first ten minutes are their next step (they tapped it). */
   const pickFirstMake = async (m: FirstMake) => {
     setFirstMade(m.title)
-    if (isPreview) { setOffering(false); setProjectId('preview'); setStarted(true); setReady(true); return }
+    if (isPreview) { setOffering(false); setProjectId('preview'); setProjectTitle(m.title); return }
     setSaving(true)
     try {
       const thought = thoughtTexts.find(t => t.toLowerCase().includes(m.quote.toLowerCase().slice(0, 12))) ?? m.quote
@@ -184,10 +175,8 @@ export function OnboardingPage() {
         await api.post('utilities?resource=move', { project_id: project.id, action: 'set', text: m.first })
       } catch (e) { console.warn('[onboarding] first step not kept', e) }
       setOffering(false)
-      moving.current = startThingsMoving([project.id]).catch(() => undefined)
-      setStarted(true)
-      void moving.current.then(() => setReady(true))
       setProjectId(project.id)
+      setProjectTitle(project.title)
       // Stay on this screen for the one weekly-nudge offer (gate, Gwen: on
       // the "things you love" screen it read as part of a different question).
     } catch {
@@ -218,21 +207,39 @@ export function OnboardingPage() {
       navigate('/settings', { replace: true })
       return
     }
-    if (started && !ready) {
+    const clearBakingFlag = () => {
+      try {
+        sessionStorage.removeItem('theseus_onboarding_baking')
+      } catch {
+        // Ignore storage errors
+      }
+      window.dispatchEvent(new Event('sparkBaked'))
+    }
+
+    if (projectId && !moving.current) {
       try {
         sessionStorage.setItem('theseus_onboarding_baking', '1')
       } catch {
         // Ignore storage errors
       }
-    } else if (!started && (loves > 0 || thoughts > 0)) {
+      moving.current = startThingsMoving([projectId])
+        .catch(() => undefined)
+        .finally(clearBakingFlag)
+    } else if (!projectId && (loves > 0 || thoughts > 0)) {
       try {
         sessionStorage.setItem('theseus_onboarding_baking', '1')
       } catch {
         // Ignore storage errors
       }
       void api.post('utilities?resource=reroll-spark', { creative: true }, { timeout: 60_000 })
-        .catch(() => {})
-        .finally(() => window.dispatchEvent(new Event('sparkBaked')))
+        .catch(() => undefined)
+        .finally(clearBakingFlag)
+    } else {
+      try {
+        sessionStorage.removeItem('theseus_onboarding_baking')
+      } catch {
+        // Ignore storage errors
+      }
     }
     useJourneyStore.getState().startJourney()
     navigate('/', { replace: true })
@@ -433,6 +440,12 @@ export function OnboardingPage() {
           </p>
           <div className="mt-6"><LovesStep onAdded={setLoves} dryRun={isPreview} /></div>
 
+          {projectId && !firstMade && (
+            <div className="mt-5">
+              <SaturdayAsk title={projectTitle || 'your project'} dryRun={isPreview} />
+            </div>
+          )}
+
           <div className="mt-auto pt-8">
             <button
               type="button"
@@ -443,9 +456,7 @@ export function OnboardingPage() {
               {isPreview ? 'Finish preview' : 'Start'}
             </button>
             <p role="status" className="text-center text-[15px] mt-3" style={{ color: 'var(--brand-text-secondary)' }}>
-              {!started
-                ? (loves > 0 ? 'Your picks are saved.' : 'Optional. Add more any time.')
-                : ready ? 'Something to think about is ready.' : 'Reading your thoughts in the background.'}
+              {loves > 0 ? 'Your picks are saved.' : 'Optional. Add more any time.'}
             </p>
             <div className="mt-5"><Dots at={3} /></div>
           </div>

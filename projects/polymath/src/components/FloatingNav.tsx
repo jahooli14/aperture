@@ -171,7 +171,7 @@ export function FloatingNav() {
             window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId } }))
           }
         }
-        const willFind = Boolean(savedId && findWillCome(text, Boolean(imageFile)))
+        const willFind = Boolean(savedId && findWillCome(text, false))
         if (willFind) waitForFind()
         addToast({
           title: projectId ? 'Kept on this project.' : 'Kept.',
@@ -281,7 +281,7 @@ export function FloatingNav() {
         // Success. Something comes back at once: pull the thread on it
         // (NoteThread, note-thread.ts), not only "tomorrow's take can use it".
         const savedId = data.memory?.id as string | undefined
-        const willFind = Boolean(savedId && findWillCome(text, Boolean(imageFile)))
+        const willFind = Boolean(savedId && findWillCome(text, false))
         if (willFind) waitForFind()
         addToast({
           title: projectId ? 'Kept on this project.' : 'Kept.',

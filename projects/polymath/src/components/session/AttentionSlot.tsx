@@ -1,46 +1,22 @@
 /**
  * AttentionSlot — the attention budget (SPEC.md).
  *
- * The one thing the app may put in front of you on open: the monthly
- * mirror, once, on the first open of the month (the days you touched each
- * project). There used to be a second, a close-out you owed after a timed
- * session; there are no sessions any more, so nothing is ever owed.
- *
- * It used to hold four more: "make X your live project?", a project reshape,
- * a two-project mash-up and the weekly find from outside. The first was the
- * app second-guessing you; the reshape and mash-up are the same kind of
- * noticing the daily question already does (it looks for the same stall in
- * two projects, and a project that has drifted from what it says it is); and
- * the outside find moved into the answer card, under the question. One
- * voice, not six taking turns.
- *
- * Every slot here answers with one statement and one action. None renders a
- * list of things to pick from.
+ * At most one calm slip on Home:
+ *   1. The monthly mirror, once on the first open of the month (only for users
+ *      with real history — never for a brand-new account).
+ *   2. Otherwise, if a note's checked fact landed unopened (`useNoteFinds`),
+ *      one quiet slip linking straight to that note.
+ *   3. Silence otherwise.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { X } from 'lucide-react'
 import { VoiceInput } from '../VoiceInput'
 import { api } from '../../lib/apiClient'
-
-const secondaryTextStyle = { color: 'var(--brand-text-secondary)', opacity: 0.7 }
-/**
- * The quiet way out.
- *
- * Every slot in here is one statement and one action — and each one used to
- * put its decline in a bordered rectangle the same height and width as the
- * action, so the card asked you to choose between two buttons instead of
- * offering you one. Same tap, same effect, no competition: the out is a
- * line of text under the action, which is how the home card, the reader and
- * the project page all do it.
- */
-const quietOutClass = 'w-full text-[12px] py-1.5 transition-opacity hover:opacity-90 disabled:opacity-30'
-const quietOutStyle = { color: 'var(--brand-text-muted)' }
-const primaryButtonStyle = {
-  background: 'rgba(var(--brand-primary-rgb), 0.12)',
-  border: '1px solid rgba(var(--brand-primary-rgb), 0.32)',
-  color: 'rgb(var(--brand-primary-rgb))',
-}
-const accentTextStyle = { color: 'rgb(var(--brand-primary-rgb))' }
+import { useNoteFinds } from '../../hooks/useNoteFinds'
+import { useJourneyStore } from '../../stores/useJourneyStore'
+import { useProjectStore } from '../../stores/useProjectStore'
 
 interface MirrorRow {
   project_id: string
@@ -50,6 +26,7 @@ interface MirrorRow {
 }
 
 const MIRROR_SEEN_KEY_PREFIX = 'aperture-mirror-seen-'
+const DAY_MS = 86_400_000
 
 function mirrorSeenThisMonth(): boolean {
   const key = MIRROR_SEEN_KEY_PREFIX + new Date().toISOString().slice(0, 7)
@@ -65,19 +42,12 @@ function markMirrorSeen() {
   try {
     localStorage.setItem(key, '1')
   } catch {
-    // Storage unavailable -- getItem above almost always fails the same
-    // way (they're not independently broken in practice), and
-    // mirrorSeenThisMonth already fails closed on that, so this doesn't
-    // reopen the mirror on every future open; it just has nothing to save.
+    // Storage unavailable -- mirrorSeenThisMonth already fails closed.
   }
 }
 
 async function getJson<T>(url: string): Promise<T | null> {
   try {
-    // Routed through apiClient's api.get, not a bare fetch, so its
-    // cache+dedup covers `resource=today` -- StandingQuestion (rendered on
-    // the same home page, inside the answer card) hits that exact endpoint
-    // too, and used to always cost a second network round trip for it.
     return await api.get(url.replace(/^\/api\//, '')) as T
   } catch {
     return null
@@ -95,14 +65,9 @@ function MirrorSlot({ rows, onDismiss }: { rows: MirrorRow[]; onDismiss: () => v
     if (!missingText.trim()) return onDismiss()
     setSubmitting(true)
     try {
-      // Free text -- the server parses which project and how long via
-      // retro-parser.ts, so a correction like "did 2 hours on the decks
-      // last night" lands on the right project with the right duration,
-      // not a guessed one.
       await api.post('utilities?resource=log-retro', { text: missingText })
       onDismiss()
     } catch {
-      // Keep what they typed and say so, rather than closing on a lost note.
       setFailed(true)
     } finally {
       setSubmitting(false)
@@ -110,49 +75,63 @@ function MirrorSlot({ rows, onDismiss }: { rows: MirrorRow[]; onDismiss: () => v
   }
 
   return (
-    <div className="glass-card p-6 space-y-3">
+    <div className="riso-slip p-5 pr-7 space-y-3">
       <div className="space-y-1">
-        <p className="text-base font-medium">
+        <p className="font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
           {returningAfterGap ? 'Good to see you' : 'This month'}
         </p>
         {returningAfterGap && (
-          <p className="text-sm" style={secondaryTextStyle}>
+          <p className="text-[14px]" style={{ color: 'var(--brand-text-secondary)' }}>
             Pick up wherever feels right — everything is right where you left it.
           </p>
         )}
       </div>
       <div className="space-y-2">
         {rows.map(r => (
-          <div key={r.project_id} className="flex justify-between items-baseline text-sm py-0.5">
-            <span>{r.title}{r.is_live && <span style={accentTextStyle}> · live</span>}</span>
-            <span className="tabular-nums text-xs" style={secondaryTextStyle}>
+          <div key={r.project_id} className="flex justify-between items-baseline text-[14px] py-0.5" style={{ color: 'var(--txt)' }}>
+            <span className="font-medium">
+              {r.title}
+              {r.is_live && (
+                <span className="font-mono text-[11px] uppercase tracking-[0.08em] ml-1.5" style={{ color: 'var(--mut)' }}>
+                  · live
+                </span>
+              )}
+            </span>
+            <span className="tabular-nums font-mono text-[12px]" style={{ color: 'var(--brand-text-secondary)' }}>
               {r.days > 0 ? `${r.days} ${r.days === 1 ? 'day' : 'days'}` : 'ready when you are'}
             </span>
           </div>
         ))}
       </div>
-      <p className="text-sm" style={secondaryTextStyle}>Anything missing?</p>
+      <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>Anything missing?</p>
       <VoiceInput onTranscript={setMissingText} maxDuration={20} />
-      {/* Talk or type -- same reasoning as the close-out below: voice being
-          the only way in left a once-a-month correction unanswerable
-          without a mic. */}
       <textarea
         value={missingText}
         onChange={e => setMissingText(e.target.value)}
         placeholder="Or type it..."
         rows={2}
-        className="field w-full px-3 py-2 text-sm resize-none"
+        className="field w-full px-3 py-2 text-[14px] resize-none"
       />
-      <div className="flex gap-2">
+      <div className="flex items-center gap-3">
         <button
-          className="flex-1 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-          style={primaryButtonStyle}
+          type="button"
+          className="flex-1 min-h-[42px] py-2 px-4 rounded-xl text-[13px] font-bold transition-transform active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
+          style={{
+            background: 'var(--ink)',
+            color: 'var(--brand-bg)',
+            border: '1.5px solid var(--edge-bold)',
+            boxShadow: 'var(--shadow-offset)',
+          }}
           disabled={submitting}
-          onClick={submitMissing}
+          onClick={() => void submitMissing()}
         >
           {missingText ? 'Add it' : 'All good'}
         </button>
-        {failed && <span className="text-[12px]" style={secondaryTextStyle}>That didn’t send. Try again.</span>}
+        {failed && (
+          <span className="text-[12px]" style={{ color: 'rgb(var(--color-error-rgb))' }}>
+            That didn’t send. Try again.
+          </span>
+        )}
       </div>
     </div>
   )
@@ -161,31 +140,93 @@ function MirrorSlot({ rows, onDismiss }: { rows: MirrorRow[]; onDismiss: () => v
 export function AttentionSlot() {
   const [mirrorRows, setMirrorRows] = useState<MirrorRow[]>([])
   const [resolved, setResolved] = useState(false)
+  const [dismissedFindId, setDismissedFindId] = useState<string | null>(null)
+  const landed = useNoteFinds()
+  const onboardingCompletedAt = useJourneyStore(s => s.onboardingCompletedAt)
+  const allProjects = useProjectStore(s => s.allProjects)
+
+  // Estimate how long the user has had history so a brand-new account never
+  // sees the monthly mirror ("everything is right where you left it").
+  const daysSinceFirst = useMemo(() => {
+    const timestamps: number[] = []
+    if (onboardingCompletedAt) {
+      const ts = Date.parse(onboardingCompletedAt)
+      if (Number.isFinite(ts)) timestamps.push(ts)
+    }
+    for (const p of allProjects) {
+      if (p.created_at) {
+        const ts = Date.parse(p.created_at)
+        if (Number.isFinite(ts)) timestamps.push(ts)
+      }
+    }
+    if (timestamps.length === 0) return null
+    const earliest = Math.min(...timestamps)
+    return (Date.now() - earliest) / DAY_MS
+  }, [onboardingCompletedAt, allProjects])
+
+  const isBrandNew = daysSinceFirst !== null && daysSinceFirst <= 2
 
   useEffect(() => {
+    if (isBrandNew) return
     let cancelled = false
 
     async function resolve() {
       if (mirrorSeenThisMonth()) return
       const mirror = await getJson<{ rows: MirrorRow[] }>(`/api/utilities?resource=mirror&tz=${new Date().getTimezoneOffset()}`)
       if (cancelled) return
-      if (mirror?.rows?.length && mirror.rows.length > 0) {
-        setMirrorRows(mirror.rows)
-        markMirrorSeen()
-      }
+      const rows = mirror?.rows ?? []
+      if (rows.length === 0) return
+      const totalDays = rows.reduce((sum, r) => sum + r.days, 0)
+      // Never greet a brand-new user or empty history with "right where you left it".
+      if (totalDays <= 2 && (daysSinceFirst === null || daysSinceFirst <= 7)) return
+      setMirrorRows(rows)
+      markMirrorSeen()
     }
 
-    resolve()
+    void resolve()
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [isBrandNew, daysSinceFirst])
 
-  if (resolved || mirrorRows.length === 0) return null
+  if (!resolved && mirrorRows.length > 0) {
+    return (
+      <div className="mt-5 mb-4">
+        <MirrorSlot rows={mirrorRows} onDismiss={() => setResolved(true)} />
+      </div>
+    )
+  }
 
-  return (
-    <div className="mt-5 mb-4">
-      <MirrorSlot rows={mirrorRows} onDismiss={() => setResolved(true)} />
-    </div>
-  )
+  const landedId = landed[0] ?? null
+  if (landedId && landedId !== dismissedFindId) {
+    return (
+      <div className="mt-5 mb-4">
+        <div className="riso-slip p-4 pr-6 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[14px] font-medium leading-snug" style={{ color: 'var(--txt)' }}>
+              Something came back on a note you saved
+            </p>
+            <Link
+              to={`/memories?id=${encodeURIComponent(landedId)}`}
+              className="inline-flex items-center min-h-[36px] mt-1 text-[13px] font-semibold underline underline-offset-2 hover:opacity-80"
+              style={{ color: 'var(--txt)' }}
+            >
+              Open note →
+            </Link>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setDismissedFindId(landedId)}
+            className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity"
+            style={{ color: 'var(--mut)' }}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return null
 }

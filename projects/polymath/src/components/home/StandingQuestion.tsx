@@ -29,7 +29,7 @@ import { newIdeaInput, projectStage } from '../../lib/projectStage'
 import type { Project } from '../../types'
 import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
 import { CarryFullScreen } from './CarryFullScreen'
-import { getCarrying, setCarrying } from '../../lib/carrying'
+import { getCarrying, setCarrying, isCarriedFromEarlier } from '../../lib/carrying'
 
 const FORM_LABELS: Record<string, string> = {
   thought_experiment: 'A question',
@@ -55,6 +55,17 @@ export interface StandingQuestionSpark {
   form?: 'thought_experiment' | 'constraint' | 'fact' | 'idea' | null
   /** The lines of the thread before this one, oldest first (mull-thread.ts). */
   earlier?: string[] | null
+  /** When the take was first shown to the user (ISO timestamp). */
+  shown_at?: string | null
+}
+
+function isShownBeforeToday(shownAt?: string | null): boolean {
+  if (!shownAt) return false
+  const ts = Date.parse(shownAt)
+  if (!Number.isFinite(ts)) return false
+  const todayMidnight = new Date()
+  todayMidnight.setHours(0, 0, 0, 0)
+  return ts < todayMidnight.getTime()
 }
 
 /** Every spark is a question now. */
@@ -198,6 +209,10 @@ export function StandingQuestion() {
         stance,
       }) as { project_title?: string; processed?: boolean }
       haptic.success()
+      if (carryingId === spark.id) {
+        setCarrying(null)
+        setCarryingId(null)
+      }
       setLastAnswer(turns.join(' ').trim())
       setReceipt(
         turns.length === 0
@@ -552,7 +567,14 @@ export function StandingQuestion() {
             <span className="font-semibold">{keepLine}</span>
           </button>
         ) : null}
-        <div className="mt-3">
+        <div className="mt-3 space-y-2.5">
+          <TryItRow
+            takeId={spark.id}
+            take={[...(spark.earlier ?? []).slice(-1), spark.text, lastAnswer].filter(Boolean).join(' ')}
+            projectId={tryOn?.id ?? null}
+            projectTitle={tryOn?.title ?? null}
+            disabled={furthering}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <button
               className="whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] inline-flex items-center gap-2 disabled:opacity-75"
@@ -598,6 +620,9 @@ export function StandingQuestion() {
   const freshNote = freshNoteLabel(spark.sources)
   const fromLine = carryFromLine(origin, projectTitle, spark.text)
   const steps = (spark.earlier?.length ?? 0) + 1
+  const carrying = carryingId === spark.id
+  const carriedFromEarlier = carrying && isCarriedFromEarlier(spark.id)
+  const fromYesterday = !carrying && isShownBeforeToday(spark.shown_at)
 
 
   return reveal(
@@ -609,20 +634,27 @@ export function StandingQuestion() {
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
               {steps > 1 ? `Thread · step ${steps}` : 'To think about'}
             </p>
-            {carryingId === spark.id && (
+            {carrying && (
               <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#11152a]/10 text-[#11152a] border border-[#11152a]/20">
                 Carrying
               </span>
             )}
           </div>
-          <button
-            type="button"
-            className="whitespace-nowrap min-h-[32px] px-1.5 py-1 text-[12px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors shrink-0 disabled:opacity-75"
-            disabled={rerolling || furthering}
-            onClick={() => { haptic.light(); void reroll() }}
-          >
-            {rerolling ? 'finding another…' : 'another one'}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {fromYesterday && (
+              <span className="font-mono text-[11px] text-[#343a63]">
+                From yesterday
+              </span>
+            )}
+            <button
+              type="button"
+              className="whitespace-nowrap min-h-[32px] px-1.5 py-1 text-[12px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors shrink-0 disabled:opacity-75"
+              disabled={rerolling || furthering}
+              onClick={() => { haptic.light(); void reroll() }}
+            >
+              {rerolling ? 'finding another…' : 'something else'}
+            </button>
+          </div>
         </div>
         {projectTitle && (
           <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
@@ -726,29 +758,66 @@ export function StandingQuestion() {
             disabled={furthering || rerolling}
             onOpenChange={setTryOpen}
           />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <button
-              className={tryOpen ? quietLink : "whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"}
-              disabled={furthering || rerolling}
-              onClick={() => { haptic.light(); void further() }}
-            >
-              {furthering && (
-                <span className="inline-flex items-center gap-1" aria-hidden="true">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '0ms' }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '140ms' }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
-                </span>
-              )}
-              <span>{furthering ? 'following the thread…' : 'dig into this'}</span>
-            </button>
-            <button
-              className={quietLink}
-              disabled={furthering || rerolling}
-              onClick={() => { setStance(null); setAnswering(true) }}
-            >
-              reply
-            </button>
-          </div>
+          {carriedFromEarlier ? (
+            <div className="space-y-2">
+              <p className="text-[13px] font-medium text-[#1d2243]">
+                You carried this earlier. Did anything show up?
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                  className={tryOpen ? quietLink : "whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-75"}
+                  disabled={furthering || rerolling}
+                  onClick={() => { setStance(null); setAnswering(true) }}
+                >
+                  say something
+                </button>
+                <button
+                  className={quietLink}
+                  disabled={furthering || rerolling}
+                  onClick={() => { haptic.light(); void further() }}
+                >
+                  {furthering ? 'following the thread…' : 'dig into this'}
+                </button>
+                <button
+                  type="button"
+                  className={quietLink}
+                  disabled={furthering || rerolling}
+                  onClick={() => {
+                    haptic.light()
+                    setCarrying(null)
+                    setCarryingId(null)
+                    void reroll()
+                  }}
+                >
+                  let it go
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button
+                className={tryOpen ? quietLink : "whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"}
+                disabled={furthering || rerolling}
+                onClick={() => { haptic.light(); void further() }}
+              >
+                {furthering && (
+                  <span className="inline-flex items-center gap-1" aria-hidden="true">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '140ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
+                  </span>
+                )}
+                <span>{furthering ? 'following the thread…' : 'dig into this'}</span>
+              </button>
+              <button
+                className={quietLink}
+                disabled={furthering || rerolling}
+                onClick={() => { setStance(null); setAnswering(true) }}
+              >
+                reply
+              </button>
+            </div>
+          )}
 
           {(furthering || rerolling) && (
             <div className="space-y-1.5" role="status">

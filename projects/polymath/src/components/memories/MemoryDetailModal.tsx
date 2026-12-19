@@ -6,13 +6,18 @@ import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
 import type { Memory, BridgeWithMemories } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
+import { useProjectStore } from '../../stores/useProjectStore'
 import { findWillCome, seenFind } from '../../lib/noteFinds'
 import { NEVER_SHOWN_AS_TAG } from '../../lib/internalTags'
 import { CACHE_TTL } from '../../lib/cacheConfig'
 import { api } from '../../lib/apiClient'
+import { supabase } from '../../lib/supabase'
+import { newIdeaInput } from '../../lib/projectStage'
+import { useToast } from '../ui/toast'
+import { haptic } from '../../utils/haptics'
 import { EditMemoryDialog } from './EditMemoryDialog'
 import { TagEditor } from './TagEditor'
-import { NoteThread } from './NoteThread'
+import { NoteThread, type ThreadStep } from './NoteThread'
 import { NoteMenu } from './NoteMenu'
 import { NoteBody } from './NoteBody'
 import { NoteConnected } from './NoteConnected'
@@ -36,9 +41,17 @@ const bridgesCache = new Map<string, { bridges: BridgeWithMemories[]; timestamp:
  */
 export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, isOpen, onClose, pull = false }) => {
   const navigate = useNavigate()
+  const { addToast } = useToast()
   const fetchBridgesForMemory = useMemoryStore((state) => state.fetchBridgesForMemory)
   const [bridges, setBridges] = useState<BridgeWithMemories[]>([])
   const [editDialogOpen, setEditDialogOpen] = useState(false)
+  const [threadSteps, setThreadSteps] = useState<ThreadStep[]>([])
+  const [turningIntoIdea, setTurningIntoIdea] = useState(false)
+
+  useEffect(() => {
+    setThreadSteps([])
+    setTurningIntoIdea(false)
+  }, [memory?.id, isOpen])
 
   // Opening a note is seeing its find, whether or not the find card shows
   // here (the server and this sheet can disagree on which notes get one):
@@ -77,6 +90,44 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
   }, [memory, fetchBridgesForMemory])
 
   const openNote = useCallback((id: string) => { onClose(); navigate(`/memories?id=${id}`) }, [onClose, navigate])
+
+  const handleTurnIntoIdea = useCallback(async () => {
+    if (!memory || turningIntoIdea) return
+    setTurningIntoIdea(true)
+    try {
+      const title = (memory.title || memory.body.slice(0, 48)).trim() || 'Untitled idea'
+      const threadNotes = threadSteps.map(s => s.text.trim()).filter(Boolean)
+      const fullBody = threadNotes.length > 0
+        ? `${memory.body.trim()}\n\nPulled thread:\n${threadNotes.map((t, i) => `${i + 1}. ${t}`).join('\n')}`
+        : memory.body
+      const created = await useProjectStore.getState().createProject(newIdeaInput(title, fullBody))
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user?.id && created?.id && !memory.id.startsWith('temp_')) {
+          await supabase.from('connections').insert({
+            user_id: user.id,
+            source_type: 'memory',
+            source_id: memory.id,
+            target_type: 'project',
+            target_id: created.id,
+            connection_type: 'inspired_by',
+            created_by: 'user',
+          })
+        }
+      } catch (connErr) {
+        console.warn('[MemoryDetailModal] could not insert inspired_by connection:', connErr)
+      }
+      haptic.success()
+      addToast({ title: 'Turned into an idea', description: `"${created.title}" is ready in Projects.`, variant: 'success' })
+      onClose()
+      navigate(`/projects/${created.id}`)
+    } catch (error) {
+      haptic.error()
+      addToast({ title: "Couldn't create idea", description: error instanceof Error ? error.message : 'Try again in a moment.', variant: 'destructive' })
+    } finally {
+      setTurningIntoIdea(false)
+    }
+  }, [memory, turningIntoIdea, threadSteps, addToast, onClose, navigate])
 
   if (!isOpen || !memory) return null
 
@@ -142,7 +193,16 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
 
               <NoteBody memory={memory} />
 
-              {wantsFind && <NoteThread key={memory.id} memoryId={memory.id} autoStart={pull} createdAt={memory.created_at} />}
+              {wantsFind && (
+                <NoteThread
+                  key={memory.id}
+                  memoryId={memory.id}
+                  autoStart={pull}
+                  createdAt={memory.created_at}
+                  onStepsChange={setThreadSteps}
+                  onFoldIntoIdea={() => { void handleTurnIntoIdea() }}
+                />
+              )}
 
               {/* Tags show once there are some; adding the first is in Edit. */}
               {(memory.tags ?? []).some(t => !NEVER_SHOWN_AS_TAG.includes(t)) && (
@@ -150,7 +210,7 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
               )}
 
               <NoteConnected bridges={bridges} memoryId={memory.id} onOpen={openNote} />
-              <NoteFiling memory={memory} onClose={onClose} />
+              <NoteFiling memory={memory} onClose={onClose} onTurnIntoIdea={handleTurnIntoIdea} turningIntoIdea={turningIntoIdea} />
 
               <p className="text-[13px] pt-3" style={{ color: 'var(--brand-text-muted)' }}>
                 {format(new Date(memory.created_at), 'd MMM yyyy, HH:mm')}

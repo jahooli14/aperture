@@ -54,60 +54,74 @@ export function ThoughtOfTheDay() {
   if (!card) {
     if (memoryCount > 2) return null
     return (
-      <section>
-        <h2 className="section-header">from your <span>notes</span></h2>
-        <div className="riso-slip p-5 pr-7">
-          <p
-            className="leading-[1.55] text-[16px]"
-            style={{
-              fontFamily: 'var(--brand-font-reading)',
-              fontStyle: 'italic',
-              color: 'var(--brand-text-secondary)',
-            }}
-          >
-            Thoughts you capture on a walk resurface here later — one quiet line at a time.
-          </p>
-        </div>
-      </section>
+      <>
+        <div className="section-seam mb-6" aria-hidden />
+        <section className="pb-6">
+          <h2 className="section-header">from your <span>notes</span></h2>
+          <div className="riso-slip p-5 pr-7">
+            <p
+              className="leading-[1.55] text-[16px]"
+              style={{
+                fontFamily: 'var(--brand-font-reading)',
+                fontStyle: 'italic',
+                color: 'var(--brand-text-secondary)',
+              }}
+            >
+              Thoughts you capture on a walk resurface here later — one quiet line at a time.
+            </p>
+          </div>
+        </section>
+      </>
     )
   }
 
   return (
-    <section>
-      <h2 className="section-header">from your <span>notes</span></h2>
-      <motion.blockquote
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: 'easeOut' }}
-        className="riso-slip p-5 pr-7"
-      >
-          <p
-            role="button"
-            tabIndex={0}
-            aria-label="Open this thought"
-            onClick={() => navigate(`/memories?id=${card.id}`)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                navigate(`/memories?id=${card.id}`)
-              }
-            }}
-            className="mb-3 leading-[1.55] text-[19px] cursor-pointer hover:opacity-85 transition-opacity"
-            style={{
-              fontFamily: 'var(--brand-font-reading)',
-              fontStyle: 'italic',
-              fontWeight: 500,
-              color: 'var(--txt)',
-            }}
-          >
-            “{card.body}”
-          </p>
-        <footer className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
-          <span>
-            {new Date(card.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-          </span>
-        </footer>
-      </motion.blockquote>
-    </section>
+    <>
+      <div className="section-seam mb-6" aria-hidden />
+      <section className="pb-6">
+        <h2 className="section-header">from your <span>notes</span></h2>
+        <motion.blockquote
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: 'easeOut' }}
+          className="riso-slip p-5 pr-7"
+        >
+            <p
+              role="button"
+              tabIndex={0}
+              aria-label="Open this thought"
+              onClick={() => navigate(`/memories?id=${card.id}`)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  navigate(`/memories?id=${card.id}`)
+                }
+              }}
+              className="mb-3 leading-[1.55] text-[19px] cursor-pointer hover:opacity-85 transition-opacity"
+              style={{
+                fontFamily: 'var(--brand-font-reading)',
+                fontStyle: 'italic',
+                fontWeight: 500,
+                color: 'var(--txt)',
+              }}
+            >
+              “{card.body}”
+            </p>
+          <footer className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
+            <span>
+              {new Date(card.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate(`/memories?id=${card.id}&pull=1`)}
+              className="min-h-[40px] px-2 -mr-2 font-mono text-[11px] uppercase tracking-[0.12em] opacity-75 hover:opacity-100 transition-opacity"
+              style={{ color: 'var(--mut)' }}
+            >
+              Pull a thread
+            </button>
+          </footer>
+        </motion.blockquote>
+      </section>
+    </>
   )
 }
