@@ -222,7 +222,7 @@ export function strayFigureNote(fig: string): string {
 }
 
 /** The hosts telling them what they felt, did or were taught, which only they can say. */
-const MIND_READING = /\b(you (race|rush|rushed|tend|always|never|keep (doing|on)|probably|must have|secretly|avoid|assume|only think|believe|expect|are afraid|were afraid)|taught you|you('re| are) (really|actually) (trying|avoiding)|just to (mark|get) (it )?(down|done))\b/i
+const MIND_READING = /\b(you (race|rush|rushed|tend|always|never|keep (doing|on)|probably|must have|secretly|avoid|assume|only think|believe|expect|are afraid|were afraid)|taught you|you('re| are) (really|actually) (trying|avoiding)|just to (mark|get) (it )?(down|done)|the plan is|so you (plan|want|decided)|that'?s why you|because you|might just be (that|the))\b/i
 // "You wondered about saying less" became "you started paring the text back":
 // a deed they never reported (five testers, 20 Dec 2026). Only flagged when the
 // verb isn't in their own words.

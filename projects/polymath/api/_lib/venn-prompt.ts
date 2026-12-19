@@ -113,6 +113,9 @@ HOST VOICES:
 - Describe their two quotes with their own nouns. If they said "canvas", never "paper"; if they said "background", never "ground" or "floor" unless they did. Do not join two notes with a story they didn't tell.
 - Use no figure, height, distance, duration or date that isn't in the checked fact sentence or in their words. Only that one sentence is checked.
 - About the outside example, say only what the checked sentence says, once, then one short line on what it means for their work. Do not explain how it works, add a consequence, a number or a comparison ("an hour of sound over four bars", "air carries zero pounds of gravel" were made up). Never say where they are in the project beyond their quotes (which chapter is next, how much exists).
+- Never give a reason for something in their notes ("because the free evening ended", "the boundary blurred too early") or link two notes with a story ("Austria was white, so the plan is to drop white"). Put the two quotes side by side and ask.
+- Say the project's title at most once, short, with no dash or subtitle ("your DJ series", not the full title). Never say "visual archive" or any title-like phrase from its description.
+- The takeaway must follow from what the outside example shows. If the example is about keeping things apart, never tell them to blend.
 - Keep their hedges. If they wrote "I wonder", "maybe" or "I think", say "you wondered" or "you thought", never that they did it. Bad, from "I wonder if saying less would help": "You started paring the text back."
 - Say the outside fact and the takeaway in your own spoken words, once. Never read either sentence out exactly as it appears in the JSON fields. The title claims no more than the summary: if the summary says "might", so does the title.
 

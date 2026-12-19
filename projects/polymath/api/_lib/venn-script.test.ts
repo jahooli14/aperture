@@ -202,6 +202,10 @@ describe('mindReading', () => {
     expect(mindReading(sc('Snow taught you that light comes from the ground.'))).toMatch(/taught/)
     expect(mindReading(sc('When you wait weeks you race to the end just to mark it down.'))).toMatch(/race/)
   })
+  it('flags an invented cause or plan', () => {
+    expect(mindReading(sc('Austria was white everywhere, and two months later the plan is to drop white.'))).toMatch(/plan is/)
+    expect(mindReading(sc('What went off in mix eight might just be that the blend ran early.'))).toMatch(/might just be/)
+  })
   it('flags a deed they only wondered about', () => {
     const said = ['Dec: "I wonder if saying less would make things more interesting."']
     expect(mindReading(sc('You kept the structure, but you started paring the text back.'), said)).toMatch(/paring/)
