@@ -188,6 +188,20 @@ export function strayQuote(script: ParsedVennScript, captures: string[]): string
   return null
 }
 
+/**
+ * Scripted arguing: a host "disagreeing" for show and giving in a line later.
+ * Five testers heard it as theatre. Returns the first such line. Pure.
+ */
+const STAGED_FIGHT = /\b(i disagree|you don't win that|you win (that|on that)|fair enough|okay, that is fair|ok, that's fair|you got me there|touché)\b/i
+export function stagedFight(script: ParsedVennScript): string | null {
+  for (const t of script.turns) if (STAGED_FIGHT.test(t.line)) return t.line.trim()
+  return null
+}
+
+export function stagedFightNote(line: string): string {
+  return `\n\nYOUR LAST DRAFT STAGED AN ARGUMENT: "${line.slice(0, 120)}". Cut every "I disagree", "fair enough", "you win that". The hosts build on each other's lines instead. Same rules as above.`
+}
+
 /** Told to the redraft when it quoted words they never said. Pure. */
 export function strayQuoteNote(quote: string): string {
   return `\n\nYOUR LAST DRAFT QUOTED WORDS THEY NEVER SAID: "${quote}". Quote only words copied exactly from THEIR OWN WORDS above, or paraphrase without quote marks. Same rules as above.`
@@ -232,6 +246,7 @@ export async function draftCheckedScript(
   // swapped the book straight back (17 Dec 2026).
   let bookNote = ''
   let redraftedForQuote = false
+  let redraftedForFight = false
 
   while (unreadable < 2) {
     const left = deadline - Date.now()
@@ -257,6 +272,16 @@ export async function draftCheckedScript(
         redraftedForQuote = true
         trace.push(`quoted words they never said (“${stray.slice(0, 50)}”): redrafting`)
         note = bookNote + strayQuoteNote(stray)
+        continue
+      }
+    }
+    // Scripted arguing gets one redraft, if there's time.
+    if (!redraftedForFight) {
+      const fight = stagedFight(script)
+      if (fight && deadline - Date.now() > REDRAFT_ROOM_MS) {
+        redraftedForFight = true
+        trace.push(`staged argument (“${fight.slice(0, 50)}”): redrafting`)
+        note = bookNote + stagedFightNote(fight)
         continue
       }
     }

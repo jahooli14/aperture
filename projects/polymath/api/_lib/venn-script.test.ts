@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, bookTitle, namesBook, strayQuote, type DraftDeps } from './venn-script'
+import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, bookTitle, namesBook, strayQuote, stagedFight, type DraftDeps } from './venn-script'
 import type { FactCheck } from './fact-check'
 
 const turns = Array.from({ length: 12 }, (_, i) => ({ who: i % 2 ? 'B' : 'A', line: `Line number ${i} about the work.` }))
@@ -182,5 +182,16 @@ describe('quotes in a pattern episode', () => {
     expect(prompts).toHaveLength(2)
     expect(prompts[1]).toContain('QUOTED WORDS THEY NEVER SAID')
     expect(out.turns.some(t => t.line.includes('keep ending'))).toBe(true)
+  })
+})
+
+describe('stagedFight', () => {
+  const sc = (line: string) => parseVennJson(JSON.stringify({ title: 't', summary: 's', outside_fact: '', outside_lens: '', carry: 'c', carry_project: '', turns: Array.from({ length: 44 }, (_, i) => ({ speaker: i % 2 ? 'B' : 'A', line: i === 3 ? line : 'Okay so what does that look like.' })) }), 44)!
+  it('flags scripted disagreement', () => {
+    expect(stagedFight(sc('I disagree. A tint is a commitment.'))).toMatch(/disagree/)
+    expect(stagedFight(sc("Okay, that is fair. It has to stay visible."))).toMatch(/fair/)
+  })
+  it('lets real talk through', () => {
+    expect(stagedFight(sc('No, a tint is a commitment, and the paint shows it.'))).toBeNull()
   })
 })

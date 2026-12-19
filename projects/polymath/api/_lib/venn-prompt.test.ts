@@ -53,7 +53,7 @@ describe('the pattern episode', () => {
     expect(p).toContain('You end things on a quiet note')
     expect(p).toContain('"Chapter 1 ending" (Apr 2026)')
     expect(p).toContain('Never say why they do it or what they feel')
-    expect(p).toContain('SAY THE CONNECTION')
+    expect(p).toContain('PUT THEM SIDE BY SIDE')
     expect(p).toContain('READ BACK ONLY IN THE OPENING')
   })
   it('asks the outside case to repeat like the pattern, and checks it like any fact', () => {

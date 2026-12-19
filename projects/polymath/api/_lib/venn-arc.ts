@@ -37,10 +37,10 @@ export function episodeArc({ format, deep, lastTry, lens }: ArcOptions): string 
     steps.push(`THE FRICTION: ${HOSTS.B} says what makes their problem hard; ${HOSTS.A} pushes back with something physical about the work.`)
     steps.push('BACK TO THE STORY: how it came out, told properly, and what that does to their problem.')
   } else if (format === 'pattern') {
-    steps.push('SAY THE CONNECTION: open by quoting two of their own captures at most, whole sentences, with the months. Then say what they have in common in one plain sentence, naming the gap (what they said they would do against what a later note shows, or two notes that pull apart), never a theme. Before writing it, point to the exact words in each quote that prove it. If you cannot, open on the single strongest quote and say what is odd about it instead of claiming a pattern. Never say "same instinct", "same pause" or "same worry". This is the one part where their words are read back. Do not say why they do it.')
-    steps.push(`THE QUESTION: ${HOSTS.B} asks what the pattern does to the work. Is it helping or costing them? ${HOSTS.A} answers from how making actually feels in the hands.`)
+    steps.push('PUT THEM SIDE BY SIDE: open by quoting two of their own captures at most, whole sentences, with the months. Do NOT say what they have in common or that they are "the same thing": you only know what the two notes say, not how they connect. Say only what is plainly in the words, then ask what the two have to do with each other. A question, never an answer. Never say "same instinct", "same pause", "same problem".')
+    steps.push(`THE QUESTION: ${HOSTS.B} asks how the two might connect. ${HOSTS.A} answers from how making actually feels in the hands, as a guess with a reason, never as what they think.`)
     steps.push(`THE OUTSIDE CASE: ${lens}`)
-    steps.push('THE TURN: what the outside case says about what they keep saying, in two or three turns, and which way it points for the project in the recipe. A hunch to try, not a verdict.')
+    steps.push('THE TURN: what the outside case shows that could help the project in the recipe, in two or three turns. Say it as something worth trying, never as what they keep doing or what their notes mean.')
   } else if (format === 'book') {
     steps.push('OPEN ON THE BOOK: what it is and the one thing it really does, in a turn or two. If it is on a list to read, say they haven\'t read it yet.')
     steps.push('THE TURN: one line on what they are making and where it is stuck.')
