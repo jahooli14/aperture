@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ttsPrompt, TTS_STYLE } from './walk-tts'
+import { estimateTurnStartSeconds, ttsPrompt, TTS_STYLE } from './walk-tts'
+import type { WalkTurn } from './walk-script'
 
 describe('ttsPrompt', () => {
   it('gives every chunk the same direction, then the lines word for word', () => {
@@ -7,5 +8,31 @@ describe('ttsPrompt', () => {
     expect(p.startsWith(TTS_STYLE)).toBe(true)
     expect(p).toContain('exactly as written')
     expect(p.endsWith('Ana: A stick. Not a bird.\nCal: Huh.')).toBe(true)
+  })
+})
+
+describe('estimateTurnStartSeconds', () => {
+  it('interpolates turn start times by word count within each chunk duration', () => {
+    const chunks: WalkTurn[][] = [
+      [
+        { who: 'A', line: 'one two' }, // 2 words -> 0.0
+        { who: 'B', line: 'one two three four' }, // 4 words -> 2/6 * 12 = 4.0
+      ],
+      [
+        { who: 'A', line: 'alpha beta gamma' }, // 3 words -> 12.0
+        { who: 'B', line: 'delta epsilon zeta' }, // 3 words -> 12 + 3/6 * 10 = 17.0
+      ],
+    ]
+    const starts = estimateTurnStartSeconds(chunks, [12, 10])
+    expect(starts).toEqual([0, 4, 12, 17])
+  })
+
+  it('handles single-turn chunks and empty/zero durations gracefully', () => {
+    const chunks: WalkTurn[][] = [
+      [{ who: 'A', line: 'hello world' }],
+      [{ who: 'B', line: '' }],
+    ]
+    expect(estimateTurnStartSeconds(chunks, [8.5, 0])).toEqual([0, 8.5])
+    expect(estimateTurnStartSeconds([], [])).toEqual([])
   })
 })

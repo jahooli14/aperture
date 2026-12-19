@@ -12,6 +12,7 @@ export interface VennTranscriptTurn {
   who?: string
   speaker?: string
   line: string
+  start_sec?: number
 }
 
 export interface VennEpisode {

@@ -36,11 +36,15 @@ interface Result {
   move?: { text: string; kind: 'move' | 'fork' }
 }
 
-export function UpdateSheet({ project, onClose, onAddMade }: {
+export function UpdateSheet({ project, onClose, onAddMade, promptLine, onSaved }: {
   project: Project
   onClose: () => void
   /** On the project page: offer to add a photo or link of what was made. */
   onAddMade?: () => void
+  /** Optional takeaway / prompt being tried (e.g. from a podcast episode). */
+  promptLine?: string
+  /** Fired right after the update is handed off or saved. */
+  onSaved?: () => void
 }) {
   const stored = readStoredMove(project.metadata, project.last_closeout_text)
   const fork = stored?.kind === 'fork' ? stored.text : null
@@ -80,6 +84,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
         if (s.error || !s.move) throw new Error(s.error ?? 'no move')
         setResult({ move: { text: s.move.text, kind: s.move.kind } })
         setText('')
+        onSaved?.()
         useProjectStore.getState().fetchProjects(true).catch(() => {})
       } else {
         handOff()
@@ -100,6 +105,7 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
   const handOff = () => {
     const said = text.trim()
     if (!saveInBackground()) return
+    onSaved?.()
     if (stuck) { setProblem(said); setStuck(false) } else onClose()
   }
 
@@ -155,6 +161,21 @@ export function UpdateSheet({ project, onClose, onAddMade }: {
           <p className="text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>This needs a connection. Try again when you're back online.</p>
         ) : (
           <div className="space-y-3">
+            {promptLine && !fork && !stuck && (
+              <div
+                className="rounded-[12px] px-3 py-2.5 text-[13px] leading-snug"
+                style={{
+                  background: 'var(--raised-2)',
+                  border: '1.5px solid var(--edge-bold)',
+                  color: 'var(--txt)',
+                }}
+              >
+                <span className="font-mono text-[11px] uppercase tracking-[0.1em] mr-1.5" style={{ color: 'var(--mut)' }}>
+                  Trying:
+                </span>
+                <span>{promptLine}</span>
+              </div>
+            )}
             <div className="relative">
               <textarea
                 value={text}

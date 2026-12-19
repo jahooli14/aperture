@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { VennEpisode } from '../lib/vennPodcast'
+import { registerPodcastAudioElement, usePodcastPlayerStore } from './usePodcastPlayerStore'
+
+function makeEpisode(id: string, seconds = 100): VennEpisode {
+  return {
+    id,
+    mode: 'venn',
+    length: 'quick',
+    status: 'ready',
+    stage: null,
+    title: `Episode ${id}`,
+    summary: 'Summary',
+    threads: [],
+    outside_lens: null,
+    carry: null,
+    project_id: null,
+    prompt: null,
+    seconds,
+    url: `https://example.com/${id}.mp3`,
+    audio_expired: false,
+    error: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+}
+
+describe('usePodcastPlayerStore', () => {
+  beforeEach(() => {
+    registerPodcastAudioElement(null)
+    usePodcastPlayerStore.setState({
+      episode: null,
+      isPlaying: false,
+      currentTime: 0,
+      duration: 0,
+      playbackRate: 1,
+      playRequestId: 0,
+      pendingSeek: null,
+      persistedEpisodeId: null,
+      persistedTime: 0,
+      positions: {},
+      listenedIds: [],
+      completedIds: [],
+      readyEpisodeIds: [],
+    })
+  })
+
+  it('preserves per-episode resume positions when switching episodes', () => {
+    const epA = makeEpisode('ep-a', 200)
+    const epB = makeEpisode('ep-b', 180)
+    const store = usePodcastPlayerStore.getState()
+
+    store.playEpisode(epA)
+    usePodcastPlayerStore.getState()._onAudioTimeUpdate(64)
+    usePodcastPlayerStore.getState().playEpisode(epB)
+
+    let state = usePodcastPlayerStore.getState()
+    expect(state.episode?.id).toBe('ep-b')
+    expect(state.positions['ep-a']).toBe(64)
+
+    usePodcastPlayerStore.getState()._onAudioTimeUpdate(35)
+    usePodcastPlayerStore.getState().playEpisode(epA)
+
+    state = usePodcastPlayerStore.getState()
+    expect(state.episode?.id).toBe('ep-a')
+    expect(state.currentTime).toBe(64)
+    expect(state.positions['ep-b']).toBe(35)
+  })
+
+  it('does not mark listened at 0:00 and marks completed/listened at >=85% or ended', () => {
+    const ep = makeEpisode('ep-1', 100)
+    usePodcastPlayerStore.getState().playEpisode(ep)
+    usePodcastPlayerStore.getState()._onAudioPlay()
+    usePodcastPlayerStore.getState()._onAudioTimeUpdate(10)
+
+    expect(usePodcastPlayerStore.getState().listenedIds).toEqual([])
+    expect(usePodcastPlayerStore.getState().completedIds).toEqual([])
+
+    usePodcastPlayerStore.getState()._onAudioTimeUpdate(86)
+    expect(usePodcastPlayerStore.getState().listenedIds).toContain('ep-1')
+    expect(usePodcastPlayerStore.getState().completedIds).toContain('ep-1')
+  })
+
+  it('marks completed/listened and resets position on ended', () => {
+    const ep = makeEpisode('ep-2', 100)
+    usePodcastPlayerStore.getState().playEpisode(ep)
+    usePodcastPlayerStore.getState()._onAudioTimeUpdate(50)
+    usePodcastPlayerStore.getState()._onAudioEnded()
+
+    const state = usePodcastPlayerStore.getState()
+    expect(state.isPlaying).toBe(false)
+    expect(state.currentTime).toBe(0)
+    expect(state.positions['ep-2']).toBeUndefined()
+    expect(state.listenedIds).toContain('ep-2')
+    expect(state.completedIds).toContain('ep-2')
+  })
+
+  it('avoids double play() by not incrementing playRequestId when reusing loaded audio', () => {
+    const playSpy = vi.fn(() => Promise.resolve())
+    const fakeAudio = {
+      currentSrc: 'https://example.com/ep-1.mp3',
+      paused: true,
+      playbackRate: 1,
+      currentTime: 0,
+      duration: 100,
+      play: playSpy,
+      pause: vi.fn(),
+    } as unknown as HTMLAudioElement
+
+    const ep = makeEpisode('ep-1', 100)
+    usePodcastPlayerStore.getState().playEpisode(ep)
+    const reqAfterSwitch = usePodcastPlayerStore.getState().playRequestId
+    expect(reqAfterSwitch).toBe(1)
+
+    registerPodcastAudioElement(fakeAudio)
+    usePodcastPlayerStore.getState().togglePlayPause()
+    expect(playSpy).toHaveBeenCalledTimes(1)
+    expect(usePodcastPlayerStore.getState().playRequestId).toBe(reqAfterSwitch)
+  })
+})

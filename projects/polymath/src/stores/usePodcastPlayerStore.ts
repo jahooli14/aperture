@@ -2,8 +2,8 @@
  * Persistent global podcast player store.
  *
  * Holds active episode playback state so navigating off /podcast never kills
- * audio, and persists episodeId, currentTime, listenedIds, and readyEpisodeIds
- * in localStorage across reloads.
+ * audio, and persists playbackRate, per-episode resume positions, completedIds,
+ * listenedIds, and readyEpisodeIds in localStorage across reloads.
  */
 
 import { create } from 'zustand'
@@ -13,19 +13,56 @@ export const PLAYBACK_RATES = [1, 1.25, 1.5] as const
 
 const STORAGE_KEY = 'theseus:podcast-player:v1'
 const MAX_SAVED_IDS = 100
+const COMPLETED_THRESHOLD = 0.85
 
 interface PersistedPodcastState {
   episodeId: string | null
   currentTime: number
+  playbackRate: number
+  positions: Record<string, number>
   listenedIds: string[]
+  completedIds: string[]
   readyEpisodeIds: string[]
+}
+
+function normalizeRate(raw: unknown): number {
+  if (typeof raw === 'number' && (PLAYBACK_RATES as readonly number[]).includes(raw)) {
+    return raw
+  }
+  return 1
+}
+
+function trimPositions(positions: Record<string, number>): Record<string, number> {
+  const entries = Object.entries(positions).filter(
+    ([k, v]) => typeof k === 'string' && typeof v === 'number' && Number.isFinite(v) && v > 0,
+  )
+  if (entries.length <= MAX_SAVED_IDS) {
+    return Object.fromEntries(entries.map(([k, v]) => [k, Math.floor(v)]))
+  }
+  return Object.fromEntries(entries.slice(-MAX_SAVED_IDS).map(([k, v]) => [k, Math.floor(v)]))
+}
+
+function setPosition(positions: Record<string, number>, id: string, seconds: number): Record<string, number> {
+  const floored = Math.max(0, Math.floor(seconds))
+  const next = { ...positions }
+  if (floored <= 0) {
+    delete next[id]
+  } else {
+    // Re-insert so most recently touched stays at the tail when trimming
+    delete next[id]
+    next[id] = floored
+  }
+  return trimPositions(next)
 }
 
 function readPersisted(): PersistedPodcastState {
   const empty: PersistedPodcastState = {
     episodeId: null,
     currentTime: 0,
+    playbackRate: 1,
+    positions: {},
     listenedIds: [],
+    completedIds: [],
     readyEpisodeIds: [],
   }
   try {
@@ -33,18 +70,40 @@ function readPersisted(): PersistedPodcastState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return empty
     const parsed = JSON.parse(raw) as Partial<PersistedPodcastState>
+    const episodeId = typeof parsed.episodeId === 'string' ? parsed.episodeId : null
+    const currentTime =
+      typeof parsed.currentTime === 'number' && Number.isFinite(parsed.currentTime) && parsed.currentTime >= 0
+        ? parsed.currentTime
+        : 0
+    const rawPositions: Record<string, number> = {}
+    if (parsed.positions && typeof parsed.positions === 'object') {
+      for (const [k, v] of Object.entries(parsed.positions)) {
+        if (typeof k === 'string' && typeof v === 'number' && Number.isFinite(v) && v > 0) {
+          rawPositions[k] = Math.floor(v)
+        }
+      }
+    }
+    // Migrate legacy single episodeId/currentTime into positions map
+    if (episodeId && currentTime > 0 && rawPositions[episodeId] === undefined) {
+      rawPositions[episodeId] = Math.floor(currentTime)
+    }
+    const listenedIds = Array.isArray(parsed.listenedIds)
+      ? parsed.listenedIds.filter((x): x is string => typeof x === 'string').slice(0, MAX_SAVED_IDS)
+      : []
+    const completedIds = Array.isArray(parsed.completedIds)
+      ? parsed.completedIds.filter((x): x is string => typeof x === 'string').slice(0, MAX_SAVED_IDS)
+      : []
+    const readyEpisodeIds = Array.isArray(parsed.readyEpisodeIds)
+      ? parsed.readyEpisodeIds.filter((x): x is string => typeof x === 'string').slice(0, MAX_SAVED_IDS)
+      : []
     return {
-      episodeId: typeof parsed.episodeId === 'string' ? parsed.episodeId : null,
-      currentTime:
-        typeof parsed.currentTime === 'number' && Number.isFinite(parsed.currentTime) && parsed.currentTime >= 0
-          ? parsed.currentTime
-          : 0,
-      listenedIds: Array.isArray(parsed.listenedIds)
-        ? parsed.listenedIds.filter((x): x is string => typeof x === 'string').slice(0, MAX_SAVED_IDS)
-        : [],
-      readyEpisodeIds: Array.isArray(parsed.readyEpisodeIds)
-        ? parsed.readyEpisodeIds.filter((x): x is string => typeof x === 'string').slice(0, MAX_SAVED_IDS)
-        : [],
+      episodeId,
+      currentTime,
+      playbackRate: normalizeRate(parsed.playbackRate),
+      positions: trimPositions(rawPositions),
+      listenedIds,
+      completedIds,
+      readyEpisodeIds,
     }
   } catch {
     return empty
@@ -77,7 +136,7 @@ interface PodcastPlayerState {
   currentTime: number
   duration: number
   playbackRate: number
-  /** Incremented whenever a caller explicitly requests playback to start. */
+  /** Incremented whenever GlobalPodcastPlayer needs to start playback once src binds. */
   playRequestId: number
   /** Pending seek target (seconds) applied once audio metadata loads. */
   pendingSeek: number | null
@@ -85,7 +144,9 @@ interface PodcastPlayerState {
   // Persisted fields
   persistedEpisodeId: string | null
   persistedTime: number
+  positions: Record<string, number>
   listenedIds: string[]
+  completedIds: string[]
   readyEpisodeIds: string[]
 
   // Actions
@@ -117,13 +178,19 @@ const initial = readPersisted()
 function persistSnapshot(state: {
   persistedEpisodeId: string | null
   persistedTime: number
+  playbackRate: number
+  positions: Record<string, number>
   listenedIds: string[]
+  completedIds: string[]
   readyEpisodeIds: string[]
 }) {
   writePersisted({
     episodeId: state.persistedEpisodeId,
     currentTime: Math.max(0, Math.floor(state.persistedTime)),
+    playbackRate: state.playbackRate,
+    positions: state.positions,
     listenedIds: state.listenedIds,
+    completedIds: state.completedIds,
     readyEpisodeIds: state.readyEpisodeIds,
   })
 }
@@ -133,13 +200,15 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   isPlaying: false,
   currentTime: 0,
   duration: 0,
-  playbackRate: 1,
+  playbackRate: initial.playbackRate,
   playRequestId: 0,
   pendingSeek: null,
 
   persistedEpisodeId: initial.episodeId,
   persistedTime: initial.currentTime,
+  positions: initial.positions,
   listenedIds: initial.listenedIds,
+  completedIds: initial.completedIds,
   readyEpisodeIds: initial.readyEpisodeIds,
 
   toggleEpisode: (ep) => {
@@ -155,37 +224,50 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
     const state = get()
     const isSame = state.episode?.id === ep.id
     const knownDur = ep.seconds ?? (isSame ? state.duration : 0)
+
+    // Save the outgoing episode's resume position before switching
+    let nextPositions = state.positions
+    if (state.episode && !isSame && state.currentTime > 0) {
+      nextPositions = setPosition(nextPositions, state.episode.id, state.currentTime)
+    }
+
+    const savedForTarget = nextPositions[ep.id] ?? (state.persistedEpisodeId === ep.id ? state.persistedTime : 0)
     let resumeTime = 0
     if (typeof startAt === 'number' && Number.isFinite(startAt)) {
       resumeTime = Math.max(0, startAt)
     } else if (isSame) {
       resumeTime = state.currentTime
-    } else if (state.persistedEpisodeId === ep.id && state.persistedTime > 0) {
-      resumeTime = knownDur > 0 && state.persistedTime >= knownDur - 3 ? 0 : state.persistedTime
+    } else if (savedForTarget > 0) {
+      resumeTime = knownDur > 0 && savedForTarget >= knownDur - 3 ? 0 : savedForTarget
     }
 
-    const nextListened = state.listenedIds.includes(ep.id)
-      ? state.listenedIds
-      : [ep.id, ...state.listenedIds].slice(0, MAX_SAVED_IDS)
+    nextPositions = setPosition(nextPositions, ep.id, resumeTime)
+
+    // If reusing the already-loaded <audio> element, play directly inside the
+    // user gesture so iOS Safari allows it and avoid a second play() in the effect.
+    const canPlayDirectly = isSame && Boolean(audioEl && audioEl.currentSrc)
 
     set({
       episode: ep,
       currentTime: resumeTime,
       duration: knownDur,
-      pendingSeek: resumeTime > 0 ? resumeTime : null,
-      playRequestId: state.playRequestId + 1,
+      pendingSeek: !canPlayDirectly && resumeTime > 0 ? resumeTime : null,
+      playRequestId: canPlayDirectly ? state.playRequestId : state.playRequestId + 1,
       persistedEpisodeId: ep.id,
       persistedTime: resumeTime,
-      listenedIds: nextListened,
+      positions: nextPositions,
     })
     persistSnapshot({
       persistedEpisodeId: ep.id,
       persistedTime: resumeTime,
-      listenedIds: nextListened,
+      playbackRate: state.playbackRate,
+      positions: nextPositions,
+      listenedIds: state.listenedIds,
+      completedIds: state.completedIds,
       readyEpisodeIds: state.readyEpisodeIds,
     })
 
-    if (isSame && audioEl) {
+    if (canPlayDirectly && audioEl) {
       audioEl.playbackRate = state.playbackRate
       if (typeof startAt === 'number' && Number.isFinite(startAt)) {
         audioEl.currentTime = resumeTime
@@ -199,14 +281,22 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       audioEl.pause()
     }
     const state = get()
-    if (state.isPlaying) {
-      set({ isPlaying: false })
+    let nextPositions = state.positions
+    if (state.episode) {
+      nextPositions = setPosition(nextPositions, state.episode.id, state.currentTime)
     }
+    set({
+      ...(state.isPlaying ? { isPlaying: false } : {}),
+      positions: nextPositions,
+    })
     if (state.episode) {
       persistSnapshot({
         persistedEpisodeId: state.episode.id,
         persistedTime: state.currentTime,
+        playbackRate: state.playbackRate,
+        positions: nextPositions,
         listenedIds: state.listenedIds,
+        completedIds: state.completedIds,
         readyEpisodeIds: state.readyEpisodeIds,
       })
     }
@@ -215,10 +305,9 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   togglePlayPause: () => {
     const state = get()
     if (!state.episode) return
-    if (audioEl) {
+    if (audioEl && audioEl.currentSrc) {
       if (audioEl.paused) {
         audioEl.playbackRate = state.playbackRate
-        set({ playRequestId: state.playRequestId + 1 })
         void audioEl.play().catch(() => {})
       } else {
         audioEl.pause()
@@ -244,16 +333,23 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
     if (audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
       audioEl.currentTime = clamped
     }
+    const nextPositions = state.episode
+      ? setPosition(state.positions, state.episode.id, clamped)
+      : state.positions
     set({
       currentTime: clamped,
       pendingSeek: audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? null : clamped,
       persistedTime: clamped,
+      positions: nextPositions,
     })
     if (state.episode) {
       persistSnapshot({
         persistedEpisodeId: state.episode.id,
         persistedTime: clamped,
+        playbackRate: state.playbackRate,
+        positions: nextPositions,
         listenedIds: state.listenedIds,
+        completedIds: state.completedIds,
         readyEpisodeIds: state.readyEpisodeIds,
       })
     }
@@ -262,7 +358,9 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   skipBy: (deltaSeconds, forEpisode) => {
     const state = get()
     if (forEpisode && state.episode?.id !== forEpisode.id) {
-      const base = state.persistedEpisodeId === forEpisode.id ? state.persistedTime : 0
+      const base =
+        state.positions[forEpisode.id] ??
+        (state.persistedEpisodeId === forEpisode.id ? state.persistedTime : 0)
       state.seekTo(base + deltaSeconds, forEpisode)
       return
     }
@@ -271,8 +369,19 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   },
 
   setPlaybackRate: (rate) => {
-    if (audioEl) audioEl.playbackRate = rate
-    set({ playbackRate: rate })
+    const valid = normalizeRate(rate)
+    if (audioEl) audioEl.playbackRate = valid
+    const state = get()
+    set({ playbackRate: valid })
+    persistSnapshot({
+      persistedEpisodeId: state.persistedEpisodeId,
+      persistedTime: state.persistedTime,
+      playbackRate: valid,
+      positions: state.positions,
+      listenedIds: state.listenedIds,
+      completedIds: state.completedIds,
+      readyEpisodeIds: state.readyEpisodeIds,
+    })
   },
 
   cyclePlaybackRate: () => {
@@ -287,11 +396,17 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       audioEl.pause()
     }
     const state = get()
+    const nextPositions = state.episode
+      ? setPosition(state.positions, state.episode.id, state.currentTime)
+      : state.positions
     if (state.episode) {
       persistSnapshot({
         persistedEpisodeId: state.episode.id,
         persistedTime: state.currentTime,
+        playbackRate: state.playbackRate,
+        positions: nextPositions,
         listenedIds: state.listenedIds,
+        completedIds: state.completedIds,
         readyEpisodeIds: state.readyEpisodeIds,
       })
     }
@@ -301,18 +416,27 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       currentTime: 0,
       duration: 0,
       pendingSeek: null,
+      positions: nextPositions,
     })
   },
 
   markListened: (id) => {
     const state = get()
-    if (state.listenedIds.includes(id)) return
-    const nextListened = [id, ...state.listenedIds].slice(0, MAX_SAVED_IDS)
-    set({ listenedIds: nextListened })
+    const nextListened = state.listenedIds.includes(id)
+      ? state.listenedIds
+      : [id, ...state.listenedIds].slice(0, MAX_SAVED_IDS)
+    const nextCompleted = state.completedIds.includes(id)
+      ? state.completedIds
+      : [id, ...state.completedIds].slice(0, MAX_SAVED_IDS)
+    if (nextListened === state.listenedIds && nextCompleted === state.completedIds) return
+    set({ listenedIds: nextListened, completedIds: nextCompleted })
     persistSnapshot({
       persistedEpisodeId: state.persistedEpisodeId,
       persistedTime: state.persistedTime,
+      playbackRate: state.playbackRate,
+      positions: state.positions,
       listenedIds: nextListened,
+      completedIds: nextCompleted,
       readyEpisodeIds: state.readyEpisodeIds,
     })
   },
@@ -345,7 +469,10 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       persistSnapshot({
         persistedEpisodeId: state.persistedEpisodeId,
         persistedTime: state.persistedTime,
+        playbackRate: state.playbackRate,
+        positions: state.positions,
         listenedIds: state.listenedIds,
+        completedIds: state.completedIds,
         readyEpisodeIds: readyIds,
       })
     }
@@ -362,6 +489,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   removeEpisode: (id) => {
     const state = get()
     const nextReady = state.readyEpisodeIds.filter((x) => x !== id)
+    const nextPositions = setPosition(state.positions, id, 0)
     const isActive = state.episode?.id === id
     if (isActive && audioEl) {
       audioEl.pause()
@@ -371,6 +499,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
 
     set({
       readyEpisodeIds: nextReady,
+      positions: nextPositions,
       ...(isActive
         ? {
             episode: null,
@@ -386,37 +515,32 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
     persistSnapshot({
       persistedEpisodeId: nextPersistedId,
       persistedTime: nextPersistedTime,
+      playbackRate: state.playbackRate,
+      positions: nextPositions,
       listenedIds: state.listenedIds,
+      completedIds: state.completedIds,
       readyEpisodeIds: nextReady,
     })
   },
 
   _onAudioPlay: () => {
-    const state = get()
-    const epId = state.episode?.id
-    const nextListened =
-      epId && !state.listenedIds.includes(epId)
-        ? [epId, ...state.listenedIds].slice(0, MAX_SAVED_IDS)
-        : state.listenedIds
-    set({ isPlaying: true, listenedIds: nextListened })
-    if (epId && nextListened !== state.listenedIds) {
-      persistSnapshot({
-        persistedEpisodeId: epId,
-        persistedTime: state.currentTime,
-        listenedIds: nextListened,
-        readyEpisodeIds: state.readyEpisodeIds,
-      })
-    }
+    set({ isPlaying: true })
   },
 
   _onAudioPause: () => {
     const state = get()
-    set({ isPlaying: false })
+    const nextPositions = state.episode
+      ? setPosition(state.positions, state.episode.id, state.currentTime)
+      : state.positions
+    set({ isPlaying: false, positions: nextPositions })
     if (state.episode) {
       persistSnapshot({
         persistedEpisodeId: state.episode.id,
         persistedTime: state.currentTime,
+        playbackRate: state.playbackRate,
+        positions: nextPositions,
         listenedIds: state.listenedIds,
+        completedIds: state.completedIds,
         readyEpisodeIds: state.readyEpisodeIds,
       })
     }
@@ -424,12 +548,32 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
 
   _onAudioEnded: () => {
     const state = get()
-    set({ isPlaying: false, currentTime: 0, persistedTime: 0 })
-    if (state.episode) {
+    const epId = state.episode?.id
+    const nextPositions = epId ? setPosition(state.positions, epId, 0) : state.positions
+    const nextCompleted =
+      epId && !state.completedIds.includes(epId)
+        ? [epId, ...state.completedIds].slice(0, MAX_SAVED_IDS)
+        : state.completedIds
+    const nextListened =
+      epId && !state.listenedIds.includes(epId)
+        ? [epId, ...state.listenedIds].slice(0, MAX_SAVED_IDS)
+        : state.listenedIds
+    set({
+      isPlaying: false,
+      currentTime: 0,
+      persistedTime: 0,
+      positions: nextPositions,
+      completedIds: nextCompleted,
+      listenedIds: nextListened,
+    })
+    if (epId) {
       persistSnapshot({
-        persistedEpisodeId: state.episode.id,
+        persistedEpisodeId: epId,
         persistedTime: 0,
-        listenedIds: state.listenedIds,
+        playbackRate: state.playbackRate,
+        positions: nextPositions,
+        listenedIds: nextListened,
+        completedIds: nextCompleted,
         readyEpisodeIds: state.readyEpisodeIds,
       })
     }
@@ -437,14 +581,40 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
 
   _onAudioTimeUpdate: (time) => {
     const state = get()
-    set({ currentTime: time, persistedTime: time })
+    const epId = state.episode?.id
+    const totalDur = state.duration || state.episode?.seconds || 0
+    const crossedThreshold = Boolean(epId && totalDur > 0 && time / totalDur >= COMPLETED_THRESHOLD)
+
+    const nextCompleted =
+      crossedThreshold && epId && !state.completedIds.includes(epId)
+        ? [epId, ...state.completedIds].slice(0, MAX_SAVED_IDS)
+        : state.completedIds
+    const nextListened =
+      crossedThreshold && epId && !state.listenedIds.includes(epId)
+        ? [epId, ...state.listenedIds].slice(0, MAX_SAVED_IDS)
+        : state.listenedIds
+    const completionChanged = nextCompleted !== state.completedIds || nextListened !== state.listenedIds
+
     const now = Date.now()
-    if (state.episode && now - lastSavedAt >= 2000) {
+    const shouldPersist = Boolean(epId && (completionChanged || now - lastSavedAt >= 2000))
+    const nextPositions = shouldPersist && epId ? setPosition(state.positions, epId, time) : state.positions
+
+    set({
+      currentTime: time,
+      persistedTime: time,
+      ...(completionChanged ? { completedIds: nextCompleted, listenedIds: nextListened } : {}),
+      ...(shouldPersist ? { positions: nextPositions } : {}),
+    })
+
+    if (shouldPersist && epId) {
       lastSavedAt = now
       persistSnapshot({
-        persistedEpisodeId: state.episode.id,
+        persistedEpisodeId: epId,
         persistedTime: time,
-        listenedIds: state.listenedIds,
+        playbackRate: state.playbackRate,
+        positions: nextPositions,
+        listenedIds: nextListened,
+        completedIds: nextCompleted,
         readyEpisodeIds: state.readyEpisodeIds,
       })
     }

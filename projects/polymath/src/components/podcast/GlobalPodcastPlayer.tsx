@@ -13,19 +13,24 @@ import { useAuthContext } from '../../contexts/AuthContext'
 import {
   cacheVennAudio,
   formatDuration,
+  getActiveMakingId,
   getVennEpisode,
+  listVennEpisodes,
   MODE_LABELS,
   readCachedVennAudio,
+  setActiveMakingId,
 } from '../../lib/vennPodcast'
 import {
   registerPodcastAudioElement,
   usePodcastPlayerStore,
 } from '../../stores/usePodcastPlayerStore'
+import { useToast } from '../ui/toast'
 
 export function GlobalPodcastPlayer() {
   const { user } = useAuthContext()
   const location = useLocation()
   const navigate = useNavigate()
+  const { addToast } = useToast()
 
   const episode = usePodcastPlayerStore(s => s.episode)
   const isPlaying = usePodcastPlayerStore(s => s.isPlaying)
@@ -45,6 +50,109 @@ export function GlobalPodcastPlayer() {
   const refreshedAtRef = useRef(0)
   const lastHandledPlayReqRef = useRef<number>(0)
   const resumeAfterRefreshRef = useRef<{ time: number; shouldPlay: boolean } | null>(null)
+  const [makingId, setMakingId] = useState<string | null>(() => getActiveMakingId())
+  const notifiedFinishedRef = useRef<Set<string>>(new Set())
+
+  // Boot sync once per signed-in user so AppHeader's headphones dot lights up
+  // on any route if an unlistened episode is ready or one is still brewing.
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await listVennEpisodes()
+        if (cancelled || !res.available) return
+        usePodcastPlayerStore.getState().syncReadyEpisodes(res.episodes)
+        const making = res.episodes.find(e => e.status === 'making')
+        setActiveMakingId(making ? making.id : null)
+      } catch {
+        // Offline or transient error — skip quietly
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
+
+  // Stay in sync with activeMakingId changes from PodcastPage or other tabs.
+  useEffect(() => {
+    const sync = () => setMakingId(getActiveMakingId())
+    sync()
+    window.addEventListener('venn-making', sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener('venn-making', sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
+
+  // Background brew polling when the user wandered off /podcast.
+  useEffect(() => {
+    if (!user || !makingId || location.pathname === '/podcast') return
+    let cancelled = false
+
+    const checkBrew = async () => {
+      if (cancelled) return
+      try {
+        const res = await getVennEpisode(makingId)
+        if (cancelled) return
+        const ep = res.episode
+        if (!ep) {
+          setActiveMakingId(null)
+          return
+        }
+        if (ep.status === 'ready') {
+          setActiveMakingId(null)
+          // Refresh full ready list so AppHeader stays accurate
+          const listRes = await listVennEpisodes().catch(() => null)
+          if (!cancelled && listRes?.available) {
+            usePodcastPlayerStore.getState().syncReadyEpisodes(listRes.episodes)
+          } else {
+            usePodcastPlayerStore.getState().syncReadyEpisodes([ep])
+          }
+          if (!notifiedFinishedRef.current.has(ep.id)) {
+            notifiedFinishedRef.current.add(ep.id)
+            addToast({
+              title: 'Episode ready',
+              description: ep.title ?? 'Hit play whenever you’re ready.',
+              variant: 'success',
+              action: {
+                label: 'Play',
+                onClick: () => {
+                  usePodcastPlayerStore.getState().playEpisode(ep)
+                },
+              },
+            })
+          }
+        } else if (ep.status === 'failed') {
+          setActiveMakingId(null)
+          if (!notifiedFinishedRef.current.has(ep.id)) {
+            notifiedFinishedRef.current.add(ep.id)
+            addToast({
+              title: "Couldn't finish that episode",
+              description: ep.error ?? 'Try again in Podcast.',
+              variant: 'destructive',
+            })
+          }
+        }
+      } catch {
+        // Keep polling on transient offline errors
+      }
+    }
+
+    const pollId = window.setInterval(() => {
+      void checkBrew()
+    }, 5000)
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void checkBrew()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      cancelled = true
+      window.clearInterval(pollId)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [user, makingId, location.pathname, addToast])
 
   // Register the single persistent <audio> element with the store.
   useEffect(() => {
@@ -150,7 +258,7 @@ export function GlobalPodcastPlayer() {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: activeEp.title ?? 'Venn Podcast',
-        artist: 'Ana & Cal · Theseus',
+        artist: 'Theseus',
         album: MODE_LABELS[activeEp.mode]?.label ?? 'Venn Podcast',
       })
       navigator.mediaSession.setActionHandler('play', () => {
@@ -233,6 +341,18 @@ export function GlobalPodcastPlayer() {
     (isPlaying || currentTime > 0) &&
     !isHiddenRoute
 
+  // Let CSS --nav-clearance expand automatically while the floating mini-player is open.
+  useEffect(() => {
+    if (showMiniPlayer) {
+      document.documentElement.dataset.miniPlayer = 'open'
+    } else {
+      delete document.documentElement.dataset.miniPlayer
+    }
+    return () => {
+      delete document.documentElement.dataset.miniPlayer
+    }
+  }, [showMiniPlayer])
+
   const totalDur = duration || episode?.seconds || 0
   const progressPct = totalDur > 0 ? Math.min(100, (currentTime / totalDur) * 100) : 0
 
@@ -261,7 +381,7 @@ export function GlobalPodcastPlayer() {
           style={{
             bottom: isReaderRoute
               ? 'calc(env(safe-area-inset-bottom, 0px) + 14px)'
-              : 'calc(env(safe-area-inset-bottom, 0px) + 86px)',
+              : 'calc(env(safe-area-inset-bottom, 0px) + 92px)',
           }}
         >
           <div

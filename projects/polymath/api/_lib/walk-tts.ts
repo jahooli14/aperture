@@ -147,6 +147,31 @@ async function speakChunk(ai: GoogleGenAI, model: string, turns: WalkTurn[], sig
 }
 
 /**
+ * Estimate each turn's start time (seconds) from the exact PCM duration of
+ * each synthesized chunk, interpolating by word count within each chunk. Pure.
+ */
+export function estimateTurnStartSeconds(
+  chunks: WalkTurn[][],
+  chunkDurations: number[],
+): number[] {
+  const starts: number[] = []
+  let cursor = 0
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i]
+    const dur = Math.max(0, Number.isFinite(chunkDurations[i]) ? chunkDurations[i] : 0)
+    const weights = chunk.map(t => Math.max(1, t.line.trim().split(/\s+/).filter(Boolean).length))
+    const totalWeight = weights.reduce((sum, w) => sum + w, 0)
+    let offset = 0
+    for (let j = 0; j < chunk.length; j++) {
+      starts.push(Math.round((cursor + offset) * 10) / 10)
+      offset += totalWeight > 0 ? (weights[j] / totalWeight) * dur : 0
+    }
+    cursor += dur
+  }
+  return starts
+}
+
+/**
  * The whole episode as one compressed MP3 (falling back to WAV if encoding fails).
  * Throws with a readable message; every step is also pushed to `trace`.
  */
@@ -154,7 +179,14 @@ export async function speakScript(
   turns: WalkTurn[],
   budgetMs: number,
   trace: string[],
-): Promise<{ audio: Buffer; contentType: 'audio/mpeg' | 'audio/wav'; ext: 'mp3' | 'wav'; seconds: number; model: string }> {
+): Promise<{
+  audio: Buffer
+  contentType: 'audio/mpeg' | 'audio/wav'
+  ext: 'mp3' | 'wav'
+  seconds: number
+  model: string
+  turnStartSeconds: number[]
+}> {
   const key = process.env.GEMINI_API_KEY
   if (!key) throw new Error('GEMINI_API_KEY is not set')
   const ai = new GoogleGenAI({ apiKey: key })
@@ -178,6 +210,8 @@ export async function speakScript(
       )
       const rate = parts[0].sampleRate || TTS_SAMPLE_RATE
       if (parts.some(p => (p.sampleRate || TTS_SAMPLE_RATE) !== rate)) throw new Error('chunks came back at different sample rates')
+      const chunkDurations = parts.map(p => pcmSeconds(p.pcm, rate))
+      const turnStartSeconds = estimateTurnStartSeconds(chunks, chunkDurations)
       const pcm = Buffer.concat(parts.map(p => p.pcm))
       const seconds = pcmSeconds(pcm, rate)
       let audio: Buffer
@@ -192,7 +226,7 @@ export async function speakScript(
         ext = 'wav'
         trace.push(`tts ${model}: mp3 encode fell back to wav (${encErr instanceof Error ? encErr.message : String(encErr)})`)
       }
-      return { audio, contentType, ext, seconds, model }
+      return { audio, contentType, ext, seconds, model, turnStartSeconds }
     } catch (e) {
       lastError = `${model}: ${timedOut ? 'timed out' : e instanceof Error ? e.message : String(e)}`
       trace.push(`tts FAILED ${lastError}`)

@@ -35,6 +35,7 @@ interface ScriptTurnView {
   who: Who
   speaker: string
   line: string
+  start_sec?: number
 }
 
 interface EpisodeScriptView {
@@ -79,7 +80,7 @@ function formatScript(raw: unknown): EpisodeScriptView | null {
   const turns: ScriptTurnView[] = []
   for (const item of rawTurns) {
     if (!item || typeof item !== 'object') continue
-    const t = item as { who?: unknown; speaker?: unknown; line?: unknown; text?: unknown }
+    const t = item as { who?: unknown; speaker?: unknown; line?: unknown; text?: unknown; start_sec?: unknown }
     const rawWho = String(t.who ?? t.speaker ?? '').trim().toUpperCase()
     const who: Who | null =
       rawWho === 'A' || rawWho === HOSTS.A.toUpperCase()
@@ -89,7 +90,11 @@ function formatScript(raw: unknown): EpisodeScriptView | null {
           : null
     const line = typeof (t.line ?? t.text) === 'string' ? String(t.line ?? t.text).trim() : ''
     if (!who || !line) continue
-    turns.push({ who, speaker: HOSTS[who], line })
+    const startSec =
+      typeof t.start_sec === 'number' && Number.isFinite(t.start_sec) && t.start_sec >= 0
+        ? t.start_sec
+        : undefined
+    turns.push(startSec !== undefined ? { who, speaker: HOSTS[who], line, start_sec: startSec } : { who, speaker: HOSTS[who], line })
   }
   return turns.length > 0 ? { turns } : null
 }
@@ -347,7 +352,14 @@ export async function handleVennPodcast(
       project_id: projectId ?? recipe.anchor_id ?? matchCarryProject(parsed.carry_project, corpus.making),
     })
 
-    const { audio, contentType, ext, seconds, model } = await speakScript(parsed.turns, deadline - Date.now(), trace)
+    const { audio, contentType, ext, seconds, model, turnStartSeconds } = await speakScript(parsed.turns, deadline - Date.now(), trace)
+
+    const timedTurns = parsed.turns.map((turn, idx) => {
+      const startSec = turnStartSeconds[idx]
+      return typeof startSec === 'number' && Number.isFinite(startSec)
+        ? { ...turn, start_sec: startSec }
+        : turn
+    })
 
     await updateRow({ stage: 'uploading' })
     const path = `${userId}/venn/${episodeId}.${ext}`
@@ -363,7 +375,7 @@ export async function handleVennPodcast(
         stage: null,
         audio_path: path,
         seconds: Math.round(seconds),
-        script: { turns: parsed.turns, model },
+        script: { turns: timedTurns, model },
         error: null,
         updated_at: new Date().toISOString(),
       })

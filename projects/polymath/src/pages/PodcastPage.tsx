@@ -230,7 +230,7 @@ function PodcastStudioInner() {
     (memories?.length ?? 0) === 0
 
   return (
-    <div>
+    <div className="page-bottom">
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
         <header className="space-y-2">
           <h1 className="font-display text-[28px] sm:text-[32px] font-bold leading-tight" style={{ color: 'var(--txt)' }}>
@@ -268,7 +268,13 @@ function PodcastStudioInner() {
               type="button"
               disabled={submitting || Boolean(makingEpisode)}
               onClick={() => { void handleCreate() }}
-              className="neon-button inline-flex items-center gap-2 min-h-[48px] px-5 disabled:opacity-50"
+              className="riso-btn on-pastel w-full sm:w-auto justify-center min-h-[48px] px-5 !rounded-full text-[14px] font-bold disabled:opacity-50"
+              style={{
+                background: 'var(--peach)',
+                color: 'var(--ink)',
+                border: '1.5px solid var(--ink)',
+                boxShadow: 'var(--shadow-offset)',
+              }}
             >
               {submitting || makingEpisode ? (
                 <>
