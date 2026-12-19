@@ -28,6 +28,8 @@ export interface ParsedVennScript {
   outside_lens: string | null
   /** The one claim about the outside world the hosts make. Empty when the lens is their own favourite. */
   outside_fact: string
+  /** Every outside claim the hosts make (the first is `outside_fact`). */
+  outside_facts: string[]
   carry: string
   /** The title of the project the takeaway is tried on, as the model wrote it. */
   carry_project: string
@@ -90,7 +92,12 @@ export function parseVennJson(rawText: string, maxTurns: number): ParsedVennScri
     ? parsed.threads.filter((x): x is string => typeof x === 'string' && !!x.trim()).map(x => x.trim().slice(0, 60)).slice(0, 5)
     : []
   const outside_lens = str(parsed.outside_lens) ? str(parsed.outside_lens).slice(0, 220) : null
-  const outside_fact = str(parsed.outside_fact).slice(0, 300)
+  const listed = Array.isArray(parsed.outside_facts)
+    ? parsed.outside_facts.filter((x): x is string => typeof x === 'string' && !!x.trim()).map(x => x.trim().slice(0, 500)).slice(0, 3)
+    : []
+  const single = str(parsed.outside_fact).slice(0, 500)
+  const outside_facts = listed.length ? listed : single ? [single] : []
+  const outside_fact = outside_facts[0] ?? ''
   const carry = str(parsed.carry) ? cleanLine(str(parsed.carry)).slice(0, 200) : turns[turns.length - 1].line
 
   // Said in the closing turns already (the listener's version may follow it): don't say it twice.
@@ -101,7 +108,7 @@ export function parseVennJson(rawText: string, maxTurns: number): ParsedVennScri
   }
 
   const carry_project = str(parsed.carry_project).slice(0, 120)
-  return { title, summary, threads, outside_lens, outside_fact, carry, carry_project, turns }
+  return { title, summary, threads, outside_lens, outside_fact, outside_facts, carry, carry_project, turns }
 }
 
 /** Told to the redraft when its fact failed the check. Pure. */
@@ -112,10 +119,35 @@ export function failedFactNote(fact: string, why: string | undefined): string {
 /** The last resort: their own favourite is the lens, so nothing from outside needs checking. Pure. */
 export const OWN_LENS_NOTE = `\n\nNO OUTSIDE FACT THIS TIME. Two outside lenses failed a web check. Use one of their 4–5★ favourites above as the lens instead, and say nothing about it beyond its title, what kind of thing it is, and why it fits. Leave "outside_fact" as "".`
 
+/** The last resort for an episode built from their own things: no outside claim at all. Pure. */
+export const NO_OUTSIDE_NOTE = `\n\nNO OUTSIDE FACT THIS TIME. The outside cases failed a web check. Make the episode from THEIR THINGS above alone: let the hosts react to them and find what they have in common, and say nothing about the outside world. Leave "outside_facts" as [].`
+
 /** What a draft must clear before it's recorded. Pure. */
 export function lensVerdict(script: ParsedVennScript, check: FactCheck | null): 'ship' | 'redraft' {
   if (!script.outside_fact) return 'ship'
   return check?.verdict === 'true' ? 'ship' : 'redraft'
+}
+
+const words = (s: string) => new Set(s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2))
+
+/** Is this claim one that was already checked (the draft copied it, give or take a word)? Pure. */
+export function isChecked(claim: string, known: string[]): boolean {
+  const mine = words(claim)
+  if (!mine.size) return false
+  return known.some(k => {
+    const theirs = words(k)
+    let both = 0
+    for (const w of mine) if (theirs.has(w)) both++
+    return both / Math.max(mine.size, theirs.size) >= 0.7
+  })
+}
+
+/** Total spoken words in a script. Pure. */
+export const scriptWords = (script: ParsedVennScript) => script.turns.reduce((n, t) => n + WORDS(t.line), 0)
+
+/** Told to the redraft when an episode came out too short for its material. Pure. */
+export function tooShortNote(have: number, want: number): string {
+  return `\n\nYOUR LAST DRAFT WAS ${have} WORDS; THE EPISODE NEEDS ABOUT ${want}. Do not pad and do not invent. Spend the turns on the material above: let each of their things get its own turns, tell each outside case properly (who, where, what happened, how it came out), and let the hosts react to it. Same rules as above.`
 }
 
 export interface DraftDeps {
@@ -222,11 +254,11 @@ export function strayFigureNote(fig: string): string {
 }
 
 /** The hosts telling them what they felt, did or were taught, which only they can say. */
-const MIND_READING = /\b(you (race|rush|rushed|tend|always|never|keep (doing|on)|probably|must have|secretly|avoid|assume|only think|believe|expect|are afraid|were afraid)|taught you|you('re| are) (really|actually) (trying|avoiding)|just to (mark|get) (it )?(down|done)|the plan is|so you (plan|want|decided)|that'?s why you|because you|might just be (that|the))\b/i
+const MIND_READING = /\b(you (race|rush|rushed|tend|always|never|keep (doing|on)|probably|must have|secretly|avoid|assume|only think|believe|expect|are afraid|were afraid)|taught you|you('re| are) (really|actually) (trying|avoiding)|just to (mark|get) (it )?(down|done)|the plan is|so you (plan|want|decided)|that'?s why you|because you|might just be (that|the)|makes (total |perfect )?sense (why|that) you|you (mentally|quietly|secretly|subconsciously)|you feel (like|that|as if)|you want (it|that|the) )\b/i
 // "You wondered about saying less" became "you started paring the text back":
 // a deed they never reported (five testers, 20 Dec 2026). Only flagged when the
 // verb isn't in their own words.
-const DEEDS = /\byou(?:'ve)? (kept|started|decided|began|chose|made|cut|trimmed|stopped|switched|rewrote|dropped|gave up|pared)\b/gi
+const DEEDS = /\byou(?:'ve)? (kept|started|decided|began|chose|made|cut|trimmed|stopped|switched|rewrote|dropped|gave up|pared|figured|felt|wanted|installed|removed)\b/gi
 export function mindReading(script: ParsedVennScript, captures: string[] = []): string | null {
   const theirs = captures.join(' ').toLowerCase()
   for (const t of script.turns) {
@@ -276,7 +308,13 @@ const REDRAFT_ROOM_MS = 120_000
  */
 export async function draftCheckedScript(
   prompt: string,
-  opts: { maxTurns: number; maxTokens: number; deadline: number; hasTaste: boolean; trace: string[]; past?: PastEpisode[]; book?: string | null; captures?: string[] },
+  opts: {
+    maxTurns: number; maxTokens: number; deadline: number; hasTaste: boolean; trace: string[]; past?: PastEpisode[]; book?: string | null; captures?: string[]
+    /** Outside claims already checked on the web; a draft that copies one needn't be checked again. */
+    known?: string[]
+    /** A script shorter than this gets one redraft told to use its material. */
+    minWords?: number
+  },
   deps: DraftDeps = liveDeps(opts.maxTokens, opts.past ?? []),
 ): Promise<ParsedVennScript> {
   const { maxTurns, deadline, hasTaste, trace } = opts
@@ -289,6 +327,7 @@ export async function draftCheckedScript(
   let bookNote = ''
   let redraftedForQuote = false
   let toneRedrafts = 0
+  let redraftedForLength = false
 
   while (unreadable < 2) {
     const left = deadline - Date.now()
@@ -321,7 +360,7 @@ export async function draftCheckedScript(
     if (toneRedrafts < 2) {
       const fight = stagedFight(script)
       const reads = fight ? null : mindReading(script, opts.captures)
-      const fig = fight || reads ? null : strayFigure(script, [script.outside_fact ?? '', ...(opts.captures ?? [])])
+      const fig = fight || reads ? null : strayFigure(script, [...script.outside_facts, ...(opts.known ?? []), ...(opts.captures ?? [])])
       if ((fight || reads || fig) && deadline - Date.now() > REDRAFT_ROOM_MS) {
         toneRedrafts++
         trace.push(`${fight ? 'staged argument' : reads ? 'read their mind' : 'unchecked figure'} (“${(fight ?? reads ?? fig)!.slice(0, 50)}”): redrafting`)
@@ -339,20 +378,31 @@ export async function draftCheckedScript(
         continue
       }
     }
-    if (!script.outside_fact) {
+    // Too short for what it had to work with: one redraft, if there's time.
+    if (opts.minWords && !redraftedForLength && scriptWords(script) < opts.minWords && deadline - Date.now() > REDRAFT_ROOM_MS) {
+      redraftedForLength = true
+      trace.push(`only ${scriptWords(script)} words (want ${opts.minWords}+): redrafting`)
+      note = bookNote + tooShortNote(scriptWords(script), Math.round(opts.minWords * 1.2))
+      continue
+    }
+    if (!script.outside_facts.length) {
       trace.push('lens: their own, nothing to check')
       return script
     }
-    const check = await deps.check(script.outside_fact, Math.min(CHECK_MS, deadline - Date.now() - LEAVE_FOR_AUDIO_MS))
-    trace.push(`fact ${check.verdict}: ${script.outside_fact.slice(0, 80)}${check.why ? ` (${check.why})` : ''}`)
-    if (lensVerdict(script, check) === 'ship') {
-      // What the card shows is the line that was checked, not a looser summary.
-      return { ...script, outside_lens: script.outside_fact }
+    // Claims already checked on the web skip the second look; every other one is checked now, together.
+    const toCheck = script.outside_facts.filter(f => !isChecked(f, opts.known ?? []))
+    const budget = Math.min(CHECK_MS, deadline - Date.now() - LEAVE_FOR_AUDIO_MS)
+    const checks = await Promise.all(toCheck.map(f => deps.check(f, budget)))
+    toCheck.forEach((f, i) => trace.push(`fact ${checks[i].verdict}: ${f.slice(0, 80)}${checks[i].why ? ` (${checks[i].why})` : ''}`))
+    const failed = checks.findIndex(c => c.verdict !== 'true')
+    if (failed < 0) {
+      // What the card shows is what was checked, not a looser summary.
+      return { ...script, outside_lens: script.outside_facts.join(' ').slice(0, 480) }
     }
     fails++
-    if (fails >= 2 && !hasTaste) break
+    if (fails >= 2 && !hasTaste && !opts.known) break
     if (fails >= 3) break
-    note = bookNote + (fails === 1 ? failedFactNote(script.outside_fact, check.why) : OWN_LENS_NOTE)
+    note = bookNote + (fails === 1 ? failedFactNote(toCheck[failed], checks[failed].why) : opts.known ? NO_OUTSIDE_NOTE : OWN_LENS_NOTE)
   }
   throw new Error(
     fails > 0

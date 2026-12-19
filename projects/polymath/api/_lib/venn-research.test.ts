@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest'
+import { findOutsideMaterial, parseResearch, researchPrompt } from './venn-research.js'
+import type { ThreadItem } from './venn-recipe.js'
+
+const items: ThreadItem[] = [
+  { kind: 'memory', id: 'a', title: 'A', said: 'I keep leaving the border off.', month: 'March 2026' },
+  { kind: 'project', id: 'b', title: 'Quilt', said: 'A quilt in forty squares.', month: '' },
+]
+const case1 = 'In 1912 a tailor in Vienna named Franz Reichelt jumped from the Eiffel Tower wearing a coat he had made, which failed to open as a parachute, and he died.'
+const case2 = 'In 1854 John Snow mapped cholera deaths on Broad Street in London and traced them to one water pump, which the parish then closed by removing its handle.'
+
+describe('parseResearch', () => {
+  it('reads the question and the cases, dropping ones that are too thin or run on', () => {
+    const r = parseResearch(JSON.stringify({
+      question: 'When does leaving something out finish it?',
+      finds: [{ field: 'medicine', claim: case2 }, { field: 'x', claim: 'Too short.' }, { claim: 'word '.repeat(120) }],
+    }))
+    expect(r.question).toMatch(/leaving/)
+    expect(r.finds).toHaveLength(1)
+  })
+  it('is empty on garbage', () => {
+    expect(parseResearch('not json').finds).toEqual([])
+  })
+})
+
+describe('researchPrompt', () => {
+  it('shows their things and the plain rules, and what was used before', () => {
+    const p = researchPrompt(items, ['Tacoma Narrows'])
+    expect(p).toMatch(/A note \(March 2026\): "I keep leaving the border off\."/)
+    expect(p).toMatch(/A project of theirs: Quilt/)
+    expect(p).toMatch(/Tacoma Narrows/)
+    expect(p).toMatch(/THREE real cases/)
+  })
+})
+
+describe('findOutsideMaterial', () => {
+  const answer = JSON.stringify({ question: 'Q?', finds: [{ field: 'a', claim: case1 }, { field: 'b', claim: case2 }, { field: 'c', claim: case2 + ' More.' }] })
+  it('keeps up to two cases that pass a second check', async () => {
+    const trace: string[] = []
+    const out = await findOutsideMaterial(items, [], Date.now() + 200_000, trace, {
+      ask: async () => answer,
+      check: async c => ({ verdict: c === case1 ? 'false' : 'true', why: 'x' }),
+    })
+    expect(out.question).toBe('Q?')
+    expect(out.claims).toEqual([case2, case2 + ' More.'])
+    expect(trace.some(t => t.startsWith('outside false'))).toBe(true)
+  })
+  it('gives nothing, not an error, when nothing passes or the search fails', async () => {
+    const trace: string[] = []
+    const none = await findOutsideMaterial(items, [], Date.now() + 200_000, trace, {
+      ask: async () => answer, check: async () => ({ verdict: 'unsure' }),
+    })
+    expect(none.claims).toEqual([])
+    const boom = await findOutsideMaterial(items, [], Date.now() + 200_000, [], { ask: async () => { throw new Error('down') }, check: async () => ({ verdict: 'true' }) })
+    expect(boom.claims).toEqual([])
+  })
+  it('does not start with too little time left', async () => {
+    let asked = 0
+    await findOutsideMaterial(items, [], Date.now() + 60_000, [], { ask: async () => { asked++; return answer }, check: async () => ({ verdict: 'true' }) })
+    expect(asked).toBe(0)
+  })
+})

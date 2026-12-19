@@ -1,0 +1,274 @@
+/**
+ * Which of their things an episode is built from. Pure + tested.
+ *
+ * Why (20 Dec 2026, owner): a pattern episode had ~100 words of true material,
+ * so it came out two minutes long and padded with invention. The fix is more
+ * real material, not more words: one TRIGGER (a note from this week, or a
+ * note nothing has used for 60 days), the two or three things of theirs that
+ * link to it, and outside cases found on the web.
+ *
+ * The links are a graph worked out from the vectors they already have
+ * (notes, list items, projects), like Obsidian's but never shown: nobody
+ * sees it, it only picks what an episode is made from. Each thing used gets
+ * a counter and a last-used date (`podcast_uses`), so over weeks every note
+ * gets its turn and nothing is the subject twice.
+ *
+ * Measured space (CLAUDE.md, embeddings): real meaning matches score 0.6-0.7,
+ * noise 0.50-0.58, restatements 0.93+. So a link needs 0.6 and stays under
+ * 0.94; among those, the ones that are related but not more of the same win.
+ */
+
+import type { Recipe, ThreadItem, ThreadPlan, PastRecipe } from './venn-recipe.js'
+
+export type NodeKind = 'memory' | 'list_item' | 'project'
+
+export interface GraphNode {
+  kind: NodeKind
+  id: string
+  title: string
+  /** What they said, or what it is, in whole sentences. */
+  said: string
+  /** When it was captured or added (ISO). */
+  at: string | null
+  vec: number[] | null
+  /** A project being made now. */
+  making?: boolean
+  /** An Update note: a progress log. It can be linked to, never the trigger. */
+  update?: boolean
+}
+
+export interface UseRecord { uses: number; last_used_at: string | null }
+export type Usage = Map<string, UseRecord>
+
+export const RECENT_DAYS = 7
+export const OLD_DAYS = 60
+/** A note or list item used in an episode this recently isn't linked again. */
+export const RELINK_DAYS = 30
+export const LINK_FLOOR = 0.6
+export const LINK_CEIL = 0.94
+export const LINKS_WANTED = 2
+
+const DAY = 86_400_000
+const key = (kind: string, id: string) => `${kind}:${id}`
+export const nodeKey = (n: { kind: string; id: string }) => key(n.kind, n.id)
+
+export function cos(a: number[], b: number[]): number {
+  let dot = 0, na = 0, nb = 0
+  const n = Math.min(a.length, b.length)
+  for (let i = 0; i < n; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i] }
+  return na && nb ? dot / Math.sqrt(na * nb) : 0
+}
+
+/** pgvector comes back as a JSON string; accept an array too. */
+export function parseVec(v: unknown): number[] | null {
+  if (Array.isArray(v)) return v.length ? (v as number[]) : null
+  if (typeof v === 'string') {
+    try {
+      const p = JSON.parse(v)
+      return Array.isArray(p) && p.length ? (p as number[]) : null
+    } catch { return null }
+  }
+  return null
+}
+
+const lastUsedMs = (u?: UseRecord) => (u?.last_used_at ? Date.parse(u.last_used_at) : NaN)
+
+function usedWithin(usage: Usage, n: GraphNode, days: number, now: number): boolean {
+  const t = lastUsedMs(usage.get(nodeKey(n)))
+  return Number.isFinite(t) && now - t < days * DAY
+}
+
+/**
+ * Who can start an episode. A note or list item with a vector: from this
+ * week and never used, or older than 60 days and not used in the last 60.
+ */
+export function triggerPools(nodes: GraphNode[], usage: Usage, now: number): { recent: GraphNode[]; old: GraphNode[] } {
+  const recent: GraphNode[] = []
+  const old: GraphNode[] = []
+  for (const n of nodes) {
+    if (n.kind === 'project' || n.update || !n.vec || !n.at) continue
+    const age = (now - Date.parse(n.at)) / DAY
+    if (!Number.isFinite(age)) continue
+    const u = usage.get(nodeKey(n))
+    if (age <= RECENT_DAYS) {
+      if (!u || u.uses === 0) recent.push(n)
+    } else if (age > OLD_DAYS && !usedWithin(usage, n, OLD_DAYS, now)) {
+      old.push(n)
+    }
+  }
+  return { recent, old }
+}
+
+/** Least used first, then longest unused, then a random pick among the rest. */
+export function rankTriggers(pool: GraphNode[], usage: Usage, rand: () => number = Math.random): GraphNode[] {
+  return pool
+    .map(n => {
+      const u = usage.get(nodeKey(n))
+      return { n, uses: u?.uses ?? 0, last: Number.isFinite(lastUsedMs(u)) ? lastUsedMs(u) : -Infinity, r: rand() }
+    })
+    .sort((a, b) => a.uses - b.uses || a.last - b.last || a.r - b.r)
+    .map(x => x.n)
+}
+
+export interface Link { node: GraphNode; sim: number }
+
+/**
+ * How interesting a link of this similarity is. The nearest things in a corpus
+ * are usually more of the same (a dry run on the real notes linked three
+ * progress notes on one novel: "how do you measure progress"). A link is worth
+ * most in the band where it is plainly related but about something else, so
+ * past this point nearer counts for less.
+ */
+export const SWEET_SIM = 0.72
+export function interest(sim: number): number {
+  return sim <= SWEET_SIM ? sim : SWEET_SIM - (sim - SWEET_SIM) * 0.6
+}
+/** A different kind of thing than the trigger (a list item or project beside a note). */
+const KIND_BONUS = 0.04
+/** How hard a second link is pushed away from the first. */
+const SPREAD = 0.5
+const SPREAD_FROM = 0.55
+
+/**
+ * What a trigger links to: up to two of the things in their world that are
+ * related by meaning but not just more of the same, the second pushed away
+ * from the first so the three things cover different ground.
+ */
+export function linksFor(trigger: GraphNode, nodes: GraphNode[], usage: Usage, now: number, wanted = LINKS_WANTED): Link[] {
+  if (!trigger.vec) return []
+  const pool: Link[] = []
+  for (const n of nodes) {
+    if (!n.vec || nodeKey(n) === nodeKey(trigger)) continue
+    // A note or list item an episode used lately isn't pulled in again; a project can come up often.
+    if (n.kind !== 'project' && usedWithin(usage, n, RELINK_DAYS, now)) continue
+    const sim = cos(trigger.vec, n.vec)
+    if (sim >= LINK_FLOOR && sim < LINK_CEIL) pool.push({ node: n, sim })
+  }
+  const out: Link[] = []
+  while (out.length < wanted) {
+    let best: Link | null = null
+    let bestScore = -Infinity
+    for (const c of pool) {
+      const close = out.map(o => cos(o.node.vec!, c.node.vec!))
+      // Not a restatement of a link already taken.
+      if (close.some(x => x >= LINK_CEIL)) continue
+      const spread = close.length ? SPREAD * Math.max(0, Math.max(...close) - SPREAD_FROM) : 0
+      const score = interest(c.sim) + (c.node.kind !== trigger.kind ? KIND_BONUS : 0) - spread
+      if (score > bestScore) { best = c; bestScore = score }
+    }
+    if (!best) break
+    out.push(best)
+    pool.splice(pool.indexOf(best), 1)
+  }
+  return out
+}
+
+export interface ThreadPick { pool: 'recent' | 'old'; trigger: GraphNode; links: Link[] }
+
+/**
+ * The trigger and what it links to. Alternates a note from this week with an
+ * old one nothing has used (the owner listens about twice a week); whichever
+ * pool is empty, or has nothing that links to anything, gives way to the other.
+ */
+export function pickThread(
+  nodes: GraphNode[],
+  usage: Usage,
+  past: PastRecipe[],
+  now: number = Date.now(),
+  rand: () => number = Math.random,
+): ThreadPick | null {
+  const pools = triggerPools(nodes, usage, now)
+  const lastPool = past.find(p => p.thread?.pool)?.thread?.pool
+  const order: ('recent' | 'old')[] = lastPool === 'recent' ? ['old', 'recent'] : ['recent', 'old']
+  for (const pool of order) {
+    for (const trigger of rankTriggers(pools[pool], usage, rand).slice(0, 25)) {
+      const links = linksFor(trigger, nodes, usage, now)
+      if (links.length) return { pool, trigger, links }
+    }
+  }
+  return null
+}
+
+/** A node as the prompt sees it. */
+export function toItem(n: GraphNode): ThreadItem {
+  const t = n.at ? Date.parse(n.at) : NaN
+  const month = Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : ''
+  return { kind: n.kind, id: n.id, title: n.title, said: n.said, month }
+}
+
+/**
+ * The making project nearest to the thread, where the takeaway is tried.
+ * Not the one the last episode used when another is nearly as close.
+ */
+export function nearestMaking(
+  pick: ThreadPick,
+  nodes: GraphNode[],
+  past: PastRecipe[],
+): GraphNode | null {
+  const vecs = [pick.trigger, ...pick.links.map(l => l.node)].map(n => n.vec).filter((v): v is number[] => !!v)
+  if (!vecs.length) return null
+  const centre = vecs[0].map((_, i) => vecs.reduce((s, v) => s + v[i], 0) / vecs.length)
+  const linked = new Set(pick.links.filter(l => l.node.kind === 'project').map(l => nodeKey(l.node)))
+  const ranked = nodes
+    .filter(n => n.kind === 'project' && n.making && n.vec)
+    .map(n => ({ n, sim: cos(centre, n.vec!) + (linked.has(nodeKey(n)) ? 0.05 : 0) }))
+    .sort((a, b) => b.sim - a.sim)
+  if (!ranked.length) return null
+  const lastId = past[0]?.anchor_id ?? null
+  const top = ranked[0]
+  if (top.n.id !== lastId) return top.n
+  return ranked.find(r => r.n.id !== lastId && r.sim >= top.sim - 0.05)?.n ?? top.n
+}
+
+/** What the checks treat as their own words: every quote the thread offers. Pure. */
+export function threadCaptures(t: ThreadPlan): string[] {
+  return [t.trigger, ...t.links].map(i => `${i.title}. ${i.said}`)
+}
+
+/** The thread as a recipe (venn-recipe.ts). `making` is where the takeaway lands. */
+export function threadRecipe(
+  pick: ThreadPick,
+  outside: { question: string | null; claims: string[] },
+  anchor: { id: string; title: string; lastSaid: string | null } | null,
+  now: number = Date.now(),
+): Recipe {
+  return {
+    anchor_id: anchor?.id ?? null,
+    anchor_title: anchor?.title ?? null,
+    problem: anchor?.lastSaid ?? null,
+    far: null,
+    field: null,
+    format: 'thread',
+    thread: {
+      pool: pick.pool,
+      trigger: toItem(pick.trigger),
+      links: pick.links.map(l => toItem(l.node)),
+      question: outside.question,
+      outside: outside.claims,
+      at: new Date(now).toISOString(),
+    },
+  }
+}
+
+/** Usage rebuilt from stored recipes, for when the table isn't there yet. Pure. */
+export function usageFromRecipes(past: PastRecipe[]): Usage {
+  const usage: Usage = new Map()
+  for (const p of past) {
+    const t = p.thread
+    if (!t) continue
+    for (const ref of [t.trigger, ...(t.links ?? [])]) {
+      if (!ref) continue
+      const k = key(ref.kind, ref.id)
+      const cur = usage.get(k) ?? { uses: 0, last_used_at: null }
+      cur.uses++
+      if (t.at && (!cur.last_used_at || t.at > cur.last_used_at)) cur.last_used_at = t.at
+      usage.set(k, cur)
+    }
+  }
+  return usage
+}
+
+/** The new counts after an episode used these. Pure. */
+export function bumpedUsage(usage: Usage, used: { kind: string; id: string }[], at: string): { kind: string; id: string; uses: number; last_used_at: string }[] {
+  return used.map(u => ({ kind: u.kind, id: u.id, uses: (usage.get(key(u.kind, u.id))?.uses ?? 0) + 1, last_used_at: at }))
+}

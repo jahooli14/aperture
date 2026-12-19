@@ -232,3 +232,81 @@ describe('strayFigure', () => {
     expect(strayFigure(sc('You said 19 pages and 123 pages.'), ['19 pages done out of 123 pages'])).toBeNull()
   })
 })
+
+import { isChecked, scriptWords, tooShortNote, parseVennJson as parseJson, draftCheckedScript as draft } from './venn-script.js'
+import { episodeSize } from './venn-arc.js'
+
+describe('thread episodes (20 Dec 2026)', () => {
+  const turn = (i: number) => ({ who: i % 2 ? 'B' : 'A', line: `This is turn number ${i} and it says a few plain things about the work.` })
+  const json = (extra: Record<string, unknown>) => JSON.stringify({ title: 'T', summary: 'S', carry: 'Do a thing.', turns: Array.from({ length: 12 }, (_, i) => turn(i)), ...extra })
+
+  it('reads several outside facts, and a single one as before', () => {
+    const many = parseJson(json({ outside_facts: ['One fact here.', 'Two fact here.'] }), 44)!
+    expect(many.outside_facts).toEqual(['One fact here.', 'Two fact here.'])
+    expect(many.outside_fact).toBe('One fact here.')
+    const one = parseJson(json({ outside_fact: 'Only one.' }), 44)!
+    expect(one.outside_facts).toEqual(['Only one.'])
+    expect(parseJson(json({}), 44)!.outside_facts).toEqual([])
+  })
+
+  it('knows a claim it already checked, give or take a word', () => {
+    const k = ['In 1854 John Snow mapped cholera deaths on Broad Street in London and traced them to one water pump.']
+    expect(isChecked('In 1854 John Snow mapped the cholera deaths on Broad Street in London and traced them to a water pump.', k)).toBe(true)
+    expect(isChecked('In 1912 a tailor jumped from the Eiffel Tower.', k)).toBe(false)
+  })
+
+  it('sizes a thread episode at about four minutes, shorter with no outside case', () => {
+    expect(episodeSize(false, 'thread').words).toBe(620)
+    expect(episodeSize(false, 'thread').minutes).toBe('4-minute')
+    expect(episodeSize(false, 'thread', 0).words).toBe(380)
+    expect(episodeSize(false, 'question').words).toBe(720)
+  })
+
+  it('redrafts once when the script is too short, then lets it through', async () => {
+    const short = parseJson(json({}), 44)!
+    expect(scriptWords(short)).toBeGreaterThan(100)
+    expect(tooShortNote(200, 600)).toMatch(/200 WORDS/)
+    let drafts = 0
+    const out = await draft('p', { maxTurns: 44, maxTokens: 1000, deadline: Date.now() + 300_000, hasTaste: false, trace: [], minWords: 5000 }, {
+      draft: async () => { drafts++; return json({}) },
+      check: async () => ({ verdict: 'true' }),
+    })
+    expect(drafts).toBe(2)
+    expect(out.turns.length).toBeGreaterThan(10)
+  })
+
+  it('checks only the facts it has not already checked, all together, and ships when all hold', async () => {
+    const checked: string[] = []
+    const out = await draft('p', { maxTurns: 44, maxTokens: 1000, deadline: Date.now() + 300_000, hasTaste: false, trace: [], known: ['Snow mapped cholera deaths on Broad Street in London in 1854.'] }, {
+      draft: async () => json({ outside_facts: ['Snow mapped cholera deaths on Broad Street in London in 1854.', 'A brand new claim about bridges.'] }),
+      check: async c => { checked.push(c); return { verdict: 'true' } },
+    })
+    expect(checked).toEqual(['A brand new claim about bridges.'])
+    expect(out.outside_lens).toMatch(/Snow/)
+    expect(out.outside_lens).toMatch(/bridges/)
+  })
+
+  it('falls back to no outside facts after two failed checks', async () => {
+    let n = 0
+    const notes: string[] = []
+    const out = await draft('p', { maxTurns: 44, maxTokens: 1000, deadline: Date.now() + 300_000, hasTaste: false, trace: [], known: [] }, {
+      draft: async p => { notes.push(p); n++; return n < 3 ? json({ outside_facts: ['A bad claim number ' + n] }) : json({}) },
+      check: async () => ({ verdict: 'false', why: 'no' }),
+    })
+    expect(n).toBe(3)
+    expect(notes[2]).toMatch(/THEIR THINGS above alone/)
+    expect(out.outside_facts).toEqual([])
+  })
+})
+
+describe('mind-reading, second pass (20 Dec 2026)', () => {
+  const mk = (line: string) => ({ title: 'T', summary: '', threads: [], outside_lens: null, outside_fact: '', outside_facts: [], carry: '', carry_project: '', turns: [{ who: 'A' as const, line }] })
+  it('catches told feelings and invented deeds', () => {
+    expect(mindReading(mk("It makes total sense why you'd want twenty hours to be the number."))).toBeTruthy()
+    expect(mindReading(mk('You mentally draw a boundary around where it stops.'))).toBeTruthy()
+    expect(mindReading(mk('You figured that meant another twenty hours.'), ['I did eleven pages'])).toBeTruthy()
+  })
+  it('lets their own words through', () => {
+    expect(mindReading(mk('You figured it out in March.'), ['I figured it out'])).toBeNull()
+  })
+})

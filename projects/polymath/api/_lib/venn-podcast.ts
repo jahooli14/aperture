@@ -24,6 +24,9 @@ import { gatherCorpus, type VennMode } from './venn-corpus.js'
 import { buildVennPrompt, type VennLength } from './venn-prompt.js'
 import { matchCarryProject } from './venn-carry.js'
 import { pickRecipe, varietyReport, type Recipe } from './venn-recipe.js'
+import { nearestMaking, pickThread, threadCaptures, threadRecipe, toItem, type ThreadPick, type Usage } from './venn-graph.js'
+import { loadGraphNodes, loadUsage, recordUse } from './venn-thread.js'
+import { findOutsideMaterial } from './venn-research.js'
 
 export type { VennMode, VennLength }
 export type VennStatus = 'making' | 'ready' | 'failed'
@@ -275,17 +278,43 @@ export async function handleVennPodcast(
     const corpus = await gatherCorpus(supabase, userId, mode, projectId, projectIds)
     trace.push(`corpus: ${corpus.focusProjects.length} focus, ${corpus.recentNotes.length} recent notes, ${corpus.olderNotes.length} older, ${corpus.taste.length} taste`)
 
-    // Code picks the project, its problem, a far thing and a far field (venn-recipe.ts).
-    const recipe: Recipe = pickRecipe({
-      making: corpus.making,
-      liveId: corpus.liveId,
-      forcedAnchorId: projectId,
-      farPool: corpus.farPool,
-      books: corpus.books,
-      patterns: corpus.patterns,
-      past: corpus.pastRecipes,
-    })
-    trace.push(`recipe: ${recipe.format}${recipe.pattern ? ` (“${recipe.pattern.name.slice(0, 50)}” · ${recipe.pattern.evidence.length} captures)` : ''} on ${recipe.anchor_title ?? 'no project'} | field ${recipe.field ?? 'none'} | far ${recipe.far ? `${recipe.far.kind}: ${recipe.far.text.slice(0, 60)}` : 'none'}${corpus.lastTry ? ' | opens on the last try' : ''}`)
+    // The default episode: a trigger note, what links to it, and checked outside
+    // cases (venn-graph.ts, venn-research.ts). Asked-for episodes (a project, a
+    // note, their own words) and an empty graph use the older recipe below.
+    let recipe: Recipe | null = null
+    let pick: ThreadPick | null = null
+    let usage: Usage = new Map()
+    if (mode === 'venn' && !projectId && !customPrompt && projectIds.length === 0) {
+      try {
+        const nodes = await loadGraphNodes(supabase, userId)
+        usage = await loadUsage(supabase, userId, corpus.pastRecipes)
+        pick = pickThread(nodes, usage, corpus.pastRecipes)
+        trace.push(`graph: ${nodes.length} things${pick ? `, ${pick.pool} trigger "${pick.trigger.title.slice(0, 40)}" links ${pick.links.map(l => `${l.node.kind}:${l.node.title.slice(0, 30)} ${l.sim.toFixed(2)}`).join(', ')}` : ', nothing to start from'}`)
+        if (pick) {
+          const items = [toItem(pick.trigger), ...pick.links.map(l => toItem(l.node))]
+          const outside = await findOutsideMaterial(items, corpus.pastEpisodes.map(e => e.outside_lens).filter((l): l is string => !!l), deadline, trace)
+          const nearest = nearestMaking(pick, nodes, corpus.pastRecipes)
+          const anchor = nearest ? corpus.making.find(m => m.id === nearest.id) ?? null : null
+          recipe = threadRecipe(pick, outside, anchor)
+        }
+      } catch (e) {
+        pick = null
+        trace.push(`graph failed: ${e instanceof Error ? e.message.slice(0, 80) : String(e)}`)
+      }
+    }
+    // Otherwise code picks the project, its problem, a far thing and a far field (venn-recipe.ts).
+    if (!recipe) {
+      recipe = pickRecipe({
+        making: corpus.making,
+        liveId: corpus.liveId,
+        forcedAnchorId: projectId,
+        farPool: corpus.farPool,
+        books: corpus.books,
+        patterns: corpus.patterns,
+        past: corpus.pastRecipes,
+      })
+    }
+    trace.push(`recipe: ${recipe.format}${recipe.thread ? ` (${recipe.thread.pool}: ${1 + recipe.thread.links.length} things, ${recipe.thread.outside.length} outside)` : recipe.pattern ? ` (“${recipe.pattern.name.slice(0, 50)}” · ${recipe.pattern.evidence.length} captures)` : ''} on ${recipe.anchor_title ?? 'no project'} | field ${recipe.field ?? 'none'} | far ${recipe.far ? `${recipe.far.kind}: ${recipe.far.text.slice(0, 60)}` : 'none'}${corpus.lastTry ? ' | opens on the last try' : ''}`)
     trace.push(varietyReport([recipe, ...corpus.pastRecipes]).line)
     // The recipe column comes with 20261213_venn_recipe.sql; without it, carry on.
     const { error: recipeErr } = await updateRow({ stage: 'writing', recipe })
@@ -301,7 +330,10 @@ export async function handleVennPodcast(
       trace,
       past: corpus.pastEpisodes.map(e => ({ title: e.title, summary: e.summary })),
       book: recipe.format === 'book' && recipe.far ? bookTitle(recipe.far.text) : null,
-      captures: recipe.pattern?.evidence,
+      captures: recipe.thread ? threadCaptures(recipe.thread) : recipe.pattern?.evidence,
+      // The outside cases were checked when they were found; the script may copy them.
+      known: recipe.thread?.outside,
+      minWords: recipe.thread ? (recipe.thread.outside.length ? 500 : 300) : undefined,
     })
 
     await updateRow({
@@ -341,6 +373,8 @@ export async function handleVennPodcast(
 
     if (readyErr || !readyRow) throw new Error(readyErr?.message ?? 'Could not finalise episode')
 
+    // Only a finished episode uses up its material (podcast_uses; a missing table is fine).
+    if (pick) await recordUse(supabase, userId, usage, pick).catch(() => {})
     await pruneOldAudio(supabase, userId).catch(() => {})
     return res.status(200).json({ available: true, episode: await toView(supabase, readyRow as EpisodeRow), trace })
   } catch (e) {

@@ -26,7 +26,7 @@
  *   list taken seriously. Rotates.
  */
 
-export type EpisodeFormat = 'question' | 'story' | 'book' | 'pattern'
+export type EpisodeFormat = 'question' | 'story' | 'book' | 'pattern' | 'thread'
 export type FarKind = 'line' | 'list' | 'note'
 
 export interface FarThing { kind: FarKind; text: string }
@@ -35,6 +35,33 @@ export interface FarThing { kind: FarKind; text: string }
  *  the real captures it rests on (title and month, nothing invented), and the
  *  Making now projects among them. */
 export interface PatternLine { name: string; evidence: string[]; project_ids: string[] }
+
+/** One thing an episode is built from: a note, a list item or a project, in their words. */
+export interface ThreadItem {
+  kind: 'memory' | 'list_item' | 'project'
+  id: string
+  title: string
+  /** What they said, or what it is, in whole sentences. */
+  said: string
+  month: string
+}
+
+/**
+ * A trigger note and the things it links to (venn-graph.ts), plus the outside
+ * material found and checked for it (venn-research.ts). The back-end only:
+ * nobody sees the links.
+ */
+export interface ThreadPlan {
+  pool: 'recent' | 'old'
+  trigger: ThreadItem
+  links: ThreadItem[]
+  /** The app's guess at the one question they share; the draft may sharpen it. */
+  question: string | null
+  /** Short real cases from outside, each checked on the web. */
+  outside: string[]
+  /** When it was picked, so a missing usage table can still be worked out. */
+  at: string
+}
 
 export interface Recipe {
   anchor_id: string | null
@@ -47,6 +74,8 @@ export interface Recipe {
   format: EpisodeFormat
   /** Set for the 'pattern' format: what they keep doing, and where it shows. */
   pattern?: { name: string; evidence: string[] } | null
+  /** Set for the 'thread' format: a trigger note, what it links to, and outside material. */
+  thread?: ThreadPlan | null
 }
 
 /** A past episode's recipe as stored (any field may be missing on old rows). */
@@ -57,6 +86,7 @@ export interface PastRecipe {
   field?: string | null
   format?: EpisodeFormat | null
   pattern?: { name: string } | null
+  thread?: { pool?: 'recent' | 'old'; at?: string; trigger?: { kind: string; id: string }; links?: { kind: string; id: string }[] } | null
 }
 
 /**

@@ -64,3 +64,47 @@ describe('the pattern episode', () => {
     expect(buildVennPrompt('venn', 'quick', corpus, null, recipe)).not.toContain('THE PATTERN')
   })
 })
+
+describe('the thread prompt (20 Dec 2026)', () => {
+  const thread: Recipe = {
+    anchor_id: 'book', anchor_title: 'Going Analogue', problem: 'Rewriting every line', far: null, field: null, format: 'thread',
+    thread: {
+      pool: 'old', at: '2026-12-20T00:00:00Z', question: 'When is leaving something out finishing it?',
+      trigger: { kind: 'memory', id: 'n1', title: 'Border', said: 'I keep leaving the border off.', month: 'March 2026' },
+      links: [
+        { kind: 'list_item', id: 'l1', title: 'Sans Soleil', said: 'Added to their "Films" list, 5 stars.', month: 'May 2026' },
+        { kind: 'project', id: 'p1', title: 'Quilt', said: 'A quilt in forty squares.', month: '' },
+      ],
+      outside: ['In 1854 John Snow mapped cholera deaths on Broad Street in London and traced them to one pump.', 'Another checked case about a bridge in 1940 in Washington.'],
+    },
+  }
+  it('gives the source, what it links to, the guess and both checked cases', () => {
+    const p = buildVennPrompt('venn', 'quick', corpus, null, thread)
+    expect(p).toContain('SOURCE, a note (March 2026): "I keep leaving the border off."')
+    expect(p).toContain('LINKED 1, on their lists (May 2026): Sans Soleil')
+    expect(p).toContain('LINKED 2, a project of theirs: Quilt')
+    expect(p).toContain('When is leaving something out finishing it?')
+    expect(p).toContain('OUTSIDE MATERIAL (each paragraph was checked on the web')
+    expect(p).toContain('1. In 1854 John Snow')
+    expect(p).toContain('"outside_facts"')
+    expect(p).toContain('4-minute')
+    expect(p).toContain('about 620 words')
+    expect(p).toContain('tried on "Going Analogue"')
+  })
+  it('has no second-topic rule from the old format and no single outside fact field', () => {
+    const p = buildVennPrompt('venn', 'quick', corpus, null, thread)
+    expect(p).not.toContain('Only two things are in it')
+    expect(p).not.toContain('"outside_fact":')
+    expect(p).not.toContain('Bring in ONE real, well-known practice')
+  })
+  it('with nothing outside, says so and shortens the episode', () => {
+    const p = buildVennPrompt('venn', 'quick', corpus, null, { ...thread, thread: { ...thread.thread!, outside: [] } })
+    expect(p).toContain('OUTSIDE MATERIAL: none this time')
+    expect(p).toContain('about 380 words')
+  })
+  it('keeps the old format as it was', () => {
+    const p = buildVennPrompt('venn', 'quick', corpus, null, recipe)
+    expect(p).toContain('Only two things are in it')
+    expect(p).toContain('"outside_fact":')
+  })
+})

@@ -20,7 +20,10 @@ export function buildVennPrompt(
   recipe: Recipe | null = null,
 ): string {
   const isDeep = length === 'deep'
-  const size = episodeSize(isDeep, recipe?.format)
+  const size = episodeSize(isDeep, recipe?.format, recipe?.thread?.outside.length ?? 2)
+  const thread = recipe?.thread ?? null
+  // Their own words are read back: the pattern format and the thread format.
+  const readsBack = !!recipe?.pattern || !!thread
   const minutesLabel = isDeep ? `${size.minutes} deep dive` : `${size.minutes} walk`
 
   const modeDirective: Record<VennMode, string> = {
@@ -75,16 +78,21 @@ ${!anchored && tasteBlock ? `4–5★ TASTE (books, films, music, art they love)
 ${!anchored && readingBlock ? `RECENT READING:\n${readingBlock}\n` : ''}
 ${pastBlock ? `PAST EPISODES ALREADY MADE. Ask a DIFFERENT question from every one of these, not the same question in new words. Bad, after "Why bakers stop trusting recipes": "Why every baker ends up ignoring the method". Also no repeated lens or takeaway:\n${pastBlock}\n` : ''}
 
-ONE THREAD, START TO FINISH (the most important rule):
+${thread ? `ONE THREAD, START TO FINISH (the most important rule):
+- The whole episode is one question that their things raise together, said plainly in the first minute and answered by the last turns.
+- It is made of exactly these: THEIR THINGS in the recipe (the source note and what it links to) and the OUTSIDE MATERIAL in the recipe. Nothing else: no other project, note or favourite of theirs, no second topic, no "speaking of", no coda for other listeners.
+- Every turn moves the same question on. If a turn could be cut without losing the thread, cut it. If the material is thin, the episode is shorter; never pad it.` : `ONE THREAD, START TO FINISH (the most important rule):
 - The whole episode is one question about one thing: the project in the recipe, or what they asked for. Say the question plainly in the first minute, and the last turns answer it.
 - Only two things are in it: that one thing and ONE outside example. No second fact, no aside about another project, note or favourite of theirs, no "speaking of", no coda for other listeners.
 - Every turn moves the same question on. If a turn could be cut without losing the thread, cut it.
-- Bad: a fact about words, then the quilt, then "think about her note on tide pools", then a second fact, then "for anyone else at home…". Good: the quilt's problem, one true story that works the same way told properly, back to the quilt, one thing to try.
+- Bad: a fact about words, then the quilt, then "think about her note on tide pools", then a second fact, then "for anyone else at home…". Good: the quilt's problem, one true story that works the same way told properly, back to the quilt, one thing to try.`}
 
 WHO IT'S FOR — A STRANGER CAN FOLLOW IT:
 - Talk to the audience, not just the maker. Call the maker "they" (never invent a name, never "our maker", "someone", "this man", "this woman" or "a maker who": it sounds like they're being watched). Name the thing instead: "the quilt", "the novel". Only now and then turn to them directly as "you".
-- Assume the listener has never heard of any of these projects. ${recipe?.pattern ? 'Name the project by its title only. Do not retell its plot or describe its characters: the hosts do not know them, and any detail not in the quotes is invented.' : 'Say what the project is in ONE plain line, once ("they\'re writing a novel about a man who gets off the internet"), then get on with it.'}
-${recipe?.pattern
+- Assume the listener has never heard of any of these projects. ${readsBack ? 'Name the project by its title only. Do not retell its plot or describe its characters: the hosts do not know them, and any detail not in the quotes is invented.' : 'Say what the project is in ONE plain line, once ("they\'re writing a novel about a man who gets off the internet"), then get on with it.'}
+${thread
+  ? `- THEIR THINGS ARE READ BACK ONCE EACH, in the opening: the source note first, then each linked thing, with its month ("in March you wrote", "in June you added"). The hosts talk TO them as "you" here, never "they said" or "the maker". After each has been read back once, never quote it again. Never say "their note says", "they logged" or "in their notes". For a list item or a project, say what it is and when; do not read it back as if it were a sentence they wrote.`
+  : recipe?.pattern
   ? `- THEIR WORDS ARE READ BACK ONLY IN THE OPENING CONNECTION (their words from different months, put side by side, are the point of this episode). After that, never quote them again. Never say "their note says", "they logged", "in their notes" or "their last update": say "in March you said": in this opening the hosts talk TO them as "you", never "they said" or "the maker".`
   : `- DON'T READ THEIR WORDS BACK TO THEM. The maker will be listening and already knows what they wrote. Quote their own words at most once in the whole episode. Never say "their note says", "they logged", "in their notes" or "their last update". The new things are the outside example and the craft, so spend the time there.`}
 - Every specific needs a door out. Tie each one to something most people have felt: putting off the thing you care about most, loving work you'd never make yourself, a hobby that quietly became a chore. The specific is the window; the shared feeling is why a stranger keeps listening.
@@ -93,7 +101,7 @@ ${recipe?.pattern
 NOT AN ECHO CHAMBER:
 - No flattery, no wonder at how interesting they are. Bad: "What a fascinating mind — the way they connect things is incredible." Good: "Honestly, this is the most normal thing in the world. Everyone has a project they only talk about."
 - Say plainly when something is ordinary, when a habit looks like avoidance, or when an idea has been done before. Then say what would make it theirs.
-- The hosts disagree for real at least twice, and one of them wins at least once.
+- The hosts see something differently for real at least once, and say why in a sentence of their own. They never announce it ("I disagree", "fair enough", "you win that" are banned).
 - Treat the maker's taste as evidence, not as a mirror to admire.
 - Never say what they feel, fear or want inside, or why they do something. A pattern in what they did is fair; the reason is theirs to say. Bad: "She's terrified the quilt won't count unless it's labelled." Good: "Two of her quilts stop at the same unfinished corner."
 - A choice they've made and given a reason for stands. The hosts argue about HOW to do it well, never talk them out of it. Bad, after "the border has to stay red all the way round": "Maybe the border doesn't need to hold at all." Good: "So how do you keep a red border alive for forty squares without it going flat?"
@@ -111,22 +119,25 @@ HOST VOICES:
 - Never say what they think, feel or are afraid of, and never judge their craft ("you treat brevity as proof of progress", "you cut out the atmosphere"). Say what they wrote and what the outside case shows. Describe their project only in words from its description or their notes; never add a plot, a character or a flaw.
 - Quote only whole sentences from their words. Never read out a cut-off phrase.
 - Describe their two quotes with their own nouns. If they said "canvas", never "paper"; if they said "background", never "ground" or "floor" unless they did. Do not join two notes with a story they didn't tell.
-- Use no figure, height, distance, duration or date that isn't in the checked fact sentence or in their words. Only that one sentence is checked.
-- About the outside example, say only what the checked sentence says, once, then one short line on what it means for their work. Do not explain how it works, add a consequence, a number or a comparison ("an hour of sound over four bars", "air carries zero pounds of gravel" were made up). Never say where they are in the project beyond their quotes (which chapter is next, how much exists).
-- Never give a reason for something in their notes ("because the free evening ended", "the boundary blurred too early") or link two notes with a story ("Austria was white, so the plan is to drop white"). Put the two quotes side by side and ask.
+${thread
+  ? `- Use no figure, height, distance, duration or date that isn't in an outside paragraph or in their words. Only those paragraphs were checked.
+- Tell each outside case in your own spoken words, over several turns, using ONLY what its paragraph says: who, where, when, what happened, how it came out. Add no detail, number, consequence, comparison or quote of your own. The hosts' reactions and what it shows for the question are theirs to say; facts about the world are not. Never say where they are in the project beyond their words (which chapter is next, how much exists).`
+  : `- Use no figure, height, distance, duration or date that isn't in the checked fact sentence or in their words. Only that one sentence is checked.
+- About the outside example, say only what the checked sentence says, once, then one short line on what it means for their work. Do not explain how it works, add a consequence, a number or a comparison ("an hour of sound over four bars", "air carries zero pounds of gravel" were made up). Never say where they are in the project beyond their quotes (which chapter is next, how much exists).`}
+- Never give a reason for something in their notes ("because the free evening ended", "the boundary blurred too early") or link their things with a story ("Austria was white, so the plan is to drop white"). Say what they plainly share in the words they used, as a guess, and ask.
 - Say the project's title at most once, short, with no dash or subtitle ("your DJ series", not the full title). Never say "visual archive" or any title-like phrase from its description.
 - The takeaway must follow from what the outside example shows. If the example is about keeping things apart, never tell them to blend.
 - Keep their hedges. If they wrote "I wonder", "maybe" or "I think", say "you wondered" or "you thought", never that they did it. Bad, from "I wonder if saying less would help": "You started paring the text back."
 - Say the outside fact and the takeaway in your own spoken words, once. Never read either sentence out exactly as it appears in the JSON fields. The title claims no more than the summary: if the summary says "might", so does the title.
 
-OUTSIDE LENS:
+${thread ? outsideMaterialBlock(thread.outside) : `OUTSIDE LENS:
 - Bring in ONE real, well-known practice, person, event or work ${recipe?.fields && recipe.fields.length > 1 ? `from ONE of these fields: ${recipe.fields.map(f => f.toUpperCase()).join('; ')}. Pick the field with a real case that works most like their problem, not the one that sounds cleverest` : recipe?.field ? `from ${recipe.field.toUpperCase()} (picked for this episode: don't swap it)` : 'from a field far from what they make'} that a stranger could look up. It should make the question bigger than this one person.
 - It must work the SAME WAY as their problem while looking nothing like it. Not art, design, film, music, museums or archives. Bad, for a baker who can't get a loaf the same twice: "Another famous baker also struggled with consistency." (same surface) Good: "Hospitals cut surgical mistakes with a checklist read aloud before the first cut." (same problem, far away)
 - It will be checked on the web before anyone hears it. Say it like an encyclopedia: only what a reference page plainly says, nothing bigger. Bad: "Bridge engineers have a strict rule to test every bolt three times." (no such rule) Bad: "The Tacoma Narrows Bridge was destroyed by the loudest wind ever recorded." (overstated) Good: "The Tacoma Narrows Bridge in Washington collapsed in 1940, four months after it opened, after twisting in the wind."
 - The hosts say nothing about the lens beyond that one fact. Their opinions about it are fine.
-- Never invent studies, statistics, quotes, dates or rules.
+- Never invent studies, statistics, quotes, dates or rules.`}
 
-EPISODE ARC (${size.turns}, about ${size.words} words in all.${recipe?.format === 'pattern' ? ' This one is short on purpose: say only what is true and checked, and stop. Do not pad it.' : ' Drafts keep coming out a third short: write the full length, a short episode ends the walk early'}):
+EPISODE ARC (${size.turns}, about ${size.words} words in all.${thread ? ' Write the full length: it has the material for it. Every minute comes from their things and the outside cases, never from invention.' : recipe?.format === 'pattern' ? ' This one is short on purpose: say only what is true and checked, and stop. Do not pad it.' : ' Drafts keep coming out a third short: write the full length, a short episode ends the walk early'}):
 ${episodeArc({ format: recipe?.format ?? 'question', deep: isDeep, lastTry: !!corpus.lastTry, lens: formatLens(recipe) })}
 
 THE TAKEAWAY: ONE concrete thing to try in under 15 minutes (under 22 words)${making ? `, done ON ${recipe?.anchor_title ? `"${recipe.anchor_title}"` : `one thing they're making now (${makingTitles})`}, named in it. Build it from their last words on that project when there are some, so it's the next bit of real work seen through this episode's idea.${recipe?.anchor_title ? '' : " Not the same project as the last episode's takeaway, unless nothing else fits."} Bad: "Play a favourite song and refuse to give the quilt a label." (touches nothing being made) Good: "Re-cut the quilt's third square in the darker blue and pin it beside the first."` : ', said so any listener could try their own version'}. It is ONE plain sentence that starts with an action verb and does one thing (no "and" joining two actions); read it aloud and check it is grammatical. The episode ends on it, said once in one natural turn, the way a friend would put it, not read out like an instruction twice: no extra line for other listeners.
@@ -153,7 +164,9 @@ Reply with JSON only:
   "summary": "1–2 plain sentences a stranger could read: the thing being made (by name, never \"someone\" or \"a maker who\"), and the question everyone has. Never name the hosts and never write \"they ask\": say what the question is, and make no claim the checked fact doesn't back",
   "threads": ["2 to 4 short labels of the exact projects/taste/notes connected"],
   "outside_lens": "One plain-English sentence naming the outside craft principle brought in",
-  "outside_fact": "The one claim about the outside lens the hosts make, as one plain encyclopedia sentence: who or what, and what actually happened",
+  ${thread
+    ? `"outside_facts": [${thread.outside.length ? 'each outside paragraph the hosts used, copied EXACTLY from OUTSIDE MATERIAL above, no more than two' : ''}],`
+    : `"outside_fact": "The one claim about the outside lens the hosts make, as one plain encyclopedia sentence: who or what, and what actually happened",`}
   "carry": "The one thing to try (under 22 words), matching the final turn${making ? ', done on one thing they are making now' : ', doable by any listener'}",
   "carry_project": "${making ? 'The exact title of the project the takeaway is tried on, copied from WHAT THEY\'RE MAKING NOW' : ''}",
   "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]
@@ -201,6 +214,9 @@ export function recipeBlock(recipe: Recipe | null, lastTry: CorpusBundle['lastTr
     lines.push(`- THE TAKEAWAY is tried on "${recipe.anchor_title}", something they're making now. Only bring the project in at the takeaway, unless the subject is about it.`)
     lines.push(fieldLine(recipe))
     lines.push('')
+  } else if (recipe?.thread) {
+    lines.push(threadBlock(recipe))
+    lines.push('')
   } else if (recipe?.anchor_title) {
     lines.push(`THIS EPISODE'S RECIPE (picked for this episode, don't swap any of it):`)
     lines.push(`- THE PROJECT: "${recipe.anchor_title}". The episode is about this one. The takeaway is tried on it.`)
@@ -213,6 +229,39 @@ export function recipeBlock(recipe: Recipe | null, lastTry: CorpusBundle['lastTr
   if (lastTry) {
     lines.push(`HOW THE LAST ONE WENT: the last episode asked them to try "${lastTry.carry}" on ${lastTry.project}. Afterwards they said: "${lastTry.said}". Start there, in their words, without praise or a verdict.`)
     lines.push('')
+  }
+  return lines.join('\n')
+}
+
+/** What the researcher found, checked on the web, for the thread format. Pure. */
+export function outsideMaterialBlock(outside: string[]): string {
+  if (!outside.length) {
+    return `OUTSIDE MATERIAL: none this time. The web check passed nothing, so make the episode from THEIR THINGS alone. Say nothing about the outside world and leave "outside_facts" as [].`
+  }
+  return `OUTSIDE MATERIAL (each paragraph was checked on the web; use these and nothing else from outside):
+${outside.map((o, i) => `${i + 1}. ${o}`).join('\n')}
+- Use ${outside.length === 1 ? 'this case' : 'both cases'}, each told once. They are the only facts about the world in the episode: invent no other, and add no number, name, date or detail that isn't in the paragraph.
+- A case may fit their question loosely. Say how it fits and where it doesn't, plainly. Never claim it matches their situation more than it does.`
+}
+
+/** The source note, what it links to, and the app's guess at the question. Pure. */
+export function threadBlock(recipe: Recipe): string {
+  const t = recipe.thread!
+  const line = (i: { kind: string; title: string; said: string; month: string }, label: string) => {
+    const when = i.month ? ` (${i.month})` : ''
+    if (i.kind === 'memory') return `- ${label}, a note${when}: "${i.said}"`
+    if (i.kind === 'list_item') return `- ${label}, on their lists${when}: ${i.title}. ${i.said}`
+    return `- ${label}, a project of theirs: ${i.title}. ${i.said}`
+  }
+  const lines = [
+    `THIS EPISODE'S RECIPE (picked for this episode, don't swap any of it):`,
+    `- THEIR THINGS. The first is the SOURCE: the episode starts from it. The others were found to link to it by meaning, so they may fit loosely; use what truly fits, skip what doesn't.`,
+    line(t.trigger, 'SOURCE'),
+    ...t.links.map((l, i) => line(l, `LINKED ${i + 1}`)),
+    t.question ? `- THE APP'S GUESS AT THE QUESTION THEY RAISE TOGETHER: "${t.question}". Sharpen it or replace it with what the words actually share.` : `- THE QUESTION: work out what these share and ask that, as a question any maker has met.`,
+  ]
+  if (recipe.anchor_title) {
+    lines.push(`- THE TAKEAWAY is tried on "${recipe.anchor_title}", the thing they're making that is nearest to this.${recipe.problem ? ` Their last words on it: "${recipe.problem}".` : ''} Only bring the project in at the takeaway, unless one of THEIR THINGS is it.`)
   }
   return lines.join('\n')
 }

@@ -22,7 +22,17 @@ export interface ArcOptions {
 }
 
 /** Words and turns per length. One place, so the two can't disagree. */
-export function episodeSize(deep: boolean, format?: EpisodeFormat): { words: number; turns: string; minutes: string } {
+export function episodeSize(deep: boolean, format?: EpisodeFormat, outside = 2): { words: number; turns: string; minutes: string } {
+  // A thread episode has three of their things and up to two checked outside
+  // cases: enough for four minutes without a word of invention (20 Dec 2026,
+  // owner: "3 to 4 minutes… something you can dig your teeth into"). With no
+  // outside case it is only their things, so it is shorter.
+  if (format === 'thread') {
+    if (!outside) return { words: 380, turns: '18 to 26 turns', minutes: '3-minute' }
+    return deep
+      ? { words: 950, turns: '40 to 54 turns', minutes: '6-minute' }
+      : { words: 620, turns: '28 to 38 turns', minutes: '4-minute' }
+  }
   // A pattern episode has about a hundred words of true material: two of their
   // quotes, one checked fact, one takeaway. Asked for 720 words, the draft
   // filled the rest with invention (ten rounds of testers, 20 Dec 2026).
@@ -40,6 +50,13 @@ export function episodeArc({ format, deep, lastTry, lens }: ArcOptions): string 
     steps.push('THE TURN: one line on what they are making and where it is stuck. A stranger is caught up in one sentence.')
     steps.push(`THE FRICTION: ${HOSTS.B} says what makes their problem hard; ${HOSTS.A} pushes back with something physical about the work.`)
     steps.push('BACK TO THE STORY: how it came out, told properly, and what that does to their problem.')
+  } else if (format === 'thread') {
+    steps.push('OPEN ON THEIR FIRST THING: the source note in the recipe. Do not open with "In <month> you wrote a note": start on the thing itself, the sentence in quote marks copied exactly (under 25 words), and give the month in passing ("…, you said back in March"). One or two turns. Say what kind of thing it is in plain words ("a note", "something you added to a list").')
+    steps.push(`BRING IN THE OTHERS: each linked thing in a turn or two, with its month, one at a time. ${HOSTS.B} says what the things plainly share, as a guess ("these both look like…"), never why they said it. ${HOSTS.A} answers from how making feels in the hands. Skip any linked thing that does not truly fit; two is fine.`)
+    steps.push('THE QUESTION: say plainly the question these raise that anyone who makes things has met. The recipe has the app\'s guess; sharpen it. A stranger should want the answer.')
+    steps.push('FIRST OUTSIDE CASE: tell it properly over four to six turns: who, where, when, what happened, how it came out. Use only what its paragraph in the recipe says. The hosts react and ask each other what it shows.')
+    steps.push('SECOND OUTSIDE CASE (only if the recipe has one): shorter, three or four turns. Where it agrees with the first, or pulls the other way. If there is only one case, spend the turns on step 6.')
+    steps.push(`BACK TO THEIR THINGS: what the outside material shows about the question, tried on what they have. ${HOSTS.A} and ${HOSTS.B} differ once for a real reason and say why, no staged arguing. Never say what their things mean about them.`)
   } else if (format === 'pattern') {
     steps.push('PUT THEM SIDE BY SIDE: open by quoting two of their own captures at most, whole sentences, with the months. Do NOT say what they have in common or that they are "the same thing": you only know what the two notes say, not how they connect. Say only what is plainly in the words, then ask what the two have to do with each other. A question, never an answer. Never say "same instinct", "same pause", "same problem".')
     steps.push(`THE QUESTION: ${HOSTS.B} asks how the two might connect. ${HOSTS.A} answers from how making actually feels in the hands, as a guess with a reason, never as what they think.`)
