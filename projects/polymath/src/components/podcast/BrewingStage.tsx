@@ -2,7 +2,7 @@
  * BrewingStage — a handcrafted Risograph radio-studio animation while an
  * episode is being made. Three warm, tactile acts:
  *   1. Desk & Script (gathering / writing): index cards from your world fan
- *      out while a fountain nib sketches Ana & Cal's alternating lines.
+ *      out while a fountain nib sketches alternating script lines.
  *   2. In the Booth (recording): glowing ON AIR lamp, two vintage studio mics
  *      with alternating analog VU needles and live voice bars, and turning
  *      cassette tape spools winding from left to right.
@@ -51,7 +51,7 @@ function targetProgress(stage: string | null | undefined, stageElapsedS: number,
   return 4 + 10 * easeOut(stageElapsedS / 6)
 }
 
-function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean }) {
+function DeskScriptScene({ cards, hasProjects, reduced }: { cards: string[]; hasProjects: boolean; reduced: boolean }) {
   const lines = [
     { who: 'A', w: 72, y: 26 },
     { who: 'B', w: 54, y: 40 },
@@ -76,7 +76,7 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
       {/* Left: fanned studio index cards from the user's world */}
       <div className="relative flex-1 min-w-0 max-w-[132px] h-[120px]">
         {[
-          { label: cards[0] ?? 'Your projects', bg: 'var(--peach)', rot: -6, y: 10 },
+          { label: cards[0] ?? (hasProjects ? 'Your live projects' : 'Your notes & favourites'), bg: 'var(--peach)', rot: -6, y: 10 },
           { label: cards[1] ?? 'Recent notes', bg: 'var(--mint)', rot: 2.5, y: 34 },
           { label: cards[2] ?? '4–5★ taste', bg: 'var(--lilac)', rot: -2.5, y: 60 },
         ].map((c, idx) => (
@@ -105,10 +105,10 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
             }}
           >
             <div
-              className="font-mono text-[8px] uppercase tracking-[0.12em] opacity-70"
+              className="font-mono text-[11px] uppercase tracking-[0.1em] opacity-70 leading-none"
               style={{ color: 'var(--ink)' }}
             >
-              {idx === 0 ? 'Project' : idx === 1 ? 'Note' : 'Taste'}
+              {idx === 0 ? (hasProjects ? 'Project' : 'Notes') : idx === 1 ? 'Note' : 'Taste'}
             </div>
             <div className="text-[11px] font-semibold truncate" style={{ color: 'var(--ink)' }}>
               {c.label}
@@ -117,7 +117,7 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
         ))}
       </div>
 
-      {/* Right: script pad with alternating Ana & Cal dialogue bars + gliding pen */}
+      {/* Right: script pad with alternating dialogue bars + gliding pen */}
       <div
         className="relative flex-[1.2] min-w-0 max-w-[166px] h-[118px] rounded-[11px] overflow-hidden"
         style={{
@@ -131,10 +131,10 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
           style={{ borderColor: 'var(--edge)' }}
         >
           <span
-            className="font-mono text-[8.5px] uppercase tracking-[0.12em] truncate"
+            className="font-mono text-[11px] uppercase tracking-[0.1em] truncate"
             style={{ color: 'var(--mut)' }}
           >
-            Script · Ana &amp; Cal
+            Script
           </span>
           <span className="flex gap-1 flex-shrink-0">
             <span
@@ -180,7 +180,7 @@ function DeskScriptScene({ cards, reduced }: { cards: string[]; reduced: boolean
                   fontWeight="700"
                   style={{ color: 'var(--txt)' }}
                 >
-                  {l.who === 'A' ? 'ANA' : 'CAL'}
+                  {l.who === 'A' ? 'V1' : 'V2'}
                 </text>
                 <motion.rect
                   x="36"
@@ -252,14 +252,14 @@ function BoothRecordingScene({
       <div className="flex items-center justify-center">
         {mastered ? (
           <span
-            className="on-pastel inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.14em]"
+            className="on-pastel inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
             style={{ background: 'var(--mint)', color: 'var(--ink)', border: '1.5px solid var(--ink)' }}
           >
             ✓ Mastered to tape
           </span>
         ) : (
           <span
-            className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-[0.14em]"
+            className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
             style={{ background: 'var(--txt)', color: 'var(--brand-bg)' }}
           >
             <motion.span
@@ -277,7 +277,7 @@ function BoothRecordingScene({
       <div className="flex items-center justify-center gap-2.5 sm:gap-5 w-full max-w-[320px]">
         {(['A', 'B'] as const).map(who => {
           const active = !mastered && speaker === who
-          const name = who === 'A' ? 'Ana' : 'Cal'
+          const name = who === 'A' ? 'Voice 1' : 'Voice 2'
           const accent = who === 'A' ? 'var(--peach)' : 'var(--mint)'
           const barHeights = who === 'A' ? [10, 18, 13, 20, 11] : [12, 16, 20, 11, 15]
           return (
@@ -318,7 +318,7 @@ function BoothRecordingScene({
 
               <div className="min-w-0 flex-1">
                 <div
-                  className="font-mono text-[10px] font-bold uppercase tracking-[0.1em]"
+                  className="font-mono text-[11px] font-bold uppercase tracking-[0.08em]"
                   style={{ color: 'var(--txt)' }}
                 >
                   {name}
@@ -490,8 +490,13 @@ export function BrewingStage({
     return () => window.clearInterval(id)
   }, [])
 
+  const hasProjects = projects.length > 0
+
   const sampleCards = useMemo(() => {
-    const pTitle = projects.find(p => p.status === 'active')?.title ?? 'Your live projects'
+    const pTitle =
+      projects.length === 0
+        ? 'Your notes & favourites'
+        : projects.find(p => p.status === 'active')?.title ?? 'Your live projects'
     const mTitle = memories.find(m => m.title?.trim())?.title ?? 'Recent voice notes'
     return [pTitle, mTitle, '4–5★ taste & reading']
   }, [projects, memories])
@@ -500,16 +505,18 @@ export function BrewingStage({
     () => ({
       desk: [
         `Rifling through ${sampleCards[0]} and your older notes…`,
-        'Looking for where your projects and taste quietly collide…',
-        'Ana is pushing back on the first angle…',
+        hasProjects
+          ? 'Looking for where your projects and taste quietly collide…'
+          : 'Looking for where your notes and favourites quietly collide…',
+        'Pushing back on the first angle…',
         'Pulling a fresh lens from outside your world…',
         'Sharpening the opening hook…',
       ],
       booth: [
         'Firing up the mics…',
-        'Checking levels — Ana on channel 1, Cal on channel 2…',
+        'Checking levels on both channels…',
         'Recording the opening hook…',
-        'Ana and Cal are debating the outside lens…',
+        'Debating the outside lens…',
         'Nailing the closing experiment…',
         'Stitching the takes together…',
       ],
@@ -518,7 +525,7 @@ export function BrewingStage({
         'Almost ready to play…',
       ],
     }),
-    [sampleCards],
+    [sampleCards, hasProjects],
   )
 
   const caption = beatsByAct[act][beatIdx % beatsByAct[act].length]
@@ -543,7 +550,7 @@ export function BrewingStage({
             return (
               <span
                 key={a.key}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] uppercase tracking-[0.1em]"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[11px] uppercase tracking-[0.08em]"
                 style={{
                   background: current
                     ? 'var(--txt)'
@@ -588,7 +595,7 @@ export function BrewingStage({
               exit={reduced ? undefined : { opacity: 0, y: -6 }}
               transition={{ duration: 0.35 }}
             >
-              <DeskScriptScene cards={sampleCards} reduced={reduced} />
+              <DeskScriptScene cards={sampleCards} hasProjects={hasProjects} reduced={reduced} />
             </motion.div>
           ) : (
             <motion.div

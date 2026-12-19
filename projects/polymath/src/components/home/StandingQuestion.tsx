@@ -15,6 +15,7 @@
 import { ThreadTrail } from './ThreadTrail'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
+import { Mic } from 'lucide-react'
 import { VoiceInput } from '../VoiceInput'
 import { freshNoteLabel } from '../../lib/freshNote'
 import { carryFromLine } from '../../lib/carryFrom'
@@ -108,6 +109,7 @@ function ProjectChipLink({ to, className, children }: { to: string; className: s
 export function StandingQuestion() {
   const [spark, setSpark] = useState<StandingQuestionSpark | null>(null)
   const [answering, setAnswering] = useState(false)
+  const [voiceReplyAutoStart, setVoiceReplyAutoStart] = useState(false)
   const [fullScreen, setFullScreen] = useState(false)
   const [carryingId, setCarryingId] = useState<string | null>(() => getCarrying())
   const [text, setText] = useState('')
@@ -263,6 +265,7 @@ export function StandingQuestion() {
     setSpark(next)
     setFullScreen(false)
     setAnswering(false)
+    setVoiceReplyAutoStart(false)
     setText('')
     setStance(null)
     setFollowUp(null)
@@ -767,9 +770,18 @@ export function StandingQuestion() {
                 <button
                   className={tryOpen ? quietLink : "whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-75"}
                   disabled={furthering || rerolling}
-                  onClick={() => { setStance(null); setAnswering(true) }}
+                  onClick={() => { setStance(null); setVoiceReplyAutoStart(false); setAnswering(true) }}
                 >
                   say something
+                </button>
+                <button
+                  type="button"
+                  aria-label="Reply by voice"
+                  disabled={furthering || rerolling}
+                  onClick={() => { haptic.light(); setStance(null); setVoiceReplyAutoStart(true); setAnswering(true) }}
+                  className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] w-10 h-10 rounded-full bg-white/75 text-[#11152a] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.22)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-45"
+                >
+                  <Mic className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   className={quietLink}
@@ -778,6 +790,11 @@ export function StandingQuestion() {
                 >
                   {furthering ? 'following the thread…' : 'dig into this'}
                 </button>
+                <MakeEpisodeLink
+                  request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
+                  label="Listen as an episode"
+                  className={quietLink}
+                />
                 <button
                   type="button"
                   className={quietLink}
@@ -794,7 +811,7 @@ export function StandingQuestion() {
               </div>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <button
                 className={tryOpen ? quietLink : "whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"}
                 disabled={furthering || rerolling}
@@ -809,13 +826,29 @@ export function StandingQuestion() {
                 )}
                 <span>{furthering ? 'following the thread…' : 'dig into this'}</span>
               </button>
-              <button
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  className={quietLink}
+                  disabled={furthering || rerolling}
+                  onClick={() => { setStance(null); setVoiceReplyAutoStart(false); setAnswering(true) }}
+                >
+                  reply
+                </button>
+                <button
+                  type="button"
+                  aria-label="Reply by voice"
+                  disabled={furthering || rerolling}
+                  onClick={() => { haptic.light(); setStance(null); setVoiceReplyAutoStart(true); setAnswering(true) }}
+                  className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] w-10 h-10 rounded-full bg-white/75 text-[#11152a] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.22)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-45"
+                >
+                  <Mic className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <MakeEpisodeLink
+                request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
+                label="Listen as an episode"
                 className={quietLink}
-                disabled={furthering || rerolling}
-                onClick={() => { setStance(null); setAnswering(true) }}
-              >
-                reply
-              </button>
+              />
             </div>
           )}
 
@@ -841,22 +874,15 @@ export function StandingQuestion() {
                 {moreOpen ? 'close' : 'more…'}
               </button>
               {moreOpen && (
-                <>
-                  <button
-                    type="button"
-                    aria-expanded={foldOpen}
-                    disabled={furthering || rerolling || folding}
-                    className={quietLink}
-                    onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
-                  >
-                    Add to an idea
-                  </button>
-                  <MakeEpisodeLink
-                    request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
-                    label="Make an episode"
-                    className={quietLink}
-                  />
-                </>
+                <button
+                  type="button"
+                  aria-expanded={foldOpen}
+                  disabled={furthering || rerolling || folding}
+                  className={quietLink}
+                  onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
+                >
+                  Add to an idea
+                </button>
               )}
             </div>
           )}
@@ -948,7 +974,11 @@ export function StandingQuestion() {
               </span>. Say why, or just save it.
             </p>
           )}
-          <VoiceInput onTranscript={t => setText(c => (c ? `${c} ${t}` : t))} maxDuration={120} />
+          <VoiceInput
+            autoStart={voiceReplyAutoStart}
+            onTranscript={t => setText(c => (c ? `${c} ${t}` : t))}
+            maxDuration={120}
+          />
           <textarea
             value={text}
             onChange={e => setText(e.target.value)}
@@ -968,7 +998,7 @@ export function StandingQuestion() {
             )}
             <button
               className="min-h-[42px] px-3 py-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a]"
-              onClick={() => { setAnswering(false); setText(''); setStance(null) }}
+              onClick={() => { setAnswering(false); setVoiceReplyAutoStart(false); setText(''); setStance(null) }}
             >
               leave it
             </button>

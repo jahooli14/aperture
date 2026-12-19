@@ -104,8 +104,8 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
         <div className="space-y-5">
           {!hideStandingQuestion && <StandingQuestion />}
           <KeepGoingEmpty
-            message="Nothing on your desk yet. Say what you’re making, or try a sample project."
-            actionLabel="Say what you’re making"
+            message="No project needed. Drop a thought from your day — or start something small whenever the mood hits."
+            actionLabel="Drop a thought"
             onAction={() => window.dispatchEvent(new Event('openVoiceCapture'))}
             secondaryLabel={loadingSample ? 'Loading sample…' : 'Load a sample project'}
             secondaryDisabled={loadingSample}

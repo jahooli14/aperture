@@ -16,6 +16,7 @@ import { useAuthContext } from '../contexts/AuthContext'
 import { SignInNudge } from '../components/SignInNudge'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
+import { useListStore } from '../stores/useListStore'
 import { usePodcastPlayerStore } from '../stores/usePodcastPlayerStore'
 import {
   createVennEpisode,
@@ -53,6 +54,9 @@ function PodcastStudioInner() {
   const memories = useMemoryStore(s => s.memories)
   const memoriesLoading = useMemoryStore(s => s.loading)
   const fetchMemories = useMemoryStore(s => s.fetchMemories)
+  const lists = useListStore(s => s.lists)
+  const listsLoading = useListStore(s => s.loading)
+  const fetchLists = useListStore(s => s.fetchLists)
 
   const [episodes, setEpisodes] = useState<VennEpisode[]>([])
   const [loading, setLoading] = useState(true)
@@ -81,7 +85,8 @@ function PodcastStudioInner() {
     void loadEpisodes()
     if (!allProjects?.length) void fetchProjects()
     if (!memories?.length) void fetchMemories()
-  }, [loadEpisodes, fetchProjects, fetchMemories, allProjects?.length, memories?.length])
+    if (!lists?.length) void fetchLists()
+  }, [loadEpisodes, fetchProjects, fetchMemories, fetchLists, allProjects?.length, memories?.length, lists?.length])
 
   const makingEpisode = useMemo(() => episodes.find(e => e.status === 'making') ?? null, [episodes])
   const prevMakingIdRef = useRef<string | null>(null)
@@ -222,12 +227,17 @@ function PodcastStudioInner() {
   }
 
   const readyOrFailed = episodes.filter(e => e.status !== 'making')
+  const hasFavourites = (lists ?? []).some(
+    l => (l.item_count ?? l.items?.length ?? 0) > 0,
+  )
   const isColdStart =
     !loading &&
     !projectsLoading &&
     !memoriesLoading &&
+    !listsLoading &&
     (allProjects?.length ?? 0) === 0 &&
-    (memories?.length ?? 0) === 0
+    (memories?.length ?? 0) === 0 &&
+    !hasFavourites
 
   return (
     <div className="page-bottom">
@@ -237,7 +247,7 @@ function PodcastStudioInner() {
             Your episodes
           </h1>
           <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-            A short chat about one thing you’re making, with one thing to try after. Good for a walk.
+            A short chat from your notes, favourites and projects, with one small thing to try after. Good for a walk.
           </p>
         </header>
 
@@ -261,7 +271,7 @@ function PodcastStudioInner() {
           <section className="space-y-3">
             {isColdStart && (
               <p className="text-[13px] leading-relaxed" style={{ color: 'var(--brand-text-muted)' }}>
-                Episodes get sharper once you've added a project or a few notes. You can still try one now.
+                Episodes get sharper once you've added a few notes, favourites or a project. You can still try one now.
               </p>
             )}
             <button

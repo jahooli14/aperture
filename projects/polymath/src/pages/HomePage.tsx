@@ -14,11 +14,12 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useProjectStore } from '../stores/useProjectStore'
 import { useMemoryStore } from '../stores/useMemoryStore'
 import { useJourneyStore } from '../stores/useJourneyStore'
+import { usePodcastPlayerStore } from '../stores/usePodcastPlayerStore'
 import { useAuthContext } from '../contexts/AuthContext'
 import { SubtleBackground } from '../components/SubtleBackground'
 import { TodaysAnswerCard } from '../components/home/TodaysAnswerCard'
@@ -31,7 +32,7 @@ import { AttentionSlot } from '../components/session/AttentionSlot'
 import { DeferMount } from '../components/DeferMount'
 import { UnauthHome } from '../components/onboarding/UnauthHome'
 import { ease, stagger } from '../lib/motion'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Play } from 'lucide-react'
 
 export function HomePage() {
   const { isAuthenticated } = useAuthContext()
@@ -45,6 +46,10 @@ export function HomePage() {
   const memoriesLastFetched = useMemoryStore(s => s.lastFetched)
   const onboardingCompletedAt = useJourneyStore(s => s.onboardingCompletedAt)
   const startSession = useJourneyStore(s => s.startSession)
+  const latestUnlistened = usePodcastPlayerStore(s => s.latestUnlistened)
+  const activeEpisode = usePodcastPlayerStore(s => s.episode)
+  const isPlaying = usePodcastPlayerStore(s => s.isPlaying)
+  const playEpisode = usePodcastPlayerStore(s => s.playEpisode)
   const [clearingSample, setClearingSample] = useState(false)
 
   const [error, setError] = useState<string | null>(null)
@@ -112,6 +117,12 @@ export function HomePage() {
   const hasSample = allProjects.some(
     p => (p.metadata as Record<string, unknown> | undefined)?.source === 'sample'
   )
+  const showWalkAudioSlip = Boolean(
+    latestUnlistened && !(activeEpisode?.id === latestUnlistened.id && isPlaying)
+  )
+  const walkDurationLabel = latestUnlistened?.seconds
+    ? `${Math.max(1, Math.round(latestUnlistened.seconds / 60))}m`
+    : null
 
   if (error) {
     return (
@@ -193,7 +204,7 @@ export function HomePage() {
                     setClearingSample(true)
                     try { await clearSampleStudio() } finally { setClearingSample(false) }
                   }}
-                  className="font-mono text-[10px] uppercase tracking-[0.08em] px-2.5 py-1 rounded-full border border-[var(--edge)] bg-[var(--raised)] text-[var(--mut)] hover:text-[var(--txt)] transition-colors disabled:opacity-50"
+                  className="font-mono text-[11px] uppercase tracking-[0.08em] px-2.5 py-1 rounded-full border border-[var(--edge)] bg-[var(--raised)] text-[var(--mut)] hover:text-[var(--txt)] transition-colors disabled:opacity-50"
                 >
                   {clearingSample ? 'Clearing…' : 'Clear sample'}
                 </button>
@@ -201,11 +212,70 @@ export function HomePage() {
             </div>
             )}
             <div className="space-y-4">
-              {/* Their own thing first, the app's thought second (20 Dec 2026:
-                  twenty-odd testers wanted to see their own work, or a way to
-                  say something, before a fact about ships). */}
-              <TodaysAnswerCard hideStandingQuestion />
-              <StandingQuestion />
+              {showWalkAudioSlip && latestUnlistened && (
+                <div
+                  className="riso-slip p-3.5 pr-5 flex items-center gap-3"
+                  style={{
+                    border: '1.5px solid var(--edge-bold)',
+                    boxShadow: 'var(--shadow-offset)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => playEpisode(latestUnlistened)}
+                    aria-label={`Play ${latestUnlistened.title ?? 'ready episode'}`}
+                    className="on-pastel w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center flex-shrink-0 transition-transform active:scale-95"
+                    style={{
+                      background: 'var(--peach)',
+                      color: 'var(--ink)',
+                      border: '1.5px solid var(--ink)',
+                      boxShadow: 'var(--shadow-offset)',
+                    }}
+                  >
+                    <Play size={16} fill="currentColor" className="ml-0.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => playEpisode(latestUnlistened)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <span
+                      className="block font-mono text-[11px] uppercase tracking-[0.12em] leading-snug whitespace-nowrap truncate"
+                      style={{ color: 'var(--mut)' }}
+                    >
+                      For your walk{walkDurationLabel ? ` · ${walkDurationLabel}` : ''}
+                    </span>
+                    <span
+                      className="block text-[15px] font-semibold leading-snug truncate"
+                      style={{ color: 'var(--txt)' }}
+                    >
+                      {latestUnlistened.title ?? 'Your latest episode'}
+                    </span>
+                  </button>
+                  <Link
+                    to="/podcast"
+                    className="min-h-[40px] px-1.5 inline-flex items-center text-[12px] font-medium underline underline-offset-2 flex-shrink-0 transition-colors hover:opacity-80"
+                    style={{ color: 'var(--mut)' }}
+                  >
+                    Episodes
+                  </Link>
+                </div>
+              )}
+              {allProjects.length === 0 ? (
+                <>
+                  {/* Zero-guilt home: lead with today's question above the fold when no projects exist yet. */}
+                  <StandingQuestion />
+                  <TodaysAnswerCard hideStandingQuestion />
+                </>
+              ) : (
+                <>
+                  {/* Their own thing first, the app's thought second (20 Dec 2026:
+                      twenty-odd testers wanted to see their own work, or a way to
+                      say something, before a fact about ships). */}
+                  <TodaysAnswerCard hideStandingQuestion />
+                  <StandingQuestion />
+                </>
+              )}
             </div>
           </motion.div>
 

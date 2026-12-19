@@ -42,6 +42,7 @@ describe('usePodcastPlayerStore', () => {
       listenedIds: [],
       completedIds: [],
       readyEpisodeIds: [],
+      latestUnlistened: null,
     })
   })
 
@@ -116,5 +117,67 @@ describe('usePodcastPlayerStore', () => {
     usePodcastPlayerStore.getState().togglePlayPause()
     expect(playSpy).toHaveBeenCalledTimes(1)
     expect(usePodcastPlayerStore.getState().playRequestId).toBe(reqAfterSwitch)
+  })
+
+  it('tracks latestUnlistened from syncReadyEpisodes and clears it once listened or removed', () => {
+    const older: VennEpisode = { ...makeEpisode('ep-old', 180), created_at: '2026-12-18T08:00:00Z' }
+    const newer: VennEpisode = { ...makeEpisode('ep-new', 240), created_at: '2026-12-19T09:00:00Z' }
+    const expired: VennEpisode = {
+      ...makeEpisode('ep-exp', 200),
+      created_at: '2026-12-19T10:00:00Z',
+      audio_expired: true,
+    }
+    const alreadyDone: VennEpisode = {
+      ...makeEpisode('ep-done', 200),
+      created_at: '2026-12-19T11:00:00Z',
+    }
+
+    usePodcastPlayerStore.setState({ completedIds: ['ep-done'] })
+    usePodcastPlayerStore.getState().syncReadyEpisodes([older, expired, alreadyDone, newer])
+
+    expect(usePodcastPlayerStore.getState().latestUnlistened?.id).toBe('ep-new')
+
+    usePodcastPlayerStore.getState().markListened('ep-new')
+    expect(usePodcastPlayerStore.getState().latestUnlistened).toBeNull()
+
+    usePodcastPlayerStore.getState().syncReadyEpisodes([older, newer])
+    expect(usePodcastPlayerStore.getState().latestUnlistened?.id).toBe('ep-old')
+
+    usePodcastPlayerStore.getState().removeEpisode('ep-old')
+    expect(usePodcastPlayerStore.getState().latestUnlistened).toBeNull()
+  })
+
+  it('rehydrates a paused episode on boot when persistedEpisodeId has saved position > 5s', () => {
+    const ep = makeEpisode('ep-resume', 240)
+    usePodcastPlayerStore.setState({
+      episode: null,
+      persistedEpisodeId: 'ep-resume',
+      persistedTime: 42,
+      positions: { 'ep-resume': 42 },
+      playRequestId: 0,
+    })
+
+    usePodcastPlayerStore.getState().syncReadyEpisodes([ep])
+
+    const state = usePodcastPlayerStore.getState()
+    expect(state.episode?.id).toBe('ep-resume')
+    expect(state.isPlaying).toBe(false)
+    expect(state.playRequestId).toBe(0)
+    expect(state.currentTime).toBe(42)
+    expect(state.pendingSeek).toBe(42)
+  })
+
+  it('does not rehydrate when saved position is 5s or less', () => {
+    const ep = makeEpisode('ep-short', 240)
+    usePodcastPlayerStore.setState({
+      episode: null,
+      persistedEpisodeId: 'ep-short',
+      persistedTime: 4,
+      positions: { 'ep-short': 4 },
+    })
+
+    usePodcastPlayerStore.getState().syncReadyEpisodes([ep])
+
+    expect(usePodcastPlayerStore.getState().episode).toBeNull()
   })
 })

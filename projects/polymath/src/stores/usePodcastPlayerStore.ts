@@ -140,6 +140,8 @@ interface PodcastPlayerState {
   playRequestId: number
   /** Pending seek target (seconds) applied once audio metadata loads. */
   pendingSeek: number | null
+  /** Newest ready, non-expired episode with audio not yet listened/completed. */
+  latestUnlistened: VennEpisode | null
 
   // Persisted fields
   persistedEpisodeId: string | null
@@ -203,6 +205,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   playbackRate: initial.playbackRate,
   playRequestId: 0,
   pendingSeek: null,
+  latestUnlistened: null,
 
   persistedEpisodeId: initial.episodeId,
   persistedTime: initial.currentTime,
@@ -429,7 +432,11 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       ? state.completedIds
       : [id, ...state.completedIds].slice(0, MAX_SAVED_IDS)
     if (nextListened === state.listenedIds && nextCompleted === state.completedIds) return
-    set({ listenedIds: nextListened, completedIds: nextCompleted })
+    set({
+      listenedIds: nextListened,
+      completedIds: nextCompleted,
+      ...(state.latestUnlistened?.id === id ? { latestUnlistened: null } : {}),
+    })
     persistSnapshot({
       persistedEpisodeId: state.persistedEpisodeId,
       persistedTime: state.persistedTime,
@@ -448,41 +455,96 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       .map((e) => e.id)
       .slice(0, MAX_SAVED_IDS)
 
+    // Newest ready, non-expired episode with audio that hasn't been listened/completed yet
+    const unlistenedCandidates = episodes.filter(
+      (e) =>
+        e.status === 'ready' &&
+        Boolean(e.url) &&
+        !e.audio_expired &&
+        !state.completedIds.includes(e.id) &&
+        !state.listenedIds.includes(e.id),
+    )
+    const nextLatest =
+      unlistenedCandidates.length > 0
+        ? [...unlistenedCandidates].sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))[0]
+        : null
+
     // Keep active episode metadata fresh (e.g. renewed signed URL)
     let nextActive = state.episode
+    let nextCurrentTime = state.currentTime
+    let nextDuration = state.duration
+    let nextPendingSeek = state.pendingSeek
+    let rehydrated = false
+
     if (state.episode) {
       const fresh = episodes.find((e) => e.id === state.episode!.id)
       if (fresh) {
         nextActive = { ...state.episode, ...fresh }
+      }
+    } else if (state.persistedEpisodeId) {
+      // Rehydrate paused active episode across reloads when a resume position > 5s exists
+      const match = episodes.find(
+        (e) =>
+          e.id === state.persistedEpisodeId &&
+          e.status === 'ready' &&
+          Boolean(e.url) &&
+          !e.audio_expired,
+      )
+      if (match) {
+        const savedPos = state.positions[match.id] ?? state.persistedTime ?? 0
+        const dur = match.seconds ?? 0
+        if (savedPos > 5 && (dur <= 0 || savedPos < dur - 3)) {
+          nextActive = match
+          nextCurrentTime = savedPos
+          nextDuration = dur
+          nextPendingSeek = savedPos
+          rehydrated = true
+        }
       }
     }
 
     const readyChanged =
       readyIds.length !== state.readyEpisodeIds.length ||
       readyIds.some((id, i) => id !== state.readyEpisodeIds[i])
+    const latestChanged =
+      nextLatest?.id !== state.latestUnlistened?.id ||
+      nextLatest?.url !== state.latestUnlistened?.url
 
-    if (readyChanged || nextActive !== state.episode) {
+    if (readyChanged || nextActive !== state.episode || latestChanged || rehydrated) {
       set({
         readyEpisodeIds: readyIds,
         episode: nextActive,
+        latestUnlistened: nextLatest,
+        ...(rehydrated
+          ? {
+              currentTime: nextCurrentTime,
+              duration: nextDuration,
+              pendingSeek: nextPendingSeek,
+            }
+          : {}),
       })
-      persistSnapshot({
-        persistedEpisodeId: state.persistedEpisodeId,
-        persistedTime: state.persistedTime,
-        playbackRate: state.playbackRate,
-        positions: state.positions,
-        listenedIds: state.listenedIds,
-        completedIds: state.completedIds,
-        readyEpisodeIds: readyIds,
-      })
+      if (readyChanged) {
+        persistSnapshot({
+          persistedEpisodeId: state.persistedEpisodeId,
+          persistedTime: state.persistedTime,
+          playbackRate: state.playbackRate,
+          positions: state.positions,
+          listenedIds: state.listenedIds,
+          completedIds: state.completedIds,
+          readyEpisodeIds: readyIds,
+        })
+      }
     }
   },
 
   updateEpisodeUrl: (id, url) => {
     const state = get()
-    if (state.episode?.id !== id) return
+    const activeMatch = state.episode?.id === id
+    const latestMatch = state.latestUnlistened?.id === id
+    if (!activeMatch && !latestMatch) return
     set({
-      episode: { ...state.episode, url },
+      ...(activeMatch && state.episode ? { episode: { ...state.episode, url } } : {}),
+      ...(latestMatch && state.latestUnlistened ? { latestUnlistened: { ...state.latestUnlistened, url } } : {}),
     })
   },
 
@@ -500,6 +562,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
     set({
       readyEpisodeIds: nextReady,
       positions: nextPositions,
+      ...(state.latestUnlistened?.id === id ? { latestUnlistened: null } : {}),
       ...(isActive
         ? {
             episode: null,
@@ -565,6 +628,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       positions: nextPositions,
       completedIds: nextCompleted,
       listenedIds: nextListened,
+      ...(epId && state.latestUnlistened?.id === epId ? { latestUnlistened: null } : {}),
     })
     if (epId) {
       persistSnapshot({
@@ -602,7 +666,13 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
     set({
       currentTime: time,
       persistedTime: time,
-      ...(completionChanged ? { completedIds: nextCompleted, listenedIds: nextListened } : {}),
+      ...(completionChanged
+        ? {
+            completedIds: nextCompleted,
+            listenedIds: nextListened,
+            ...(epId && state.latestUnlistened?.id === epId ? { latestUnlistened: null } : {}),
+          }
+        : {}),
       ...(shouldPersist ? { positions: nextPositions } : {}),
     })
 

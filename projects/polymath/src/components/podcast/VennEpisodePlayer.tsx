@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Bookmark,
   Check,
@@ -22,6 +22,7 @@ import {
   Pause,
   PenLine,
   Play,
+  Plus,
   RotateCcw,
   RotateCw,
   Share2,
@@ -36,6 +37,7 @@ import {
 import { useMemoryStore } from '../../stores/useMemoryStore'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { usePodcastPlayerStore } from '../../stores/usePodcastPlayerStore'
+import { stageWrite } from '../../lib/projectStage'
 import { useToast } from '../ui/toast'
 import { InFieldMic } from '../VoiceInput'
 import { UpdateSheet } from '../projects/UpdateSheet'
@@ -128,6 +130,7 @@ export function VennEpisodePlayer({
   defaultExpanded?: boolean
 }) {
   const { addToast } = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const activeEpisode = usePodcastPlayerStore(s => s.episode)
   const storeIsPlaying = usePodcastPlayerStore(s => s.isPlaying)
@@ -156,9 +159,12 @@ export function VennEpisodePlayer({
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const [talkOpen, setTalkOpen] = useState(false)
+  const [talkAutoStart, setTalkAutoStart] = useState(false)
   const [talkText, setTalkText] = useState('')
   const [savingTalk, setSavingTalk] = useState(false)
   const [talkSaved, setTalkSaved] = useState(false)
+  const [startingTinyMake, setStartingTinyMake] = useState(false)
+  const [tinyMakeCreated, setTinyMakeCreated] = useState<{ id: string; title: string } | null>(null)
   const [updateOpen, setUpdateOpen] = useState(false)
   const [takeawayLogged, setTakeawayLogged] = useState(() => readLoggedFlag(episode.id))
   const [clipping, setClipping] = useState(false)
@@ -174,6 +180,20 @@ export function VennEpisodePlayer({
     const id = window.setTimeout(() => setConfirmDelete(false), 4000)
     return () => window.clearTimeout(id)
   }, [confirmDelete])
+
+  // Auto-open Talk Back when arriving from the floating mini-player's mic button (/podcast?talk=1)
+  useEffect(() => {
+    if (searchParams.get('talk') !== '1') return
+    const shouldHandle = isActive || (!activeEpisode && defaultExpanded)
+    if (!shouldHandle) return
+    usePodcastPlayerStore.getState().pause()
+    setExpanded(true)
+    setTalkOpen(true)
+    setTalkAutoStart(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('talk')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams, isActive, activeEpisode, defaultExpanded])
 
   // The takeaway is tried on one thing they're making: saying how it went is
   // an Update on that project, not a loose reaction.
@@ -428,8 +448,45 @@ export function VennEpisodePlayer({
       setTalkText('')
       setTalkSaved(true)
       setTalkOpen(false)
+      setTalkAutoStart(false)
     } finally {
       setSavingTalk(false)
+    }
+  }
+
+  const handleStartTinyMake = async () => {
+    if (startingTinyMake || tinyMakeCreated) return
+    setStartingTinyMake(true)
+    try {
+      const title = (episode.title ?? '10-minute make').trim().slice(0, 120)
+      const description = (episode.carry ?? episode.summary ?? '').trim()
+      const activeWrite = stageWrite('active')
+      const created = await useProjectStore.getState().createProject({
+        title,
+        description,
+        status: activeWrite.status,
+        state: activeWrite.state,
+        metadata: {
+          stage: 'active',
+          is_shaped: false,
+          source: 'podcast-carry',
+          episode_id: episode.id,
+        },
+      })
+      setTinyMakeCreated({ id: created.id, title: created.title })
+      addToast({
+        title: 'Started a tiny make',
+        description: created.title,
+        variant: 'success',
+      })
+    } catch {
+      addToast({
+        title: "Couldn't start that make",
+        description: 'Try again in a moment.',
+        variant: 'destructive',
+      })
+    } finally {
+      setStartingTinyMake(false)
     }
   }
 
@@ -875,7 +932,7 @@ export function VennEpisodePlayer({
                     </Link>
                   </>
                 ) : (
-                  'Try or notice on your walk'
+                  'A 10-minute thing to try'
                 )}
               </p>
               <p className="font-serif text-[15px] leading-snug" style={{ color: 'var(--txt)' }}>
@@ -908,6 +965,36 @@ export function VennEpisodePlayer({
                   </button>
                 )}
 
+                {!carryProject && (
+                  tinyMakeCreated ? (
+                    <Link
+                      to={`/projects/${tinyMakeCreated.id}`}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] text-[12px] font-semibold px-3.5 py-2 rounded-full underline underline-offset-2"
+                      style={{ color: 'rgb(var(--color-success-rgb))' }}
+                    >
+                      <Check size={14} aria-hidden /> Started: {tinyMakeCreated.title}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={startingTinyMake}
+                      onClick={() => {
+                        void handleStartTinyMake()
+                      }}
+                      className="on-pastel inline-flex items-center gap-1.5 min-h-[40px] text-[13px] font-semibold px-3.5 py-2 rounded-full transition-transform active:scale-95 disabled:opacity-50"
+                      style={{
+                        border: '1.5px solid var(--ink)',
+                        background: 'var(--peach)',
+                        color: 'var(--ink)',
+                        boxShadow: 'var(--shadow-offset)',
+                      }}
+                    >
+                      <Plus size={14} aria-hidden />
+                      {startingTinyMake ? 'Starting…' : 'Start this as a tiny make'}
+                    </button>
+                  )
+                )}
+
                 {talkSaved ? (
                   <span
                     className="inline-flex items-center gap-1.5 text-[12px] font-medium"
@@ -921,7 +1008,17 @@ export function VennEpisodePlayer({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setTalkOpen(o => !o)}
+                    onClick={() => {
+                      setTalkOpen(prev => {
+                        const next = !prev
+                        if (next) {
+                          usePodcastPlayerStore.getState().pause()
+                        } else {
+                          setTalkAutoStart(false)
+                        }
+                        return next
+                      })
+                    }}
                     className="inline-flex items-center gap-1.5 min-h-[40px] text-[12px] font-semibold px-3.5 py-2 rounded-full transition-colors hover:bg-[var(--raised)]"
                     style={{
                       border: '1px solid var(--edge-bold)',
@@ -965,8 +1062,13 @@ export function VennEpisodePlayer({
                         color: 'var(--txt)',
                       }}
                     />
-                    <div className="absolute right-2 bottom-2">
+                    <div
+                      onClickCapture={() => {
+                        usePodcastPlayerStore.getState().pause()
+                      }}
+                    >
                       <InFieldMic
+                        autoStart={talkAutoStart}
                         onTranscript={t => setTalkText(prev => (prev ? `${prev} ${t}` : t))}
                       />
                     </div>

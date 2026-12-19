@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Pause, Play, RotateCcw, RotateCw, X } from 'lucide-react'
+import { Mic, Pause, Play, RotateCcw, RotateCw, X } from 'lucide-react'
 import { useAuthContext } from '../../contexts/AuthContext'
 import {
   cacheVennAudio,
@@ -41,6 +41,7 @@ export function GlobalPodcastPlayer() {
   const pendingSeek = usePodcastPlayerStore(s => s.pendingSeek)
 
   const togglePlayPause = usePodcastPlayerStore(s => s.togglePlayPause)
+  const pause = usePodcastPlayerStore(s => s.pause)
   const skipBy = usePodcastPlayerStore(s => s.skipBy)
   const dismiss = usePodcastPlayerStore(s => s.dismiss)
 
@@ -405,7 +406,7 @@ export function GlobalPodcastPlayer() {
               />
             </div>
 
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5">
+            <div className="flex items-center gap-1 px-2 py-1.5">
               <button
                 type="button"
                 onClick={togglePlayPause}
@@ -467,6 +468,23 @@ export function GlobalPodcastPlayer() {
                 <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
                   15
                 </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  pause()
+                  navigate('/podcast?talk=1')
+                }}
+                aria-label="Talk back to this episode"
+                className="on-pastel min-w-[40px] min-h-[40px] w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-transform active:scale-95"
+                style={{
+                  background: 'var(--peach)',
+                  color: 'var(--ink)',
+                  border: '1.5px solid var(--ink)',
+                }}
+              >
+                <Mic size={15} aria-hidden />
               </button>
 
               <button
