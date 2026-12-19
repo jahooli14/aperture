@@ -55,7 +55,7 @@ export function ThoughtOfTheDay() {
     if (memoryCount > 2) return null
     return (
       <section>
-        <h2 className="section-header">thought of the <span>day</span></h2>
+        <h2 className="section-header">from your <span>notes</span></h2>
         <div className="riso-slip p-5 pr-7">
           <p
             className="leading-[1.55] text-[16px]"
@@ -74,7 +74,7 @@ export function ThoughtOfTheDay() {
 
   return (
     <section>
-      <h2 className="section-header">thought of the <span>day</span></h2>
+      <h2 className="section-header">from your <span>notes</span></h2>
       <motion.blockquote
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}

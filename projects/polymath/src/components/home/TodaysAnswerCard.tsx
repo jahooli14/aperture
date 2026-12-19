@@ -212,7 +212,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
           className="riso-folder-tab on-pastel inline-flex items-center gap-2 px-3.5 py-1 rounded-t-xl border-[1.5px] border-b-0 border-[#11152a] font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
           style={{ background: pastel.bg, color: '#11152a' }}
         >
-          <span>making now</span>
+          <span>working on</span>
           {dormancyLabel && (
             <span className="text-[10px] font-medium opacity-75">· {dormancyLabel}</span>
           )}

@@ -99,7 +99,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt }: { memoryI
         </p>
       ) : (
         <button type="button" onClick={() => void pull(last)} className="neon-button px-5 py-3 rounded-xl text-[15px] font-semibold">
-          {shown.length ? 'Tell me more' : 'Find something true'}
+          {shown.length ? 'Dig into this' : 'Find something true'}
         </button>
       )}
       {miss && <p className="mt-2 text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{miss}</p>}

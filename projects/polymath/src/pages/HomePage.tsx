@@ -179,8 +179,11 @@ export function HomePage() {
             </div>
             )}
             <div className="space-y-4">
-              <StandingQuestion />
+              {/* Their own thing first, the app's thought second (20 Dec 2026:
+                  twenty-odd testers wanted to see their own work, or a way to
+                  say something, before a fact about ships). */}
               <TodaysAnswerCard hideStandingQuestion />
+              <StandingQuestion />
             </div>
           </motion.div>
 

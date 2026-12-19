@@ -22,7 +22,11 @@ export interface ArcOptions {
 }
 
 /** Words and turns per length. One place, so the two can't disagree. */
-export function episodeSize(deep: boolean): { words: number; turns: string; minutes: string } {
+export function episodeSize(deep: boolean, format?: EpisodeFormat): { words: number; turns: string; minutes: string } {
+  // A pattern episode has about a hundred words of true material: two of their
+  // quotes, one checked fact, one takeaway. Asked for 720 words, the draft
+  // filled the rest with invention (ten rounds of testers, 20 Dec 2026).
+  if (format === 'pattern' && !deep) return { words: 330, turns: '14 to 22 turns', minutes: '2-minute' }
   return deep
     ? { words: 1300, turns: 'at least 54 turns', minutes: '8-minute' }
     : { words: 720, turns: 'at least 32 turns', minutes: '5-minute' }

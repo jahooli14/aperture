@@ -20,7 +20,7 @@ export function buildVennPrompt(
   recipe: Recipe | null = null,
 ): string {
   const isDeep = length === 'deep'
-  const size = episodeSize(isDeep)
+  const size = episodeSize(isDeep, recipe?.format)
   const minutesLabel = isDeep ? `${size.minutes} deep dive` : `${size.minutes} walk`
 
   const modeDirective: Record<VennMode, string> = {
@@ -126,7 +126,7 @@ OUTSIDE LENS:
 - The hosts say nothing about the lens beyond that one fact. Their opinions about it are fine.
 - Never invent studies, statistics, quotes, dates or rules.
 
-EPISODE ARC (${size.turns}, about ${size.words} words in all. Drafts keep coming out a third short: write the full length, a short episode ends the walk early):
+EPISODE ARC (${size.turns}, about ${size.words} words in all.${recipe?.format === 'pattern' ? ' This one is short on purpose: say only what is true and checked, and stop. Do not pad it.' : ' Drafts keep coming out a third short: write the full length, a short episode ends the walk early'}):
 ${episodeArc({ format: recipe?.format ?? 'question', deep: isDeep, lastTry: !!corpus.lastTry, lens: formatLens(recipe) })}
 
 THE TAKEAWAY: ONE concrete thing to try in under 15 minutes (under 22 words)${making ? `, done ON ${recipe?.anchor_title ? `"${recipe.anchor_title}"` : `one thing they're making now (${makingTitles})`}, named in it. Build it from their last words on that project when there are some, so it's the next bit of real work seen through this episode's idea.${recipe?.anchor_title ? '' : " Not the same project as the last episode's takeaway, unless nothing else fits."} Bad: "Play a favourite song and refuse to give the quilt a label." (touches nothing being made) Good: "Re-cut the quilt's third square in the darker blue and pin it beside the first."` : ', said so any listener could try their own version'}. It is ONE plain sentence that starts with an action verb and does one thing (no "and" joining two actions); read it aloud and check it is grammatical. The episode ends on it, said once in one natural turn, the way a friend would put it, not read out like an instruction twice: no extra line for other listeners.

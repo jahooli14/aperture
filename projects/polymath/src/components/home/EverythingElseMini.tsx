@@ -76,7 +76,7 @@ export function EverythingElseMini() {
   return (
     <>
       <div className="section-seam mb-6" aria-hidden />
-      <h2 className="section-header" style={{ margin: '0 0 10px' }}>everything <span>else</span></h2>
+      <h2 className="section-header" style={{ margin: '0 0 10px' }}>your other <span>projects</span></h2>
       <div className="space-y-3">
         <div ref={rowRef} className="shelf-fade flex items-stretch gap-3 overflow-x-auto pb-2 -mx-5 px-5 scroll-pl-5 scroll-pr-5 sm:-mx-6 sm:px-6 sm:scroll-pl-6 sm:scroll-pr-6 lg:-mx-8 lg:px-8 lg:scroll-pl-8 lg:scroll-pr-8 snap-x snap-mandatory scrollbar-hide">
           {recent.map(p => (

@@ -566,7 +566,7 @@ export function StandingQuestion() {
                   <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
                 </span>
               )}
-              <span>{furthering ? 'following the thread…' : lastAnswer ? 'more on what you said' : 'tell me more'}</span>
+              <span>{furthering ? 'following the thread…' : lastAnswer ? 'more on what you said' : 'dig into this'}</span>
             </button>
             <button
               type="button"
@@ -739,14 +739,14 @@ export function StandingQuestion() {
                   <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
                 </span>
               )}
-              <span>{furthering ? 'following the thread…' : 'tell me more'}</span>
+              <span>{furthering ? 'following the thread…' : 'dig into this'}</span>
             </button>
             <button
               className={quietLink}
               disabled={furthering || rerolling}
               onClick={() => { setStance(null); setAnswering(true) }}
             >
-              say what you think
+              reply
             </button>
           </div>
 
