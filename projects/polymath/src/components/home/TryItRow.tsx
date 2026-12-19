@@ -15,6 +15,7 @@ import { haptic } from '../../utils/haptics'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useMoveStore } from '../../stores/useMoveStore'
 import { KeepMove } from '../projects/KeepMove'
+import { MakeFirstBitSheet } from '../made/MakeFirstBitSheet'
 
 interface Props {
   takeId: string
@@ -34,16 +35,28 @@ type State =
   | { kind: 'editing'; text: string }
   | { kind: 'starting' }
   | { kind: 'started'; title: string }
+  | { kind: 'made'; title: string }
   | { kind: 'none' }
   | { kind: 'closed' }
+
+function deriveTitle(take: string): string {
+  const cleaned = take
+    .replace(/[“”"'`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return 'First bit'
+  const words = cleaned.split(' ').slice(0, 5).join(' ')
+  return words.replace(/[,:;.\-–—?!]+$/, '') || 'First bit'
+}
 
 export function TryItRow({ takeId, take, projectId, projectTitle, disabled, onOpenChange }: Props) {
   const [state, setState] = useState<State>({ kind: 'idle' })
   const [failed, setFailed] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [forTake, setForTake] = useState(takeId)
   // A new take on the card starts the row afresh.
-  if (forTake !== takeId) { setForTake(takeId); setState({ kind: 'idle' }); setFailed(false) }
-  const open = state.kind === 'offer' || state.kind === 'editing' || state.kind === 'starting'
+  if (forTake !== takeId) { setForTake(takeId); setState({ kind: 'idle' }); setFailed(false); setSheetOpen(false) }
+  const open = state.kind === 'offer' || state.kind === 'editing' || state.kind === 'starting' || sheetOpen
   useEffect(() => { onOpenChange?.(open) }, [open, onOpenChange])
 
   const ask = async () => {
@@ -80,19 +93,48 @@ export function TryItRow({ takeId, take, projectId, projectTitle, disabled, onOp
 
   const link = 'min-h-[40px] text-[13px] font-semibold underline underline-offset-2 text-[#11152a] hover:opacity-80 disabled:opacity-45'
   const quiet = 'min-h-[40px] px-2 text-[13px] font-medium text-[#343a63] hover:text-[#11152a]'
+  const firstBitBtn = 'min-h-[40px] px-3.5 py-2 rounded-xl border-[1.5px] border-[#11152a] bg-[#f7f3ea] text-[#11152a] text-[13px] font-bold shadow-[var(--shadow-offset)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-45'
   const close = () => setState({ kind: 'closed' })
+
+  const activeOffer = state.kind === 'offer' ? state : null
+  const sheet = (
+    <MakeFirstBitSheet
+      open={sheetOpen}
+      onClose={() => setSheetOpen(false)}
+      prompt={activeOffer?.act || take}
+      suggestedTitle={projectTitle || activeOffer?.title || deriveTitle(take)}
+      projectId={projectId}
+      onCreated={({ projectTitle: savedTitle }) => setState({ kind: 'made', title: savedTitle })}
+    />
+  )
 
   if (state.kind === 'closed') return null
 
   if (state.kind === 'idle' || state.kind === 'asking') {
     return (
       <div>
-        <button type="button" className={link} disabled={disabled || state.kind === 'asking'} onClick={() => void ask()}>
-          {state.kind === 'asking'
-            ? 'finding something small…'
-            : projectTitle ? <>Try it on <span className="font-bold">{projectTitle}</span></> : 'Make something from this'}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <button type="button" className={link} disabled={disabled || state.kind === 'asking'} onClick={() => void ask()}>
+            {state.kind === 'asking'
+              ? 'finding something small…'
+              : projectTitle ? <>Try it on <span className="font-bold">{projectTitle}</span></> : 'Make something from this'}
+          </button>
+          {!projectId && (
+            <button
+              type="button"
+              className={firstBitBtn}
+              disabled={disabled || state.kind === 'asking'}
+              onClick={() => {
+                haptic.light()
+                setSheetOpen(true)
+              }}
+            >
+              Make the first bit now
+            </button>
+          )}
+        </div>
         {failed && <p className="text-[12px] text-[#343a63]">That didn't come back. Try again.</p>}
+        {sheet}
       </div>
     )
   }
@@ -103,6 +145,10 @@ export function TryItRow({ takeId, take, projectId, projectTitle, disabled, onOp
 
   if (state.kind === 'started') {
     return <p className="text-[13px] text-[#1d2243]">Started “{state.title}”, with this as your first step.</p>
+  }
+
+  if (state.kind === 'made') {
+    return <p className="text-[13px] font-medium text-[#11152a]">First bit saved on “{state.title}”.</p>
   }
 
   if (state.kind === 'editing') {
@@ -131,7 +177,7 @@ export function TryItRow({ takeId, take, projectId, projectTitle, disabled, onOp
       </p>
       <p className="text-[15px] leading-snug text-[#11152a]">{offer?.act}</p>
       {projectId && offer ? (
-        <div className="flex flex-wrap items-start gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <KeepMove projectId={projectId} text={offer.act} onNotNow={close} />
           <button type="button" className={quiet} onClick={() => setState({ kind: 'editing', text: offer.act })}>Change it</button>
         </div>
@@ -145,10 +191,22 @@ export function TryItRow({ takeId, take, projectId, projectTitle, disabled, onOp
           >
             {state.kind === 'starting' ? 'Starting…' : 'Do it'}
           </button>
+          <button
+            type="button"
+            className={firstBitBtn}
+            disabled={disabled || state.kind === 'starting'}
+            onClick={() => {
+              haptic.light()
+              setSheetOpen(true)
+            }}
+          >
+            Make the first bit now
+          </button>
           <button type="button" className={quiet} onClick={close}>Not today</button>
           {failed && <p className="text-[12px] text-[#343a63] w-full">That didn't save. Try again.</p>}
         </div>
       )}
+      {sheet}
     </div>
   )
 }
