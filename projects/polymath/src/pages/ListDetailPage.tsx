@@ -22,6 +22,8 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useListStore } from '../stores/useListStore'
+import { useProjectStore } from '../stores/useProjectStore'
+import { projectStage } from '../lib/projectStage'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 const MarkdownRenderer = lazy(() =>
@@ -123,7 +125,19 @@ const CompletionCelebration = ({
     const [step, setStep] = useState<'rating' | 'thought'>('rating')
     const [thoughtText, setThoughtText] = useState('')
     const [savingThought, setSavingThought] = useState(false)
+    const [attachedProjectId, setAttachedProjectId] = useState<string | null>(null)
     const keyboardInset = useKeyboardInset()
+    const allProjects = useProjectStore(s => s.allProjects)
+    const fetchProjects = useProjectStore(s => s.fetchProjects)
+
+    useEffect(() => {
+        if (allProjects.length === 0) void fetchProjects()
+    }, [allProjects.length, fetchProjects])
+
+    const activeProjects = useMemo(
+        () => allProjects.filter(p => projectStage(p) === 'active'),
+        [allProjects]
+    )
 
     const handleRate = (star: number) => {
         onRate(star)
@@ -132,23 +146,35 @@ const CompletionCelebration = ({
 
     const handleSaveThought = async () => {
         const trimmed = thoughtText.trim()
-        if (!trimmed) { onClose(); return }
+        if (!trimmed && !attachedProjectId) { onClose(); return }
         setSavingThought(true)
-        const existingNote = typeof item.metadata?.note === 'string' ? item.metadata.note.trim() : ''
-        const combinedNote = existingNote ? `${existingNote}\n${trimmed}` : trimmed
-        onSaveNote(combinedNote)
+        if (trimmed) {
+            const existingNote = typeof item.metadata?.note === 'string' ? item.metadata.note.trim() : ''
+            const combinedNote = existingNote ? `${existingNote}\n${trimmed}` : trimmed
+            onSaveNote(combinedNote)
+        }
         try {
+            const transcript = attachedProjectId
+                ? (trimmed ? `${item.content}: ${trimmed}` : `Finished ${item.content}`)
+                : trimmed
             await fetch('/api/memories?capture=true', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    transcript: trimmed,
-                    source_reference: {
-                        type: 'list_item',
-                        id: item.id,
-                        title: item.content,
-                        list_type: listType,
-                    }
+                    transcript,
+                    source_reference: attachedProjectId
+                        ? {
+                            type: 'project',
+                            id: attachedProjectId,
+                            title: item.content,
+                            list_type: listType,
+                        }
+                        : {
+                            type: 'list_item',
+                            id: item.id,
+                            title: item.content,
+                            list_type: listType,
+                        }
                 })
             })
         } catch { /* silent */ }
@@ -177,7 +203,7 @@ const CompletionCelebration = ({
                 style={{
                     backgroundColor: 'var(--raised)',
                     border: '1.5px solid var(--edge-bold)',
-                    boxShadow: '4px 4px 0 rgba(17, 21, 42, 0.35)'
+                    boxShadow: 'var(--shadow-offset)'
                 }}
             >
                 <AnimatePresence mode="wait">
@@ -231,6 +257,41 @@ const CompletionCelebration = ({
                                 rows={3}
                                 onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSaveThought() }}
                             />
+                            {activeProjects.length > 0 && (
+                                <div className="mb-4 text-left">
+                                    <p
+                                        className="text-[11px] font-bold uppercase tracking-[0.12em] mb-2"
+                                        style={{ color: 'var(--brand-text-muted)' }}
+                                    >
+                                        Attach to a project
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {activeProjects.map(proj => {
+                                            const selected = attachedProjectId === proj.id
+                                            return (
+                                                <button
+                                                    key={proj.id}
+                                                    type="button"
+                                                    aria-pressed={selected}
+                                                    onClick={() => setAttachedProjectId(selected ? null : proj.id)}
+                                                    className="px-3 py-1.5 rounded-full text-[12px] font-semibold transition-colors max-w-full truncate"
+                                                    style={selected ? {
+                                                        background: 'var(--peach)',
+                                                        color: '#11152a',
+                                                        border: '1.5px solid #11152a',
+                                                    } : {
+                                                        background: 'var(--brand-bg)',
+                                                        color: 'var(--brand-text-secondary)',
+                                                        border: '1.5px solid var(--edge-bold)',
+                                                    }}
+                                                >
+                                                    {proj.title}
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+                                </div>
+                            )}
                             <div className="flex gap-2">
                                 <button
                                     onClick={handleSaveThought}
@@ -238,7 +299,15 @@ const CompletionCelebration = ({
                                     className="on-pastel flex-1 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all"
                                     style={{ background: 'var(--butter)', border: '1.5px solid #11152a', color: '#11152a' }}
                                 >
-                                    {savingThought ? 'Saving...' : thoughtText.trim() ? 'Save thought' : 'Done'}
+                                    {savingThought
+                                        ? 'Saving...'
+                                        : thoughtText.trim() && attachedProjectId
+                                            ? 'Save & attach'
+                                            : attachedProjectId
+                                                ? 'Attach to project'
+                                                : thoughtText.trim()
+                                                    ? 'Save thought'
+                                                    : 'Done'}
                                 </button>
                                 <button
                                     onClick={onClose}

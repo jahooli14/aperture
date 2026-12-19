@@ -29,10 +29,13 @@ describe('FinishedItButton', () => {
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith('st', { status: 'completed' }))
     expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Done.' }))
   })
-  it('is not there for the main project, a finished one, or one read off long-running lines', () => {
-    const { container, rerender } = render(<FinishedItButton project={small({ state: 'live' })} />)
-    expect(container.textContent).toBe('')
-    rerender(<FinishedItButton project={small({ status: 'completed' })} />)
+  it('lets you finish the live project on Today', async () => {
+    render(<FinishedItButton project={small({ state: 'live' })} />)
+    fireEvent.click(screen.getByText('Finished it'))
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith('st', { status: 'completed' }))
+  })
+  it('is not there for a finished project or one read off long-running lines', () => {
+    const { container, rerender } = render(<FinishedItButton project={small({ status: 'completed' })} />)
     expect(container.textContent).toBe('')
     rerender(<FinishedItButton project={small({ metadata: { themes: [{ text: 'Every chapter in the new voice', at: '2026-10-01T00:00:00Z' }] } })} />)
     expect(container.textContent).toBe('')

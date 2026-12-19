@@ -40,7 +40,7 @@ function Pastel({ project, thumb, className, children }: {
       style={{
         background: pastel.bg,
         border: '1.5px solid var(--ink)',
-        boxShadow: '3px 3px 0 rgba(17, 21, 42, 0.32)',
+        boxShadow: 'var(--shadow-offset)',
       }}
     >
       {children}
@@ -243,7 +243,7 @@ export function StagedProjects({
       )}
       {later.length > 0 && (
         <Section id={upNext.length > 0 ? 'stage-later' : 'stage-build'} title={upNext.length > 0 ? 'Later' : 'Coming up'}>
-          {later.map(p => <Moves key={p.id} id={p.id}><ProjectRow project={p} thumb={thumbFor(p)} line={rowLine(p)} /></Moves>)}
+          {later.map(p => <Moves key={p.id} id={p.id}><ProjectRow project={p} thumb={thumbFor(p)} line={rowLine(p)} action={{ label: 'Make now', onPress: () => makeNow(p.id) }} /></Moves>)}
         </Section>
       )}
 

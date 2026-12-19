@@ -343,7 +343,7 @@ export function CreateProjectDialog({
         description: shaped?.summary || initialDescription || '',
         status: asIdea ? 'dormant' : 'active',
         metadata: {
-          stage: asIdea ? 'idea' as const : 'build' as const,
+          stage: asIdea ? 'idea' as const : 'active' as const,
           tasks,
           progress: 0,
           is_shaped: true,
@@ -481,7 +481,7 @@ export function CreateProjectDialog({
                       background: 'var(--raised-2)',
                       color: 'var(--brand-text-primary)',
                       border: '1.5px solid var(--edge-bold)',
-                      boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.22)',
+                      boxShadow: 'var(--shadow-offset)',
                     }}
                   >
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}

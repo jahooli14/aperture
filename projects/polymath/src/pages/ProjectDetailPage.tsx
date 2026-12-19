@@ -33,7 +33,8 @@ import { useConfirmDialog } from '../components/ui/confirm-dialog'
 import { EditProjectDialog } from '../components/projects/EditProjectDialog'
 import { blockedReason } from '../lib/season'
 import { FinishedItButton } from '../components/projects/FinishedItButton'
-import { StagePicker, isBuildUpNext } from '../components/projects/StagePicker'
+import { StagePicker, applyStageLocally, isBuildUpNext } from '../components/projects/StagePicker'
+import { MakeEpisodeLink } from '../components/podcast/MakeEpisodeLink'
 import { projectStage, waitingLine, STAGES } from '../lib/projectStage'
 import { useProjectPastel } from '../hooks/useProjectPastel'
 import { useSparkedBy } from '../hooks/useSparkedBy'
@@ -44,6 +45,11 @@ import type { Project } from '../types'
 import { isGraveyard } from '../utils/projectStatus'
 
 import { SubtleBackground } from '../components/SubtleBackground'
+
+function niceDay(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+}
 
 export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -65,6 +71,8 @@ export function ProjectDetailPage() {
   // Local-first: only block on a loader when the project isn't in the store.
   const [loading, setLoading] = useState(!project)
   const [showEditDialog, setShowEditDialog] = useState(false)
+  const [promotingStage, setPromotingStage] = useState<'active' | 'build' | null>(null)
+  const [unblocking, setUnblocking] = useState(false)
 
   const { addToast } = useToast()
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
@@ -104,6 +112,48 @@ export function ProjectDetailPage() {
   }, [id, loadProjectDetails])
 
   const { handleDelete, handleStatusChange, graveyardIt, waitIsOver } = useProjectActions(project, confirm)
+
+  const handlePromoteStage = async (nextStage: 'active' | 'build') => {
+    if (!project || promotingStage) return
+    setPromotingStage(nextStage)
+    const before = useProjectStore.getState()
+    const prevAll = before.allProjects
+    const prevProjects = before.projects
+    useProjectStore.setState({
+      allProjects: applyStageLocally(prevAll, project.id, nextStage),
+      projects: applyStageLocally(prevProjects, project.id, nextStage),
+    })
+    try {
+      await api.post('projects?resource=stage', { project_id: project.id, stage: nextStage })
+      await useProjectStore.getState().fetchProjects()
+      addToast({
+        title: nextStage === 'active' ? 'Started making' : 'Moved to build list',
+        description: nextStage === 'active'
+          ? `"${project.title}" is now in Working on.`
+          : `"${project.title}" is on your build list.`,
+        variant: 'success',
+      })
+    } catch {
+      useProjectStore.setState({ allProjects: prevAll, projects: prevProjects })
+      addToast({ title: "Couldn't move that", description: 'Try again in a moment.', variant: 'destructive' })
+    } finally {
+      setPromotingStage(null)
+    }
+  }
+
+  const handleUnblock = async () => {
+    if (!project || unblocking) return
+    setUnblocking(true)
+    try {
+      await api.post('utilities?resource=season', { action: 'unblock', project_id: project.id })
+      await useProjectStore.getState().fetchProjects()
+      addToast({ title: 'Ready to pick up', description: `Cleared what "${project.title}" was waiting on.`, variant: 'success' })
+    } catch {
+      addToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive' })
+    } finally {
+      setUnblocking(false)
+    }
+  }
 
   const noteHeroPhoto = useHeroPhoto(project)
   const heroPhoto = useProjectCover(project, noteHeroPhoto)
@@ -156,7 +206,8 @@ export function ProjectDetailPage() {
     waiting ? `Waiting on ${waiting}` : null,
   ].filter(Boolean).join(' · ')
   const isIdea = stage === 'idea'
-  const hideMove = steering || !!blockedReason(project) || isIdea
+  const blocked = blockedReason(project)
+  const hideMove = steering || !!blocked || isIdea
   const isActive = stage === 'active'
   const showThemes = (isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried
   const hasDetailsAndHistory = showThemes || sparkedByMemories.length > 0
@@ -257,6 +308,112 @@ export function ProjectDetailPage() {
               ) : null}
 
               {isActive && shape === 'big' && <ProjectParts project={project} />}
+
+              {isIdea && (
+                <div
+                  className="p-4 rounded-[16px] space-y-3"
+                  style={{
+                    background: 'var(--raised)',
+                    border: '1.5px solid var(--edge-bold)',
+                    boxShadow: 'var(--shadow-offset)',
+                  }}
+                >
+                  <div className="flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      disabled={promotingStage !== null}
+                      onClick={() => { void handlePromoteStage('active') }}
+                      className="neon-button flex-1 min-w-[140px] py-2.5 px-4 text-[14px] font-bold disabled:opacity-50"
+                    >
+                      {promotingStage === 'active' ? 'Starting…' : 'Start making'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={promotingStage !== null}
+                      onClick={() => { void handlePromoteStage('build') }}
+                      className="flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-[14px] font-semibold transition-colors hover:bg-[var(--raised-2)] disabled:opacity-50"
+                      style={{
+                        background: 'var(--brand-bg)',
+                        color: 'var(--brand-text-primary)',
+                        border: '1.5px solid var(--edge-bold)',
+                        boxShadow: 'var(--shadow-offset-pressed)',
+                      }}
+                    >
+                      {promotingStage === 'build' ? 'Moving…' : 'Move to build list'}
+                    </button>
+                  </div>
+                  <div className="pt-1 [&_button]:!text-[var(--brand-text-secondary)] [&_button]:hover:!text-[var(--brand-text-primary)]">
+                    <MakeEpisodeLink
+                      request={{ mode: 'project', project_id: project.id }}
+                      label="Talk it through on a walk"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {stage === 'build' && blocked && (
+                <div
+                  className="p-4 rounded-[16px] flex items-center justify-between gap-3"
+                  style={{
+                    background: 'var(--raised)',
+                    border: '1.5px solid var(--edge-bold)',
+                    boxShadow: 'var(--shadow-offset)',
+                  }}
+                >
+                  <p className="text-[15px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
+                    {blocked.waiting ? `Waiting for ${blocked.waiting}.` : `Can start from ${niceDay(blocked.from!)}.`}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => { void handleUnblock() }}
+                    disabled={unblocking}
+                    className="px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap flex-shrink-0 transition-colors hover:bg-[var(--raised-2)] disabled:opacity-50"
+                    style={{
+                      background: 'var(--brand-bg)',
+                      color: 'var(--brand-text-primary)',
+                      border: '1.5px solid var(--edge-bold)',
+                      boxShadow: 'var(--shadow-offset-pressed)',
+                    }}
+                  >
+                    {unblocking ? 'Saving…' : 'Got it'}
+                  </button>
+                </div>
+              )}
+
+              {stage === 'build' && (
+                <div
+                  className="p-4 rounded-[16px] flex flex-wrap items-center justify-between gap-3"
+                  style={{
+                    background: 'var(--raised)',
+                    border: '1.5px solid var(--edge-bold)',
+                    boxShadow: 'var(--shadow-offset)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    disabled={promotingStage !== null}
+                    onClick={() => { void handlePromoteStage('active') }}
+                    className="neon-button py-2.5 px-5 text-[14px] font-bold disabled:opacity-50"
+                  >
+                    {promotingStage === 'active' ? 'Starting…' : 'Start making'}
+                  </button>
+                  <div className="[&_button]:!text-[var(--brand-text-secondary)] [&_button]:hover:!text-[var(--brand-text-primary)]">
+                    <MakeEpisodeLink
+                      request={{ mode: 'project', project_id: project.id }}
+                      label="Talk it through on a walk"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {isActive && (
+                <div className="pt-1 [&_button]:!text-[var(--brand-text-muted)] [&_button]:hover:!text-[var(--brand-text-primary)]">
+                  <MakeEpisodeLink
+                    request={{ mode: 'project', project_id: project.id }}
+                    label="Talk it through on a walk"
+                  />
+                </div>
+              )}
             </>
           )}
         </section>

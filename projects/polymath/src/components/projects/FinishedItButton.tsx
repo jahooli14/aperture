@@ -40,7 +40,7 @@ export function FinishedItButton({ project }: { project: Project }) {
     [allProjects, project.id],
   )
   const ready = shape === 'quick' || (shape === 'big' && allPartsDone(project.metadata))
-  if (project.status === 'completed' || isGraveyard(project.status) || project.state === 'live') return null
+  if (project.status === 'completed' || isGraveyard(project.status)) return null
   if (!isSmallFinish(project) && !ready) return null
   const blocked = blockedReason(project)
 
