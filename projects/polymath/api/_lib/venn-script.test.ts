@@ -219,6 +219,10 @@ describe('strayFigure', () => {
     expect(strayFigure(sc('The shortest pier is under two hundred feet.'), [fact])).toMatch(/two hundred/)
     expect(strayFigure(sc('The tallest pier is 343 metres.'), [fact])).toBeNull()
   })
+  it('flags made-up durations and units', () => {
+    expect(strayFigure(sc("You don't toss an hour of sound over four bars."), [fact])).toBeTruthy()
+    expect(strayFigure(sc('Air carries zero pounds of gravel, ten pounds at most.'), [fact])).toMatch(/pounds/)
+  })
   it('lets small counts and their own words through', () => {
     expect(strayFigure(sc('Do it in ten minutes on chapter 2.'), [fact])).toBeNull()
     expect(strayFigure(sc('You said 19 pages and 123 pages.'), ['19 pages done out of 123 pages'])).toBeNull()

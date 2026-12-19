@@ -111,7 +111,8 @@ HOST VOICES:
 - Never say what they think, feel or are afraid of, and never judge their craft ("you treat brevity as proof of progress", "you cut out the atmosphere"). Say what they wrote and what the outside case shows. Describe their project only in words from its description or their notes; never add a plot, a character or a flaw.
 - Quote only whole sentences from their words. Never read out a cut-off phrase.
 - Describe their two quotes with their own nouns. If they said "canvas", never "paper"; if they said "background", never "ground" or "floor" unless they did. Do not join two notes with a story they didn't tell.
-- Use no figure, height, distance or date that isn't in the checked fact sentence or in their words. Only that one sentence is checked.
+- Use no figure, height, distance, duration or date that isn't in the checked fact sentence or in their words. Only that one sentence is checked.
+- About the outside example, say only what the checked sentence says, once, then one short line on what it means for their work. Do not explain how it works, add a consequence, a number or a comparison ("an hour of sound over four bars", "air carries zero pounds of gravel" were made up). Never say where they are in the project beyond their quotes (which chapter is next, how much exists).
 - Keep their hedges. If they wrote "I wonder", "maybe" or "I think", say "you wondered" or "you thought", never that they did it. Bad, from "I wonder if saying less would help": "You started paring the text back."
 - Say the outside fact and the takeaway in your own spoken words, once. Never read either sentence out exactly as it appears in the JSON fields. The title claims no more than the summary: if the summary says "might", so does the title.
 
@@ -146,7 +147,7 @@ ${PLAIN_ENGLISH_RULES}
 Reply with JSON only:
 {
   "title": "5–9 word title a stranger would click on, about the shared question, not a project name",
-  "summary": "1–2 plain sentences a stranger could read: the thing being made (by name, never \"someone\" or \"a maker who\"), and the question everyone has",
+  "summary": "1–2 plain sentences a stranger could read: the thing being made (by name, never \"someone\" or \"a maker who\"), and the question everyone has. Never name the hosts and never write \"they ask\": say what the question is, and make no claim the checked fact doesn't back",
   "threads": ["2 to 4 short labels of the exact projects/taste/notes connected"],
   "outside_lens": "One plain-English sentence naming the outside craft principle brought in",
   "outside_fact": "The one claim about the outside lens the hosts make, as one plain encyclopedia sentence: who or what, and what actually happened",

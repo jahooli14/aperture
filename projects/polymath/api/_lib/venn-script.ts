@@ -204,7 +204,7 @@ export function stagedFight(script: ParsedVennScript): string | null {
  * wrong (three testers caught it). Big figures and measures must come from
  * the checked sentence or their own words. Returns the first stray one. Pure.
  */
-const FIGURE = /\b(?:\d[\d,.]*|(?:[a-z]+-)?[a-z]+(?: [a-z]+)?) (?:hundred|thousand|million|billion)\b|\b\d[\d,.]* ?(?:feet|foot|metres|meters|miles|km|kilometres|percent|%|tons|tonnes|years)\b/gi
+const FIGURE = /\b(?:\d[\d,.]*|(?:[a-z]+-)?[a-z]+(?: [a-z]+)?) (?:hundred|thousand|million|billion)\b|\b(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|thirty|fifty) ?(?:feet|foot|metres|meters|miles|km|kilometres|percent|%|tons|tonnes|years|bars|pounds|hours)\b|\ban (?:hour|afternoon) of\b/gi
 export function strayFigure(script: ParsedVennScript, allowed: string[]): string | null {
   const norm = (x: string) => x.toLowerCase().replace(/(?<=\d),(?=\d)/g, '')
   const ok = ` ${norm(allowed.join(' '))} `
@@ -288,7 +288,7 @@ export async function draftCheckedScript(
   // swapped the book straight back (17 Dec 2026).
   let bookNote = ''
   let redraftedForQuote = false
-  let redraftedForFight = false
+  let toneRedrafts = 0
 
   while (unreadable < 2) {
     const left = deadline - Date.now()
@@ -318,12 +318,12 @@ export async function draftCheckedScript(
       }
     }
     // Scripted arguing gets one redraft, if there's time.
-    if (!redraftedForFight) {
+    if (toneRedrafts < 2) {
       const fight = stagedFight(script)
       const reads = fight ? null : mindReading(script, opts.captures)
       const fig = fight || reads ? null : strayFigure(script, [script.outside_fact ?? '', ...(opts.captures ?? [])])
       if ((fight || reads || fig) && deadline - Date.now() > REDRAFT_ROOM_MS) {
-        redraftedForFight = true
+        toneRedrafts++
         trace.push(`${fight ? 'staged argument' : reads ? 'read their mind' : 'unchecked figure'} (“${(fight ?? reads ?? fig)!.slice(0, 50)}”): redrafting`)
         note = bookNote + (fight ? stagedFightNote(fight) : reads ? mindReadingNote(reads) : strayFigureNote(fig!))
         continue
