@@ -86,6 +86,8 @@ export function episodeArc({ format, deep, lastTry, lens, noProject = false }: A
     steps.push(`THE OUTSIDE LENS: ${lens}`)
   }
   if (deep) steps.push('GOING DEEPER: what breaks if they try this, and where the outside example stops fitting.')
-  steps.push('THE TAKEAWAY (final 2 to 4 turns), as set out below.')
+  steps.push(noProject
+    ? 'THE TAKEAWAY (final 2 to 4 turns), as set out below: one tiny make that needs zero setup — something they can literally do before they get home.'
+    : 'THE TAKEAWAY (final 2 to 4 turns), as set out below.')
   return steps.map((s, i) => `${i + 1}. ${s}`).join('\n')
 }

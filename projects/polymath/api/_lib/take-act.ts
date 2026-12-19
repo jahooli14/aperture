@@ -86,19 +86,20 @@ function buildNewActPrompt(input: TakeActInput): string {
 
 They don't have anything they're making yet.${thoughts ? ` Things they've said lately:\n${thoughts}` : ''}
 
-Write ONE small thing they could make today, in 30 minutes or less, that tries the idea above. Hands on: draw, write a few lines, photograph, record, knit, cook, build something small. Tiny and low-stakes: a scrap, a test, a rough one. If it can grow from something they said, use it. Write to them as "you"; never "she" or "he".
+Write ONE tiny thing they could make today, in 5 to 10 minutes with zero gear, that tries the idea above. Pick a zero-setup medium doable on a walk, train, or sofa with just a phone or pocket notebook: a 60-second voice clip, one phone photo, 3 sentences or a short list of questions, or a 3-item curation (3 tracks, 3 quotes, 3 places). Do NOT suggest studio crafts (painting a canvas, woodworking, studio recording) unless their own thoughts already mention that medium. Tiny and low-stakes: a rough first one. If it can grow from something they said, use it. Write to them as "you"; never "she" or "he".
 
 Also give "title": what it would make, under 6 words, plain ("Three photos of puddles").
 
-If the idea above has nothing anyone could try with their hands, answer "none".
+If the idea above has nothing anyone could try, answer "none".
 
-GOOD (take about old maps leaving blanks; they said "the walk to the shop is the best bit of my day"): act "Draw the walk to the shop from memory, and leave one stretch blank." title "A map of the shop walk".
+GOOD (take about old maps leaving blanks; they said "the walk to the shop is the best bit of my day"): act "Record a 60-second voice clip of the walk to the shop and leave one stretch out." title "A map of the shop walk".
 BAD: "Reflect on the blank spaces in your life." (thinking, not making)
+BAD: "Paint the walk to the shop on a small canvas." (needs studio gear they didn't mention)
 
 ${PLAIN_ENGLISH_RULES}
 
 Respond with JSON only:
-{ "kind": "act" | "none", "act": "one imperative sentence under ${MAX_ACT_WORDS} words", "minutes": 5 to 30, "title": "" }`
+{ "kind": "act" | "none", "act": "one imperative sentence under ${MAX_ACT_WORDS} words", "minutes": 5 to 10, "title": "" }`
 }
 
 const THIRD_PERSON = /\b(she|he|her|his|him)\b/i

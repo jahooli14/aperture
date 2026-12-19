@@ -24,13 +24,13 @@ export function buildFirstMakePrompt(thoughts: string[], avoid: string[] = []): 
 
 ${thoughts.map((t, i) => `${i + 1}. "${t}"`).join('\n')}
 ${shown}
-Offer up to three small things they could make, each grown from ONE of these thoughts. Something with their hands or voice or a pen: a drawing, a short recording, a few pages, a small object, a photo set, one song. Small enough to finish in a weekend, real enough to be glad they made it.
+Offer up to three small things they could make, each grown from ONE of these thoughts. Lean toward zero-setup mediums doable in 5 to 10 minutes with zero gear on a walk, train, or sofa with just a phone or pocket notebook: a 60-second voice clip, one phone photo (or a small photo set), 3 sentences or a short list of questions, or a 3-item curation (3 tracks, 3 quotes, 3 places). Do NOT suggest studio crafts (painting a canvas, woodworking, studio recording) unless their own thoughts already mention that medium. Small enough to finish in a weekend, real enough to be glad they made it.
 
 Write to them as "you". Never "she", "he", "her" or "his" about them or anyone in their thought: "your nan's tickets", not "the order she got them".
 
 Each has:
-- "title": what they'd make, under 7 words, plain ("A map of the walk to work").
-- "first": the first ten minutes, one imperative sentence ("Draw the street outside, badly, in pen").
+- "title": what they'd make, under 7 words, plain ("Three photos of morning light").
+- "first": the first 5 to 10 minutes with zero gear, one imperative sentence ("Take one phone photo of the tiles before you leave the kitchen").
 - "quote": the words from their thought it grew from, copied exactly, 3 to 12 words.
 
 Never: a newsletter, podcast, app, course, blog, tracker, "journal", "series", "exploration", a "project about" something. Never two thoughts mashed together into something surreal.

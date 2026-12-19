@@ -35,5 +35,8 @@ describe('episodeArc', () => {
     }
     expect(episodeArc({ ...base, format: 'question', noProject: true }).split('\n')[0]).toMatch(/OPEN ON THEIR NOTE/)
     expect(episodeArc({ ...base, format: 'story', noProject: true })).toContain('concrete thing in their note or favourite')
+    expect(episodeArc({ ...base, format: 'story', noProject: true }).trim().split('\n').at(-1)).toContain('zero setup')
+    expect(episodeArc({ ...base, format: 'story', noProject: true }).trim().split('\n').at(-1)).toContain('before they get home')
+    expect(episodeArc({ ...base, format: 'story', noProject: false }).trim().split('\n').at(-1)).not.toContain('before they get home')
   })
 })

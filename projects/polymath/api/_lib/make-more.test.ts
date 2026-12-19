@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readTakeAct, buildTakeActPrompt } from './take-act.js'
 import { readStuckDraft } from './stuck-fix.js'
 import { readLedger, ledgerHash } from './ledger.js'
-import { readFirstMakes } from './first-make.js'
+import { readFirstMakes, buildFirstMakePrompt } from './first-make.js'
 
 const actIn = { take: 'Old maps left blanks where nobody had been.', title: 'Paint again', description: 'I used to paint at uni', said: null, made: null }
 
@@ -25,7 +25,18 @@ describe('take-act', () => {
     expect(readTakeAct({ kind: 'act', act: 'Paint one small sea on a scrap', minutes: 90 }, actIn)?.minutes).toBe(30)
   })
   it('tells a thin corpus to keep it tiny', () => {
-    expect(buildTakeActPrompt(actIn)).toContain('Nothing made for it yet.')
+    const p = buildTakeActPrompt(actIn)
+    expect(p).toContain('Nothing made for it yet.')
+    expect(p).not.toContain('Do NOT suggest studio crafts')
+  })
+  it('steers 0-project take-act prompts toward zero-setup 5-10 minute mediums', () => {
+    const p = buildTakeActPrompt({ take: 'Old maps left blanks.', title: 'Something small of your own', description: null, said: null, made: null, thoughts: ['the walk to the shop'] })
+    expect(p).toContain('5 to 10 minutes with zero gear')
+    expect(p).toContain('60-second voice clip')
+    expect(p).toContain('one phone photo')
+    expect(p).toContain('3 sentences or a short list of questions')
+    expect(p).toContain('3-item curation')
+    expect(p).toContain('Do NOT suggest studio crafts')
   })
 })
 
@@ -89,6 +100,15 @@ describe('first-make', () => {
       { title: 'A tile photo', first: 'Take one photo at 7am.', quote: 'the morning sun is gold' },
       { title: 'A podcast about nan', first: 'Record one minute.', quote: 'kept every bus ticket' },
     ] }, thoughts)).toEqual([])
+  })
+  it('steers first-make prompts toward zero-setup mediums and bans unmentioned studio crafts', () => {
+    const p = buildFirstMakePrompt(thoughts)
+    expect(p).toContain('zero-setup mediums doable in 5 to 10 minutes with zero gear')
+    expect(p).toContain('60-second voice clip')
+    expect(p).toContain('one phone photo')
+    expect(p).toContain('3 sentences or a short list of questions')
+    expect(p).toContain('3-item curation')
+    expect(p).toContain('Do NOT suggest studio crafts')
   })
 })
 
