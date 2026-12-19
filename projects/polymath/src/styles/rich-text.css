@@ -125,22 +125,19 @@
   float: left;
   height: 0;
   pointer-events: none;
-  color: var(--brand-text-secondary);
-  opacity: 0.45;
+  color: var(--mut);
 }
 
-/* ── Floating formatting menu — a glass pill ─────────────────────────────── */
+/* ── Floating formatting menu — crisp Ink & Pastel pill ─────────────────── */
 .rich-text-bubble {
   display: flex;
   align-items: center;
   gap: 2px;
   padding: 4px;
   border-radius: 9999px;
-  background: var(--brand-glass-bg, rgba(20, 20, 24, 0.85));
-  -webkit-backdrop-filter: blur(var(--brand-glass-blur, 16px));
-  backdrop-filter: blur(var(--brand-glass-blur, 16px));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  background: var(--raised);
+  border: 1.5px solid var(--edge-bold);
+  box-shadow: var(--shadow-offset);
 }
 .rich-text-bubble button {
   display: flex;

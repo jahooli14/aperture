@@ -147,7 +147,7 @@
 /* Metallic Text Effects */
 .premium-text-platinum {
   color: var(--premium-platinum);
-  text-shadow: 0 0 10px rgba(229, 231, 235, 0.3);
+  text-shadow: none;
 }
 
 /* === READER STYLES - Readwise/Omnivore Quality === */
@@ -217,7 +217,7 @@
 .reader-content a:hover {
   color: var(--premium-blue);
   text-decoration-color: var(--premium-blue);
-  text-shadow: 0 0 8px rgba(var(--brand-primary-rgb), 0.3);
+  text-shadow: none;
 }
 
 /* Lists */
@@ -309,8 +309,8 @@
 }
 
 .reader-content img:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15), 0 2px 6px rgba(0, 0, 0, 0.1);
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-offset, 3px 3px 0 rgba(17, 21, 42, 0.28));
 }
 
 .reader-content figure {

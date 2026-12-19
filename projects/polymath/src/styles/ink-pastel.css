@@ -178,6 +178,11 @@
   --shadow-offset-pressed: 1px 1px 0 rgba(0, 0, 0, 0.45);
 }
 
+:root[data-mini-player="open"],
+[data-mini-player="open"] {
+  --nav-clearance: calc(10.75rem + env(safe-area-inset-bottom, 0px));
+}
+
 html,
 body { background-color: var(--brand-bg); }
 body {
@@ -525,10 +530,8 @@ body::before { display: none !important; }
   z-index: 40;
   padding: 12px 0 10px;
   padding-top: calc(12px + env(safe-area-inset-top, 0px));
-  background: rgba(var(--brand-bg-rgb), 0.92);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--edge);
+  background: var(--brand-bg);
+  border-bottom: 1.5px solid var(--edge-bold);
 }
 .nav-pill {
   display: inline-flex;
@@ -583,14 +586,12 @@ body::before { display: none !important; }
   height: 62px;
   padding: 0 6px;
   border-radius: 22px;
-  background: color-mix(in srgb, var(--raised) 96%, transparent);
+  background: var(--raised);
   border: 1.5px solid var(--edge-bold);
-  box-shadow: 0 10px 24px rgba(17, 21, 42, 0.14), var(--shadow-offset);
-}
-[data-theme="ink"] .bottom-dock-bar {
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), var(--shadow-offset);
+  box-shadow: var(--shadow-offset);
 }
 .bottom-dock-tab {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -609,8 +610,22 @@ body::before { display: none !important; }
   color: var(--txt);
   font-weight: 700;
 }
+.bottom-dock-tab[data-active='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--ink);
+}
 [data-theme="ink"] .bottom-dock-tab[data-active='true'] {
   color: var(--peach);
+}
+[data-theme="ink"] .bottom-dock-tab[data-active='true']::after {
+  background: var(--peach);
 }
 .bottom-dock-tab:active {
   transform: translateY(1px);
@@ -806,7 +821,7 @@ body::before { display: none !important; }
   padding-bottom: 0;
 }
 /* The podcast mini-player sits on top of the dock: clear it too. */
-body:has([aria-label="Podcast mini-player"]) .pb-floating-nav:not(:has([data-no-dock])) {
+:root:not([data-mini-player="open"]) body:has([aria-label="Podcast mini-player"]) .pb-floating-nav:not(:has([data-no-dock])) {
   padding-bottom: calc(var(--nav-clearance) + 4.75rem);
 }
 

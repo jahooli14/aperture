@@ -69,7 +69,7 @@ function ProjectsPageInner() {
   // page (Ideas and Done fold into stacks), and the dock's + makes a project.
   return (
     <div>
-      <div className="max-w-2xl mx-auto px-[18px] pt-2">
+      <div className="max-w-2xl mx-auto px-5 pt-2">
         <motion.div
           className="relative z-10"
           initial={{ opacity: 0, y: 12 }}

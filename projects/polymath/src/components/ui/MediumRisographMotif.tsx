@@ -35,6 +35,15 @@ export function MediumSvg({ kind, className }: { kind: MediumKind; className?: s
     case 'painting':
       return (
         <svg viewBox="0 0 220 72" className={svgClass} fill="none" aria-hidden="true">
+          {/* Second risograph plate (registration offset) */}
+          <g transform="translate(2.5, 2.5)">
+            <rect x="20" y="14" width="54" height="44" rx="4" fill="rgba(247, 243, 234, 0.55)" stroke="rgba(17, 21, 42, 0.12)" strokeWidth="1.6" />
+            <circle cx="56" cy="29" r="5" fill="rgba(17, 21, 42, 0.12)" />
+            <path d="M98 48 C118 24, 140 54, 162 24 C174 10, 192 34, 206 20" stroke="rgba(247, 243, 234, 0.55)" strokeWidth="3.2" strokeLinecap="round" />
+            <circle cx="122" cy="22" r="6" fill="rgba(247, 243, 234, 0.55)" />
+            <circle cx="182" cy="48" r="8" fill="rgba(17, 21, 42, 0.12)" />
+          </g>
+          {/* Primary ink plate */}
           <rect x="20" y="14" width="54" height="44" rx="4" stroke="#11152a" strokeWidth="1.6" />
           <rect x="26" y="20" width="42" height="24" rx="2" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 2.5" />
           <circle cx="56" cy="29" r="5" fill="#11152a" fillOpacity="0.18" stroke="#11152a" strokeWidth="1.2" />
@@ -46,6 +55,14 @@ export function MediumSvg({ kind, className }: { kind: MediumKind; className?: s
     case 'woodwork':
       return (
         <svg viewBox="0 0 220 72" className={svgClass} fill="none" aria-hidden="true">
+          {/* Second risograph plate (registration offset) */}
+          <g transform="translate(2.5, 2.5)">
+            <circle cx="48" cy="36" r="22" fill="rgba(247, 243, 234, 0.55)" stroke="rgba(17, 21, 42, 0.12)" strokeWidth="1.5" />
+            <circle cx="48" cy="36" r="14" fill="rgba(17, 21, 42, 0.12)" />
+            <path d="M92 24 H196 M92 36 H184 M92 48 H202" stroke="rgba(247, 243, 234, 0.55)" strokeWidth="3" strokeLinecap="round" />
+            <path d="M126 16 V56 M166 16 V56" stroke="rgba(17, 21, 42, 0.12)" strokeWidth="1.6" />
+          </g>
+          {/* Primary ink plate */}
           <circle cx="48" cy="36" r="22" stroke="#11152a" strokeWidth="1.5" />
           <circle cx="48" cy="36" r="14" stroke="#11152a" strokeWidth="1.2" strokeDasharray="4 3" />
           <circle cx="48" cy="36" r="6" fill="#11152a" fillOpacity="0.16" stroke="#11152a" strokeWidth="1.2" />
@@ -56,6 +73,13 @@ export function MediumSvg({ kind, className }: { kind: MediumKind; className?: s
     case 'audio':
       return (
         <svg viewBox="0 0 220 72" className={svgClass} fill="none" aria-hidden="true">
+          {/* Second risograph plate (registration offset) */}
+          <g transform="translate(2.5, 2.5)">
+            <circle cx="46" cy="36" r="22" fill="rgba(247, 243, 234, 0.55)" stroke="rgba(17, 21, 42, 0.12)" strokeWidth="1.6" />
+            <circle cx="46" cy="36" r="11" fill="rgba(17, 21, 42, 0.12)" />
+            <path d="M94 36 V36 M106 24 V48 M118 16 V56 M130 28 V44 M142 18 V54 M154 26 V46 M166 20 V52 M178 30 V42 M190 22 V50" stroke="rgba(247, 243, 234, 0.55)" strokeWidth="3.2" strokeLinecap="round" />
+          </g>
+          {/* Primary ink plate */}
           <circle cx="46" cy="36" r="22" stroke="#11152a" strokeWidth="1.6" />
           <circle cx="46" cy="36" r="11" stroke="#11152a" strokeWidth="1.2" strokeDasharray="3 2.5" />
           <circle cx="46" cy="36" r="3.5" fill="#11152a" />
@@ -65,6 +89,13 @@ export function MediumSvg({ kind, className }: { kind: MediumKind; className?: s
     case 'writing':
       return (
         <svg viewBox="0 0 220 72" className={svgClass} fill="none" aria-hidden="true">
+          {/* Second risograph plate (registration offset) */}
+          <g transform="translate(2.5, 2.5)">
+            <rect x="22" y="14" width="60" height="44" rx="5" fill="rgba(247, 243, 234, 0.55)" stroke="rgba(17, 21, 42, 0.12)" strokeWidth="1.5" />
+            <path d="M112 50 L144 18 L156 30 L124 62 L108 64 Z" fill="rgba(17, 21, 42, 0.12)" />
+            <path d="M168 38 C178 24, 192 48, 206 32" stroke="rgba(247, 243, 234, 0.55)" strokeWidth="3" strokeLinecap="round" />
+          </g>
+          {/* Primary ink plate */}
           <rect x="22" y="14" width="60" height="44" rx="5" stroke="#11152a" strokeWidth="1.5" />
           <path d="M32 26 H72 M32 35 H66 M32 44 H58" stroke="#11152a" strokeWidth="1.4" strokeLinecap="round" />
           <path d="M112 50 L144 18 L156 30 L124 62 L108 64 Z" stroke="#11152a" strokeWidth="1.5" fill="#11152a" fillOpacity="0.1" />
@@ -74,6 +105,18 @@ export function MediumSvg({ kind, className }: { kind: MediumKind; className?: s
     default:
       return (
         <svg viewBox="0 0 220 72" className={svgClass} fill="none" aria-hidden="true">
+          {/* Second risograph plate (registration offset) */}
+          <g transform="translate(2.5, 2.5)">
+            <circle cx="44" cy="36" r="24" fill="rgba(247, 243, 234, 0.55)" />
+            <circle cx="72" cy="36" r="24" fill="rgba(17, 21, 42, 0.12)" />
+            <path
+              d="M112 44 C128 22, 144 52, 160 28 C176 8, 192 48, 208 26"
+              stroke="rgba(247, 243, 234, 0.55)"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+          </g>
+          {/* Primary ink plate */}
           <circle cx="44" cy="36" r="24" stroke="#11152a" strokeWidth="1.5" strokeDasharray="3 3" />
           <circle cx="72" cy="36" r="24" stroke="#11152a" strokeWidth="1.5" />
           <circle cx="58" cy="36" r="9" fill="#11152a" fillOpacity="0.14" />
@@ -130,7 +173,7 @@ export function MediumRisographMotif({
       />
       {showLabel && (
         <span
-          className="text-[10px] uppercase tracking-[0.14em] font-semibold px-2.5 py-0.5 rounded-full flex-shrink-0"
+          className="text-[11px] uppercase tracking-[0.14em] font-semibold px-2.5 py-0.5 rounded-full flex-shrink-0"
           style={{
             fontFamily: 'var(--brand-font-mono, ui-monospace, monospace)',
             background: 'rgba(17, 21, 42, 0.1)',

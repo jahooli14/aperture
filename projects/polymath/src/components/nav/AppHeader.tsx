@@ -104,7 +104,7 @@ export function AppHeader() {
                     background: 'var(--butter)',
                     color: '#11152a',
                     border: '1.5px solid #11152a',
-                    boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.28)',
+                    boxShadow: 'var(--shadow-offset)',
                   }}
                   aria-label={`${stamp.weekday} ${stamp.month} ${stamp.day}`}
                 >

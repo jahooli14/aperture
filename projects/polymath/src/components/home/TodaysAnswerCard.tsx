@@ -35,6 +35,7 @@ import { readThemes } from '../../lib/projectThemes'
 import { projectShape, nextPart } from '../../lib/projectShape'
 import { projectRhythm } from '../../lib/projectRhythm'
 import { mayNag } from '../../lib/projectStage'
+import { noticedFor } from '../../lib/projectBrief'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
@@ -202,6 +203,15 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
 
   const photoUrl = coverUrl
 
+  // Show the Update "Noticed" line as a quiet footnote on Home when written within the last 3 days.
+  const noticedText = noticedFor(focusProject.metadata, focusProject.last_closeout_text)
+  const noticedAt = (focusProject.metadata as { update_insight?: { at?: unknown } } | null | undefined)?.update_insight?.at
+  const noticedMs = typeof noticedAt === 'string' ? Date.parse(noticedAt) : NaN
+  const freshNoticed =
+    noticedText && !Number.isNaN(noticedMs) && Date.now() - noticedMs <= 3 * 86_400_000
+      ? noticedText
+      : null
+
   return (
     <div className="space-y-5">
       {!hideStandingQuestion && <StandingQuestion />}
@@ -214,7 +224,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
         >
           <span>working on</span>
           {dormancyLabel && (
-            <span className="text-[10px] font-medium opacity-75">· {dormancyLabel}</span>
+            <span className="text-[11px] font-medium" style={{ color: 'var(--mut)' }}>· {dormancyLabel}</span>
           )}
         </div>
 
@@ -263,7 +273,16 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                   : <div className="mb-3.5" />
               })()}
 
-              {readout && <div className="mb-4">{readout}</div>}
+              {readout && <div className={freshNoticed ? 'mb-2.5' : 'mb-4'}>{readout}</div>}
+              {freshNoticed && (
+                <p
+                  className="text-[12px] leading-snug mb-4 line-clamp-2"
+                  style={{ color: 'var(--mut)' }}
+                >
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] font-semibold mr-1.5">Noticed:</span>
+                  {freshNoticed}
+                </p>
+              )}
 
               <div className="pointer-events-auto flex items-center justify-between gap-3">
                 <button

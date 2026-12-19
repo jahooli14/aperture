@@ -353,10 +353,7 @@ export default function App() {
               </Suspense>
             </ErrorBoundary>
 
-            <div className="min-h-[100dvh] flex flex-col overflow-x-hidden">
-              {/* Safe area spacer for mobile status bar */}
-              <div className="md:hidden" style={{ height: 'env(safe-area-inset-top)' }} />
-
+            <div className="min-h-[100dvh] flex flex-col overflow-x-clip">
               {/* In the page flow (sticky), so it pushes content down instead of covering headers */}
               <OfflineIndicator />
               <PWAInstallBanner />

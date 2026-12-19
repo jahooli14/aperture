@@ -445,7 +445,7 @@ export function VoiceFAB({
                           type="button"
                           onClick={clearSnap}
                           aria-label="Remove attached photo"
-                          className="p-1.5 rounded-full hover:bg-black/5 text-[var(--mut)]"
+                          className="p-1.5 rounded-full hover:bg-[var(--raised-2)] text-[var(--mut)]"
                         >
                           <X className="w-4 h-4" />
                         </button>
