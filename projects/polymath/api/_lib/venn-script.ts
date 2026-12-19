@@ -198,6 +198,17 @@ export function stagedFight(script: ParsedVennScript): string | null {
   return null
 }
 
+/** The hosts telling them what they felt, did or were taught, which only they can say. */
+const MIND_READING = /\b(you (race|rush|rushed|tend|always|never|keep (doing|on)|probably|must have|secretly|avoid|are afraid|were afraid)|taught you|you('re| are) (really|actually) (trying|avoiding)|just to (mark|get) (it )?(down|done))\b/i
+export function mindReading(script: ParsedVennScript): string | null {
+  for (const t of script.turns) if (MIND_READING.test(t.line)) return t.line.trim()
+  return null
+}
+
+export function mindReadingNote(line: string): string {
+  return `\n\nYOUR LAST DRAFT SAID WHAT THEY DID OR FELT: "${line.slice(0, 120)}". Only they can say that. Say what they wrote, and what the outside case shows. Same rules as above.`
+}
+
 export function stagedFightNote(line: string): string {
   return `\n\nYOUR LAST DRAFT STAGED AN ARGUMENT: "${line.slice(0, 120)}". Cut every "I disagree", "fair enough", "you win that". The hosts build on each other's lines instead. Same rules as above.`
 }
@@ -278,10 +289,11 @@ export async function draftCheckedScript(
     // Scripted arguing gets one redraft, if there's time.
     if (!redraftedForFight) {
       const fight = stagedFight(script)
-      if (fight && deadline - Date.now() > REDRAFT_ROOM_MS) {
+      const reads = fight ? null : mindReading(script)
+      if ((fight || reads) && deadline - Date.now() > REDRAFT_ROOM_MS) {
         redraftedForFight = true
-        trace.push(`staged argument (“${fight.slice(0, 50)}”): redrafting`)
-        note = bookNote + stagedFightNote(fight)
+        trace.push(`${fight ? 'staged argument' : 'read their mind'} (“${(fight ?? reads)!.slice(0, 50)}”): redrafting`)
+        note = bookNote + (fight ? stagedFightNote(fight) : mindReadingNote(reads!))
         continue
       }
     }

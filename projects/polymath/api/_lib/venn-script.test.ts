@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, bookTitle, namesBook, strayQuote, stagedFight, type DraftDeps } from './venn-script'
+import { parseVennJson, draftCheckedScript, lensVerdict, OWN_LENS_NOTE, sameQuestionAs, SAME_EPISODE_SIM, bookTitle, namesBook, strayQuote, stagedFight, mindReading, type DraftDeps } from './venn-script'
 import type { FactCheck } from './fact-check'
 
 const turns = Array.from({ length: 12 }, (_, i) => ({ who: i % 2 ? 'B' : 'A', line: `Line number ${i} about the work.` }))
@@ -193,5 +193,16 @@ describe('stagedFight', () => {
   })
   it('lets real talk through', () => {
     expect(stagedFight(sc('No, a tint is a commitment, and the paint shows it.'))).toBeNull()
+  })
+})
+
+describe('mindReading', () => {
+  const sc = (line: string) => parseVennJson(JSON.stringify({ title: 't', summary: 's', outside_fact: '', outside_lens: '', carry: 'c', carry_project: '', turns: Array.from({ length: 44 }, (_, i) => ({ speaker: i % 2 ? 'B' : 'A', line: i === 3 ? line : 'Okay so what does that look like.' })) }), 44)!
+  it('flags what only they could say', () => {
+    expect(mindReading(sc('Snow taught you that light comes from the ground.'))).toMatch(/taught/)
+    expect(mindReading(sc('When you wait weeks you race to the end just to mark it down.'))).toMatch(/race/)
+  })
+  it('lets plain talk through', () => {
+    expect(mindReading(sc('In November you said chapter one is done.'))).toBeNull()
   })
 })
