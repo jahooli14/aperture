@@ -34,11 +34,15 @@ Answer "none" when they:
 - said there's no rush, or they're just thinking or planning for now,
 - named something vague ("keep going", "do more").
 
+A pace ("three pages a day", "an hour each evening") is how much to do in one go, so it goes INSIDE the move, never after it as a stopping point. The stopping point of a whole chapter is never three pages.
+
 Never point back at something they just said is done. Never add a step they didn't say. Never take one from an old plan.
 
 GOOD: said "finished chapter 4, next I'll fix the landlord scene" -> "Fix the landlord scene."
 GOOD: said "got the third one, want to try a darker one next" -> "Try a darker one."
 GOOD: said "done mix eight, no rush on nine, just thinking" -> none
+GOOD: said "now on chapter five, trying to do three pages a day" -> "Rewrite the next three pages of chapter five." (no done_when)
+BAD:  said "now on chapter five, three pages a day" -> "Rewrite chapter five." with done_when "three pages are rewritten" (a chapter is not three pages)
 BAD:  said "done mix eight" -> "Practice the next transition from your mix 8 outline." (mix 8 is done; they named nothing)
 
 ${PLAIN_ENGLISH_RULES}
@@ -66,12 +70,22 @@ export function restatesMove(doneWhen: string, move: string): boolean {
   return [...stems(doneWhen)].every(s => said.has(s) || filler.has(s))
 }
 
+/** "Three pages a day" is a pace, not where a bigger move stops. A stopping
+ *  point that is only that pace ("three pages are rewritten" under "Rewrite
+ *  chapter five") contradicts the move, so it is left off. */
+export function repeatsPace(doneWhen: string, said: string): boolean {
+  const quantities = doneWhen.toLowerCase().match(/(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a few)\s+(?:more\s+)?[a-z]+/g) ?? []
+  const pace = said.toLowerCase().match(/(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:more\s+)?[a-z]+\s+(?:a|per|each|every)\s+(?:day|evening|morning|night|week)/g) ?? []
+  return quantities.some(q => pace.some(p => p.startsWith(q)))
+}
+
 /** The model's answer, gated. Null means no move: nothing named, or it failed a gate. */
 export function readSaidMove(raw: unknown, input: MoveInput, now = new Date()): NextMove | null {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   if (obj.kind !== 'move' || !input.said) return null
   // Same gates as every move: no admin, nothing invented, not a turned-down one.
-  const doneWhen = typeof obj.done_when === 'string' && typeof obj.move === 'string' && restatesMove(obj.done_when, obj.move) ? '' : obj.done_when
+  const doneWhen = typeof obj.done_when === 'string' && typeof obj.move === 'string'
+    && (restatesMove(obj.done_when, obj.move) || repeatsPace(obj.done_when, input.said)) ? '' : obj.done_when
   const { move } = parseMove({ ...obj, kind: 'move', done_when: doneWhen }, { ...input, endGoal: null }, buildEvidence(input), 'reshape', now)
   if (!move || !comesFromSaid(move.text, input.said)) return null
   return move

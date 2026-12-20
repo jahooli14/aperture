@@ -105,8 +105,10 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   const hasContent = (loading && !where) || !!where || open.length > 0 || since.length > 0 || (showMove && !!(move || fork || moveBusy))
 
   return (
-    <section aria-label="Where this project is" className={hasContent ? 'glass-card p-5 space-y-6' : ''} style={hasContent ? { boxShadow: 'none', border: '1px solid var(--edge)' } : undefined}>
-      <div>
+    <section aria-label="Where this project is" className="space-y-6">
+      {/* The one thing to do on this page, so it is the one card with weight:
+          a hard edge and a hard shadow like Home's card, a paper-white box to write in. */}
+      <div className="update-focus rounded-2xl p-4" style={{ background: 'var(--raised)', border: '2px solid var(--ink)', boxShadow: '3px 3px 0 var(--ink)' }}>
         {fork && showMove ? (
           <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">Answer it</button>
         ) : (
@@ -114,6 +116,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
         )}
       </div>
 
+      {hasContent && <div className="space-y-5 px-1">
       {loading && !where && (
         <p className="flex items-center gap-2 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
           <Loader2 size={14} className="animate-spin" /> Reading your notes on this…
@@ -193,7 +196,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
           )}
         </div>
       )}
-
+      </div>}
     </section>
   )
 }
@@ -225,13 +228,13 @@ function LastUpdate({ projectId, text, day }: { projectId: string; text: string;
   if (!editing) {
     return (
       <>
-        <button onClick={() => setEditing(true)} className="block w-full text-left type-lead" aria-label="Edit your last update">
-          “{text}”
-        </button>
         <p className="text-[13px] flex items-center gap-3" style={muted}>
           <span>Your last update{day ? `, ${day}` : ''}</span>
           <button onClick={() => setEditing(true)} className="min-h-[40px] underline underline-offset-2">Edit</button>
         </p>
+        <button onClick={() => setEditing(true)} className="block w-full text-left text-[15px] leading-snug line-clamp-4" style={{ color: 'var(--brand-text-secondary)' }} aria-label="Edit your last update">
+          “{text}”
+        </button>
       </>
     )
   }

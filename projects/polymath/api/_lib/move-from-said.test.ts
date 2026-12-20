@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSaidMovePrompt, comesFromSaid, readSaidMove, restatesMove } from './move-from-said.js'
+import { buildSaidMovePrompt, comesFromSaid, readSaidMove, repeatsPace, restatesMove } from './move-from-said.js'
 import type { MoveInput } from './next-move.js'
 
 const input = (said: string): MoveInput => ({
@@ -24,6 +24,17 @@ describe('readSaidMove', () => {
   it('drops a done-when that only repeats the move', () => {
     const m = readSaidMove({ kind: 'move', move: 'Do chapter 2', done_when: 'chapter 2 is done' }, input('need to do chapter 2 next'))
     expect(m?.text).toBe('Do chapter 2.')
+  })
+  it('drops a done-when that is only their daily pace', () => {
+    const pace = "I'm now on chapter five rewrite. I'm trying to do three pages a day."
+    const m = readSaidMove({ kind: 'move', move: 'Rewrite chapter five', done_when: 'three pages are rewritten' }, input(pace))
+    expect(m?.text).toBe('Rewrite chapter five.')
+    const n = readSaidMove({ kind: 'move', move: 'Rewrite the next three pages of chapter five', done_when: '' }, input(pace))
+    expect(n?.text).toBe('Rewrite the next three pages of chapter five.')
+  })
+  it('keeps a stopping point that is not their pace', () => {
+    expect(repeatsPace('the scene fits on one page', 'cut the landlord scene')).toBe(false)
+    expect(repeatsPace('three pages are rewritten', 'doing three pages a day')).toBe(true)
   })
   it('still applies the admin gate', () => {
     expect(readSaidMove({ kind: 'move', move: 'Research landlord scenes', done_when: '' }, input(said))).toBeNull()

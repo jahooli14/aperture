@@ -26,7 +26,7 @@ import { ProjectLedger } from './ProjectLedger'
 import type { Project } from '../../types'
 
 const PHOTOS_SHOWN = 6
-const ENTRIES_SHOWN = 5
+const ENTRIES_SHOWN = 3
 const EMPTY: SpaceData = { notes: [], made: [], made_available: false }
 
 /** A quiet add link: 44px tall, no box. */

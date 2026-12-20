@@ -270,6 +270,8 @@ body::before { display: none !important; }
   border-radius: 12px;
 }
 .field:focus { background: var(--raised-2); border-color: var(--soft-border-focus); }
+/* The Update card on a project page: the box you write in is the lightest thing in it. */
+.update-focus .field { background: var(--brand-bg); border-color: var(--edge); }
 .soft-input { font-family: var(--brand-font-body); font-style: normal; background: var(--brand-bg); color: var(--txt); }
 .soft-input:focus { border-color: var(--soft-border-focus); }
 .post-it { background: var(--raised); border: 1px solid var(--edge); transform: none; box-shadow: none; border-radius: 14px; }

@@ -33,8 +33,8 @@ export function UpdateBox({ project, label, onAddMade }: {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={`update-${project.id}`} className="eyebrow block">{stuck ? 'What went wrong?' : (label ?? heading)}</label>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={`update-${project.id}`} className="type-lead block">{stuck ? 'What went wrong?' : (label ?? heading)}</label>
         <button
           type="button"
           className="text-[13px] font-medium underline underline-offset-2 shrink-0"
