@@ -19,6 +19,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { waitUntil } from '@vercel/functions'
 import webpush from 'web-push'
 import { bookTitle, draftCheckedScript, type ParsedVennScript } from './venn-script.js'
+import { orderViews, keepFor, pickLead, pickShape, settleShape } from './venn-shape.js'
 import { buildInsightPrompt, endingFor, liveInsightDeps, pickConnectedThread, stateBlock, type InsightPlan } from './venn-insight.js'
 import { draftInsightScript, liveInsightDraftDeps } from './venn-gates.js'
 import { speakScript } from './walk-tts.js'
@@ -354,11 +355,18 @@ export async function handleVennPodcast(
           pick = found.pick
           const items = [toItem(pick.trigger), ...pick.links.map(l => toItem(l.node))]
           trace.push(`thread: ${pick.pool} trigger "${pick.trigger.title.slice(0, 40)}" links ${pick.links.map(l => `${l.node.kind}:${l.node.title.slice(0, 30)} ${l.sim.toFixed(2)}`).join(', ')}`)
-          const outside = await findOutsideMaterial(items, corpus.pastEpisodes.map(e => e.outside_lens).filter((l): l is string => !!l), deadline, trace, undefined, found.connection.question)
+          // How this one is laid out is picked in code, away from the last two, before the search
+          // (a 'fan' keeps three views); it settles on what the web check actually passed.
+          const pastShapes = corpus.pastRecipes.map(r => ({ shape: r.thread?.shape ?? null, lead: r.thread?.lead ?? null }))
+          const planned = pickShape(pastShapes, 3)
+          const outside = await findOutsideMaterial(items, corpus.pastEpisodes.map(e => e.outside_lens).filter((l): l is string => !!l), deadline, trace, undefined, found.connection.question, keepFor(planned))
           lap('research')
+          const shape = settleShape(planned, outside.claims.length, pastShapes)
+          const lead = pickLead(pastShapes)
+          trace.push(`shape: ${shape} (planned ${planned}, ${outside.claims.length} views), ${lead === 'A' ? 'A' : 'B'} tells it`)
           const nearest = nearestMaking(pick, nodes, corpus.pastRecipes)
           anchor = nearest ? corpus.making.find(m => m.id === nearest.id) ?? null : null
-          recipe = threadRecipe(pick, { ...outside, shared: found.connection.shared }, anchor)
+          recipe = threadRecipe(pick, { ...outside, shared: found.connection.shared, shape, lead }, anchor)
           insightPath = true
         } else if (nodes.filter(n => n.kind === 'memory').length >= 8) {
           nothingConnects = true
@@ -403,17 +411,21 @@ export async function handleVennPodcast(
         state: ending === 'step' ? state : null,
         anchorTitle: anchor?.title ?? null,
         ending,
+        shape: th.shape ?? 'versus',
+        lead: th.lead ?? 'A',
         past: corpus.pastEpisodes.map(e => ({ title: e.title, summary: e.summary })),
       }
       // Only what they actually said is protected from being read back; a project's description is just what it is.
       const theirWords = [...things.filter(t => t.kind === 'memory').map(t => t.said), anchor?.lastSaid ?? ''].filter(Boolean)
       const allowed = [...theirWords, ...things.map(t => t.said), ...things.map(t => t.title), plan.state ?? '', anchor?.description ?? '', ...th.outside]
+      // Only the views this shape actually tells are sources (a one-case episode leaves the other out).
+      const told = orderViews(plan.shape, th.outside)
       trace.push(`ending: ${ending}${state ? '' : ' (no project state)'}`)
       parsed = await draftInsightScript(
         buildInsightPrompt(plan),
         {
-          maxTurns: 40, deadline, trace, theirWords, allowed, known: th.outside, lap,
-          sources: { things: things.map(t => `${t.title}. ${t.said}${t.month ? ` (${t.month})` : ''}`), state: plan.state, outside: th.outside },
+          maxTurns: 40, deadline, trace, theirWords, allowed, known: told, lap,
+          sources: { things: things.map(t => `${t.title}. ${t.said}${t.month ? ` (${t.month})` : ''}`), state: plan.state, outside: told },
         },
         liveInsightDraftDeps(4096),
       )

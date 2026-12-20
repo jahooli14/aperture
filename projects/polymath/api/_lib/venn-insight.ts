@@ -25,6 +25,7 @@ import { HOSTS } from './walk-script.js'
 import { nodeKey, pickThread, toItem, type GraphNode, type ThreadPick, type Usage } from './venn-graph.js'
 import type { PastRecipe, ThreadItem } from './venn-recipe.js'
 import type { MakingProject } from './venn-carry.js'
+import { orderViews, runBlock, summaryHint, lensHint, type Shape, type Lead } from './venn-shape.js'
 
 /** What a note sounds like spoken: "yeah", "like,", "you know". Pure. */
 export function scrubSaid(text: string): string {
@@ -197,29 +198,34 @@ export interface InsightPlan {
   state: string | null
   anchorTitle: string | null
   ending: Ending
+  shape: Shape
+  lead: Lead
   /** Titles and questions of past episodes, so this asks a new one. */
   past: { title: string; summary: string | null }[]
 }
 
 /** Words and turns: as long as the material, never longer. Pure. */
 export function insightSize(outside: number): { words: number; turns: string; minutes: string } {
+  if (outside >= 3) return { words: 520, turns: '20 to 28 turns', minutes: 'about three and a half minutes' }
   if (outside >= 2) return { words: 420, turns: '16 to 24 turns', minutes: 'about three minutes' }
   if (outside === 1) return { words: 320, turns: '12 to 18 turns', minutes: 'about two minutes' }
   return { words: 220, turns: '10 to 14 turns', minutes: 'under two minutes' }
 }
 
-function outsideBlock(outside: InsightPlan['outside']): string {
+function outsideBlock(outside: InsightPlan['outside'], shape: Shape): string {
   if (!outside.length) {
     return `OUTSIDE VIEWS: none this time. The web check passed nothing. Make the episode from THEIR THINGS alone: what the two have in common and the question it leaves. Say nothing about the outside world and leave "outside_facts" as [].`
   }
   return `OUTSIDE VIEWS (each was checked on the web; these are the only facts about the world in the episode):
 ${outside.map((o, i) => `${i + 1}. [${o.stance || `view ${i + 1}`}] ${o.claim}`).join('\n')}
-- ${outside.length > 1 ? 'The views answer the question differently. Tell each in your own spoken words, once, over a few turns, using ONLY what its paragraph says. Then say plainly how they differ and which parts of their things each one fits. Do not stage an argument between the hosts: the disagreement is between the two cases.' : 'Tell this case in your own spoken words, once, using ONLY what its paragraph says, then say where it fits their things and where it does not.'}
+- ${shape === 'fan' ? 'The views answer the question three different ways. Tell each in your own spoken words, once, briefly, using ONLY what its paragraph says. Then say plainly what each one costs or gives up compared with the others, using only what the paragraphs say. Do not stage an argument between the hosts.' : outside.length > 1 ? 'The views answer the question differently. Tell each in your own spoken words, once, over a few turns, using ONLY what its paragraph says. Then say plainly how they differ and which parts of their things each one fits. Do not stage an argument between the hosts: the disagreement is between the two cases.' : 'Tell this case in your own spoken words, once, using ONLY what its paragraph says, then say where it fits their things and where it does not.'}
 - Add no name, number, date, quote or consequence that is not in the paragraph.`
 }
 
 export function buildInsightPrompt(plan: InsightPlan): string {
-  const size = insightSize(plan.outside.length)
+  const views = orderViews(plan.shape, plan.outside)
+  const size = insightSize(views.length)
+  const [tells, asks] = plan.lead === 'B' ? [HOSTS.B, HOSTS.A] : [HOSTS.A, HOSTS.B]
   const ending = plan.ending === 'question'
     ? `THE ENDING: one question for them to take away, said once by the last host as the final turn, and copied word for word into "carry".
 - It names a real tension between the views, or between a view and their own thing, using their nouns.
@@ -235,7 +241,7 @@ export function buildInsightPrompt(plan: InsightPlan): string {
     ? `PAST EPISODES (ask a different question from every one of these):\n${plan.past.slice(0, 8).map(e => `- "${e.title}"${e.summary ? `: ${e.summary}` : ''}`).join('\n')}\n\n`
     : ''
 
-  return `Write a short two-voice audio episode: ${HOSTS.A} and ${HOSTS.B}, two friends on a walk. It gives one person an insight about something they are making, and then shows them how differently two real people have handled the same question, so it never just agrees with them.
+  return `Write a short two-voice audio episode: ${HOSTS.A} and ${HOSTS.B}, two friends on a walk. It gives one person an insight about something they are making, and then shows them how real people have handled the same question, so it never just agrees with them.
 
 THEIR THINGS (what they said or saved, from different times). This is all you know about them:
 ${plan.things.map(itemLine).join('\n')}
@@ -246,13 +252,9 @@ ${plan.things.map(itemLine).join('\n')}
 THE QUESTION these raise together (a question any maker has met): ${plan.question}
 ${plan.shared ? `WHAT THEY PLAINLY SHARE: ${plan.shared}\n` : ''}
 ${plan.state ? `PROJECT STATE (the only things you may say about where they are with it):\n${plan.state}\n- Say nothing about the project beyond this: not what is in it, not which part is next or done, not how far along, not who is in it. If this does not say it, it is not said.\n` : `PROJECT STATE: none. Say nothing about how far along anything is.\n`}
-${outsideBlock(plan.outside)}
+${outsideBlock(views, plan.shape)}
 
-${past}HOW IT RUNS:
-1. Open on the question, in a line or two, hung on ONE of their things (what it is, in a clause). Never open with "In <month> you noted", never list all their things one after another at the start, and use a month at most once or twice in the whole episode.
-2. The views, one after the other, each in your own spoken words.
-3. Then, and only where it really collides, how each of their things sits against the views. Leave out any of their things that does not truly bear on the question; two is fine, one is fine. Never bring in a project or note of theirs just to have something of theirs in it, and never tie the question to a project that is not one of THEIR THINGS.
-4. The ending.
+${past}${runBlock(plan.shape, tells, asks)}
 
 THE INSIGHT is the middle of the episode: something about the question that they could not get by rereading their own notes. It comes from putting their things next to the views. The hosts say it plainly in their own words, in a line or two.
 
@@ -263,7 +265,7 @@ HOW IT SOUNDS (hard rules):
 - No stock lines that announce the point: never "the insight here is", "the central question is", "all three come down to", "both come down to the same choice", "that raises a basic choice". Say the point itself.
 - Nothing is invented: no fact about the world, no detail of their project, no character name, no number, no what they did, wanted, felt or feared. If they wrote "I wonder", say "you wondered".
 - ${size.minutes}: about ${size.words} words, ${size.turns}. As long as the material needs and not a word longer. A short true episode is right; padding is wrong. Never repeat a point to fill time.
-- Natural speech with contractions, mostly 10 to 28 words a turn, the odd one- or two-word reaction. ${HOSTS.A} is concrete and physical; ${HOSTS.B} is the friendly skeptic who asks what the two views would each say about this. No flattery, no "fascinating". Disagree only when a host really sees it differently, and say why in a sentence; never "I disagree", "fair enough", "you win that".
+- Natural speech with contractions, mostly 10 to 28 words a turn, the odd one- or two-word reaction. ${HOSTS.A} is concrete and physical; ${HOSTS.B} is the friendly skeptic who asks what the views would each say about this. No flattery, no "fascinating". Disagree only when a host really sees it differently, and say why in a sentence; never "I disagree", "fair enough", "you win that".
 - Call the maker "you" when speaking about their things, otherwise "they". Never "our maker", never "the app", "the notes", "this episode".
 - Say the project's title at most once, short.
 
@@ -272,9 +274,9 @@ ${PLAIN_ENGLISH_RULES}
 Reply with JSON only:
 {
   "title": "5–9 word title a stranger would click on, about the question",
-  "summary": "1–2 plain sentences a stranger could read: the question and that two people answered it differently. Claim no more than the views say",
+  "summary": "1–2 plain sentences a stranger could read: ${summaryHint(plan.shape)}",
   "threads": ["2 to 3 short labels of the things connected"],
-  "outside_lens": "One plain sentence on how the two views differ (under 200 characters)",
+  "outside_lens": "${lensHint(plan.shape)}",
   "outside_facts": [${plan.outside.length ? 'each view you used, copied EXACTLY from OUTSIDE VIEWS above (without the [stance] tag)' : ''}],
   "carry": "the ending, word for word",
   "carry_project": "",

@@ -63,7 +63,7 @@ export function readsBack(script: ParsedVennScript, theirWords: string[], run = 
 
 /** Their own comparisons and stock phrases. Never wanted, whatever the outside cases say. */
 const OWN_COMPARISON = new RegExp([
-  String.raw`\b(?:it'?s|that'?s|this is|is|are|was|were|feels?|looks?|sounds?)\s+(?:a bit |kind of |sort of |just |exactly |basically |almost |much )?like\s+(?:a|an|the|someone|trying|when|polishing|building|painting|putting|cooking|driving)\b`,
+  String.raw`\b(?:it'?s|that'?s|this is|is|are|was|were|looks?|sounds?)\s+(?:a bit |kind of |sort of |just |exactly |basically |almost |much )?like\s+(?:a|an|the|someone|trying|when|polishing|building|painting|putting|cooking|driving)\b`,
   String.raw`\bimagine\b`,
   String.raw`\bpicture (?:this|a|an|the|yourself)\b`,
   String.raw`\bthink of (?:it|this|that) as\b`,

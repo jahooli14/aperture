@@ -19,6 +19,7 @@
  */
 
 import type { Recipe, ThreadItem, ThreadPlan, PastRecipe } from './venn-recipe.js'
+import type { Shape, Lead } from './venn-shape.js'
 
 export type NodeKind = 'memory' | 'list_item' | 'project'
 
@@ -260,7 +261,7 @@ export function threadCaptures(t: ThreadPlan): string[] {
 /** The thread as a recipe (venn-recipe.ts). `making` is where the takeaway lands. */
 export function threadRecipe(
   pick: ThreadPick,
-  outside: { question: string | null; claims: string[]; stances?: string[]; shared?: string | null },
+  outside: { question: string | null; claims: string[]; stances?: string[]; shared?: string | null; shape?: Shape; lead?: Lead },
   anchor: { id: string; title: string; lastSaid: string | null } | null,
   now: number = Date.now(),
 ): Recipe {
@@ -279,6 +280,8 @@ export function threadRecipe(
       outside: outside.claims,
       stances: outside.stances ?? [],
       shared: outside.shared ?? null,
+      shape: outside.shape,
+      lead: outside.lead,
       at: new Date(now).toISOString(),
     },
   }

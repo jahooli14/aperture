@@ -97,7 +97,7 @@ describe('buildInsightPrompt', () => {
       { stance: 'plant it early', claim: 'In 1890 a novelist planted a gun in act one.' },
       { stance: 'leave it late', claim: 'In 1960 another novelist introduced the key in the last chapter.' },
     ],
-    state: '- The project: Novel\n- Their last words on it: "Chapter 1 done."', anchorTitle: 'Novel', ending: 'question', past: [], ...over,
+    state: '- The project: Novel\n- Their last words on it: "Chapter 1 done."', anchorTitle: 'Novel', ending: 'question', shape: 'versus', lead: 'A', past: [], ...over,
   })
   it('asks for contrast, bans their own comparisons and quoting, and ends on a question', () => {
     const p = buildInsightPrompt(plan())

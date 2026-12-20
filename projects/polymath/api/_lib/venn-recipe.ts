@@ -26,6 +26,8 @@
  *   list taken seriously. Rotates.
  */
 
+import type { Shape, Lead } from './venn-shape.js'
+
 export type EpisodeFormat = 'question' | 'story' | 'book' | 'pattern' | 'thread'
 export type FarKind = 'line' | 'list' | 'note'
 
@@ -63,6 +65,9 @@ export interface ThreadPlan {
   stances?: string[]
   /** What the things plainly share, one sentence (the connection check). */
   shared?: string | null
+  /** How the episode is laid out and which host tells the views (venn-shape.ts). */
+  shape?: Shape
+  lead?: Lead
   /** When it was picked, so a missing usage table can still be worked out. */
   at: string
 }
@@ -92,7 +97,7 @@ export interface PastRecipe {
   field?: string | null
   format?: EpisodeFormat | null
   pattern?: { name: string } | null
-  thread?: { pool?: 'recent' | 'old'; at?: string; trigger?: { kind: string; id: string }; links?: { kind: string; id: string }[] } | null
+  thread?: { pool?: 'recent' | 'old'; at?: string; shape?: Shape; lead?: Lead; trigger?: { kind: string; id: string }; links?: { kind: string; id: string }[] } | null
 }
 
 /**

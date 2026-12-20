@@ -23,6 +23,8 @@ export interface OutsideFind { field: string; claim: string; stance: string }
 const ASK_MS = 25_000
 const CHECK_MS = 20_000
 const KEEP = 2
+/** Most a shape ever keeps (the 'fan' shape shows three ways). */
+export const MOST_VIEWS = 3
 
 /** A thing as the researcher reads it. Pure. */
 export function itemLine(i: ThreadItem): string {
@@ -32,7 +34,7 @@ export function itemLine(i: ThreadItem): string {
   return `- A project of theirs: ${i.title}. ${i.said}`
 }
 
-export function researchPrompt(items: ThreadItem[], pastLenses: string[], retry = false, question: string | null = null, have: string[] = []): string {
+export function researchPrompt(items: ThreadItem[], pastLenses: string[], retry = false, question: string | null = null, have: string[] = [], three = false): string {
   return `Here are two or three things one person made, saved or said, from different times:
 ${items.map(itemLine).join('\n')}
 
@@ -43,7 +45,7 @@ ${question
 STEP 2. Search the web and find THREE real cases of people who have faced exactly that question, and handled it DIFFERENTLY from each other. The point is contrast: someone who would tell the person to keep going the way their words lean, and someone who did the opposite and had good reason. Each is a specific person, place, year or event that a reference page describes.
 - Prefer well-known people who make the same kind of thing, or a craft that works the same way, and whose approach is written about or said in their own words (a book, an interview, a studio's method, a famous case). Not a forum post, a hobbyist's how-to, a username, a video, a shop listing. A far-off analogy is worse than a near one, and an analogy dressed up as a case is worst.
 - Not the first examples anyone would give for this debate: a real but less-quoted case beats the most famous one. The two must really differ in what they did, not in how they describe it.
-- List the side that fits their words first, the side that pulls against it second, a third only if it adds a genuinely different answer.
+- List the side that fits their words first, the side that pulls against it second, ${three ? 'and a third that answers it a genuinely different way from both (not a middle path between them).' : 'a third only if it adds a genuinely different answer.'}
 - Each case is 2 to 3 plain sentences, under 60 words: who, where, when, what they did, how it came out. Say only what a reference page plainly says. No statistics you aren't sure of, no quotes, no "legend has it", nothing bigger than the page says.
 - "stance" is a few plain words for how that case answers the question ("plant it early and often", "leave it out until the end").
 ${have.length ? `- Already found and kept: ${have.map(h => `"${h.slice(0, 80)}"`).join('; ')}. Find cases that answer the question the OPPOSITE way from these.\n` : ''}${retry ? '- Not any case you gave last time.\n' : ''}${pastLenses.length ? `\nAlready used in past episodes (find different cases): ${pastLenses.slice(0, 6).map(l => `"${l.slice(0, 90)}"`).join('; ')}\n` : ''}
@@ -110,22 +112,23 @@ export async function findOutsideMaterial(
   trace: string[],
   deps: ResearchDeps = liveDeps,
   agreed: string | null = null,
+  keep: number = KEEP,
 ): Promise<{ question: string | null; claims: string[]; stances: string[] }> {
   let question: string | null = agreed
   const claims: string[] = []
   const stances: string[] = []
-  for (let attempt = 0; attempt < 2 && claims.length < KEEP; attempt++) {
+  for (let attempt = 0; attempt < 2 && claims.length < keep; attempt++) {
     const left = deadline - Date.now()
     // The draft and the recording still need their time: a second look only with plenty to spare.
     if (left < (attempt === 0 ? 120_000 : 170_000)) break
     try {
-      const text = await deps.ask(researchPrompt(items, pastLenses, attempt > 0, agreed, stances), Math.min(ASK_MS, left - 60_000))
+      const text = await deps.ask(researchPrompt(items, pastLenses, attempt > 0, agreed, stances, keep >= MOST_VIEWS), Math.min(ASK_MS, left - 60_000))
       const read = parseResearch(text)
       question = question ?? read.question
       const checks = await Promise.all(read.finds.map(f => deps.check(f.claim, CHECK_MS)))
       read.finds.forEach((f, i) => {
         trace.push(`outside ${checks[i].verdict}: ${f.claim.slice(0, 70)}${checks[i].why ? ` (${checks[i].why})` : ''}`)
-        if (checks[i].verdict === 'true' && claims.length < KEEP && !claims.includes(f.claim)) {
+        if (checks[i].verdict === 'true' && claims.length < keep && !claims.includes(f.claim)) {
           claims.push(f.claim)
           stances.push(f.stance)
         }
