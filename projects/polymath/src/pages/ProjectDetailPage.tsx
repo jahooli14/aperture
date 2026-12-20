@@ -211,35 +211,40 @@ export function ProjectDetailPage() {
   const blocked = blockedReason(project)
   const hideMove = steering || !!blocked || isIdea
   const isActive = stage === 'active'
-  const showThemes = (isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried
-  const hasDetailsAndHistory = showThemes || sparkedByMemories.length > 0
-  const detailsLabel = showThemes ? 'Keep in mind' : 'Sparked by'
   const isDetailsOpen = detailsOpen ?? false
   // On a project being made the Update box above is where words go, and its
   // newest Update shows there: the space doesn't repeat either.
   const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} lastUpdateAbove={isActive && isOwnWords(project.last_closeout_text)} />
-  // What the project is: description, its end if it has one, things to tick off.
-  // On a project being made these sit inside the one "where it stands" card.
-  const stands = (
-    <>
-              {isActive ? (
-                shape === 'quick' ? (
-                  project.description?.trim() ? (
-                    <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
-                  ) : null
-                ) : (
-                  <WhatItIs project={project} />
-                )
-              ) : isIdea && hasIdeaSummary ? (
-                <WhatItIs project={project} />
-              ) : project.description?.trim() ? (
-                <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
-              ) : null}
-
-      <ProjectEnd project={project} />
-      {isActive && shape === 'big' && <ProjectParts project={project} />}
-    </>
-  )
+  // What it is, two lines, nested under the title. A project with a "what it
+  // is now" paragraph reads that; otherwise the description, tap to change.
+  const overview = (isActive && shape !== 'quick') || (isIdea && hasIdeaSummary) ? (
+    <WhatItIs project={project} only="text" lines={2} />
+  ) : project.description?.trim() ? (
+    <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-snug line-clamp-2" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
+  ) : null
+  // Everything else about a project being made sits behind one "More".
+  const more = isActive ? (
+    <div className="space-y-5">
+      <div>
+        <p className="eyebrow mb-1">To tick off</p>
+        <ProjectParts project={project} />
+        <ProjectEnd project={project} />
+      </div>
+      {space && <div><p className="eyebrow mb-2">Notes, photos and links</p>{space}</div>}
+      <WhatItIs project={project} only="timeline" />
+      {sparkedByMemories.length > 0 && (
+        <div className="space-y-2">
+          <p className="eyebrow">Sparked by</p>
+          {sparkedByMemories.slice(0, 2).map(m => (
+            <p key={m.id} className="text-[13px] italic leading-relaxed line-clamp-2" style={{ color: 'var(--brand-text-primary)', fontFamily: 'var(--brand-font-serif)' }}>"{m.body || m.title}"</p>
+          ))}
+        </div>
+      )}
+      <div className="[&_button]:!text-[var(--brand-text-secondary)] [&_button]:hover:!text-[var(--brand-text-primary)]">
+        <MakeEpisodeLink request={{ mode: 'project', project_id: project.id }} label="Talk it through on a walk" />
+      </div>
+    </div>
+  ) : null
 
   return (
     <div className="relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
@@ -250,6 +255,7 @@ export function ProjectDetailPage() {
             project={project}
             pastel={pastel}
             heroPhoto={heroPhoto}
+            overview={overview}
             statusLine={statusLine}
             waiting={waiting}
             onWaitIsOver={() => { void waitIsOver() }}
@@ -329,12 +335,11 @@ export function ProjectDetailPage() {
                   updates={updates}
                   oneOff={oneOff}
                   hideMove={hideMove}
+                  tint={pastel.bg}
                   onUpdate={() => setUpdateOpen(true)}
                   onAddMade={() => setAddingMade(true)}
-                >
-                  {stands}
-                </ProjectBrief>
-              ) : stands}
+                />
+              ) : null}
 
               {isIdea && (
                 <div
@@ -407,7 +412,7 @@ export function ProjectDetailPage() {
                 </div>
               )}
 
-              {stage === 'build' && (
+              {stage === 'build' && !blocked && (
                 <div
                   className="p-4 rounded-[16px] flex flex-wrap items-center justify-between gap-3"
                   style={{
@@ -433,31 +438,28 @@ export function ProjectDetailPage() {
                 </div>
               )}
 
-              {isActive && (
-                <div className="pt-1 [&_button]:!text-[var(--brand-text-muted)] [&_button]:hover:!text-[var(--brand-text-primary)]">
-                  <MakeEpisodeLink
-                    request={{ mode: 'project', project_id: project.id }}
-                    label="Talk it through on a walk"
-                  />
-                </div>
-              )}
             </>
           )}
         </section>
 
-        {space && <FoldCard title="Notes, photos and links">{space}</FoldCard>}
-
-        {hasDetailsAndHistory && (
-          <div className="rounded-2xl px-4 pb-1" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
-          <ProjectDetailsFold
-            project={project}
-            label={detailsLabel}
-            showThemes={showThemes}
-            sparkedBy={sparkedByMemories}
-            open={isDetailsOpen}
-            onToggle={() => setDetailsOpen(!isDetailsOpen)}
-          />
-          </div>
+        {isActive ? (
+          <FoldCard title="More" hint="to tick off, notes, photos">{more}</FoldCard>
+        ) : (
+          <>
+            {space && <FoldCard title="Notes, photos and links">{space}</FoldCard>}
+            {sparkedByMemories.length > 0 && (
+              <div className="rounded-2xl px-4 pb-1" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
+                <ProjectDetailsFold
+                  project={project}
+                  label="Sparked by"
+                  showThemes={false}
+                  sparkedBy={sparkedByMemories}
+                  open={isDetailsOpen}
+                  onToggle={() => setDetailsOpen(!isDetailsOpen)}
+                />
+              </div>
+            )}
+          </>
         )}
 
         {isActive && <FinishedItButton project={project} />}

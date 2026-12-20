@@ -26,11 +26,11 @@ import { api } from '../../lib/apiClient'
 import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
 import { splitDoneWhen } from '../../lib/moveText'
 import { daysQuiet, isLiveStatus, readThemes, UP_TO_SPEED_AFTER_DAYS, type UpToSpeed } from '../../lib/projectThemes'
-import { moveRepeatsAThread, noticedFor, pickWhere, sinceLastTime, spokenPart, type Dated } from '../../lib/projectBrief'
+import { moveRepeatsAThread, noticedFor, pickWhere, type Dated } from '../../lib/projectBrief'
 import { MoveTweak } from '../home/MoveTweak'
 import { ROW_ASK } from '../../lib/rowLine'
 import { UpdateBox } from './UpdateBox'
-import { lastUpdateAt, sameSitting } from '../../lib/lastUpdate'
+import { lastUpdateAt } from '../../lib/lastUpdate'
 import { editLastUpdate } from './useUpdateSave'
 import type { Project } from '../../types'
 
@@ -61,8 +61,10 @@ function useUpToSpeed(project: Project): { data: UpToSpeed | null; loading: bool
   return { data, loading }
 }
 
-export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hideMove, children }: {
+export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hideMove, tint }: {
   project: Project
+  /** The project's own pastel: the Next block wears it. */
+  tint?: string
   updates: Dated[]
   /** Opens the sheet: only to answer a fork now. */
   onUpdate: () => void
@@ -70,8 +72,6 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   oneOff: boolean
   /** Threads are leading (ongoing, worked lately) or it can't be started yet. */
   hideMove?: boolean
-  /** What the project is (description, end, things to tick off): it joins the card below the Update box. */
-  children?: React.ReactNode
 }) {
   const live = project.status !== 'completed' && !isGraveyard(project.status)
   const { data: summary, loading } = useUpToSpeed(project)
@@ -97,28 +97,20 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
     // The Update's own note dates it; last_active moves on every touch.
     closeout: { text: project.last_closeout_text ?? null, at: lastUpdateAt(updates, project.last_closeout_text, project.last_active ?? null) },
   })
-  // "And just to be clear…" a minute after the real update: show both.
-  const before = where?.own ? sameSitting(updates, where.at, where.text) : []
-  const since = sinceLastTime(updates, where?.at ?? null, where?.own ? where.text : null).slice(0, 3)
-  const open = summary?.open ?? []
   const noticed = where?.own ? noticedFor(project.metadata, project.last_closeout_text) : null
+  // What's next: their own move, else the next thing they set up to tick off.
+  const parts = (project.metadata as { parts?: { label?: unknown; done?: unknown }[] } | null | undefined)?.parts
+  const nextPart = Array.isArray(parts) ? parts.find(p => p && !p.done && typeof p.label === 'string')?.label as string | undefined : undefined
+  const nextText = showMove && move ? move.move : (!oneOff ? nextPart ?? null : null)
 
-  // With nothing to say yet it is just the button, not a box around it.
-  const hasContent = (loading && !where) || !!where || open.length > 0 || since.length > 0 || (showMove && !!(move || fork || moveBusy))
-
+  // Nothing said yet: the card is just the box to say it in, in colour.
+  const bare = !where && !nextText && !fork && !loading
   return (
-    <section aria-label="Where this project is" className="space-y-4">
-      {/* The one thing to do on this page, so it is the one card with weight:
-          a hard edge and a hard shadow like Home's card, a paper-white box to write in. */}
-      <div className="update-focus rounded-2xl p-4" style={{ background: 'var(--raised)', border: '2px solid var(--ink)', boxShadow: '3px 3px 0 var(--ink)' }}>
-        {fork && showMove ? (
-          <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">Answer it</button>
-        ) : (
-          <UpdateBox project={project} onAddMade={onAddMade} label={hasContent ? undefined : ROW_ASK} />
-        )}
-      </div>
-
-      {(hasContent || !!children) && <div className="rounded-2xl p-4 space-y-5" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
+    <section
+      aria-label="Where this project is"
+      className={`update-focus rounded-2xl p-4 space-y-4 ${bare ? 'on-pastel' : ''}`}
+      style={{ background: bare ? 'var(--peach)' : 'var(--raised)', border: '2px solid var(--ink)', boxShadow: '3px 3px 0 var(--ink)' }}
+    >
       {loading && !where && (
         <p className="flex items-center gap-2 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
           <Loader2 size={14} className="animate-spin" /> Reading your notes on this…
@@ -128,69 +120,36 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
       {where && (
         <div className="space-y-1">
           {where.own ? (
-            <>
-              <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
-              {/* Newest first: what they said a moment before sits under it, small. */}
-              {before.length > 0 && <p className="text-[13px] pt-1" style={muted}>Just before that, you said:</p>}
-              {before.map(b => (
-                <p key={b.at} className="text-[13px] leading-snug line-clamp-3" style={muted}>“{b.text}”</p>
-              ))}
-              {noticed && (
-                <p className="text-[15px] leading-snug pt-2" style={{ color: 'var(--brand-text-primary)' }}>
-                  <span className="eyebrow block mb-0.5">Since last time</span>
-                  {noticed}
-                </p>
-              )}
-            </>
+            <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
           ) : (
             <>
-              <p className="type-lead">{where.text}</p>
-              <p className="text-[13px]" style={muted}>From your {summary?.where?.from ?? 'notes'}</p>
+              <p className="text-[13px]" style={muted}>Where you are, from your {summary?.where?.from ?? 'notes'}</p>
+              <p className="text-[15px] leading-snug line-clamp-4" style={{ color: 'var(--brand-text-secondary)' }}>{where.text}</p>
             </>
           )}
+          {noticed && <p className="text-[13px] leading-snug pt-1" style={{ color: 'var(--brand-text-primary)' }}>{noticed}</p>}
         </div>
       )}
 
-      {open.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="eyebrow">Still open</p>
-          {open.map(o => (
-            <p key={o.text} className="text-[15px] leading-snug" style={{ color: 'var(--brand-text-primary)' }}>{o.text}</p>
-          ))}
-        </div>
-      )}
-
-      {since.length > 0 && (
-        <div className="space-y-2">
-          <p className="eyebrow">Since then you said</p>
-          {since.map(s => (
-            <div key={s.at + s.text.slice(0, 20)}>
-              <p className="text-[15px] leading-snug line-clamp-3" style={{ color: 'var(--brand-text-secondary)' }}>{spokenPart(s.text)}</p>
-              <p className="text-[13px]" style={muted}>{dayLabel(s.at)}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {showMove && (move || fork || moveBusy) && (
-        <div className="space-y-1.5">
-          <p className="eyebrow">{fork ? 'First, decide' : 'Next move'}</p>
-          {move || fork ? (
-            <p className="type-lead">{move ? move.move : fork}</p>
+      {(nextText || fork || (showMove && moveBusy)) && (
+        <div className="on-pastel rounded-xl p-3.5 space-y-1" style={{ background: tint ?? 'var(--butter)', border: '1.5px solid var(--ink)' }}>
+          <p className="eyebrow">{fork ? 'First, decide' : 'Next'}</p>
+          {nextText || fork ? (
+            <p className="type-lead">{nextText ?? fork}</p>
           ) : (
             <p className="flex items-center gap-2 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
               <Loader2 size={14} className="animate-spin" /> Working out where to start…
             </p>
           )}
-          {move?.doneWhen && (
+          {showMove && move?.doneWhen && (
             <p className="flex items-start gap-2 text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
               <Flag size={13} className="mt-0.5 flex-shrink-0" style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
               {move.doneWhen}
             </p>
           )}
-          {move && (
+          {showMove && move && (
             <>
-              <button onClick={() => setTweaking(t => !t)} className="w-full text-[13px] min-h-[44px]" style={muted}>
+              <button onClick={() => setTweaking(t => !t)} className="text-[13px] min-h-[44px] underline underline-offset-2" style={{ color: 'var(--brand-text-secondary)' }}>
                 {tweaking ? 'Keep this one' : 'Not this — change it'}
               </button>
               {tweaking && <MoveTweak projectId={project.id} onClose={() => setTweaking(false)} />}
@@ -198,8 +157,14 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
           )}
         </div>
       )}
-      {children && <div className={`space-y-5 ${hasContent ? 'pt-5 border-t' : ''}`} style={{ borderColor: 'var(--edge)' }}>{children}</div>}
-      </div>}
+
+      <div className={bare ? '' : 'on-pastel rounded-xl p-3.5'} style={bare ? undefined : { background: 'var(--peach)', border: '1.5px solid var(--ink)' }}>
+        {fork && showMove ? (
+          <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">Answer it</button>
+        ) : (
+          <UpdateBox project={project} onAddMade={onAddMade} label={where || nextText ? undefined : ROW_ASK} />
+        )}
+      </div>
     </section>
   )
 }

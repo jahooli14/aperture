@@ -58,7 +58,12 @@ function stored(metadata: unknown): Summary | null {
   }
 }
 
-export function WhatItIs({ project }: { project: { id: string; description?: string | null; metadata?: unknown } }) {
+export function WhatItIs({ project, only, lines = 3 }: {
+  project: { id: string; description?: string | null; metadata?: unknown }
+  /** 'text': just the paragraph (under the title). 'timeline': just how it evolved (in More). */
+  only?: 'text' | 'timeline'
+  lines?: 2 | 3
+}) {
   const [summary, setSummary] = useState<Summary | null>(() => stored(project.metadata))
   const [open, setOpen] = useState(false)
   const [showOriginal, setShowOriginal] = useState(false)
@@ -87,11 +92,12 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
   useEffect(() => {
     let cancelled = false
     setShowOriginal(false)
-    void loadSummary(() => cancelled)
+    if (only !== 'timeline') void loadSummary(() => cancelled)
     return () => { cancelled = true }
-  }, [loadSummary])
+  }, [loadSummary, only])
 
   useEffect(() => {
+    if (only === 'timeline') return undefined
     let cancelled = false
     const onSpaceChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ projectId?: string }>).detail
@@ -104,7 +110,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
       cancelled = true
       window.removeEventListener('project-space-changed', onSpaceChanged)
     }
-  }, [project.id, loadSummary])
+  }, [project.id, loadSummary, only])
 
   const original = project.description?.trim() || ''
   const planks = summary?.planks ?? []
@@ -139,7 +145,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
     }
   }
 
-  if (editing) {
+  if (editing && only !== 'timeline') {
     return (
       <div
         className="mb-3 rounded-[14px] p-4 space-y-2.5"
@@ -186,7 +192,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
 
   return (
     <div className="mb-2">
-      {text ? (
+      {only !== 'timeline' && text ? (
         <button
           type="button"
           onClick={() => {
@@ -201,7 +207,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
           aria-expanded={text.length > 170 ? open : undefined}
         >
           <p
-            className={`text-[15px] leading-relaxed ${open ? '' : 'line-clamp-3'}`}
+            className={`text-[15px] leading-relaxed ${open ? '' : lines === 2 ? 'line-clamp-2' : 'line-clamp-3'}`}
             style={{ color: 'var(--brand-text-secondary)', fontFamily: 'var(--brand-font-body)' }}
           >
             {text}
@@ -213,12 +219,12 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
           )}
         </button>
       ) : null}
-      {text && open && (
+      {only !== 'timeline' && text && open && (
         <button type="button" className="mt-1 min-h-[44px] text-[13px] font-semibold underline underline-offset-2" style={{ color: 'var(--brand-text-secondary)' }} onClick={() => { setDraft(text); setEditing(true) }}>
           Change it
         </button>
       )}
-      {hasTimeline && (
+      {only !== 'text' && hasTimeline && (
         <div className="mt-2">
           <button
             type="button"
@@ -277,7 +283,7 @@ export function WhatItIs({ project }: { project: { id: string; description?: str
       )}
       {/* Only once it's open (or empty): a button under every paragraph
           was one more thing between the title and Update (8 Dec 2026). */}
-      {!text && (
+      {only !== 'timeline' && !text && (
       <div className={text ? 'mt-2' : ''}>
         <button
           type="button"

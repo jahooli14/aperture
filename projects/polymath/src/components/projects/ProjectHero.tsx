@@ -4,7 +4,7 @@
  * and delete. Flat, 1px ink edge, no offset shadows (Ink & Pastel).
  */
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Loader2, MoreVertical } from 'lucide-react'
 import { CoverImg } from './CoverImg'
 import { InlineEdit } from './InlineEdit'
@@ -16,10 +16,12 @@ import type { Project } from '../../types'
 
 const MENU_ITEM = 'w-full px-4 py-3 text-left text-[15px] font-semibold rounded-xl min-h-[44px] transition-colors hover:bg-[var(--raised-2)]'
 
-export function ProjectHero({ project, pastel, heroPhoto, statusLine, waiting, onWaitIsOver, onRename, onGraveyard, onDelete, onCoverChanged }: {
+export function ProjectHero({ project, pastel, heroPhoto, overview, statusLine, waiting, onWaitIsOver, onRename, onGraveyard, onDelete, onCoverChanged }: {
   project: Project
   pastel: { bg: string; ink: string }
   heroPhoto: string | null
+  /** What it is, two lines, under the title. */
+  overview?: ReactNode
   statusLine: string
   waiting: string | null
   onWaitIsOver: () => void
@@ -83,6 +85,7 @@ export function ProjectHero({ project, pastel, heroPhoto, statusLine, waiting, o
           <h1 className="page-hero text-[28px] leading-tight break-words pr-10" style={{ color: pastel.ink }}>
             <InlineEdit value={project.title} label="the project name" onSave={onRename} />
           </h1>
+          {overview && <div className="mt-2">{overview}</div>}
           {statusLine && (
             <p className="text-[13px] font-semibold mt-2" style={{ color: '#1d2243' }}>{statusLine}</p>
           )}
