@@ -10,8 +10,7 @@
  * - Still open: from the same summary.
  * - Since last time: notes about this project said after "where you are".
  *   This is what a walk note is for: it's waiting here when you sit down.
- * - Next move: a one-off's move always; an ongoing project's only when it
- *   doesn't repeat one of your own threads.
+ * - Next: their own move, else the next thing they set up to tick off.
  * - One Update box, first (owner, 12 Dec 2026: "I have to scroll through too
  *   much stuff to update"): type, or tap the mic (UpdateBox.tsx). With
  *   nothing of theirs yet it asks Home's row question ("Where did you get
@@ -25,8 +24,8 @@ import { Flag, Loader2 } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
 import { splitDoneWhen } from '../../lib/moveText'
-import { daysQuiet, isLiveStatus, readThemes, UP_TO_SPEED_AFTER_DAYS, type UpToSpeed } from '../../lib/projectThemes'
-import { moveRepeatsAThread, noticedFor, pickWhere, type Dated } from '../../lib/projectBrief'
+import { daysQuiet, isLiveStatus, UP_TO_SPEED_AFTER_DAYS, type UpToSpeed } from '../../lib/projectThemes'
+import { noticedFor, pickWhere, type Dated } from '../../lib/projectBrief'
 import { MoveTweak } from '../home/MoveTweak'
 import { ROW_ASK } from '../../lib/rowLine'
 import { UpdateBox } from './UpdateBox'
@@ -79,8 +78,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   const stored = readStoredMove(project.metadata, project.last_closeout_text)
   const move = stored?.kind === 'move' ? splitDoneWhen(stored.text) : null
   const fork = stored?.kind === 'fork' ? stored.text : null
-  const threads = readThemes(project.metadata).map(t => t.text)
-  const showMove = !hideMove && (oneOff || !moveRepeatsAThread(threads, move?.move ?? null))
+  const showMove = !hideMove
 
   const moveBusy = useMoveStore(s => s.moveBusy)
   const [tweaking, setTweaking] = useState(false)

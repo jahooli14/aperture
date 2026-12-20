@@ -3,14 +3,13 @@
  * takes too long and should be handed off and done in the background").
  *
  * The sheet closes on Save. The server saves the note first, then reads it
- * (ticks rows, re-reads threads, writes the move): that reading is the slow
+ * (ticks rows, writes the move): that reading is the slow
  * part. What they said stays in the sheet's draft slot until the server has
  * it, so a failed or killed request never loses their words; the next open
  * of Update shows them again. When it lands, one toast says what changed.
  */
 
 export interface UpdateReply {
-  changed?: boolean
   logged?: string
   project_done?: boolean
   ticked?: string[]
@@ -33,7 +32,6 @@ export function updateToast(title: string, r: UpdateReply, repeating: boolean, s
   if (r.noticed && !shownInPlace) bits.push(r.noticed)
   if (r.ticked?.length) bits.push(`Ticked off: ${r.ticked.join(', ')}.`)
   if (r.logged) bits.push('Logged as done.')
-  if (r.changed) bits.push('Threads updated.')
   if (r.project_done && !repeating) bits.push('Sounds finished.')
   return {
     title: `Saved to ${title}`,

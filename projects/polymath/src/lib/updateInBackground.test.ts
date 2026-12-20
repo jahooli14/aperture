@@ -3,7 +3,7 @@ import { failedToast, saveUpdateInBackground, updateToast } from './updateInBack
 
 describe('updateToast', () => {
   it('says what changed, plainly', () => {
-    expect(updateToast('The book', { ticked: ['Chapter 2'], changed: true }, false).description).toBe('Ticked off: Chapter 2. Threads updated.')
+    expect(updateToast('The book', { ticked: ['Chapter 2'] }, false).description).toBe('Ticked off: Chapter 2.')
     expect(updateToast('The book', {}, false)).toEqual({ title: 'Saved to The book', description: undefined, variant: 'success', offerDone: false })
   })
   it('offers to finish only a project that ends', () => {

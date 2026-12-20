@@ -48,7 +48,7 @@ import { runDriftDecay } from './_lib/drift-runner.js'
 import { SPARK_RESPONSE_TAG, SPARK_CORRECTION_TAG } from './_lib/corpus-provenance.js'
 import { handleProjectOutputs } from './_lib/project-outputs.js'
 import { findOutside, handleOutsideFind } from './_lib/outside-find.js'
-import { handleThemes, handleUpToSpeed } from './_lib/project-catchup-routes.js'
+import { handleUpToSpeed } from './_lib/project-catchup-routes.js'
 import { handleSeason } from './_lib/season-routes.js'
 import { withErrorLog } from './_lib/error-log.js'
 import { servable, holdsTheBake, pickToday, bankNeedsTakes } from './_lib/spark-servable.js'
@@ -296,13 +296,11 @@ JSON only: { "lines": ["...", "...", "..."] }`
     }
   }
 
-  if (resource === 'themes' || resource === 'up-to-speed') {
+  if (resource === 'up-to-speed') {
     const userId = await getUserId(req)
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
     const supabase = getSupabaseClient()
-    return resource === 'themes'
-      ? handleThemes(req, res, supabase, userId)
-      : handleUpToSpeed(req, res, supabase, userId)
+    return handleUpToSpeed(req, res, supabase, userId)
   }
 
   if (resource === 'outputs') {

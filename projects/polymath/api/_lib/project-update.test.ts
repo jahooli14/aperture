@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('./process-memory.js', () => ({ processMemory: () => new Promise(() => {}) }))
-vi.mock('./project-catchup-routes.js', () => ({ refreshThemes: () => new Promise(() => {}) }))
 vi.mock('./move-say.js', () => ({ moveFromUpdate: () => new Promise(() => {}) }))
 vi.mock('./project-parts.js', () => ({ tickFromSaid: async () => [], readParts: () => [] }))
 

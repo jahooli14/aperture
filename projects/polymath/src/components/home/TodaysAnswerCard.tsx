@@ -31,7 +31,6 @@ import { MoveTweak } from './MoveTweak'
 import { useMoveStore, readStoredMove } from '../../stores/useMoveStore'
 import { splitDoneWhen } from '../../lib/moveText'
 import { haptic } from '../../utils/haptics'
-import { readThemes } from '../../lib/projectThemes'
 import { projectShape, nextPart } from '../../lib/projectShape'
 import { projectRhythm } from '../../lib/projectRhythm'
 import { mayNag } from '../../lib/projectStage'
@@ -78,7 +77,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   const askedFor = useRef<string | null>(null)
   useEffect(() => {
     if (!focusProject || askedFor.current === focusProject.id) return
-    if (readThemes(focusProject.metadata).length > 0 || readStoredMove(focusProject.metadata, focusProject.last_closeout_text)) return
+    if (readStoredMove(focusProject.metadata, focusProject.last_closeout_text)) return
     askedFor.current = focusProject.id
     void loadMove(focusProject.id)
   }, [focusProject, loadMove])

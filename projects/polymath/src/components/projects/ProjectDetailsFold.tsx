@@ -1,13 +1,10 @@
-/** The folded "Threads" / "Sparked by" section at the foot of a project page. */
+/** The folded "Sparked by" section at the foot of a project page. */
 
 import { ChevronDown, Sprout } from 'lucide-react'
-import { ProjectThemes } from './ProjectThemes'
-import type { Project, Memory } from '../../types'
+import type { Memory } from '../../types'
 
-export function ProjectDetailsFold({ project, label, showThemes, sparkedBy, open, onToggle }: {
-  project: Project
+export function ProjectDetailsFold({ label, sparkedBy, open, onToggle }: {
   label: string
-  showThemes: boolean
   sparkedBy: Memory[]
   open: boolean
   onToggle: () => void
@@ -31,8 +28,6 @@ export function ProjectDetailsFold({ project, label, showThemes, sparkedBy, open
 
       {open && (
         <div className="pt-2 space-y-4">
-          {showThemes && <ProjectThemes project={project} quiet inFold />}
-
           {/* No list of notes here: they're all in "Your notes, photos and
               links" above (8 Dec 2026, owner: it showed twice). */}
           {sparkedBy.length > 0 && (

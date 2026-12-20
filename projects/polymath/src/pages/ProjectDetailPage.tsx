@@ -25,7 +25,6 @@ import { ProjectDetailsFold } from '../components/projects/ProjectDetailsFold'
 import { isOwnWords } from '../lib/projectBrief'
 import { UpdateSheet } from '../components/projects/UpdateSheet'
 import { useProjectUpdates } from '../components/projects/ProjectUpdates'
-import { isActivelyWorked, readThemes } from '../lib/projectThemes'
 import { projectShape, shapeMetadata, SHAPES } from '../lib/projectShape'
 import { Button } from '../components/ui/button'
 import { useToast } from '../components/ui/toast'
@@ -191,9 +190,6 @@ export function ProjectDetailPage() {
   const hasIdeaSummary = Boolean(
     (project.metadata as { summary?: { text?: unknown } } | null | undefined)?.summary?.text,
   )
-  const steering = project.status !== 'completed' && !isGraveyard(project.status)
-    && readThemes(project.metadata).length > 0 && isActivelyWorked(project)
-    && shape !== 'quick'
 
   // A one-off leads with its next move; an ongoing one leads with its
   // threads. A blocked small finish gets thinking, never a move.
@@ -209,7 +205,7 @@ export function ProjectDetailPage() {
   ].filter(Boolean).join(' · ')
   const isIdea = stage === 'idea'
   const blocked = blockedReason(project)
-  const hideMove = steering || !!blocked || isIdea
+  const hideMove = !!blocked || isIdea
   const isActive = stage === 'active'
   const isDetailsOpen = detailsOpen ?? false
   // On a project being made the Update box above is where words go, and its
@@ -450,9 +446,7 @@ export function ProjectDetailPage() {
             {sparkedByMemories.length > 0 && (
               <div className="rounded-2xl px-4 pb-1" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
                 <ProjectDetailsFold
-                  project={project}
                   label="Sparked by"
-                  showThemes={false}
                   sparkedBy={sparkedByMemories}
                   open={isDetailsOpen}
                   onToggle={() => setDetailsOpen(!isDetailsOpen)}

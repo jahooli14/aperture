@@ -25,7 +25,6 @@ import { splitSentences } from '../../lib/takeText'
 import { useProjectStore, useFocusProject } from '../../stores/useProjectStore'
 import { TryItRow } from './TryItRow'
 import { useMemoryStore } from '../../stores/useMemoryStore'
-import { MAX_THEMES, readThemes } from '../../lib/projectThemes'
 import { newIdeaInput, projectStage } from '../../lib/projectStage'
 import type { Project } from '../../types'
 import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
@@ -132,7 +131,6 @@ export function StandingQuestion() {
       return false
     }
   })
-  const [kept, setKept] = useState<'idle' | 'saving' | 'kept' | 'failed'>('idle')
   const [moreOpen, setMoreOpen] = useState(false)
   const [foldOpen, setFoldOpen] = useState(false)
   const [tryOpen, setTryOpen] = useState(false)
@@ -271,7 +269,6 @@ export function StandingQuestion() {
     setFollowUp(null)
     setFollowUpText('')
     setFollowUpReason(null)
-    setKept('idle')
     setReceipt(null)
     setSubmitting(false)
     setFoldOpen(false)
@@ -388,26 +385,6 @@ export function StandingQuestion() {
         )}
       </div>
     )
-  }
-
-  const keepLine = (spark.stake ?? '').replace(/\s+/g, ' ').trim().replace(/\.$/, '')
-  const keptThemes = readThemes(keptProject?.metadata)
-  const canKeep = !!keptProject && !!keepLine && (stance === 'yes' || stance === 'sort_of')
-    && keptThemes.length < MAX_THEMES && !keptThemes.some(t => t.text.toLowerCase() === keepLine.toLowerCase())
-
-  const keepIt = async () => {
-    if (!keptProject) return
-    setKept('saving')
-    try {
-      await api.post('utilities?resource=themes', {
-        project_id: keptProject.id, action: 'set', themes: [...keptThemes.map(t => t.text), keepLine],
-      })
-      await useProjectStore.getState().fetchProjects(true)
-      haptic.success()
-      setKept('kept')
-    } catch {
-      setKept('failed')
-    }
   }
 
   const stageRank = (p: Project): number => {
@@ -556,20 +533,6 @@ export function StandingQuestion() {
       <div className="riso-ticket on-pastel rounded-[16px] p-4 sm:p-5 border-[1.5px] border-[#11152a]" style={ticketSurfaceStyle}>
         <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#343a63] mb-1.5">something to think about</p>
         <p className="text-[14px] font-medium text-[#11152a]">{receipt}</p>
-        {kept === 'kept' ? (
-          <p className="text-[13px] mt-2 text-[#1d2243]">
-            Kept. It's on {keptProject?.title} now.
-          </p>
-        ) : canKeep ? (
-          <button
-            className="text-left text-[13px] mt-2.5 px-3 py-2 rounded-xl border-[1.5px] border-[#11152a] bg-white/55 text-[#11152a] leading-snug transition-opacity hover:opacity-90 disabled:opacity-40"
-            disabled={kept === 'saving'}
-            onClick={() => { void keepIt() }}
-          >
-            {kept === 'saving' ? 'Keeping…' : kept === 'failed' ? "Couldn't keep that. Try again: " : 'Add as a thread: '}
-            <span className="font-semibold">{keepLine}</span>
-          </button>
-        ) : null}
         <div className="mt-3 space-y-2.5">
           <TryItRow
             takeId={spark.id}

@@ -32,7 +32,7 @@ describe('UpdateSheet', () => {
   })
 
   it('closes at once and saves what you say to this project behind the sheet', async () => {
-    post.mockResolvedValue({ changed: true, ticked: ['Chapter 2'] })
+    post.mockResolvedValue({ ticked: ['Chapter 2'] })
     const onClose = vi.fn()
     render(<UpdateSheet project={project} onClose={onClose} />)
     expect(screen.getByText('How did it go?')).toBeTruthy()
@@ -43,7 +43,7 @@ describe('UpdateSheet', () => {
       'utilities?resource=project-update', { project_id: 'p1', text: 'Pasted the comments into Claude' }, expect.anything(),
     )
     await waitFor(() => expect(addToast).toHaveBeenCalledWith(expect.objectContaining({
-      title: 'Saved to Going Analogue', description: 'Ticked off: Chapter 2. Threads updated.', variant: 'success',
+      title: 'Saved to Going Analogue', description: 'Ticked off: Chapter 2.', variant: 'success',
     })))
     expect(localStorage.getItem('update-draft:p1')).toBeNull()
   })
@@ -70,7 +70,7 @@ describe('UpdateSheet on a one-off project', () => {
   beforeEach(() => { try { localStorage.clear() } catch { /* */ } post.mockReset(); updateProject.mockReset(); addToast.mockReset() })
 
   it('offers to finish in the toast when it sounds finished, and does it in one tap', async () => {
-    post.mockResolvedValue({ changed: false, logged: 'Glue the felt on.', project_done: true })
+    post.mockResolvedValue({ logged: 'Glue the felt on.', project_done: true })
     render(<UpdateSheet project={oneOff} onClose={() => {}} />)
     fireEvent.change(screen.getByPlaceholderText(/Trimmed chapter two/), { target: { value: 'All done, they look great' } })
     fireEvent.click(screen.getByText('Save update'))

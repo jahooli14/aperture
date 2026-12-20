@@ -13,7 +13,6 @@ import { tickFromSaid, readParts, partsLine } from './project-parts.js'
 import { writeUpdateInsight, type EarlierUpdate } from './update-insight.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { processMemory } from './process-memory.js'
-import { refreshThemes } from './project-catchup-routes.js'
 import { moveFromUpdate } from './move-say.js'
 import { earlierInSitting, isCorrectedResend, noteToEdit, sittingWords } from './update-sitting.js'
 
@@ -46,10 +45,7 @@ export async function saveProjectUpdate(
 ): Promise<
   | {
       ok: true
-      themes: { text: string; at: string }[]
-      changed: boolean
       ticked?: string[]
-      previous?: string[]
       /** A project with a stored move: the next one, and what it logged as done. */
       move?: { text: string; kind: 'move' | 'fork' } | null
       logged?: string
@@ -82,7 +78,7 @@ export async function saveProjectUpdate(
     .limit(5)
   const recentRows = (recent ?? []) as { id: string; orig_transcript: string | null }[]
   if (recentRows.some(r => isRepeatSend(r.orig_transcript, clean))) {
-    return { ok: true, themes: [], changed: false }
+    return { ok: true }
   }
   // The same update with a word or number fixed ("page 3 out of 1_7", then
   // "147" 9s later) replaces the first note's words instead of adding one.
@@ -175,10 +171,6 @@ export async function saveProjectUpdate(
   }
   // The note is saved by now, so a model failure below must not read as
   // "couldn't save": the person would retry and file it twice.
-  const refreshed = await within(refreshThemes(supabase, userId, projectId, true).catch((e: unknown) => {
-    console.warn('[project-update] lines not re-read:', e instanceof Error ? e.message : e)
-    return null
-  }), deadline, null)
   const moved = await within(moveFromUpdate(supabase, userId, projectId, sitting).catch((e: unknown) => {
     console.warn('[project-update] move not rewritten:', e instanceof Error ? e.message : e)
     return null
@@ -198,9 +190,6 @@ export async function saveProjectUpdate(
     ok: true,
     ...(noticed ? { noticed } : {}),
     ...(ticked.length ? { ticked } : {}),
-    themes: refreshed?.themes ?? [],
-    changed: !!refreshed?.changed,
-    previous: refreshed?.previous,
     ...(moved ? { move: moved.move ? { text: moved.move.text, kind: moved.move.kind } : null, ...(moved.logged ? { logged: moved.logged } : {}), ...(moved.projectDone ? { project_done: true } : {}) } : {}),
     ...(allTicked ? { project_done: true } : {}),
   }
