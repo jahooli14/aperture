@@ -1,0 +1,294 @@
+/**
+ * The default episode: one insight from their own notes, set against two
+ * real outside views that disagree. Pure + tested, apart from the one model
+ * call that decides whether their things really connect.
+ *
+ * Why (20 Dec 2026, owner). The aim, in their words: "an insight which is
+ * relevant to you, but with contrasting perspectives to avoid it becoming an
+ * echo chamber". The last episode failed it four ways: the link was forced (a
+ * review of someone else's book "connected" to the novel), only ~90 seconds of
+ * true material was stretched to three minutes so the hosts invented filler
+ * ("polishing the front door when the plumbing's not done"), the takeaway
+ * invented where they were in the project ("chapter five", when chapter two is
+ * next), and a whole note was read back with its "like" and "yeah" in.
+ * So: a link must be checked as real before it's used, the outside cases are
+ * two views that answer the question differently, the project is only ever
+ * described from a state block, their notes are paraphrased, and the ending
+ * is usually a question to take away, not a task.
+ */
+
+import { generateText } from './gemini-chat.js'
+import { MODELS } from './models.js'
+import { parseModelJson } from './schemas.js'
+import { PLAIN_ENGLISH_RULES } from './plain-english.js'
+import { HOSTS } from './walk-script.js'
+import { nodeKey, pickThread, toItem, type GraphNode, type ThreadPick, type Usage } from './venn-graph.js'
+import type { PastRecipe, ThreadItem } from './venn-recipe.js'
+import type { MakingProject } from './venn-carry.js'
+
+/** What a note sounds like spoken: "yeah", "like,", "you know". Pure. */
+export function scrubSaid(text: string): string {
+  return text
+    .replace(/\b(um+|uh+|erm+|er)\b[,.]?\s*/gi, '')
+    .replace(/\b(you know|i mean|i guess|sort of|kind of|basically|literally)\b,?\s*/gi, '')
+    .replace(/(^|[.!?]\s+)(yeah|yes|so|okay|ok|right|well|and yeah|and)[,\s]+/gi, '$1')
+    .replace(/,\s*like,\s*/gi, ', ')
+    .replace(/\blike,\s+/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/(^|[.!?]\s+)([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase())
+    .trim()
+}
+
+export interface Connection {
+  connects: boolean
+  /** The one question their things raise, which any maker has met. */
+  question: string | null
+  /** What they plainly share, in their own nouns. */
+  shared: string | null
+}
+
+const itemLine = (i: ThreadItem): string => {
+  const when = i.month ? ` (${i.month})` : ''
+  if (i.kind === 'memory') return `- A note${when}: "${scrubSaid(i.said)}"`
+  if (i.kind === 'list_item') return `- On their lists${when}: ${i.title}. ${scrubSaid(i.said)}`
+  return `- A project of theirs: ${i.title}. ${scrubSaid(i.said)}`
+}
+
+export function connectionPrompt(items: ThreadItem[]): string {
+  return `Here are two or three things one person made, saved or said, from different times:
+${items.map(itemLine).join('\n')}
+
+Do these bear on the SAME question about making things (a craft problem, a choice, a way of working)?
+- Say yes only when two or more of them are plainly about the same question. A reaction to someone else's book, film or news is NOT about their own making unless it names a way of making something. Say no when it is a stretch; saying no is a good answer. A question about software, an app, or a tool for taking notes does not count: it must be about making a creative thing (writing, music, painting, building, photographing).
+- "question": one plain sentence about a CHOICE or TENSION in making, one where two good makers would answer differently. Never about the person, never their feelings or reasons, never a how-to with one right answer. Bad: "Why do you avoid finishing?" Bad: "What kind of table can you make from a tree stump?" Good: "How early should a thing that has to pay off at the end first appear?" Good: "Should a piece keep the marks of how it was made, or hide them?"
+- "shared": one plain sentence on what they have in common, using only their own nouns. No reasons, no feelings.
+
+${PLAIN_ENGLISH_RULES}
+
+Reply with JSON only: {"connects": true or false, "question": "", "shared": ""}`
+}
+
+/** Reads the answer. Anything unreadable, or a yes with no question, is a no. Pure. */
+export function parseConnection(text: string): Connection {
+  const no: Connection = { connects: false, question: null, shared: null }
+  let raw: Record<string, unknown>
+  try {
+    const p = parseModelJson(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '').trim())
+    if (!p || typeof p !== 'object') return no
+    raw = p as Record<string, unknown>
+  } catch {
+    return no
+  }
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '')
+  const question = str(raw.question)
+  const shared = str(raw.shared)
+  if (raw.connects !== true || question.length < 12 || question.length > 220) return no
+  return { connects: true, question, shared: shared.slice(0, 260) || null }
+}
+
+export interface InsightDeps {
+  ask: (prompt: string, timeoutMs: number) => Promise<string>
+}
+
+export const liveInsightDeps: InsightDeps = {
+  ask: (prompt, timeoutMs) =>
+    generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 700, timeoutMs }),
+}
+
+export async function checkConnection(items: ThreadItem[], deps: InsightDeps = liveInsightDeps, timeoutMs = 12_000): Promise<Connection> {
+  try {
+    return parseConnection(await deps.ask(connectionPrompt(items), timeoutMs))
+  } catch {
+    return { connects: false, question: null, shared: null }
+  }
+}
+
+const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length
+
+/**
+ * Enough real words to build an episode on. A fragment or a bare list item
+ * gives the hosts nothing to say, so they stretch it (a gate tester, 20 Dec
+ * 2026: "the notes are three scraps and the episode is mostly about them"). Pure.
+ */
+export function hasSubstance(pick: ThreadPick): boolean {
+  const notes = [pick.trigger, ...pick.links.map(l => l.node)].filter(n => n.kind === 'memory')
+  const words = notes.reduce((n, x) => n + wordCount(x.said), 0)
+  return pick.trigger.kind === 'memory' ? wordCount(pick.trigger.said) >= 15 && words >= 30 : words >= 30
+}
+
+/** How many starting notes are looked at, all at once, before giving up. */
+export const CONNECTION_TRIES = 8
+/** Rounds of that many: a no costs two seconds, a forced link costs trust. */
+export const CONNECTION_ROUNDS = 2
+
+/**
+ * The first trigger (in pick order) whose things really connect. Several are
+ * checked at the same time: one cheap read each, so a no costs no extra wait.
+ * A trigger that doesn't connect is set aside for this episode, not used up.
+ * Null when nothing connects.
+ */
+export async function pickConnectedThread(
+  nodes: GraphNode[],
+  usage: Usage,
+  past: PastRecipe[],
+  trace: string[],
+  deps: InsightDeps = liveInsightDeps,
+  tries = CONNECTION_TRIES,
+): Promise<{ pick: ThreadPick; connection: Connection } | null> {
+  const turnedDown = new Set<string>()
+  for (let round = 0; round < CONNECTION_ROUNDS; round++) {
+    const picks: ThreadPick[] = []
+    let exhausted = false
+    while (picks.length < tries) {
+      const pick = pickThread(nodes, usage, past, Date.now(), Math.random, turnedDown)
+      if (!pick) { exhausted = true; break }
+      turnedDown.add(nodeKey(pick.trigger))
+      if (hasSubstance(pick)) picks.push(pick)
+    }
+    if (!picks.length) return null
+    const checks = await Promise.all(
+      picks.map(pick => checkConnection([toItem(pick.trigger), ...pick.links.map(l => toItem(l.node))], deps)),
+    )
+    picks.forEach((pick, i) => {
+      trace.push(`connection ${checks[i].connects ? 'yes' : 'no'}: "${pick.trigger.title.slice(0, 40)}"${checks[i].question ? ` → ${checks[i].question!.slice(0, 80)}` : ''}`)
+    })
+    const first = checks.findIndex(c => c.connects)
+    if (first >= 0) return { pick: picks[first], connection: checks[first] }
+    if (exhausted) return null
+  }
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// What is true about the project now.
+
+/** Their own last words and what the project is, as the hosts may describe it. Null with nothing to say. Pure. */
+export function stateBlock(anchor: MakingProject | null): string | null {
+  if (!anchor) return null
+  const lines = [`- The project: ${anchor.title}`]
+  if (anchor.description) lines.push(`- What it is: ${anchor.description.slice(0, 240)}`)
+  if (anchor.lastSaid) lines.push(`- Their last words on it: "${scrubSaid(anchor.lastSaid)}"`)
+  if (anchor.made) lines.push(`- Made so far: ${anchor.made}`)
+  return lines.length > 1 ? lines.join('\n') : null
+}
+
+export type Ending = 'question' | 'step'
+
+/**
+ * Mostly a question to take away (owner, 20 Dec 2026: "more often than a
+ * next step"). A step only when the project has a state to build it from, and
+ * only when none of the last three episodes ended on one. Pure.
+ */
+export function endingFor(pastCarries: (string | null)[], hasState: boolean): Ending {
+  if (!hasState) return 'question'
+  const lastThree = pastCarries.slice(0, 3)
+  const stepped = lastThree.some(c => !!c && !/\?\s*$/.test(c))
+  return stepped || lastThree.length < 3 ? 'question' : 'step'
+}
+
+// ---------------------------------------------------------------------------
+// The prompt.
+
+export interface InsightPlan {
+  things: ThreadItem[]
+  question: string
+  shared: string | null
+  outside: { claim: string; stance: string }[]
+  state: string | null
+  anchorTitle: string | null
+  ending: Ending
+  /** Titles and questions of past episodes, so this asks a new one. */
+  past: { title: string; summary: string | null }[]
+}
+
+/** Words and turns: as long as the material, never longer. Pure. */
+export function insightSize(outside: number): { words: number; turns: string; minutes: string } {
+  if (outside >= 2) return { words: 420, turns: '16 to 24 turns', minutes: 'about three minutes' }
+  if (outside === 1) return { words: 320, turns: '12 to 18 turns', minutes: 'about two minutes' }
+  return { words: 220, turns: '10 to 14 turns', minutes: 'under two minutes' }
+}
+
+function outsideBlock(outside: InsightPlan['outside']): string {
+  if (!outside.length) {
+    return `OUTSIDE VIEWS: none this time. The web check passed nothing. Make the episode from THEIR THINGS alone: what the two have in common and the question it leaves. Say nothing about the outside world and leave "outside_facts" as [].`
+  }
+  return `OUTSIDE VIEWS (each was checked on the web; these are the only facts about the world in the episode):
+${outside.map((o, i) => `${i + 1}. [${o.stance || `view ${i + 1}`}] ${o.claim}`).join('\n')}
+- ${outside.length > 1 ? 'The views answer the question differently. Tell each in your own spoken words, once, over a few turns, using ONLY what its paragraph says. Then say plainly how they differ and which parts of their things each one fits. Do not stage an argument between the hosts: the disagreement is between the two cases.' : 'Tell this case in your own spoken words, once, using ONLY what its paragraph says, then say where it fits their things and where it does not.'}
+- Add no name, number, date, quote or consequence that is not in the paragraph.`
+}
+
+export function buildInsightPrompt(plan: InsightPlan): string {
+  const size = insightSize(plan.outside.length)
+  const ending = plan.ending === 'question'
+    ? `THE ENDING: one question for them to take away, said once by the last host as the final turn, and copied word for word into "carry".
+- It names a real tension between the views, or between a view and their own thing, using their nouns.
+- It is not yes/no, not advice, not a task, not "what do you think". Someone could think about it on a walk for ten minutes and still not be done.
+- Bad: "What will you do about the dog?" Good: "Is the dog a clue the reader should be able to find, or a weight the reader should only feel?"
+- Leave "carry_project" as "".`
+    : `THE ENDING: one small step of under ten minutes on "${plan.anchorTitle}", said once by the last host as the final turn, and copied word for word into "carry".
+- It may use ONLY what PROJECT STATE says. No chapter, page, scene, track, character or number that is not written there. If the state does not say enough to name a step, end on a question instead (a real tension between the views, not yes/no) and leave "carry_project" as "".
+- It is the next small piece of what their last words say they are doing, seen through this question. Not a new task, not a review or an audit, not "look at" or "think about". One plain sentence starting with a verb, under 22 words, one action. Nothing that takes more than ten minutes.
+- Set "carry_project" to "${plan.anchorTitle}".`
+
+  const past = plan.past.length
+    ? `PAST EPISODES (ask a different question from every one of these):\n${plan.past.slice(0, 8).map(e => `- "${e.title}"${e.summary ? `: ${e.summary}` : ''}`).join('\n')}\n\n`
+    : ''
+
+  return `Write a short two-voice audio episode: ${HOSTS.A} and ${HOSTS.B}, two friends on a walk. It gives one person an insight about something they are making, and then shows them how differently two real people have handled the same question, so it never just agrees with them.
+
+THEIR THINGS (what they said or saved, from different times). This is all you know about them:
+${plan.things.map(itemLine).join('\n')}
+- Say what each one is about in your own words, in a clause or two, with its month. Never read it out: no quotation marks, no run of their words. The hosts talk TO them as "you" when they talk about these. A list item or project: say what it is, not as a sentence they wrote.
+- Their words are rough speech. Say the sense, never "like", "yeah" or "I guess" from them.
+- One sentence on each thing is plenty, then move on. Say each no more specifically than it was said, and keep its tense: "we're going to go for a walk" is not "you took a walk"; "I wonder if" is not "you decided". Leave out a detail you are not sure of.
+
+THE QUESTION these raise together (a question any maker has met): ${plan.question}
+${plan.shared ? `WHAT THEY PLAINLY SHARE: ${plan.shared}\n` : ''}
+${plan.state ? `PROJECT STATE (the only things you may say about where they are with it):\n${plan.state}\n- Say nothing about the project beyond this: not what is in it, not which part is next or done, not how far along, not who is in it. If this does not say it, it is not said.\n` : `PROJECT STATE: none. Say nothing about how far along anything is.\n`}
+${outsideBlock(plan.outside)}
+
+${past}HOW IT RUNS:
+1. Open on the question, in a line or two, hung on ONE of their things (what it is, in a clause). Never open with "In <month> you noted", never list all their things one after another at the start, and use a month at most once or twice in the whole episode.
+2. The views, one after the other, each in your own spoken words.
+3. Then, and only where it really collides, how each of their things sits against the views. Leave out any of their things that does not truly bear on the question; two is fine, one is fine. Never bring in a project or note of theirs just to have something of theirs in it, and never tie the question to a project that is not one of THEIR THINGS.
+4. The ending.
+
+THE INSIGHT is the middle of the episode: something about the question that they could not get by rereading their own notes. It comes from putting their things next to the views. The hosts say it plainly in their own words, in a line or two.
+
+${ending}
+
+HOW IT SOUNDS (hard rules):
+- No comparisons of your own. Never "it's like…", "imagine…", "picture…", "think of it as…", no scene or metaphor the hosts make up, no stock phrase ("at the end of the day", "the tip of the iceberg", "moving the needle"). If a comparison helps, it is one of the OUTSIDE VIEWS and nothing else. A plain sentence beats a clever one every time.
+- No stock lines that announce the point: never "the insight here is", "the central question is", "all three come down to", "both come down to the same choice", "that raises a basic choice". Say the point itself.
+- Nothing is invented: no fact about the world, no detail of their project, no character name, no number, no what they did, wanted, felt or feared. If they wrote "I wonder", say "you wondered".
+- ${size.minutes}: about ${size.words} words, ${size.turns}. As long as the material needs and not a word longer. A short true episode is right; padding is wrong. Never repeat a point to fill time.
+- Natural speech with contractions, mostly 10 to 28 words a turn, the odd one- or two-word reaction. ${HOSTS.A} is concrete and physical; ${HOSTS.B} is the friendly skeptic who asks what the two views would each say about this. No flattery, no "fascinating". Disagree only when a host really sees it differently, and say why in a sentence; never "I disagree", "fair enough", "you win that".
+- Call the maker "you" when speaking about their things, otherwise "they". Never "our maker", never "the app", "the notes", "this episode".
+- Say the project's title at most once, short.
+
+${PLAIN_ENGLISH_RULES}
+
+Reply with JSON only:
+{
+  "title": "5–9 word title a stranger would click on, about the question",
+  "summary": "1–2 plain sentences a stranger could read: the question and that two people answered it differently. Claim no more than the views say",
+  "threads": ["2 to 3 short labels of the things connected"],
+  "outside_lens": "One plain sentence on how the two views differ (under 200 characters)",
+  "outside_facts": [${plan.outside.length ? 'each view you used, copied EXACTLY from OUTSIDE VIEWS above (without the [stance] tag)' : ''}],
+  "carry": "the ending, word for word",
+  "carry_project": "",
+  "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]
+}`
+}
+
+/** A line cut at a word, never mid-word: the card showed "…atm". Pure. */
+export function cutAtWord(text: string, max: number): string {
+  const t = text.trim().replace(/\s+/g, ' ')
+  if (t.length <= max) return t
+  const head = t.slice(0, max)
+  const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '))
+  if (stop >= max * 0.5) return head.slice(0, stop + 1)
+  const space = head.lastIndexOf(' ')
+  return `${(space > 0 ? head.slice(0, space) : head).replace(/[,;:\s]+$/, '')}…`
+}

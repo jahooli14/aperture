@@ -59,6 +59,10 @@ export interface ThreadPlan {
   question: string | null
   /** Short real cases from outside, each checked on the web. */
   outside: string[]
+  /** How each outside case answers the question, in a few words (same order). */
+  stances?: string[]
+  /** What the things plainly share, one sentence (the connection check). */
+  shared?: string | null
   /** When it was picked, so a missing usage table can still be worked out. */
   at: string
 }
@@ -76,6 +80,8 @@ export interface Recipe {
   pattern?: { name: string; evidence: string[] } | null
   /** Set for the 'thread' format: a trigger note, what it links to, and outside material. */
   thread?: ThreadPlan | null
+  /** Seconds spent in each stage of making the episode, for finding what is slow. */
+  timings?: Record<string, number>
 }
 
 /** A past episode's recipe as stored (any field may be missing on old rows). */

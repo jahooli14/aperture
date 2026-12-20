@@ -457,7 +457,7 @@ export function ListenEpisodePage() {
                 <Compass size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
                 <span>
                   <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
-                    From far away:
+                    Outside views:
                   </strong>{' '}
                   {episode.outside_lens}
                 </span>
@@ -476,7 +476,7 @@ export function ListenEpisodePage() {
                 }}
               >
                 <p className="font-mono text-[11px] uppercase tracking-[0.12em] font-semibold opacity-80">
-                  Something to try
+                  {/\?\s*$/.test(episode.carry) ? 'To think about' : 'Something to try'}
                 </p>
                 <p className="font-serif text-[16px] leading-snug font-medium">
                   {episode.carry}

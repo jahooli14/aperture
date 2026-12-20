@@ -178,12 +178,15 @@ export function pickThread(
   past: PastRecipe[],
   now: number = Date.now(),
   rand: () => number = Math.random,
+  /** Triggers already tried and turned down (nodeKey), so the next pick differs. */
+  exclude: Set<string> = new Set(),
 ): ThreadPick | null {
   const pools = triggerPools(nodes, usage, now)
   const lastPool = past.find(p => p.thread?.pool)?.thread?.pool
   const order: ('recent' | 'old')[] = lastPool === 'recent' ? ['old', 'recent'] : ['recent', 'old']
   for (const pool of order) {
     for (const trigger of rankTriggers(pools[pool], usage, rand).slice(0, 25)) {
+      if (exclude.has(nodeKey(trigger))) continue
       const links = linksFor(trigger, nodes, usage, now)
       if (links.length) return { pool, trigger, links }
     }
@@ -201,12 +204,12 @@ export function pickThread(
     const unusedNotes = nodes
       .filter(n => n.kind === 'memory' && !n.update && isUnused(n))
       .sort((a, b) => timeMs(b.at) - timeMs(a.at))
-    const trigger = unusedNotes[0]
+    const trigger = unusedNotes.find(n => !exclude.has(nodeKey(n)))
     if (trigger) {
       const unusedLists = nodes
         .filter(n => n.kind === 'list_item' && isUnused(n))
         .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || timeMs(b.at) - timeMs(a.at))
-      const partner = unusedLists[0] ?? unusedNotes[1] ?? null
+      const partner = unusedLists[0] ?? unusedNotes.find(n => n !== trigger) ?? null
       if (partner) {
         const age = trigger.at ? (now - Date.parse(trigger.at)) / DAY : 0
         const pool: 'recent' | 'old' = Number.isFinite(age) && age > RECENT_DAYS ? 'old' : 'recent'
@@ -257,7 +260,7 @@ export function threadCaptures(t: ThreadPlan): string[] {
 /** The thread as a recipe (venn-recipe.ts). `making` is where the takeaway lands. */
 export function threadRecipe(
   pick: ThreadPick,
-  outside: { question: string | null; claims: string[] },
+  outside: { question: string | null; claims: string[]; stances?: string[]; shared?: string | null },
   anchor: { id: string; title: string; lastSaid: string | null } | null,
   now: number = Date.now(),
 ): Recipe {
@@ -274,6 +277,8 @@ export function threadRecipe(
       links: pick.links.map(l => toItem(l.node)),
       question: outside.question,
       outside: outside.claims,
+      stances: outside.stances ?? [],
+      shared: outside.shared ?? null,
       at: new Date(now).toISOString(),
     },
   }

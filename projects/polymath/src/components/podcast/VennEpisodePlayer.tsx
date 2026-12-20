@@ -203,6 +203,9 @@ export function VennEpisodePlayer({
     episode.project_id ? (s.allProjects ?? []).find(p => p.id === episode.project_id) ?? null : null,
   )
 
+  // Most episodes now end on a question to think about, not a task.
+  const isQuestion = !!episode.carry && /\?\s*$/.test(episode.carry)
+
   const bars = useMemo(() => makeBars(episode.id), [episode.id])
   const transcriptTurns = useMemo(
     () => (episode.script?.turns ?? []) as TimedTurn[],
@@ -758,7 +761,7 @@ export function VennEpisodePlayer({
               <Compass size={14} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
               <span>
                 <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
-                  From far away:
+                  Outside views:
                 </strong>{' '}
                 {episode.outside_lens}
               </span>
@@ -864,7 +867,7 @@ export function VennEpisodePlayer({
             </div>
           )}
 
-          {/* Live experiment / carry line + Talk back */}
+          {/* A question to take away, or a step to try, plus Talk back */}
           {episode.carry && (
             <div
               className="rounded-[12px] p-3 space-y-2.5"
@@ -877,7 +880,9 @@ export function VennEpisodePlayer({
                 className="font-mono text-[11px] uppercase tracking-[0.12em]"
                 style={{ color: 'var(--mut)' }}
               >
-                {carryProject ? (
+                {isQuestion ? (
+                  'To think about'
+                ) : carryProject ? (
                   <>
                     Try it on{' '}
                     <Link
@@ -907,7 +912,7 @@ export function VennEpisodePlayer({
               )}
 
               <div className="pt-0.5 flex flex-wrap items-center gap-2">
-                {carryProject && !takeawayLogged && (
+                {carryProject && !takeawayLogged && !isQuestion && (
                   <button
                     type="button"
                     onClick={() => setUpdateOpen(true)}
@@ -922,7 +927,7 @@ export function VennEpisodePlayer({
                   </button>
                 )}
 
-                {!carryProject && (
+                {!carryProject && !isQuestion && (
                   tinyMakeCreated ? (
                     <Link
                       to={`/projects/${tinyMakeCreated.id}`}
@@ -997,7 +1002,7 @@ export function VennEpisodePlayer({
                 />
               )}
 
-              {!carryProject && (
+              {!carryProject && !isQuestion && (
                 <MakeFirstBitSheet
                   open={makeFirstOpen}
                   onClose={() => setMakeFirstOpen(false)}

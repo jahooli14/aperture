@@ -188,3 +188,13 @@ describe('nearestMaking / threadRecipe / usage', () => {
     ])
   })
 })
+
+import { aboutTheApp } from './venn-thread.js'
+describe('aboutTheApp', () => {
+  it('keeps notes about the app out and lets the work in', () => {
+    expect(aboutTheApp('Aperture large screen UI impressions')).toBe(true)
+    expect(aboutTheApp('an accidental double FAB in the productivity app I am making')).toBe(true)
+    expect(aboutTheApp('the dog needs to show up earlier in the book')).toBe(false)
+    expect(aboutTheApp('I love an app that does one thing')).toBe(false)
+  })
+})

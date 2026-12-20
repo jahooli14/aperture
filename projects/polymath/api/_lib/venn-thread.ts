@@ -15,6 +15,9 @@ import {
 } from './venn-graph.js'
 
 const SAID_CHARS = 360
+/** A note about the app itself is not the work (venn-recipe.ts NOT_THE_WORK keeps the project out; this keeps its notes out). */
+export const aboutTheApp = (text: string): boolean =>
+  /\b(aperture|theseus|polymath)\b|\b(?:my|the|this|our) (?:productivity )?app\b|\bfloating action button\b|\bFAB\b/i.test(text)
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /** Their notes, list items and projects as graph nodes. Anything that fails to load is just absent. */
@@ -49,7 +52,7 @@ export async function loadGraphNodes(supabase: SupabaseClient, userId: string): 
   }[]
   for (const m of mems) {
     const body = clean(m.body ?? '')
-    if (body.length < 30 || isSensitive(body) || isSensitive(m.title ?? '')) continue
+    if (body.length < 30 || isSensitive(body) || isSensitive(m.title ?? '') || aboutTheApp(`${m.title ?? ''} ${body}`)) continue
     nodes.push({
       kind: 'memory', id: m.id, title: (m.title || 'A note').slice(0, 80), said: wholeSaid(body, SAID_CHARS),
       at: m.created_at, vec: parseVec(m.embedding), update: typeof m.audiopen_id === 'string' && m.audiopen_id.startsWith('update_'),

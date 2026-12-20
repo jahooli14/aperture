@@ -20,6 +20,7 @@ import { MODELS } from './models.js'
 import { cleanLine, HOSTS, type WalkTurn, type Who } from './walk-script.js'
 import { checkFactSafely, type FactCheck } from './fact-check.js'
 import { batchGenerateEmbeddings, cosineSimilarity } from './gemini-embeddings.js'
+import { cutAtWord } from './venn-insight.js'
 
 export interface ParsedVennScript {
   title: string
@@ -397,7 +398,7 @@ export async function draftCheckedScript(
     const failed = checks.findIndex(c => c.verdict !== 'true')
     if (failed < 0) {
       // What the card shows is what was checked, not a looser summary.
-      return { ...script, outside_lens: script.outside_facts.join(' ').slice(0, 480) }
+      return { ...script, outside_lens: cutAtWord(script.outside_facts.join(' '), 300) }
     }
     fails++
     if (fails >= 2 && !hasTaste && !opts.known) break
