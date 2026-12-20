@@ -74,6 +74,19 @@ const OWN_COMPARISON = new RegExp([
   String.raw`\bit'?s (?:a )?(?:bit )?(?:like|as though)\b`,
 ].join('|'), 'i')
 
+/**
+ * A closing question that is a this-or-that ("A, or B?"). A reviewer heard four
+ * episodes and every one ended that way, sorting her notes into the hosts' two
+ * boxes. A question to mull is open: why, what would, how. Pure.
+ */
+export function eitherOrEnding(script: ParsedVennScript): string | null {
+  const last = script.turns[script.turns.length - 1]?.line.trim() ?? ''
+  const q = [script.carry ?? '', last].find(t => /\?["”')]*\s*$/.test(t.trim()))
+  if (!q) return null
+  const sentence = q.trim().split(/(?<=[.!?])\s+/).pop() ?? q
+  return /\b(?:or|versus|vs\.?)\b/i.test(sentence) ? sentence : null
+}
+
 export function ownComparison(script: ParsedVennScript): string | null {
   for (const t of script.turns) if (OWN_COMPARISON.test(t.line)) return t.line.trim()
   return null
@@ -126,7 +139,7 @@ export function strayName(script: ParsedVennScript, allowed: string[]): string |
 }
 
 export type Problem =
-  | { kind: 'reads_back' | 'comparison' | 'invented' | 'figure' | 'mind' | 'fight' | 'name'; line: string }
+  | { kind: 'reads_back' | 'comparison' | 'invented' | 'figure' | 'mind' | 'fight' | 'name' | 'either_or'; line: string }
 
 /** The first thing wrong with a script, in order of how much it matters. Pure. */
 export function scriptProblem(
@@ -146,6 +159,8 @@ export function scriptProblem(
   if (mind) return { kind: 'mind', line: mind }
   const fight = stagedFight(script)
   if (fight) return { kind: 'fight', line: fight }
+  const either = eitherOrEnding(script)
+  if (either) return { kind: 'either_or', line: either }
   const name = strayName(script, ctx.allowed)
   if (name) return { kind: 'name', line: name }
   return null
@@ -167,6 +182,8 @@ export function problemNote(p: Problem): string {
       return `\n\nYOUR LAST DRAFT SAID WHAT THEY DID OR FELT: "${line}". Only they can say that. Say what they wrote, and what the outside views show. Same rules as above.`
     case 'fight':
       return `\n\nYOUR LAST DRAFT STAGED AN ARGUMENT: "${line}". Cut every "I disagree", "fair enough", "you win that". The disagreement is between the two outside cases, not the hosts. Same rules as above.`
+    case 'either_or':
+      return `\n\nYOUR LAST DRAFT ENDED ON A THIS-OR-THAT QUESTION: "${line}". Rewrite the ending as an open question with no "or" in it: a why, a what would have to be true, or a what would you lose. Same rules as above.`
     case 'name':
       return `\n\nYOUR LAST DRAFT USED A NAME THAT IS IN NONE OF THE SOURCES: "${line}". Use only names written in THEIR THINGS, PROJECT STATE or OUTSIDE VIEWS, and never give a character or person a name or role that is not written there. Same rules as above.`
   }

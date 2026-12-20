@@ -78,7 +78,7 @@ export function orderViews<T>(shape: Shape, views: T[]): T[] {
 /** The part of the prompt that says how this episode runs. `who` names the host telling the views. Pure. */
 export function runBlock(shape: Shape, whoTells: string, whoAsks: string): string {
   const hang = `Never open with "In <month> you noted", never list all their things one after another at the start, and use a month at most once or twice in the whole episode.`
-  const collide = `Then, and only where it really collides, how each of their things sits against the views. Leave out any of their things that does not truly bear on the question; two is fine, one is fine. Never bring in a project or note of theirs just to have something of theirs in it, and never tie the question to a project that is not one of THEIR THINGS.`
+  const collide = `Then, and only where it really collides, where one of their things touches a view, in a clause. Say what the thing is and the one place it touches; never sort their things into the views' two boxes ("that's Nolan's side", "that one is pure mechanics"), never give a note a meaning it does not state, and mention each of their things once. Leave out any of their things that does not truly bear on the question; two is fine, one is fine. Never bring in a project or note of theirs just to have something of theirs in it, and never tie the question to a project that is not one of THEIR THINGS.`
   const who = `${whoTells} tells the views; ${whoAsks} asks the questions a curious friend would and reacts.`
   switch (shape) {
     case 'pull_first':

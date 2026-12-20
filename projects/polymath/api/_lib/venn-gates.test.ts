@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  eitherOrEnding,
   draftInsightScript, inventedSpecific, judgeNote, judgeShips, ownComparison, parseJudge, readsBack,
   scriptProblem, strayName, type InsightDraftDeps, type JudgeResult,
 } from './venn-gates.js'
@@ -89,7 +90,7 @@ describe('the judge', () => {
 
 describe('draftInsightScript', () => {
   const good = JSON.stringify({
-    title: 'T', summary: 'S', threads: ['a'], outside_lens: 'Two views on it.', outside_facts: [], carry: 'Is it a clue or a weight?', carry_project: '',
+    title: 'T', summary: 'S', threads: ['a'], outside_lens: 'Two views on it.', outside_facts: [], carry: 'Why would a reader forgive a late clue?', carry_project: '',
     turns: Array.from({ length: 12 }, (_, i) => ({ who: i % 2 ? 'B' : 'A', line: `A plain line number ${i} about the dog.` })),
   })
   const bad = JSON.stringify({
@@ -127,5 +128,18 @@ describe('draftInsightScript', () => {
   })
   it('sanity: the fixture parses', () => {
     expect(parseVennJson(good, 40)).not.toBeNull()
+  })
+})
+
+describe('eitherOrEnding', () => {
+  const s = (carry: string): ParsedVennScript => ({ title: 't', summary: null, threads: [], outside_lens: null, outside_facts: [], carry, carry_project: '', turns: [{ who: 'A', line: 'Something.' }, { who: 'B', line: carry }] } as unknown as ParsedVennScript)
+  it('catches a this-or-that closing question', () => {
+    expect(eitherOrEnding(s('Is the dog a clue the reader should find, or a weight they should only feel?'))).toMatch(/or a weight/)
+  })
+  it('lets an open question through', () => {
+    expect(eitherOrEnding(s('Why would a writer plant nothing early and still trust the reader to notice it late?'))).toBeNull()
+  })
+  it('ignores an earlier "or" when the last sentence is open', () => {
+    expect(eitherOrEnding(s('You can plant early or late. Why does the reader forgive one and not the other?'))).toBeNull()
   })
 })

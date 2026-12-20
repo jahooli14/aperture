@@ -175,6 +175,17 @@ export function stateBlock(anchor: MakingProject | null): string | null {
 
 export type Ending = 'question' | 'step'
 
+/** Question endings rotate, so they are not all a this-or-that. Pure. */
+export const QUESTION_STYLES = [
+  'Its form is WHY: why did one of the people in the views choose as they did, and what does that make you ask about your own thing?',
+  'Its form is WHAT WOULD HAVE TO BE TRUE: what would have to be true of their thing for one of the views to be right about it?',
+  'Its form is WHAT WOULD YOU LOSE: what would one of the views cost their thing, in plain words, if it were taken all the way?',
+  'Its form is WHAT IS UNDERNEATH: a question both views skip past, that their things raise.',
+]
+export function questionStyle(n: number): string {
+  return QUESTION_STYLES[n % QUESTION_STYLES.length]
+}
+
 /**
  * Mostly a question to take away (owner, 20 Dec 2026: "more often than a
  * next step"). A step only when the project has a state to build it from, and
@@ -228,9 +239,9 @@ export function buildInsightPrompt(plan: InsightPlan): string {
   const [tells, asks] = plan.lead === 'B' ? [HOSTS.B, HOSTS.A] : [HOSTS.A, HOSTS.B]
   const ending = plan.ending === 'question'
     ? `THE ENDING: one question for them to take away, said once by the last host as the final turn, and copied word for word into "carry".
-- It names a real tension between the views, or between a view and their own thing, using their nouns.
-- It is not yes/no, not advice, not a task, not "what do you think". Someone could think about it on a walk for ten minutes and still not be done.
-- Bad: "What will you do about the dog?" Good: "Is the dog a clue the reader should be able to find, or a weight the reader should only feel?"
+- ${questionStyle(plan.past.length)}
+- It uses their nouns and a real tension in the material. It has NO "or" in it: never "A, or B?", never "X or Y?". It is not yes/no, not advice, not a task, not "what do you think". Someone could think about it on a walk for ten minutes and still not be done.
+- Bad: "Does the dog belong as a clue or as a weight?" Good (a why): "Why would someone who plants nothing early still trust the reader to notice it late?"
 - Leave "carry_project" as "".`
     : `THE ENDING: one small step of under ten minutes on "${plan.anchorTitle}", said once by the last host as the final turn, and copied word for word into "carry".
 - It may use ONLY what PROJECT STATE says. No chapter, page, scene, track, character or number that is not written there. If the state does not say enough to name a step, end on a question instead (a real tension between the views, not yes/no) and leave "carry_project" as "".
