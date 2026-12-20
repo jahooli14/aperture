@@ -34,16 +34,16 @@ export function NoteGroups({ notes, onOpen }: Props) {
   }
 
   const renderNoteList = (items: Memory[]) => (
-    <div className="divide-y" style={{ borderColor: 'var(--edge)' }}>
+    <div className="space-y-3 pt-1">
       {items.map(n => {
         const proj = projectOf(n)
         const colour = proj ? labelPastel([], proj.type ?? undefined, proj.title).bg : null
         const hasFind = landedSet.has(n.id)
         return (
-          <div key={n.id} className="relative" style={{ borderColor: 'var(--edge)' }}>
+          <div key={n.id} className="relative rounded-2xl" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
             {hasFind && (
               <span
-                className="absolute right-0 top-4 w-2 h-2 rounded-full pointer-events-none"
+                className="absolute right-3 top-3 w-2 h-2 rounded-full pointer-events-none"
                 style={{ background: 'var(--peach)' }}
                 title="Something came back on this note"
                 aria-label="Something came back on this note"
@@ -64,14 +64,14 @@ export function NoteGroups({ notes, onOpen }: Props) {
   return (
     <div className="space-y-8">
       <section key={latest.key}>
-        <h2 className="text-[13px] font-semibold mb-1" style={{ color: 'var(--brand-text-muted)' }}>{latest.label}</h2>
+        <h2 className="eyebrow mb-2">{latest.label}</h2>
         {renderNoteList(latest.notes)}
       </section>
 
       {archived.length > 0 && (
         <section>
-          <h2 className="text-[13px] font-semibold mb-1" style={{ color: 'var(--brand-text-muted)' }}>Earlier</h2>
-          <div className="space-y-2">
+          <h2 className="eyebrow mb-2">Earlier</h2>
+          <div className="space-y-3">
             {archived.map(g => {
               const isOpen = open === g.key
               return (
@@ -80,7 +80,8 @@ export function NoteGroups({ notes, onOpen }: Props) {
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpen(isOpen ? null : g.key)}
-                    className="w-full min-h-[48px] flex items-center justify-between gap-3 px-1 text-left"
+                    className="w-full min-h-[52px] flex items-center justify-between gap-3 px-4 text-left rounded-2xl mb-3"
+                    style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}
                   >
                     <span className="text-[15px] font-semibold" style={{ color: 'var(--txt)' }}>{g.label}</span>
                     <span className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>

@@ -57,7 +57,7 @@ const TYPE_WORD: Record<string, string> = {
   film: 'Film', book: 'Book', music: 'Record', place: 'Place', game: 'Game', tech: 'Tech', event: 'Event', quote: 'Phrase',
 }
 
-function ShelfCover({ list }: { list: List }) {
+function ShelfCover({ list, early }: { list: List; early: boolean }) {
   const [imgFailed, setImgFailed] = useState(false)
   const primaryBroken = !list.cover_image || imgFailed
   const cartoonUrl = useListCover(list, primaryBroken)
@@ -68,7 +68,9 @@ function ShelfCover({ list }: { list: List }) {
       <img
         src={src}
         alt=""
-        loading="lazy"
+        // The first shelves are on screen when the page opens: fetch them now, first.
+        loading={early ? 'eager' : 'lazy'}
+        {...(early ? { fetchpriority: 'high' } : {})}
         decoding="async"
         onError={() => {
           if (!imgFailed && src === list.cover_image) {
@@ -302,7 +304,7 @@ function TastePage() {
               </p>
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                {shelves.map(list => {
+                {shelves.map((list, shelfIndex) => {
                   const colour = labelPastel([], list.type, list.title)
                   return (
                     <button
@@ -318,7 +320,7 @@ function TastePage() {
                       }}
                       onClick={() => navigate(`/lists/${list.id}`)}
                     >
-                      <ShelfCover list={list} />
+                      <ShelfCover list={list} early={shelfIndex < 6} />
                       <div className="p-3.5 w-full flex-1 flex flex-col justify-end">
                         <div className="flex items-start justify-between gap-2">
                           <span className="card-title leading-snug line-clamp-2" style={{ fontSize: 19 }}>{list.title}</span>

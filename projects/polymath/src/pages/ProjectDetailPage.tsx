@@ -26,20 +26,20 @@ import { isOwnWords } from '../lib/projectBrief'
 import { UpdateSheet } from '../components/projects/UpdateSheet'
 import { useProjectUpdates } from '../components/projects/ProjectUpdates'
 import { isActivelyWorked, readThemes } from '../lib/projectThemes'
-import { projectShape, SHAPES } from '../lib/projectShape'
+import { projectShape, shapeMetadata, SHAPES } from '../lib/projectShape'
 import { Button } from '../components/ui/button'
 import { useToast } from '../components/ui/toast'
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
-import { EditProjectDialog } from '../components/projects/EditProjectDialog'
+import { InlineEdit } from '../components/projects/InlineEdit'
+import { ProjectEnd } from '../components/projects/ProjectEnd'
 import { blockedReason } from '../lib/season'
 import { FinishedItButton } from '../components/projects/FinishedItButton'
 import { StagePicker, applyStageLocally, isBuildUpNext } from '../components/projects/StagePicker'
 import { MakeEpisodeLink } from '../components/podcast/MakeEpisodeLink'
 import { projectStage, waitingLine, STAGES } from '../lib/projectStage'
-import { useProjectPastel } from '../hooks/useProjectPastel'
+import { useProjectPastel, projectPhoto } from '../hooks/useProjectPastel'
 import { useSparkedBy } from '../hooks/useSparkedBy'
 import { useProjectActions } from '../hooks/useProjectActions'
-import { useHeroPhoto } from '../hooks/useHeroPhoto'
 import { useProjectCover } from '../hooks/useProjectCover'
 import type { Project } from '../types'
 import { isGraveyard } from '../utils/projectStatus'
@@ -70,7 +70,6 @@ export function ProjectDetailPage() {
 
   // Local-first: only block on a loader when the project isn't in the store.
   const [loading, setLoading] = useState(!project)
-  const [showEditDialog, setShowEditDialog] = useState(false)
   const [promotingStage, setPromotingStage] = useState<'active' | 'build' | null>(null)
   const [unblocking, setUnblocking] = useState(false)
 
@@ -155,8 +154,10 @@ export function ProjectDetailPage() {
     }
   }
 
-  const noteHeroPhoto = useHeroPhoto(project)
-  const heroPhoto = useProjectCover(project, noteHeroPhoto)
+  // The same picture Home shows (a photo on the project, else its cover), at
+  // the same 16:9 crop (CoverImg). The page used to also reach into the
+  // project's notes for a photo, so the two could show different pictures.
+  const heroPhoto = useProjectCover(project, project ? projectPhoto(project) : null)
   const pastel = useProjectPastel(project ?? { title: '' }, heroPhoto)
 
   if (loading) {
@@ -229,7 +230,7 @@ export function ProjectDetailPage() {
             statusLine={statusLine}
             waiting={waiting}
             onWaitIsOver={() => { void waitIsOver() }}
-            onEdit={() => setShowEditDialog(true)}
+            onRename={title => useProjectStore.getState().updateProject(project.id, { title })}
             onGraveyard={() => { void graveyardIt() }}
             onDelete={() => { void handleDelete() }}
             onCoverChanged={loadProjectDetails}
@@ -258,6 +259,23 @@ export function ProjectDetailPage() {
             {stageOpen && !buried && (
               <div className="flex flex-wrap items-center gap-2">
                 <StagePicker project={project} />
+              </div>
+            )}
+            {stageOpen && !buried && project.status !== 'completed' && (
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Shape">
+                {SHAPES.map(sh => (
+                  <button
+                    key={sh.id}
+                    type="button"
+                    className="quiet-pill"
+                    data-on={shape === sh.id ? 'true' : undefined}
+                    aria-pressed={shape === sh.id}
+                    title={sh.hint}
+                    onClick={() => { void useProjectStore.getState().updateProject(project.id, { metadata: { ...project.metadata, ...shapeMetadata(sh.id) } }) }}
+                  >
+                    {sh.label}
+                  </button>
+                ))}
               </div>
             )}
           </div>
@@ -296,7 +314,7 @@ export function ProjectDetailPage() {
               {isActive ? (
                 shape === 'quick' ? (
                   project.description?.trim() ? (
-                    <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
+                    <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
                   ) : null
                 ) : (
                   <WhatItIs project={project} />
@@ -304,8 +322,10 @@ export function ProjectDetailPage() {
               ) : isIdea && hasIdeaSummary ? (
                 <WhatItIs project={project} />
               ) : project.description?.trim() ? (
-                <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</p>
+                <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
               ) : null}
+
+              <ProjectEnd project={project} />
 
               {isActive && shape === 'big' && <ProjectParts project={project} />}
 
@@ -418,9 +438,10 @@ export function ProjectDetailPage() {
           )}
         </section>
 
-        {space}
+        {space && <div className="rounded-2xl p-4" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>{space}</div>}
 
         {hasDetailsAndHistory && (
+          <div className="rounded-2xl px-4 pb-3" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
           <ProjectDetailsFold
             project={project}
             label={detailsLabel}
@@ -429,14 +450,13 @@ export function ProjectDetailPage() {
             open={isDetailsOpen}
             onToggle={() => setDetailsOpen(!isDetailsOpen)}
           />
+          </div>
         )}
 
         {isActive && <FinishedItButton project={project} />}
       </div>
 
       {confirmDialog}
-
-      <EditProjectDialog hideDescription={isActive && shape !== 'quick'} project={project} isOpen={showEditDialog} onOpenChange={setShowEditDialog} />
     </div>
   )
 }

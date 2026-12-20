@@ -13,7 +13,7 @@ export function ProjectDetailsFold({ project, label, showThemes, sparkedBy, open
   onToggle: () => void
 }) {
   return (
-    <section aria-label={label} className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
+    <section aria-label={label} className="pt-2">
       <button
         type="button"
         onClick={onToggle}

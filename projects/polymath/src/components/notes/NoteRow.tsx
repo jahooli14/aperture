@@ -22,7 +22,7 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
   const excerpt = rawTitle && body && body !== rawTitle ? body : !rawTitle && body.length > 72 ? body.slice(72).trim() : ''
 
   return (
-    <div className="flex items-center gap-3 py-4">
+    <div className="flex items-center gap-3 px-4 py-3.5">
       <button
         type="button"
         data-memory-id={note.id}
@@ -55,14 +55,11 @@ export function NoteRow({ note, projectTitle, projectColor, onOpen }: Props) {
           >
             <span>{dayLabel(note)}</span>
             {projectTitle && (
-              <span className="inline-flex items-center gap-1.5 truncate">
-                <span aria-hidden="true">·</span>
-                <span
-                  className="w-2 h-2 rounded-full flex-shrink-0"
-                  style={{ background: projectColor || 'var(--peach)' }}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{projectTitle}</span>
+              <span
+                className="on-pastel truncate max-w-full rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
+                style={{ background: projectColor || 'var(--peach)', fontFamily: 'var(--brand-font-body)', color: 'var(--ink)' }}
+              >
+                {projectTitle}
               </span>
             )}
           </div>

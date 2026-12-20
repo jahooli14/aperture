@@ -196,6 +196,19 @@ export function useProjectCover(
   return noteThumb || signedCoverUrl || null
 }
 
+// Generated shelf covers are remembered between opens like project covers are,
+// so the Likes page shows them at once and asks the server behind them.
+const LIST_PERSIST_KEY = 'list-cover-urls:v1'
+function readListPersisted(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(LIST_PERSIST_KEY) ?? '{}') as Record<string, string> } catch { return {} }
+}
+function persistListCover(listId: string, url: string) {
+  try { localStorage.setItem(LIST_PERSIST_KEY, JSON.stringify({ ...readListPersisted(), [listId]: url })) } catch { /* private window */ }
+}
+function heldListCover(listId: string): string | null {
+  const url = listCoverCache.get(listId) ?? readListPersisted()[listId] ?? null
+  return url && signedUrlLive(url) ? url : null
+}
 const listCoverCache = new Map<string, string>()
 const listInFlight = new Set<string>()
 const listAttempted = new Set<string>()
@@ -223,8 +236,10 @@ function drainListCoverQueue() {
       .then(res => {
         const url = (res as { url?: string | null } | null)?.url
         if (typeof url === 'string' && url) {
-          listCoverCache.set(listId, url)
-          notifyListListeners(listId, url)
+          const shown = stableSignedUrl(url)
+          listCoverCache.set(listId, shown)
+          persistListCover(listId, shown)
+          notifyListListeners(listId, shown)
         }
       })
       .catch(() => {
@@ -244,16 +259,16 @@ export function useListCover(
 ): string | null {
   const listId = list?.id
   const [signedCoverUrl, setSignedCoverUrl] = useState<string | null>(() =>
-    listId ? listCoverCache.get(listId) ?? null : null,
+    listId ? heldListCover(listId) : null,
   )
 
   useEffect(() => {
     if (!listId || !needsCover) {
-      setSignedCoverUrl(listId ? listCoverCache.get(listId) ?? null : null)
+      setSignedCoverUrl(listId ? heldListCover(listId) : null)
       return
     }
 
-    setSignedCoverUrl(listCoverCache.get(listId) ?? null)
+    setSignedCoverUrl(heldListCover(listId))
 
     let subs = listListeners.get(listId)
     if (!subs) {
@@ -263,7 +278,7 @@ export function useListCover(
     const handleUpdate = (url: string) => setSignedCoverUrl(url)
     subs.add(handleUpdate)
 
-    if (!listCoverCache.has(listId) && !listAttempted.has(listId) && !listInFlight.has(listId)) {
+    if (!heldListCover(listId) && !listAttempted.has(listId) && !listInFlight.has(listId)) {
       listAttempted.add(listId)
       listQueue.push(listId)
       drainListCoverQueue()

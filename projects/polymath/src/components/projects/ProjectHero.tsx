@@ -1,12 +1,13 @@
 /**
  * The header of a project page: its photo (or a small print motif), title,
- * one quiet status line, and the "⋯" menu that holds edit, cover, graveyard
+ * one quiet status line, and the "⋯" menu that holds cover, graveyard
  * and delete. Flat, 1px ink edge, no offset shadows (Ink & Pastel).
  */
 
 import { useState } from 'react'
 import { Loader2, MoreVertical } from 'lucide-react'
 import { CoverImg } from './CoverImg'
+import { InlineEdit } from './InlineEdit'
 import { inferProjectMedium, RisographMotif } from './projectMedium'
 import { regenerateProjectCover, resetProjectCoverToAI } from '../../hooks/useProjectCover'
 import { useToast } from '../ui/toast'
@@ -15,14 +16,14 @@ import type { Project } from '../../types'
 
 const MENU_ITEM = 'w-full px-4 py-3 text-left text-[15px] font-semibold rounded-xl min-h-[44px] transition-colors hover:bg-[var(--raised-2)]'
 
-export function ProjectHero({ project, pastel, heroPhoto, statusLine, waiting, onWaitIsOver, onEdit, onGraveyard, onDelete, onCoverChanged }: {
+export function ProjectHero({ project, pastel, heroPhoto, statusLine, waiting, onWaitIsOver, onRename, onGraveyard, onDelete, onCoverChanged }: {
   project: Project
   pastel: { bg: string; ink: string }
   heroPhoto: string | null
   statusLine: string
   waiting: string | null
   onWaitIsOver: () => void
-  onEdit: () => void
+  onRename: (title: string) => Promise<void>
   onGraveyard: () => void
   onDelete: () => void
   onCoverChanged: () => Promise<void>
@@ -80,7 +81,7 @@ export function ProjectHero({ project, pastel, heroPhoto, statusLine, waiting, o
 
         <div className="p-4">
           <h1 className="page-hero text-[28px] leading-tight break-words pr-10" style={{ color: pastel.ink }}>
-            {project.title}
+            <InlineEdit value={project.title} label="the project name" onSave={onRename} />
           </h1>
           {statusLine && (
             <p className="text-[13px] font-semibold mt-2" style={{ color: '#1d2243' }}>{statusLine}</p>
@@ -122,13 +123,6 @@ export function ProjectHero({ project, pastel, heroPhoto, statusLine, waiting, o
                   boxShadow: 'var(--shadow-offset)',
                 }}
               >
-                <button
-                  onClick={() => { setShowMenu(false); onEdit() }}
-                  className={MENU_ITEM}
-                  style={{ color: 'var(--brand-text-primary)' }}
-                >
-                  Edit details
-                </button>
                 <button
                   onClick={() => { void changeCover() }}
                   disabled={regenerating}
