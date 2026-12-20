@@ -30,6 +30,7 @@ import { projectShape, shapeMetadata, SHAPES } from '../lib/projectShape'
 import { Button } from '../components/ui/button'
 import { useToast } from '../components/ui/toast'
 import { useConfirmDialog } from '../components/ui/confirm-dialog'
+import { FoldCard } from '../components/projects/FoldCard'
 import { InlineEdit } from '../components/projects/InlineEdit'
 import { ProjectEnd } from '../components/projects/ProjectEnd'
 import { blockedReason } from '../lib/season'
@@ -213,10 +214,32 @@ export function ProjectDetailPage() {
   const showThemes = (isActive || (stage === 'build' && readThemes(project.metadata).length > 0)) && !buried
   const hasDetailsAndHistory = showThemes || sparkedByMemories.length > 0
   const detailsLabel = showThemes ? 'Keep in mind' : 'Sparked by'
-  const isDetailsOpen = detailsOpen ?? steering
+  const isDetailsOpen = detailsOpen ?? false
   // On a project being made the Update box above is where words go, and its
   // newest Update shows there: the space doesn't repeat either.
   const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} lastUpdateAbove={isActive && isOwnWords(project.last_closeout_text)} />
+  // What the project is: description, its end if it has one, things to tick off.
+  // On a project being made these sit inside the one "where it stands" card.
+  const stands = (
+    <>
+              {isActive ? (
+                shape === 'quick' ? (
+                  project.description?.trim() ? (
+                    <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
+                  ) : null
+                ) : (
+                  <WhatItIs project={project} />
+                )
+              ) : isIdea && hasIdeaSummary ? (
+                <WhatItIs project={project} />
+              ) : project.description?.trim() ? (
+                <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
+              ) : null}
+
+      <ProjectEnd project={project} />
+      {isActive && shape === 'big' && <ProjectParts project={project} />}
+    </>
+  )
 
   return (
     <div className="relative" style={{ backgroundColor: 'var(--brand-bg)' }}>
@@ -282,7 +305,7 @@ export function ProjectDetailPage() {
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-5 sm:px-6 space-y-8">
+      <div className="max-w-2xl mx-auto px-5 sm:px-6 space-y-4 pt-2 pb-4">
         {updateOpen && (
           <UpdateSheet project={project} onClose={() => setUpdateOpen(false)} onAddMade={() => setAddingMade(true)} />
         )}
@@ -300,7 +323,7 @@ export function ProjectDetailPage() {
           ) : (
             <>
               {/* Update first: the one thing you come here to do (owner, 12 Dec 2026). */}
-              {isActive && (
+              {isActive ? (
                 <ProjectBrief
                   project={project}
                   updates={updates}
@@ -308,26 +331,10 @@ export function ProjectDetailPage() {
                   hideMove={hideMove}
                   onUpdate={() => setUpdateOpen(true)}
                   onAddMade={() => setAddingMade(true)}
-                />
-              )}
-
-              {isActive ? (
-                shape === 'quick' ? (
-                  project.description?.trim() ? (
-                    <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
-                  ) : null
-                ) : (
-                  <WhatItIs project={project} />
-                )
-              ) : isIdea && hasIdeaSummary ? (
-                <WhatItIs project={project} />
-              ) : project.description?.trim() ? (
-                <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
-              ) : null}
-
-              <ProjectEnd project={project} />
-
-              {isActive && shape === 'big' && <ProjectParts project={project} />}
+                >
+                  {stands}
+                </ProjectBrief>
+              ) : stands}
 
               {isIdea && (
                 <div
@@ -438,10 +445,10 @@ export function ProjectDetailPage() {
           )}
         </section>
 
-        {space && <div className="rounded-2xl p-4" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>{space}</div>}
+        {space && <FoldCard title="Notes, photos and links">{space}</FoldCard>}
 
         {hasDetailsAndHistory && (
-          <div className="rounded-2xl px-4 pb-3" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
+          <div className="rounded-2xl px-4 pb-1" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
           <ProjectDetailsFold
             project={project}
             label={detailsLabel}

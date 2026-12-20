@@ -61,7 +61,7 @@ function useUpToSpeed(project: Project): { data: UpToSpeed | null; loading: bool
   return { data, loading }
 }
 
-export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hideMove }: {
+export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hideMove, children }: {
   project: Project
   updates: Dated[]
   /** Opens the sheet: only to answer a fork now. */
@@ -70,6 +70,8 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   oneOff: boolean
   /** Threads are leading (ongoing, worked lately) or it can't be started yet. */
   hideMove?: boolean
+  /** What the project is (description, end, things to tick off): it joins the card below the Update box. */
+  children?: React.ReactNode
 }) {
   const live = project.status !== 'completed' && !isGraveyard(project.status)
   const { data: summary, loading } = useUpToSpeed(project)
@@ -105,7 +107,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   const hasContent = (loading && !where) || !!where || open.length > 0 || since.length > 0 || (showMove && !!(move || fork || moveBusy))
 
   return (
-    <section aria-label="Where this project is" className="space-y-6">
+    <section aria-label="Where this project is" className="space-y-4">
       {/* The one thing to do on this page, so it is the one card with weight:
           a hard edge and a hard shadow like Home's card, a paper-white box to write in. */}
       <div className="update-focus rounded-2xl p-4" style={{ background: 'var(--raised)', border: '2px solid var(--ink)', boxShadow: '3px 3px 0 var(--ink)' }}>
@@ -116,7 +118,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
         )}
       </div>
 
-      {hasContent && <div className="space-y-5 px-1">
+      {(hasContent || !!children) && <div className="rounded-2xl p-4 space-y-5" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
       {loading && !where && (
         <p className="flex items-center gap-2 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
           <Loader2 size={14} className="animate-spin" /> Reading your notes on this…
@@ -196,6 +198,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
           )}
         </div>
       )}
+      {children && <div className={`space-y-5 ${hasContent ? 'pt-5 border-t' : ''}`} style={{ borderColor: 'var(--edge)' }}>{children}</div>}
       </div>}
     </section>
   )

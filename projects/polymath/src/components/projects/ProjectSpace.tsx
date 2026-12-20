@@ -100,8 +100,6 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpda
 
   return (
     <section className="space-y-4" aria-label="Your notes, photos and links">
-      <p className="eyebrow">Your notes, photos and links</p>
-
       {/* Their own words come first: the project's free-writing page lives here, in the one space. */}
       {!editorBelow && <ProjectNotes embedded projectId={project.id} notesDoc={project.notes_doc} />}
 

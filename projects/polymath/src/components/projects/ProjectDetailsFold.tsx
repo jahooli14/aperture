@@ -13,15 +13,15 @@ export function ProjectDetailsFold({ project, label, showThemes, sparkedBy, open
   onToggle: () => void
 }) {
   return (
-    <section aria-label={label} className="pt-2">
+    <section aria-label={label}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="w-full flex items-center justify-between min-h-[44px] text-left"
+        className="w-full flex items-center justify-between min-h-[56px] text-left"
         style={{ color: 'var(--brand-text-muted)' }}
       >
-        <span className="eyebrow">{label}</span>
+        <span className="text-[16px] font-semibold" style={{ color: 'var(--txt)' }}>{label}</span>
         <ChevronDown
           className="h-4 w-4 transition-transform duration-200"
           style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}
