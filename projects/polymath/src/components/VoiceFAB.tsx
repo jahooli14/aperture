@@ -108,6 +108,7 @@ export function VoiceFAB({
   const pressTimerRef = useRef<NodeJS.Timeout | null>(null)
   const pressStartTimeRef = useRef<number>(0)
   const pressStartPosRef = useRef<{ x: number; y: number } | null>(null)
+  const tapPendingRef = useRef(false)
 
   useEffect(() => {
     const handleOpenVoiceCapture = () => {
@@ -218,12 +219,18 @@ export function VoiceFAB({
       return
     }
 
-    // Single tap opens the create menu immediately (zero lag); hold is push-to-talk voice.
-    if (duration < LONG_PRESS_DELAY) {
-      haptic.light()
-      setIsMenuOpen(true)
-    }
+    // A short press is a tap. The menu opens on the click that follows, not
+    // here: opened on pointerup, the sheet's backdrop slid under the finger
+    // and the browser's click landed on it and shut the menu straight away.
+    tapPendingRef.current = duration < LONG_PRESS_DELAY
   }, [isLongPressRecording])
+
+  const onClick = useCallback(() => {
+    if (!tapPendingRef.current) return
+    tapPendingRef.current = false
+    haptic.light()
+    setIsMenuOpen(true)
+  }, [])
 
   const onLeave = useCallback(() => {
     if (pressTimerRef.current) {
@@ -247,7 +254,10 @@ export function VoiceFAB({
     setIsVoiceOpen(false)
   }, [])
 
-  const fabConcealed = hidden || isMenuOpen || (isVoiceOpen && !isLongPressRecording)
+  // While a hold is recording, the + is the stop button and must stay put
+  // under the finger: the recorder's own sheet counts as a modal (hidden), and
+  // hiding the dock then cancelled the press and closed the recorder.
+  const fabConcealed = !isLongPressRecording && (hidden || isMenuOpen || isVoiceOpen)
 
   const goTab = (path: string) => {
     haptic.light()
@@ -305,6 +315,8 @@ export function VoiceFAB({
           onPointerUp={onEnd}
           onPointerLeave={onLeave}
           onPointerCancel={onSystemCancel}
+          onClick={onClick}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
