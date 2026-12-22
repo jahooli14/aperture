@@ -64,12 +64,21 @@ export function getActiveMakingId(): string | null {
   }
 }
 
+let cachedEpisodesRes: { available: boolean; episodes: VennEpisode[]; fetchedAt: number } | null = null
+
+export function getCachedVennEpisodes(): { available: boolean; episodes: VennEpisode[] } | null {
+  if (!cachedEpisodesRes) return null
+  return { available: cachedEpisodesRes.available, episodes: cachedEpisodesRes.episodes }
+}
+
 export async function listVennEpisodes(): Promise<{ available: boolean; episodes: VennEpisode[] }> {
-  const res = await api.get(`${BASE}&_t=${Date.now()}`) as { available?: boolean; episodes?: VennEpisode[] }
-  return {
+  const res = await api.get(BASE, { fresh: true }) as { available?: boolean; episodes?: VennEpisode[] }
+  const out = {
     available: res?.available !== false,
     episodes: Array.isArray(res?.episodes) ? res.episodes : [],
   }
+  cachedEpisodesRes = { ...out, fetchedAt: Date.now() }
+  return out
 }
 
 export async function getVennEpisode(id: string): Promise<{ available: boolean; episode: VennEpisode | null }> {

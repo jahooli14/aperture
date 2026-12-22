@@ -160,8 +160,15 @@ async function route(req: VercelRequest, res: VercelResponse) {
     const supabase = getSupabaseClient()
     const { loadPortrait, buildPortrait } = await import('./_lib/portrait.js')
     if (req.method === 'GET') {
-      // First visit before any nightly build: build it now.
-      const portrait = (await loadPortrait(supabase, userId)) ?? (await buildPortrait(supabase, userId, { force: true }))
+      const portrait = await loadPortrait(supabase, userId)
+      if (!portrait) {
+        try {
+          const { waitUntil } = await import('@vercel/functions')
+          waitUntil(buildPortrait(supabase, userId, { force: true }).catch(() => null))
+        } catch {
+          void buildPortrait(supabase, userId, { force: true }).catch(() => null)
+        }
+      }
       return res.status(200).json({ portrait })
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST required' })
@@ -2413,15 +2420,20 @@ async function handleExecutionSparks(req: VercelRequest, res: VercelResponse) {
     //
     // coreOnly keeps it inside the request budget (one extract + one embed,
     // ~5s) and deliberately skips fragment attachment -- see ProcessOptions.
-    let processed = false
+    // Process in the background via waitUntil so answering Today's Take returns
+    // immediately while Vercel still guarantees extraction + embedding completes.
+    let processed = true
     try {
+      const { waitUntil } = await import('@vercel/functions')
       const { processMemory } = await import('./_lib/process-memory.js')
-      await processMemory(memory.id, { coreOnly: true })
-      processed = true
+      waitUntil(
+        processMemory(memory.id, { coreOnly: true }).catch((e) => {
+          console.error('[utilities/sparks] respond background processing failed:', e)
+        }),
+      )
     } catch (e) {
-      // The answer is saved either way; the daily job will retry it. But the
-      // caller is told, so the UI can stop claiming success it doesn't have.
-      console.error('[utilities/sparks] respond processing failed:', e)
+      processed = false
+      console.error('[utilities/sparks] respond processing setup failed:', e)
     }
 
     // Which project this lands on, so the app can say what answering just

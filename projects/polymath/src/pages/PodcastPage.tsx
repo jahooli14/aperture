@@ -21,6 +21,7 @@ import { usePodcastPlayerStore } from '../stores/usePodcastPlayerStore'
 import {
   createVennEpisode,
   deleteVennEpisode,
+  getCachedVennEpisodes,
   listVennEpisodes,
   MODE_LABELS,
   setActiveMakingId,
@@ -58,15 +59,16 @@ function PodcastStudioInner() {
   const listsLoading = useListStore(s => s.loading)
   const fetchLists = useListStore(s => s.fetchLists)
 
-  const [episodes, setEpisodes] = useState<VennEpisode[]>([])
-  const [loading, setLoading] = useState(true)
-  const [available, setAvailable] = useState(true)
+  const initialCache = getCachedVennEpisodes()
+  const [episodes, setEpisodes] = useState<VennEpisode[]>(() => initialCache?.episodes ?? [])
+  const [loading, setLoading] = useState(() => !initialCache)
+  const [available, setAvailable] = useState(() => initialCache?.available ?? true)
   const length: VennLength = 'quick'
   const [submitting, setSubmitting] = useState(false)
   const [topicOpen, setTopicOpen] = useState(false)
 
   const loadEpisodes = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true)
+    if (!silent && !getCachedVennEpisodes()) setLoading(true)
     try {
       const res = await listVennEpisodes()
       setAvailable(res.available)
@@ -77,12 +79,12 @@ function PodcastStudioInner() {
     } catch {
       // Keep existing state on transient offline error
     } finally {
-      if (!silent) setLoading(false)
+      setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    void loadEpisodes()
+    void loadEpisodes(Boolean(getCachedVennEpisodes()))
     if (!allProjects?.length) void fetchProjects()
     if (!memories?.length) void fetchMemories()
     if (!lists?.length) void fetchLists()

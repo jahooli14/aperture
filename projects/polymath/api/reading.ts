@@ -5,6 +5,7 @@
  */
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { waitUntil } from '@vercel/functions'
 import { lookup as dnsLookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { getSupabaseClient } from './_lib/supabase.js'
@@ -1356,12 +1357,14 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
       // Only a "good" article earns an embedding. Embedding everything was
       // how feed noise got into semantic search in the first place.
       if (verdict === 'good' && !article.embedding) {
-        generateArticleEmbeddingAndConnect(
-          articleId,
-          article.title || '',
-          article.excerpt || '',
-          userId,
-        ).catch(err => console.error('[reading resonance] Background embedding failed:', err))
+        waitUntil(
+          generateArticleEmbeddingAndConnect(
+            articleId,
+            article.title || '',
+            article.excerpt || '',
+            userId,
+          ).catch(err => console.error('[reading resonance] Background embedding failed:', err))
+        )
       }
 
       return res.status(200).json({ success: true, article: updated })
@@ -1561,22 +1564,14 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
 
         if (highlightsError) throw highlightsError
 
-        // Articles saved before the link-farm and bot-wall cleanup existed
-        // keep whatever was stored that day, and nothing ever revisits them —
-        // which is why an old article still reads like a nav rail. Re-clean
-        // stored content on the way out and keep the result if it actually
-        // changed, so the backlog heals as it's read rather than staying
-        // broken forever. No network: cleanHtml only parses what we have.
+        // Re-clean legacy stored content on the way out and persist in background
+        // via waitUntil so opening an article never waits on a DB write.
+        const bgPatch: Record<string, unknown> = {}
         if (article.content) {
           try {
             const recleaned = cleanHtml(article.content, article.url || '')
             if (recleaned && recleaned.length < article.content.length) {
-              await supabase
-                .from('reading_queue')
-                .update({ content: recleaned })
-                .eq('id', article.id)
-                .eq('user_id', userId)
-
+              bgPatch.content = recleaned
               article.content = recleaned
             }
           } catch (recleanError) {
@@ -1585,14 +1580,23 @@ async function internalHandler(req: VercelRequest, res: VercelResponse) {
         }
 
         if (article.status === 'unread' && req.query.no_promote !== 'true') {
-          await supabase
-            .from('reading_queue')
-            .update({ status: 'reading', read_at: new Date().toISOString() })
-            .eq('id', article.id)
-            .eq('user_id', userId)
-
+          const readAt = new Date().toISOString()
+          bgPatch.status = 'reading'
+          bgPatch.read_at = readAt
           article.status = 'reading'
-          article.read_at = new Date().toISOString()
+          article.read_at = readAt
+        }
+
+        if (Object.keys(bgPatch).length > 0) {
+          waitUntil(
+            Promise.resolve(
+              supabase
+                .from('reading_queue')
+                .update(bgPatch)
+                .eq('id', article.id)
+                .eq('user_id', userId)
+            ).catch(err => console.error('[reading] Background article update failed:', err))
+          )
         }
 
         return res.status(200).json({

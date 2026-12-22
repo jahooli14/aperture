@@ -19,7 +19,7 @@ import { useAuthContext } from '../contexts/AuthContext'
 import { CAPTURE_EVENT, CAPTURE_PARAM, isCaptureLaunch, requestCapture, takePendingCapture } from '../lib/launchCapture'
 import { attachHeldAudio } from '../lib/voiceAudio'
 
-/** Poll /api/memories?id=... until processing finishes so ExtractionSummary can surface where the thought landed. */
+/** Poll /api/memories?id=... until processing finishes so ExtractionSummary and the Notes store update live. */
 async function pollMemoryExtraction(memoryId: string) {
   for (let i = 0; i < 6; i++) {
     await new Promise(resolve => setTimeout(resolve, 3000))
@@ -30,6 +30,21 @@ async function pollMemoryExtraction(memoryId: string) {
         memory?: { processed?: boolean; title?: string | null; body?: string | null; triage?: { category?: string | null; project_id?: string | null } | null }
       }
       if (processed?.processed) {
+        useMemoryStore.setState((state) => ({
+          memories: Array.isArray(state.memories)
+            ? state.memories.map((m) =>
+                m.id === memoryId
+                  ? {
+                      ...m,
+                      processed: true,
+                      ...(processed.title ? { title: processed.title } : {}),
+                      ...(processed.body ? { body: processed.body } : {}),
+                      ...(processed.triage ? { triage: processed.triage as typeof m.triage } : {}),
+                    }
+                  : m,
+              )
+            : state.memories,
+        }))
         window.dispatchEvent(new CustomEvent('memory-extracted', {
           detail: {
             memoryId,
@@ -125,10 +140,30 @@ export function FloatingNav() {
     const projectMatch = location.pathname.match(/^\/projects\/([^/]+)$/)
     const projectId = projectMatch ? projectMatch[1] : null
 
+    const linkToProjectInBackground = (targetId: string) => {
+      if (!projectId) return
+      void fetch('/api/connections?action=create-spark', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source_type: 'project',
+          source_id: projectId,
+          target_type: 'thought',
+          target_id: targetId,
+          connection_type: 'project_voice_note',
+          reasoning: 'Voice note captured while viewing this project',
+        }),
+      })
+        .catch((linkError) => console.warn('Failed to auto-link to project:', linkError))
+        .finally(() => {
+          window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId } }))
+        })
+    }
+
     if (imageFile) {
       addToast({
-        title: 'Saving thought…',
-        description: 'Uploading photo and tidying.',
+        title: 'Saving note…',
+        description: 'Uploading photo.',
         variant: 'default',
       })
       try {
@@ -148,28 +183,7 @@ export function FloatingNav() {
         const savedId = created?.id && !created.id.startsWith('temp_') ? created.id : undefined
         if (savedId) {
           void pollMemoryExtraction(savedId)
-          if (projectId) {
-            try {
-              const connectionResponse = await fetch('/api/connections?action=create-spark', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  source_type: 'project',
-                  source_id: projectId,
-                  target_type: 'thought',
-                  target_id: savedId,
-                  connection_type: 'project_voice_note',
-                  reasoning: 'Voice note captured while viewing this project',
-                }),
-              })
-              if (connectionResponse.ok) {
-                console.log(' Auto-linked to project:', projectId)
-              }
-            } catch (linkError) {
-              console.warn('Failed to auto-link to project:', linkError)
-            }
-            window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId } }))
-          }
+          linkToProjectInBackground(savedId)
         }
         const willFind = Boolean(savedId && findWillCome(text, false))
         if (willFind) waitForFind()
@@ -180,10 +194,10 @@ export function FloatingNav() {
           action: willFind && savedId ? { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) } : undefined,
         })
       } catch (error) {
-        console.error('Failed to capture photo thought:', error)
+        console.error('Failed to capture photo note:', error)
         addToast({
           title: 'Failed to save',
-          description: 'Couldn\'t save the thought — try again in a moment.',
+          description: 'Couldn\'t save the note — try again in a moment.',
           variant: 'destructive',
         })
       }
@@ -195,8 +209,7 @@ export function FloatingNav() {
 
     // Show immediate feedback
     addToast({
-      title: 'Saving thought…',
-      description: 'Transcribing and tidying.',
+      title: 'Saving note…',
       variant: 'default',
     })
 
@@ -235,7 +248,7 @@ export function FloatingNav() {
             }
           } else if (contentType?.includes('text/html')) {
             console.error('[FloatingNav] Received HTML instead of JSON - API deployment issue')
-            errorDetails = 'Thoughts API not available (deployment issue)'
+            errorDetails = 'Notes API not available (deployment issue)'
           }
 
           throw new Error(errorDetails)
@@ -250,32 +263,7 @@ export function FloatingNav() {
         attachHeldAudio(data.memory?.id, rawText)
         if (data.memory?.id) {
           void pollMemoryExtraction(data.memory.id)
-        }
-
-        // If we're on a project page, create a connection
-        if (projectId && data.memory?.id) {
-          try {
-            const connectionResponse = await fetch('/api/connections?action=create-spark', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                source_type: 'project',
-                source_id: projectId,
-                target_type: 'thought',
-                target_id: data.memory.id,
-                connection_type: 'project_voice_note',
-                reasoning: 'Voice note captured while viewing this project'
-              })
-            })
-
-            if (connectionResponse.ok) {
-              console.log(' Auto-linked to project:', projectId)
-            }
-          } catch (linkError) {
-            console.warn('Failed to auto-link to project:', linkError)
-            // Don't fail the whole operation if linking fails
-          }
-          window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId } }))
+          linkToProjectInBackground(data.memory.id)
         }
 
         // Success. Something comes back at once: pull the thread on it

@@ -22,9 +22,9 @@ describe('headerFor', () => {
     expect(headerFor('/reading').hidden).toBe(false)
   })
 
-  it('settings and search are named but are not one of the four places', () => {
-    expect(headerFor('/settings')).toMatchObject({ label: 'Settings', place: null, backTo: null })
-    expect(headerFor('/search').label).toBe('Search')
+  it('settings and search have a back link to Today and are not one of the four places', () => {
+    expect(headerFor('/settings')).toMatchObject({ label: 'Today', place: null, backTo: '/' })
+    expect(headerFor('/search')).toMatchObject({ label: 'Today', place: null, backTo: '/' })
   })
 
   it('has exactly four places with distinct paths', () => {

@@ -306,41 +306,45 @@ async function route(req: VercelRequest, res: VercelResponse) {
     // around it by: (1) getting the true total via a COUNT HEAD request (unaffected
     // by max_rows), then (2) looping with incrementing offsets until we have all rows.
     if (req.method === 'GET') {
-      // Step 1: Get the real total — COUNT is not subject to max_rows
-      const { count: totalCount, error: countError } = await supabase
-        .from('memories')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', userId)
-
-      if (countError) {
-        console.error('[memories] GET count error:', countError)
-        return res.status(500).json({ error: 'Failed to count memories', details: countError.message })
-      }
-
-      console.log(`[memories] GET total in DB: ${totalCount}`)
-
-      // Step 2: Batch-fetch until we have everything
+      // Fetch in batches, requesting exact count on the first batch and excluding
+      // the large vector `embedding` column from the wire payload.
+      const MEMORY_LIST_COLS = 'id, user_id, title, body, orig_transcript, memory_type, tags, themes, entities, emotional_tone, image_urls, audio_url, processed, processed_at, error, triage, source_reference, metadata, created_at, updated_at'
       const allMemories: any[] = []
-      const BATCH = 1000 // request 1000 per call; max_rows may cap lower — that's fine
+      const BATCH = 1000
+      let totalCount: number | null = null
 
-      while (allMemories.length < (totalCount ?? 0)) {
+      while (totalCount === null || allMemories.length < totalCount) {
         const from = allMemories.length
-        const { data: batch, error: batchError } = await supabase
+        const isFirst: boolean = totalCount === null
+        const query = supabase
           .from('memories')
-          .select('*')
+          .select(MEMORY_LIST_COLS, isFirst ? { count: 'exact' } : undefined)
           .eq('user_id', userId)
           .order('created_at', { ascending: false })
           .range(from, from + BATCH - 1)
 
-        if (batchError) {
-          console.error(`[memories] GET batch error at offset ${from}:`, batchError)
-          return res.status(500).json({ error: 'Failed to fetch memories', details: batchError.message })
+        const resBatch: { data: any[] | null; count: number | null; error: { message: string } | null } = await query
+
+        if (resBatch.error) {
+          // Fallback to SELECT * if a column is missing on an older DB schema
+          const fallback = await supabase
+            .from('memories')
+            .select('*', isFirst ? { count: 'exact' } : undefined)
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false })
+            .range(from, from + BATCH - 1)
+          if (fallback.error) {
+            console.error(`[memories] GET batch error at offset ${from}:`, fallback.error)
+            return res.status(500).json({ error: 'Failed to fetch memories', details: fallback.error.message })
+          }
+          if (isFirst) totalCount = fallback.count ?? (fallback.data?.length ?? 0)
+          if (!fallback.data || fallback.data.length === 0) break
+          allMemories.push(...fallback.data.map(({ embedding: _embedding, ...rest }: any) => rest))
+        } else {
+          if (isFirst) totalCount = resBatch.count ?? (resBatch.data?.length ?? 0)
+          if (!resBatch.data || resBatch.data.length === 0) break
+          allMemories.push(...resBatch.data)
         }
-
-        if (!batch || batch.length === 0) break // safety: stop if DB returns nothing
-
-        allMemories.push(...batch.map(({ embedding: _embedding, ...rest }) => rest))
-        console.log(`[memories] GET fetched ${allMemories.length}/${totalCount}`)
 
         if (allMemories.length >= 5000) {
           console.warn('[memories] GET: hit 5000-row safety cap')
@@ -348,7 +352,6 @@ async function route(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      console.log(`[memories] GET returning ${allMemories.length} memories`)
       return res.status(200).json({ memories: allMemories })
     }
 
@@ -546,35 +549,14 @@ async function handleCapture(req: VercelRequest, res: VercelResponse, supabase: 
   const isVoice = !!transcript
   const isManualEntry = !isVoice
 
-  let parsedTitle = ''
-  let parsedBullets: string[] = [text]
+  // Fast fallback title so capture returns in <150ms without waiting on Gemini.
+  // waitUntil(processMemory) runs right after HTTP 201 and writes the final title,
+  // tags, triage, and embedding in the background.
+  const createFallbackTitle = (raw: string): string => {
+    const words = raw.split(/\s+/).filter(w => w.length > 0)
+    if (words.length <= 6) return raw.trim()
 
-  // Helper function to check if title is too similar to original text (verbatim)
-  // Only rejects titles that are a literal substring of the transcript's opening words
-  const isVerbatimTitle = (title: string, originalText: string): boolean => {
-    const normalizeText = (str: string) => str.toLowerCase().replace(/[^\w\s]/g, '').trim()
-    const normalizedTitle = normalizeText(title)
-    const normalizedOriginal = normalizeText(originalText)
-
-    // Check if title literally appears in sequence at the start of the transcript
-    // e.g. title "I was just thinking about" inside "i was just thinking about snakes..."
-    const firstWords = normalizedOriginal.split(/\s+/).slice(0, 20).join(' ')
-    const titleAsString = normalizedTitle.split(/\s+/).join(' ')
-
-    if (firstWords.includes(titleAsString) && titleAsString.split(/\s+/).length >= 2) {
-      return true
-    }
-
-    return false
-  }
-
-  // Fallback title when Gemini fails entirely - avoids first words
-  const createFallbackTitle = (text: string): string => {
-    const words = text.split(/\s+/).filter(w => w.length > 0)
-    if (words.length <= 6) return text.trim()
-
-    // Try the last sentence - voice notes often end with the key point
-    const sentences = text.split(/[.!?]/).map(s => s.trim()).filter(s => s.length > 10)
+    const sentences = raw.split(/[.!?]/).map(s => s.trim()).filter(s => s.length > 10)
     if (sentences.length > 1) {
       const lastSentence = sentences[sentences.length - 1]
       const lastWords = lastSentence.split(/\s+/)
@@ -583,131 +565,14 @@ async function handleCapture(req: VercelRequest, res: VercelResponse, supabase: 
       }
     }
 
-    // Take words from the middle third of the text (avoids first-word problem)
     const midStart = Math.floor(words.length * 0.3)
     const midEnd = Math.min(midStart + 7, words.length)
     return words.slice(midStart, midEnd).join(' ')
   }
 
-  // Run AI title + bullet generation for both voice and manual text entries
-  try {
-      console.log('[handleCapture] Starting Gemini title generation...')
+  const parsedTitle = ((isManualEntry && providedTitle) ? providedTitle : createFallbackTitle(text)).trim() || text.slice(0, 60)
 
-      // Validate API key
-      if (!process.env.GEMINI_API_KEY) {
-        throw new Error('GEMINI_API_KEY not configured')
-      }
-
-      // Configure Gemini with Structured Outputs (JSON Schema)
-      const model = genAI.getGenerativeModel({
-        model: MODELS.DEFAULT_CHAT, // Auto-updates to latest Flash version
-        generationConfig: {
-          temperature: 0.7, // Reduced for more consistent results
-          maxOutputTokens: 500,
-          responseMimeType: 'application/json',
-          ...thinkingFragment('minimal'),
-          responseSchema: {
-            type: SchemaType.OBJECT,
-            properties: {
-              title: { type: SchemaType.STRING, description: "A concise, descriptive summary title (4-8 words max)" },
-              bullets: {
-                type: SchemaType.ARRAY,
-                items: { type: SchemaType.STRING },
-                description: "2-4 bullet points capturing key ideas in first person"
-              }
-            },
-            required: ["title", "bullets"]
-          }
-        }
-      })
-
-      const prompt = `You are an expert at creating concise, descriptive titles from voice transcriptions. Your task is to SUMMARIZE the content, NOT copy it verbatim.
-
-🚨 CRITICAL RULE: The title MUST be a creative SUMMARY that captures the ESSENCE. NEVER use the exact words from the beginning of the transcript.
-
-Voice transcription to summarize:
-"${text}"
-
-📋 INSTRUCTIONS:
-1. Read the ENTIRE transcription to understand the main point
-2. Identify the core concept, question, or insight
-3. Create a NEW descriptive title using DIFFERENT words
-4. Keep it brief (4-8 words maximum)
-5. Make it informative and specific
-
-✅ GOOD EXAMPLES (creative summaries):
-- Input: "I was just thinking about how when you look at a snake it's really hard to tell where the body ends and the tail begins, like is there even a clear boundary"
-  Output: "Snake body-tail boundary question"
-
-- Input: "So I've been trying to understand React hooks and I think the key thing is that they let you use state in functional components which is really cool"
-  Output: "React hooks enable functional component state"
-
-- Input: "Need to remember to call mom tomorrow about the family reunion next month"
-  Output: "Call mom about family reunion"
-
-- Input: "That presentation on the new marketing strategy was really insightful, especially the part about customer segmentation"
-  Output: "Marketing strategy customer segmentation insights"
-
-- Input: "Been wondering if we should refactor the authentication system to use JWT tokens instead of sessions"
-  Output: "Authentication refactor JWT vs sessions"
-
-❌ WRONG (verbatim copying - DO NOT DO THIS):
-- "I was just thinking about how when you look at a snake"
-- "So I've been trying to understand React hooks"
-- "Need to remember to call mom tomorrow"
-- "That presentation on the new marketing strategy"
-
-🎯 YOUR TASK:
-Create a JSON response with:
-1. "title": A creative 4-8 word summary (NOT the first words of the input!)
-2. "bullets": 2-4 key points in first-person voice
-
-Remember: BE CREATIVE. SUMMARIZE. DO NOT COPY THE BEGINNING OF THE TEXT.`
-
-      console.log('[handleCapture] Calling Gemini for title summarization...')
-
-      const result = await model.generateContent(prompt)
-      const response = result.response
-      const jsonText = response.text()
-
-      console.log('[handleCapture] Gemini raw response:', jsonText)
-
-      try {
-        const jsonMatch = jsonText.match(/\{[\s\S]*\}/)
-        const raw = jsonMatch ? JSON.parse(jsonMatch[0]) : JSON.parse(jsonText)
-        const parsed = tryValidate(CaptureTitleResponse, raw, 'handleCapture:gemini-title')
-
-        if (parsed) {
-          if (isVerbatimTitle(parsed.title, text)) {
-            console.warn('[handleCapture] ⚠️ Gemini returned verbatim title, rejecting:', parsed.title)
-            parsedTitle = (isManualEntry && providedTitle) ? providedTitle : createFallbackTitle(text)
-          } else {
-            parsedTitle = (isManualEntry && providedTitle) ? providedTitle : parsed.title
-            parsedBullets = parsed.bullets
-            console.log('[handleCapture] ✅ Successfully generated summary title:', parsedTitle)
-          }
-        } else {
-          parsedTitle = (isManualEntry && providedTitle) ? providedTitle : createFallbackTitle(text)
-        }
-      } catch (parseError) {
-        console.error('[handleCapture] Failed to parse Gemini JSON response:', parseError)
-        console.error('[handleCapture] Raw response was:', jsonText)
-        parsedTitle = (isManualEntry && providedTitle) ? providedTitle : createFallbackTitle(text)
-      }
-
-    } catch (geminiError) {
-      console.error('[handleCapture] Gemini API error:', geminiError)
-      console.error('[handleCapture] Error details:', geminiError instanceof Error ? geminiError.message : String(geminiError))
-      parsedTitle = (isManualEntry && providedTitle) ? providedTitle : createFallbackTitle(text)
-    }
-
-  // Final safety check: ensure we have a title
-  if (!parsedTitle || parsedTitle.trim() === '') {
-    console.warn('[handleCapture] No title generated, using fallback')
-    parsedTitle = (isManualEntry && providedTitle) ? providedTitle : createFallbackTitle(text)
-  }
-
-  console.log('[handleCapture] Final title:', parsedTitle)
+  console.log('[handleCapture] Instant title:', parsedTitle)
 
   // Always create memory with raw transcript
   try {
@@ -1564,6 +1429,16 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
 
     // Generate embedding if context is provided OR semantic mode is enabled
     let embedding: number[] | undefined
+    // Start word search in parallel with embedding generation — word search
+    // doesn't depend on the vector and overlaps cleanly with the Gemini call.
+    const wordSearch = semantic
+      ? Promise.all([
+          searchMemories(searchTerm, supabase, userId),
+          searchProjects(searchTerm, supabase, userId),
+          searchArticles(searchTerm, supabase, userId),
+        ])
+      : null
+
     if (context) {
       try {
         embedding = await generateEmbedding(context)
@@ -1580,16 +1455,8 @@ async function handleSearch(query: string, supabase: any, userId: string, res: V
     }
 
     // If semantic mode with embedding, use vector search via RPC functions
-    if (semantic && embedding) {
+    if (semantic && embedding && wordSearch) {
       const embeddingStr = `[${embedding.join(',')}]`
-
-      // The words they typed, looked up alongside the meaning search
-      // (search-narrow.ts decides what shows).
-      const wordSearch = Promise.all([
-        searchMemories(searchTerm, supabase, userId),
-        searchProjects(searchTerm, supabase, userId),
-        searchArticles(searchTerm, supabase, userId),
-      ])
       const [memoriesRpc, projectsRpc, articlesRpc] = await Promise.all([
         supabase.rpc('match_memories', {
           query_embedding: embeddingStr,
@@ -2188,7 +2055,7 @@ async function handleMediaAnalysis(req: VercelRequest, res: VercelResponse) {
     // so it writes what was said instead of improving it.
     const model = genAI.getGenerativeModel({
       model: MODELS.DEFAULT_CHAT,
-      generationConfig: { temperature: 0, ...thinkingFragment('low') },
+      generationConfig: { temperature: 0, ...thinkingFragment('minimal') },
     })
 
     let prompt = ''

@@ -98,6 +98,27 @@ const pendingRequests = new Map<string, Promise<any>>()
 const cache = new Map<string, { data: any, timestamp: number }>()
 const CACHE_TTL = 60 * 1000 // 1 minute
 
+/** Invalidate only cached GET entries in the same resource family as the mutated endpoint. */
+function invalidateCacheForEndpoint(endpoint: string) {
+  const base = endpoint.split(/[?/]/)[0]
+  if (!base) {
+    cache.clear()
+    return
+  }
+  for (const key of cache.keys()) {
+    const keyBase = key.split(/[?/]/)[0]
+    if (
+      keyBase === base ||
+      // Project mutations can change project-scoped utilities (updates, summary, next-move)
+      (base === 'projects' && key.startsWith('utilities?resource=project-')) ||
+      // Project-update mutations under utilities also refresh projects
+      (base === 'utilities' && endpoint.includes('project-') && keyBase === 'projects')
+    ) {
+      cache.delete(key)
+    }
+  }
+}
+
 // The cache is keyed only by endpoint, not by user. Clear it on any auth
 // change (sign-in / sign-out / token refresh) so a cached GET from a previous
 // session can't be served to a different account within the TTL window.
@@ -173,9 +194,9 @@ export const api = {
   },
 
   post: async (endpoint: string, data: any, options: RequestOptions = {}) => {
-    // Invalidate Cache on Mutation (unless caller opted out, e.g. read-only cover fetches)
+    // Scope cache invalidation to the mutated resource family rather than wiping unrelated tabs.
     if (options.invalidateCache !== false) {
-      cache.clear()
+      invalidateCacheForEndpoint(endpoint)
     }
 
     const authHeaders = await getAuthHeaders()
@@ -192,8 +213,7 @@ export const api = {
   },
 
   patch: async (endpoint: string, data?: any, options: { timeout?: number } = {}) => {
-    // Invalidate Cache on Mutation
-    cache.clear()
+    invalidateCacheForEndpoint(endpoint)
 
     // For Vercel serverless routing, convert path-based IDs to query params
     // Special handling for priority endpoint: "projects/{id}/priority"  "projects?resource=priority&id={id}"
@@ -230,8 +250,7 @@ export const api = {
   },
 
   delete: async (endpoint: string, options: { timeout?: number } = {}) => {
-    // Invalidate Cache on Mutation
-    cache.clear()
+    invalidateCacheForEndpoint(endpoint)
 
     // For Vercel serverless routing, convert path-based IDs to query params
     // e.g., "projects/abc-123"  "projects?id=abc-123"

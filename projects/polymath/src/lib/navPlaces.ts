@@ -62,7 +62,7 @@ export function headerFor(pathname: string): HeaderState {
   }
   if (pathname === '/you') return deeper('Settings', '/settings', null)
 
-  if (pathname === '/settings') return { hidden: false, label: 'Settings', backTo: null, place: null }
-  if (pathname === '/search') return { hidden: false, label: 'Search', backTo: null, place: null }
+  if (pathname === '/settings') return deeper('Today', '/', null)
+  if (pathname === '/search') return deeper('Today', '/', null)
   return { hidden: false, label: 'Today', backTo: '/', place: null }
 }

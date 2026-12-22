@@ -105,8 +105,16 @@ function ProjectChipLink({ to, className, children }: { to: string; className: s
   )
 }
 
+let cachedTodaySpark: StandingQuestionSpark | null = null
+let cachedTodayLoaded = false
+let cachedTodayAt = 0
+
 export function StandingQuestion() {
-  const [spark, setSpark] = useState<StandingQuestionSpark | null>(null)
+  const [spark, setSparkState] = useState<StandingQuestionSpark | null>(() => cachedTodaySpark)
+  const setSpark = (next: StandingQuestionSpark | null) => {
+    cachedTodaySpark = next
+    setSparkState(next)
+  }
   const [answering, setAnswering] = useState(false)
   const [voiceReplyAutoStart, setVoiceReplyAutoStart] = useState(false)
   const [fullScreen, setFullScreen] = useState(false)
@@ -123,7 +131,7 @@ export function StandingQuestion() {
   const [followUpText, setFollowUpText] = useState('')
   const [asking, setAsking] = useState(false)
   const [followUpReason, setFollowUpReason] = useState<'correction' | 'next_step' | null>(null)
-  const [loaded, setLoaded] = useState(false)
+  const [loaded, setLoaded] = useState(() => cachedTodayLoaded)
   const [baking, setBaking] = useState(() => {
     try {
       return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('theseus_onboarding_baking') === '1'
@@ -145,12 +153,13 @@ export function StandingQuestion() {
   // The take is tried on the project it's filed under, else the one on Today.
   const tryOn = keptProject ?? focusProject ?? null
 
-  const [shown, setShown] = useState(false)
+  const [shown, setShown] = useState(() => cachedTodayLoaded)
   useEffect(() => {
     if (!loaded && !baking) return
+    if (shown) return
     const t = setTimeout(() => setShown(true), 30)
     return () => clearTimeout(t)
-  }, [loaded, baking])
+  }, [loaded, baking, shown])
   const reveal = (node: ReactNode) => (
     <div className="reveal" data-open={shown}>
       <div>{node}</div>
@@ -167,10 +176,14 @@ export function StandingQuestion() {
         // Ignore storage errors
       }
     }
-    const load = async () => {
+    const load = async (force = false) => {
+      // Skip network if we already fetched within 60s and aren't forcing a refresh.
+      if (!force && cachedTodayLoaded && Date.now() - cachedTodayAt < 60_000) return
       try {
-        const data = await api.get(`utilities?resource=today&_t=${Date.now()}`) as { spark: StandingQuestionSpark | null }
+        const data = await api.get('utilities?resource=today', { fresh: true }) as { spark: StandingQuestionSpark | null }
         if (cancelled) return
+        cachedTodayLoaded = true
+        cachedTodayAt = Date.now()
         if (data.spark && isStandingQuestion(data.spark)) {
           setSpark(data.spark)
           clearBakingFlag()
@@ -178,11 +191,13 @@ export function StandingQuestion() {
           try {
             if (!sessionStorage.getItem('theseus_bank_prewarmed')) {
               sessionStorage.setItem('theseus_bank_prewarmed', '1')
-              void api.post('utilities?resource=topup-bank', {}, { timeout: 60_000 }).catch(() => undefined)
+              void api.post('utilities?resource=topup-bank', {}, { timeout: 60_000, invalidateCache: false }).catch(() => undefined)
             }
           } catch {
             // Ignore storage errors
           }
+        } else {
+          setSpark(null)
         }
         setLoaded(true)
       } catch {

@@ -79,9 +79,16 @@ export function ProjectDetailPage() {
   // navigating A->B) must not write its details onto B's page.
   const activeIdRef = useRef(id)
 
-  const loadProjectDetails = useCallback(async () => {
+  const loadProjectDetails = useCallback(async (force = false) => {
     if (!id) return
-    if (!useProjectStore.getState().allProjects.find(p => p.id === id)) setLoading(true)
+    const store = useProjectStore.getState()
+    const cached = store.allProjects.find(p => p.id === id)
+    if (!cached) {
+      setLoading(true)
+    } else if (!force && store.lastFetched && Date.now() - store.lastFetched < 60_000) {
+      setLoading(false)
+      return
+    }
     try {
       const data = await api.get(`projects?id=${id}`) as { project?: Project }
       if (data?.project && activeIdRef.current === id) syncProject(data.project)
@@ -107,7 +114,7 @@ export function ProjectDetailPage() {
     // The same page instance serves every project: nothing from the last one
     // may carry over.
     setDetailsOpen(null)
-    void loadProjectDetails()
+    void loadProjectDetails(false)
   }, [id, loadProjectDetails])
 
   const { handleDelete, handleStatusChange, graveyardIt, waitIsOver } = useProjectActions(project, confirm)

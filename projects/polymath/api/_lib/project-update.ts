@@ -169,15 +169,18 @@ export async function saveProjectUpdate(
     return null
   })
 
-  // Inside the request: a note that is only "saved" and not yet read changes
-  // nothing the person can see. A failed read is retried by the daily job.
-  // Capped well short of the whole budget so the lines and the move still get a go.
-  await within(
-    processMemory(memory.id as string).catch((e: unknown) => {
-      console.warn('[project-update] processing failed, the daily job will retry:', e instanceof Error ? e.message : e)
-    }),
-    Math.min(deadline, Date.now() + 15_000), undefined,
-  )
+  // Run memory extraction/embedding in the background via waitUntil so saving
+  // an update never hangs waiting up to 15s for memory processing.
+  try {
+    const { waitUntil } = await import('@vercel/functions')
+    waitUntil(
+      processMemory(memory.id as string).catch((e: unknown) => {
+        console.warn('[project-update] background processing failed:', e instanceof Error ? e.message : e)
+      }),
+    )
+  } catch {
+    void processMemory(memory.id as string).catch(() => undefined)
+  }
 
   // One after the other: both read-then-write the project's metadata, and
   // run together the second write would wipe the first.

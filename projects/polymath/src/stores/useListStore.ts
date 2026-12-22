@@ -5,6 +5,9 @@ import type { List, ListItem, ListSettings, CreateListInput, CreateListItemInput
 import { queueOperation } from '../lib/offlineQueue'
 import { useOfflineStore, markOnlineIfNeeded } from './useOfflineStore'
 import { fetchWithTimeout, NetworkError } from '../lib/network'
+import { CACHE_TTL as LISTS_CACHE_TTL_MS } from '../lib/cacheConfig'
+
+let lastListsFetchedAt = 0
 
 interface ListStore {
     lists: List[]
@@ -18,7 +21,7 @@ interface ListStore {
     error: string | null
     offlineMode: boolean
 
-    fetchLists: () => Promise<void>
+    fetchLists: (force?: boolean) => Promise<void>
     createList: (input: CreateListInput) => Promise<string> // Returns ID
     fetchListItems: (listId: string) => Promise<void>
     addListItem: (input: CreateListItemInput) => Promise<void>
@@ -45,8 +48,12 @@ export const useListStore = create<ListStore>()(
             error: null,
             offlineMode: false,
 
-            fetchLists: async () => {
+            fetchLists: async (force = false) => {
                 const { isOnline } = useOfflineStore.getState()
+                const existing = get().lists
+                if (!force && existing.length > 0 && lastListsFetchedAt && Date.now() - lastListsFetchedAt < LISTS_CACHE_TTL_MS) {
+                    return
+                }
 
                 // Helper to load from Dexie
                 const loadFromDexie = async () => {
@@ -71,17 +78,22 @@ export const useListStore = create<ListStore>()(
                     return
                 }
 
-                set({ loading: true })
+                if (existing.length === 0) set({ loading: true })
                 try {
                     const response = await fetchWithTimeout('/api/lists')
                     if (!response.ok) throw new Error('Failed to fetch lists')
                     markOnlineIfNeeded()
                     const data = await response.json()
+                    lastListsFetchedAt = Date.now()
 
                     // Smart update: Skip if data hasn't changed to prevent flickering during background sync
                     const currentLists = get().lists
+                    const cacheInBackground = () => {
+                        void import('../lib/db')
+                            .then(({ readingDb }) => readingDb.cacheLists(data))
+                            .catch((cacheError) => console.warn('[ListStore] Failed to cache lists:', cacheError))
+                    }
                     if (currentLists.length === data.length && data.length > 0) {
-                        // Quick check: compare IDs and updated_at
                         const hasChanged = data.some((newL: any, idx: number) => {
                             const oldL = currentLists[idx]
                             return !oldL ||
@@ -92,29 +104,14 @@ export const useListStore = create<ListStore>()(
                         })
 
                         if (!hasChanged) {
-                            console.log('[ListStore] Skipping state update - data unchanged')
                             set({ loading: false, offlineMode: false })
-                            // Still cache the data even if unchanged
-                            try {
-                                const { readingDb } = await import('../lib/db')
-                                await readingDb.cacheLists(data)
-                            } catch (cacheError) {
-                                console.warn('[ListStore] Failed to cache lists:', cacheError)
-                            }
+                            cacheInBackground()
                             return
                         }
                     }
 
                     set({ lists: data, loading: false, offlineMode: false })
-
-                    // Cache to Dexie for offline viewing
-                    try {
-                        const { readingDb } = await import('../lib/db')
-                        await readingDb.cacheLists(data)
-                        console.log(`[ListStore] Cached ${data.length} lists to Dexie`)
-                    } catch (cacheError) {
-                        console.warn('[ListStore] Failed to cache lists:', cacheError)
-                    }
+                    cacheInBackground()
                 } catch (error: any) {
                     console.error('[ListStore] Fetch failed, loading from cache:', error)
                     const loaded = await loadFromDexie()

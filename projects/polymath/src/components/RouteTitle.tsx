@@ -10,6 +10,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/reading/, 'Reading'],
   [/^\/lists\/.+/, 'List'],
   [/^\/(lists|favourites)/, 'Likes'],
+  [/^\/podcast/, 'Podcast'],
   [/^\/search/, 'Search'],
   [/^\/settings/, 'Settings'],
 ]

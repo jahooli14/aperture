@@ -161,6 +161,16 @@ function useIdleRoutePrefetch() {
   }, [])
 }
 
+function ReadingRoute() {
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  // Keep ReadingPage for Android PWA share-target intake (?url/?text/?title)
+  if (params.has('url') || params.has('text') || params.has('title')) {
+    return <AnimatedPage page="reading"><ReadingPage /></AnimatedPage>
+  }
+  return <Navigate to="/lists?tab=reading" replace />
+}
+
 // Navigation component removed - replaced with FloatingNav
 
 function AuthenticatedSync() {
@@ -295,7 +305,7 @@ function AppShell() {
                 <Route path="/" element={<AnimatedPage page="home"><HomePage /></AnimatedPage>} />
                 <Route path="/onboarding" element={<OnboardingPage />} />
                 <Route path="/memories" element={<AnimatedPage page="thoughts"><MemoriesPage /></AnimatedPage>} />
-                <Route path="/reading" element={<AnimatedPage page="reading"><ReadingPage /></AnimatedPage>} />
+                <Route path="/reading" element={<ReadingRoute />} />
                 <Route path="/reading/:id" element={<AnimatedPage page="reading"><ReaderPage /></AnimatedPage>} />
                 {/* /suggestions route removed — content folded into home page carousel */}
                 <Route path="/projects" element={<AnimatedPage page="projects"><ProjectsPage /></AnimatedPage>} />

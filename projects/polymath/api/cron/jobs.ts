@@ -104,22 +104,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // the tasks after it never ran when this overran.
       results.tasks.process_stuck = await processStuckMemories(supabase, { limit: 6, budgetMs: 35_000 })
 
-      // 2. Run synthesis on Mondays
+      // 2. Legacy Monday synthesis retired: its UI route was removed and
+      // nothing reads project_suggestions anymore. Kept callable manually via ?job=synthesis.
       if (isMonday) {
-        try {
-          const suggestions = await runSynthesis(userId)
-          results.tasks.synthesis = {
-            success: true,
-            suggestions_generated: suggestions?.length || 0
-          }
-          console.log(`[cron/jobs/daily] Generated ${suggestions?.length || 0} suggestions (Monday synthesis)`)
-        } catch (error) {
-          results.tasks.synthesis = {
-            success: false,
-            error: error instanceof Error ? error.message : 'Unknown error'
-          }
-          console.error('[cron/jobs/daily] Synthesis failed:', error)
-        }
+        results.tasks.synthesis = { skipped: true, reason: 'retired_legacy_pipeline' }
       }
 
       // 3b. was "Generate Power Hour Plan (pre-calculation for instant
@@ -163,46 +151,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      // 5c. Execution rebuild (SPEC.md): seed slots for any project that
-      // still has none. Same idempotent shape as the tag backfill above —
-      // a project with slots is skipped, so this only catches new ones.
+      // 5c & 6. Maintenance (Embeddings only).
+      // Retired dead pipelines: slot-seed, backfillFragments, and weekly
+      // capabilities extraction (only fed legacy synthesis.ts, which has no UI).
       try {
-        console.log('[cron/jobs/daily] Seeding project slots...')
-        const { backfillProjectSlots } = await import('../_lib/slot-seed.js')
-        const seeded = await backfillProjectSlots(supabase, userId)
-        results.tasks.project_slots = { success: true, seeded }
-        console.log(`[cron/jobs/daily] Seeded slots for ${seeded} project(s)`)
-      } catch (error) {
-        console.error('[cron/jobs/daily] Slot seeding failed:', error)
-        results.tasks.project_slots = {
-          success: false,
-          error: error instanceof Error ? error.message : 'Unknown error'
-        }
-      }
-
-      // 6. Maintenance (Embeddings & Capabilities)
-      try {
-        // Daily: Update embeddings for new/stale items (limit 20)
         console.log('[cron/jobs/daily] Running embedding maintenance...')
         const maintenanceStats = await maintainEmbeddings(userId, 20, false)
         results.tasks.embeddings = { success: true, stats: maintenanceStats }
-
-        // Fragments are only attached at capture time, and only when both
-        // the thought and the project already have embeddings — so every
-        // thought captured while embedding writes were failing has none.
-        // Five of the nine spark generators read nothing but fragments, so
-        // an empty table is silence with no explanation. Runs after the
-        // embedding pass on purpose: it can only attach what has a vector.
-        console.log('[cron/jobs/daily] Backfilling fragments...')
-        const fragmentsAttached = await backfillFragments(supabase, userId)
-        results.tasks.fragments = { success: true, attached: fragmentsAttached }
-
-        // Weekly (Sunday): Extract capabilities
-        if (now.getUTCDay() === 0) {
-          console.log('[cron/jobs/daily] Running weekly capability extraction...')
-          const newCaps = await extractCapabilities(userId)
-          results.tasks.capabilities = { success: true, extracted: newCaps.length }
-        }
       } catch (error) {
         console.error('[cron/jobs/daily] Maintenance failed:', error)
         results.tasks.maintenance = {

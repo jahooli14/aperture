@@ -220,11 +220,28 @@ export async function currentSummary(
   const basis = basisOf(m)
   const needsPlanks = m.said.length >= 2 && existing?.planks === undefined
   if (existing && existing.basis === basis && !needsPlanks && !opts.force) return existing
-  const drafted = await draftSummary(m)
-  if ('error' in drafted) return existing
-  const summary: ProjectSummary = { text: drafted.text, by: 'notes', at: new Date().toISOString(), basis, planks: drafted.planks }
-  await saveSummary(supabase, userId, projectId, summary)
-  return summary
+
+  const refresh = async (): Promise<ProjectSummary | null> => {
+    const drafted = await draftSummary(m)
+    if ('error' in drafted) return existing
+    const summary: ProjectSummary = { text: drafted.text, by: 'notes', at: new Date().toISOString(), basis, planks: drafted.planks }
+    await saveSummary(supabase, userId, projectId, summary)
+    return summary
+  }
+
+  // SWR: when a cached summary already exists and this isn't an explicit force-refresh,
+  // return it immediately so ProjectDetailPage never hangs on an LLM call.
+  if (existing && !opts.force) {
+    try {
+      const { waitUntil } = await import('@vercel/functions')
+      waitUntil(refresh().catch(() => null))
+    } catch {
+      void refresh().catch(() => null)
+    }
+    return existing
+  }
+
+  return await refresh()
 }
 
 /** Their own words, said or typed. Empty hands it back to the notes. */

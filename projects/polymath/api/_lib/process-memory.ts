@@ -244,15 +244,7 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
       return
     }
 
-    // 5. Store individual entities in the entities table
-    logger.info({ memory_id: memoryId }, '🔄 Storing entities...')
-    await storeEntities(memoryId, metadata.entities)
-    logger.info({ memory_id: memoryId }, '✅ Entities stored')
-
-    // 5b. Store skills as capabilities in the capabilities table
-    logger.info({ memory_id: memoryId }, '🔄 Storing capabilities from skills...')
-    await storeCapabilities(memoryId, metadata.entities?.skills || [], metadata.summary_title)
-    logger.info({ memory_id: memoryId }, '✅ Capabilities stored')
+    // 5. (Retired dead per-memory storeEntities & storeCapabilities: zero UI readers.)
 
     // 6. Auto-suggest and create connections
     logger.info({ memory_id: memoryId }, '🔄 Finding and creating connections...')
@@ -287,23 +279,7 @@ export async function processMemory(memoryId: string, opts: ProcessOptions = {})
 
     // (Project genesis detection removed: its synthesis_insights table was never created in production.)
 
-    // 8a. Generate thought bridge — one sentence connecting this memory to the most relevant project.
-    // Stored inside the triage JSONB as bridge_insight (no schema change needed).
-    // Fire-and-forget: errors here never block memory processing.
-    generateThoughtBridge(memoryId, metadata.summary_title, metadata.insightful_body, metadata.triage, userId)
-      .then((bridge) => {
-        if (bridge) {
-          const updatedTriage = { ...(metadata.triage || {}), bridge_insight: bridge }
-          Promise.resolve(
-            supabase
-              .from('memories')
-              .update({ triage: updatedTriage })
-              .eq('id', memoryId)
-              .then(() => logger.info({ memory_id: memoryId }, '✅ Bridge insight stored'))
-          ).catch(() => {}) // Non-critical
-        }
-      })
-      .catch(() => {}) // Never propagate bridge errors
+    // (generateThoughtBridge retired: extra per-memory LLM call superseded by on-demand note-thread.)
 
     // 8. Act on Triage
     if (metadata.triage) {

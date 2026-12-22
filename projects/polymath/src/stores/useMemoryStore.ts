@@ -74,6 +74,13 @@ async function pollProcessing(memoryId: string) {
         if (checkRes.ok) {
           const { memory: processed } = await checkRes.json()
           if (processed?.processed) {
+            // Patch the store directly so Notes / detail views update immediately
+            // without waiting on CACHE_TTL to expire.
+            useMemoryStore.setState((state) => ({
+              memories: Array.isArray(state.memories)
+                ? state.memories.map((m) => (m.id === memoryId ? { ...m, ...processed } : m))
+                : state.memories,
+            }))
             window.dispatchEvent(new CustomEvent('memory-extracted', {
               detail: {
                 memoryId,
@@ -159,24 +166,25 @@ export const useMemoryStore = create<MemoryStore>((set, get) => ({
 
       const { memories: data } = await response.json()
 
-      // Cache the fetched data for offline use - MUST await to ensure cache is populated
+      // Cache the fetched data for offline use in the background — never block
+      // first paint on IndexedDB writes.
       if (data && data.length > 0) {
-        try {
-          const { readingDb } = await import('../lib/db')
-          const memoriesToCache = data.map((m: Memory) => ({
-            id: m.id,
-            title: m.title || 'Untitled',
-            body: m.body || '',
-            tags: m.tags || [],
-            themes: m.themes || [],
-            image_urls: m.image_urls || undefined,
-            created_at: m.audiopen_created_at || new Date().toISOString()
-          }))
-          await readingDb.bulkCacheMemories(memoriesToCache)
-          logger.debug(`[MemoryStore] Cached ${memoriesToCache.length} memories for offline use`)
-        } catch (cacheError) {
-          logger.warn('[MemoryStore] Failed to cache memories:', cacheError)
-        }
+        void import('../lib/db')
+          .then(({ readingDb }) => {
+            const memoriesToCache = data.map((m: Memory) => ({
+              id: m.id,
+              title: m.title || 'Untitled',
+              body: m.body || '',
+              tags: m.tags || [],
+              themes: m.themes || [],
+              image_urls: m.image_urls || undefined,
+              created_at: m.audiopen_created_at || new Date().toISOString()
+            }))
+            return readingDb.bulkCacheMemories(memoriesToCache)
+          })
+          .catch((cacheError) => {
+            logger.warn('[MemoryStore] Failed to cache memories:', cacheError)
+          })
       }
 
       // Proactively fetch local pending items to ensure they don't "disappear" while online

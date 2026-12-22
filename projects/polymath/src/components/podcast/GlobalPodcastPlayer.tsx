@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Mic, Pause, Play, RotateCcw, RotateCw, X } from 'lucide-react'
+import { useModalOpen } from '../../hooks/useModalOpen'
 import { useAuthContext } from '../../contexts/AuthContext'
 import {
   cacheVennAudio,
@@ -344,11 +345,13 @@ export function GlobalPodcastPlayer() {
     currentTime === 0 &&
     justFinishedEpisodeId === episode?.id
 
+  const modalOpen = useModalOpen()
   const showMiniPlayer =
     Boolean(user) &&
     Boolean(episode) &&
     (isPlaying || currentTime > 0 || isJustFinished) &&
-    !isHiddenRoute
+    !isHiddenRoute &&
+    !modalOpen
 
   // Let CSS --nav-clearance expand automatically while the floating mini-player is open.
   useEffect(() => {
@@ -390,7 +393,7 @@ export function GlobalPodcastPlayer() {
 
       {showMiniPlayer && episode && (
         <div
-          className="fixed inset-x-0 z-[25000] pointer-events-none flex justify-center px-4 sm:px-5"
+          className="fixed inset-x-0 z-[40] pointer-events-none flex justify-center px-4 sm:px-5"
           style={{
             bottom: isReaderRoute
               ? 'calc(env(safe-area-inset-bottom, 0px) + 14px)'

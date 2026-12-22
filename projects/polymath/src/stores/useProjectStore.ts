@@ -221,13 +221,12 @@ export const useProjectStore = create<ProjectState>()(
           markOnlineIfNeeded()
           let fetchedProjects = Array.isArray(data) ? data : data?.projects || []
 
-          // Cache projects for offline use (IndexedDB)
-          try {
-            const { readingDb } = await import('../lib/db')
-            await readingDb.cacheProjects(fetchedProjects)
-          } catch (cacheError) {
-            logger.warn('[ProjectStore] Failed to cache projects:', cacheError)
-          }
+          // Cache projects for offline use in background — never block paint on IndexedDB.
+          void import('../lib/db')
+            .then(({ readingDb }) => readingDb.cacheProjects(fetchedProjects))
+            .catch((cacheError) => {
+              logger.warn('[ProjectStore] Failed to cache projects:', cacheError)
+            })
 
           // Merge pending local changes to avoid clobbering optimistic updates
           fetchedProjects = await mergePending(fetchedProjects)

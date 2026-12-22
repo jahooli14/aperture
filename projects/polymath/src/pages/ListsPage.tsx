@@ -53,6 +53,9 @@ interface ActiveItem {
   list?: { title?: string; type?: string }
 }
 
+let cachedActiveItems: ActiveItem[] = []
+let cachedActiveItemsAt = 0
+
 const TYPE_WORD: Record<string, string> = {
   film: 'Film', book: 'Book', music: 'Record', place: 'Place', game: 'Game', tech: 'Tech', event: 'Event', quote: 'Phrase',
 }
@@ -127,7 +130,7 @@ function TastePage() {
   )
   const { saveLink, saving, processing, cancel } = useArticleIntake()
   const [createOpen, setCreateOpen] = useState(false)
-  const [active, setActive] = useState<ActiveItem[]>([])
+  const [active, setActive] = useState<ActiveItem[]>(() => cachedActiveItems)
   const [shelfLoading, setShelfLoading] = useState(false)
   const [readingVisible, setReadingVisible] = useState(READING_PAGE)
 
@@ -153,9 +156,15 @@ function TastePage() {
 
   useEffect(() => {
     void fetchLists()
+    if (Date.now() - cachedActiveItemsAt < 60_000) return
     fetch('/api/lists?scope=items&resource=active-items&limit=3')
       .then(r => (r.ok ? r.json() : []))
-      .then((rows: ActiveItem[]) => setActive(Array.isArray(rows) ? rows : []))
+      .then((rows: ActiveItem[]) => {
+        const next = Array.isArray(rows) ? rows : []
+        cachedActiveItems = next
+        cachedActiveItemsAt = Date.now()
+        setActive(next)
+      })
       .catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
