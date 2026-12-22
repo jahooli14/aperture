@@ -438,7 +438,7 @@ export async function extractMetadata(
   bodyFormat: 'prose' | 'bullets' = 'prose',
   tagVocabulary: string[] = [],
 ): Promise<ExtractedMetadata> {
-  const model = genAI.getGenerativeModel({ model: MODELS.DEFAULT_CHAT, generationConfig: { responseMimeType: 'application/json', ...thinkingFragment('low') } })
+  const model = genAI.getGenerativeModel({ model: MODELS.DEFAULT_CHAT, generationConfig: { responseMimeType: 'application/json', ...thinkingFragment('minimal') } })
 
   const projectList = projects.map(projectLine).join('\n')
 

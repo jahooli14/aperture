@@ -63,7 +63,7 @@ export async function repairTake(
   const start = Date.now()
   try {
     const raw = await generateText(repairPrompt(g.question, g.outside, why), {
-      responseFormat: 'json', model: MODELS.FLASH, maxTokens: 1024, thinkingLevel: 'low', timeoutMs: Math.min(6_000, budgetMs / 2),
+      responseFormat: 'json', model: MODELS.DEFAULT_CHAT, maxTokens: 1024, thinkingLevel: 'low', timeoutMs: Math.min(6_000, budgetMs / 2),
     })
     const fixed = readRepair(parseModelJson(raw), g)
     if (!fixed) return null

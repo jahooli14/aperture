@@ -396,7 +396,7 @@ export const liveInsightDraftDeps = (maxTokens: number): InsightDraftDeps => ({
     generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens, timeoutMs }),
   judge: async (script, src, timeoutMs) => {
     try {
-      return parseJudge(await generateText(judgePrompt(script, src), { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 900, timeoutMs }))
+      return parseJudge(await generateText(judgePrompt(script, src), { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 900, timeoutMs }))
     } catch {
       return null
     }

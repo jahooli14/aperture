@@ -130,7 +130,7 @@ export async function loadSpotlight(
 
     try {
       const generated = (await generateText(promptParts.join('\n\n'), {
-        model: MODELS.FLASH,
+        model: MODELS.DEFAULT_CHAT,
         thinkingLevel: 'low',
         timeoutMs: 8000,
         maxTokens: 220,

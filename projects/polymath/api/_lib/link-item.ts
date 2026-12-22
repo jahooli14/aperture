@@ -152,7 +152,7 @@ Be specific: mention actual shared concepts. Do not say "both are about X".`
   try {
     const result = await model.generateContent({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', ...thinkingFragment('low') },
+      generationConfig: { responseMimeType: 'application/json', ...thinkingFragment('minimal') },
     })
     const text = result.response.text()
     const match = text.match(/\[[\s\S]*?\]/)

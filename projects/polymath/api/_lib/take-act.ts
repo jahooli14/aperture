@@ -128,7 +128,7 @@ export function readTakeAct(raw: unknown, input: TakeActInput): TakeAct | null {
 export async function writeTakeAct(input: TakeActInput): Promise<TakeAct | null> {
   try {
     const response = await generateText(buildTakeActPrompt(input), {
-      model: MODELS.FLASH,
+      model: MODELS.DEFAULT_CHAT,
       responseFormat: 'json',
       temperature: 0.6,
       maxTokens: 400,

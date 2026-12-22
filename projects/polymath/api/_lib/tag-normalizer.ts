@@ -261,7 +261,7 @@ export async function identifyTagMerges(): Promise<any[]> {
   try {
     const result = await model.generateContent({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', ...thinkingFragment('low') },
+      generationConfig: { responseMimeType: 'application/json', ...thinkingFragment('minimal') },
     })
     const text = result.response.text()
     const jsonMatch = text.match(/\[[\s\S]*\]/)

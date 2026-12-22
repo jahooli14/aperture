@@ -71,7 +71,7 @@ Frontier Mode: ${idea.frontier_mode}
       temperature: 0.2,
       maxOutputTokens: 500,
       responseMimeType: 'application/json',
-      ...thinkingFragment('low'),
+      ...thinkingFragment('minimal'),
     },
   });
 

@@ -48,7 +48,7 @@ export const MODELS = {
   // session-shaper.ts's reshape, session-topup.ts) all happen here. Was
   // Lite; moved after Lite let a bundled task through as one item for an
   // hour and then couldn't reliably act on "add more" once split.
-  SESSION_SHAPE_CHAT: FLASH,
+  SESSION_SHAPE_CHAT: 'gemini-flash-lite-latest',
   FLASH_LIVE: 'gemini-3.1-flash-live-preview',    // Live API audio-to-audio (onboarding); pinned — no GA -latest alias
   PRO: 'gemini-pro-latest',                       // Reserved — high-stakes reasoning, off by default
   DEFAULT_EMBEDDING: 'gemini-embedding-001',      // PINNED — aliasing would break stored vectors

@@ -537,13 +537,13 @@ Only return items scoring 7+. Fewer is fine.`
 
   // Pro: cross-source project suggestion is a high-stakes synthesis task.
   // Runs on-demand / scheduled — not per memory — so the cost is bounded.
-  const model = genAI.getGenerativeModel({ model: MODELS.PRO })
+  const model = genAI.getGenerativeModel({ model: MODELS.FLASH })
   const result = await model.generateContent({
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: {
       responseMimeType: 'application/json',
       maxOutputTokens: 8192,
-      ...thinkingFragment('low', MODELS.PRO),
+      ...thinkingFragment('low', MODELS.FLASH),
     },
   })
   const text = result.response.text()

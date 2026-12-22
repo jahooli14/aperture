@@ -21,7 +21,7 @@ import { parseModelJson } from './schemas.js'
 import { checkPage } from './outside-find.js'
 import { MODELS } from './models.js'
 
-const MODEL = MODELS.FLASH
+const MODEL = MODELS.DEFAULT_CHAT
 const PAGE_TIMEOUT_MS = 4_000
 
 export type Verdict = 'true' | 'false' | 'unsure'

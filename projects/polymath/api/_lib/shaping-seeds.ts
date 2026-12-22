@@ -32,7 +32,7 @@ import { MODELS } from './models.js'
  *  the take channel dropped to one (mull.ts). */
 const MIN_EVIDENCE_ROWS = 2
 
-const MODEL = MODELS.FLASH
+const MODEL = MODELS.DEFAULT_CHAT
 /** Someone is waiting on this turn. Over it, the plain chat answers. */
 export const SEED_BUDGET_MS = 9_000
 const MAX_OFFERS = 3

@@ -583,7 +583,9 @@ describe('the mull channel, end to end', () => {
   it('never uses Pro: only the everyday Flash tier', async () => {
     respond({ draft: [ONE_TAKE], judge: [ship(1)] })
     await bakeMull(fakeSupabase(corpus()).client, 'u1')
-    for (const call of generateText.mock.calls) expect(call[1].model).toBe(MODELS.FLASH)
+    for (const call of generateText.mock.calls) {
+      expect([MODELS.FLASH, MODELS.DEFAULT_CHAT]).toContain(call[1].model)
+    }
   })
 
   it('keeps hidden thinking off -- that is where the time goes', async () => {

@@ -137,7 +137,7 @@ export async function writeLedger(input: LedgerInput): Promise<Ledger | null> {
   if (input.pieces.length < MIN_WORDED_PIECES) return null
   try {
     const response = await generateText(buildLedgerPrompt(input), {
-      model: MODELS.FLASH,
+      model: MODELS.DEFAULT_CHAT,
       responseFormat: 'json',
       temperature: 0.3,
       maxTokens: 700,

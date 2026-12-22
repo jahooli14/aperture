@@ -48,6 +48,10 @@ async function retryWithBackoff<T>(
     } catch (error) {
       lastError = error as Error;
       console.error(`Attempt ${i + 1} failed:`, error);
+      const msg = error instanceof Error ? error.message : String(error);
+      if (/\b(402|429)\b|prepayment|depleted|quota|billing/i.test(msg)) {
+        throw lastError;
+      }
 
       if (i < maxRetries - 1) {
         const delay = initialDelay * Math.pow(2, i);
@@ -184,7 +188,7 @@ ${existingIdeas.slice(0, 10).map((e) => `- ${e.title}`).join('\n')}
         temperature: 0.3,
         maxOutputTokens: 2000,
         responseMimeType: 'application/json',
-        ...thinkingFragment('low'),
+        ...thinkingFragment('minimal'),
       },
     });
 

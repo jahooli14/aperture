@@ -25,7 +25,7 @@ import { readParts, partsLine } from './project-parts.js'
 import { madeSummary } from './made.js'
 import { MODELS } from './models.js'
 
-const MODEL = MODELS.FLASH
+const MODEL = MODELS.DEFAULT_CHAT
 export const SUMMARY_MAX_WORDS = 110
 const ANSWERS = 8
 

@@ -93,7 +93,7 @@ export interface InsightDeps {
 
 export const liveInsightDeps: InsightDeps = {
   ask: (prompt, timeoutMs) =>
-    generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 700, timeoutMs }),
+    generateText(prompt, { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 700, timeoutMs }),
 }
 
 export async function checkConnection(items: ThreadItem[], deps: InsightDeps = liveInsightDeps, timeoutMs = 12_000): Promise<Connection> {

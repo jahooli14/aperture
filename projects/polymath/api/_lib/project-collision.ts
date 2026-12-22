@@ -234,7 +234,7 @@ export async function startProjectCollision(
       const raw = await generateText(
         collisionPrompt(project.title, targetContext, otherWorldsText, retryNote),
         {
-          model: MODELS.FLASH,
+          model: MODELS.DEFAULT_CHAT,
           thinkingLevel: 'low',
           responseFormat: 'json',
           responseSchema: COLLISION_RESPONSE_SCHEMA,

@@ -573,7 +573,7 @@ async function judge(grounded: Grounded[], timeoutMs: number, trace: MullTrace, 
   let usage: Usage = null
   try {
     const raw = await generateText(judgePrompt(grounded, liveTitle, history), {
-      responseFormat: 'json', model: MODEL, maxTokens: 8192,
+      responseFormat: 'json', model: MODELS.DEFAULT_CHAT, maxTokens: 4096,
       thinkingLevel: 'low', timeoutMs, onUsage: u => { usage = u },
     })
     const scores = parseJudgeScores(parseModelJson(raw), grounded.length)
