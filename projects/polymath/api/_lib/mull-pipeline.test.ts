@@ -17,7 +17,10 @@ const generateText = vi.fn()
 vi.mock('./gemini-chat.js', () => ({ generateText: (...a: unknown[]) => generateText(...a) }))
 // The web check on outside facts (fact-check.ts): true with a link unless a test says otherwise.
 const checkFactSafely = vi.fn(async (_claim: string) => ({ verdict: 'true', source: { title: 'Glenn Gould', url: 'https://en.wikipedia.org/wiki/Glenn_Gould' } }))
-vi.mock('./fact-check.js', () => ({ checkFactSafely: (c: string) => checkFactSafely(c) }))
+vi.mock('./fact-check.js', () => ({
+  checkFactSafely: (c: string) => checkFactSafely(c),
+  checkFactsBatchSafely: async (cs: string[]) => Promise.all(cs.map(c => checkFactSafely(c))),
+}))
 
 const { bakeMull, generateMull, loadEchoContext, checkOutsideFacts } = await import('./mull-generator.js')
 

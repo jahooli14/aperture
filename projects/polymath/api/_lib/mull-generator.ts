@@ -41,7 +41,7 @@ import { isSensitive } from './sensitive.js'
 import { loadCorpus, normaliseTitle, type Corpus, type CorpusRow } from './mull-corpus.js'
 import { checkCandidate, crossingDepth, CROSSING_BONUS, TRIFECTA_BONUS, slotOf, orderBySlots, type Slot, judgePercent, judgeRank, pickSeeds, pickLinePairs, claimSentence, parseJudgeScores, type Candidate, type Grounded, type JudgeScore } from './mull.js'
 import { draftPrompt, judgePrompt } from './mull-prompts.js'
-import { checkFactSafely } from './fact-check.js'
+import { checkFactSafely, checkFactsBatchSafely } from './fact-check.js'
 import { repairTake } from './fact-repair.js'
 import { loadPortrait, type Portrait } from './portrait.js'
 import { MODELS } from './models.js'
@@ -67,7 +67,7 @@ const QUESTIONS_PER_RUN = 3
 const PARALLEL_DRAFT_MIN_MS = 18_000
 /** Parallel drafts, and how many candidates each writes. Short outputs in
  *  parallel take as long as the longest one. */
-const PARALLEL_CALLS = 4
+const PARALLEL_CALLS = 2
 const CANDIDATES_PER_CALL = 2
 
 /** Candidates per draft call; the judge sees all that pass the gates. */
@@ -935,7 +935,19 @@ export async function checkOutsideFacts(
     trace.push(`fact check skipped: ${budget}ms left -- takes with an outside fact held back`)
     return { ranked: ranked.filter(g => !g.outside), sources }
   }
-  const verdicts = await Promise.all(head.map(g => g.outside ? checkFactSafely(g.outside, budget) : Promise.resolve(null)))
+  const claimIndices: number[] = []
+  const claims: string[] = []
+  head.forEach((g, i) => {
+    if (g.outside) {
+      claimIndices.push(i)
+      claims.push(g.outside)
+    }
+  })
+  const batchVerdicts = await checkFactsBatchSafely(claims, budget)
+  const verdicts: (Awaited<ReturnType<typeof checkFactSafely>> | null)[] = head.map(() => null)
+  claimIndices.forEach((headIdx, j) => {
+    verdicts[headIdx] = batchVerdicts[j] ?? null
+  })
   const dropped = new Set<Grounded>()
   const fixable: { g: Grounded; why: string }[] = []
   head.forEach((g, i) => {

@@ -98,9 +98,9 @@ export async function checkFact(claim: string, timeoutMs: number): Promise<FactC
     model: MODEL,
     contents: factCheckPrompt(claim),
     config: {
-      tools: [{ googleSearch: {} }],
-      // `low`: this model does no hidden thinking at it, and the search is
-      // where the time goes. `minimal` 400s on this model.
+      // Paid Gemini 3 googleSearch grounding billed £20.88 (81% of total spend)
+      // in 3 days via per-query SKU "Generate content search query gemini 3 paid one".
+      // Verify with pure Flash knowledge instead (say "unsure" if not 100% certain).
       thinkingConfig: { thinkingLevel: 'low' } as never,
       abortSignal: AbortSignal.timeout(timeoutMs),
     },
@@ -194,7 +194,6 @@ export async function checkFactsBatchSafely(claims: string[], timeoutMs: number)
       model: MODEL,
       contents: batchFactCheckPrompt(claims),
       config: {
-        tools: [{ googleSearch: {} }],
         thinkingConfig: { thinkingLevel: 'low' } as never,
         abortSignal: AbortSignal.timeout(timeoutMs),
       },

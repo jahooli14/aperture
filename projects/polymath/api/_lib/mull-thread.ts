@@ -205,12 +205,11 @@ export async function generateGroundedStep(
   for (let attempt = 0; attempt < 2 && !step && deadline - Date.now() > 3_500 + CHECK_MIN_MS; attempt++) {
     const left = Math.max(3_000, deadline - Date.now() - 1_000 - CHECK_MIN_MS)
     try {
-      const prompt = `${THREAD_SYSTEM_INSTRUCTION}\n\n${threadPrompt(chain, answer?.trim() || undefined, retryNote, threadContext)}\n\nUse Google Search right now to verify your best candidate fact before writing the JSON.`
+      const prompt = `${THREAD_SYSTEM_INSTRUCTION}\n\n${threadPrompt(chain, answer?.trim() || undefined, retryNote, threadContext)}\n\nOnly cite a real, well-documented fact you are certain of before writing the JSON.`
       const response = await ai.models.generateContent({
         model: MODEL,
         contents: prompt,
         config: {
-          tools: [{ googleSearch: {} }],
           thinkingConfig: { thinkingLevel: 'low' } as never,
           maxOutputTokens: 512,
           abortSignal: AbortSignal.timeout(Math.min(11_000, left)),

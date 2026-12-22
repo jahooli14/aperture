@@ -21,7 +21,7 @@ export const MODELS = {
   // Review: Hydrogen at low thinking, not Pro (Nov 2026). Hydrogen matched
   // Pro on 4 of 5 review calls elsewhere, costs less and has no 35s tail.
   // Set IDEA_REVIEW_MODEL=gemini-pro-latest to go back.
-  REVIEW: process.env.IDEA_REVIEW_MODEL || 'gemini-4-hydrogen',
+  REVIEW: process.env.IDEA_REVIEW_MODEL || 'gemini-flash-latest',
 
   // Summarize: Feedback compression
   SUMMARIZE: 'gemini-flash-lite-latest',

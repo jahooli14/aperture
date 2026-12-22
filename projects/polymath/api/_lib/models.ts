@@ -29,7 +29,7 @@
 // stays on FLASH. Override either from Vercel without a code change:
 // GEMINI_FLASH_MODEL, GEMINI_QUALITY_MODEL (then redeploy).
 const FLASH = process.env.GEMINI_FLASH_MODEL?.trim() || 'gemini-flash-latest'
-const QUALITY = process.env.GEMINI_QUALITY_MODEL?.trim() || 'gemini-4-hydrogen'
+const QUALITY = process.env.GEMINI_QUALITY_MODEL?.trim() || 'gemini-flash-latest'
 
 export const MODELS = {
   FLASH,

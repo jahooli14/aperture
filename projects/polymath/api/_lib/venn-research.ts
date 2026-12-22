@@ -93,7 +93,8 @@ const liveDeps: ResearchDeps = {
       model: MODELS.FLASH,
       contents: prompt,
       config: {
-        tools: [{ googleSearch: {} }],
+        // Paid googleSearch grounding removed: Gemini 3 per-query search SKU
+        // accounted for 81% of total API spend (£20.88 in 3 days).
         thinkingConfig: { thinkingLevel: 'low' } as never,
         abortSignal: AbortSignal.timeout(timeoutMs),
       },
@@ -122,7 +123,7 @@ export async function findOutsideMaterial(
   let question: string | null = agreed
   const claims: string[] = []
   const stances: string[] = []
-  for (let attempt = 0; attempt < 2 && claims.length < keep; attempt++) {
+  for (let attempt = 0; attempt < 1 && claims.length < keep; attempt++) {
     const left = deadline - Date.now()
     // The draft and the recording still need their time: a second look only with plenty to spare.
     if (left < (attempt === 0 ? 110_000 : 130_000)) break

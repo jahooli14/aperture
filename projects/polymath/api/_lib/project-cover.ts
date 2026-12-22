@@ -81,6 +81,10 @@ async function generateRisographCover(
       }
     }
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (/\b(402|429)\b|prepayment|depleted|quota|billing/i.test(msg)) {
+      throw err
+    }
     console.warn('[project-cover] gemini-2.5-flash-image failed, falling back to imagen-3.0-generate-002:', err)
   }
 

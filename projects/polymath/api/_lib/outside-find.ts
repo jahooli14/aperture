@@ -110,7 +110,6 @@ export async function askModel(prompt: string, timeoutMs = MODEL_TIMEOUT_MS): Pr
     model: MODELS.SESSION_SHAPE_CHAT,
     contents: prompt,
     config: {
-      tools: [{ googleSearch: {} }],
       thinkingConfig: { thinkingBudget: 0 },
       abortSignal: AbortSignal.timeout(timeoutMs),
     },

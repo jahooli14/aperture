@@ -118,9 +118,9 @@ export function hasSubstance(pick: ThreadPick): boolean {
 }
 
 /** How many starting notes are looked at, all at once, before giving up. */
-export const CONNECTION_TRIES = 8
-/** Rounds of that many: a no costs two seconds, a forced link costs trust. */
-export const CONNECTION_ROUNDS = 2
+export const CONNECTION_TRIES = 4
+/** Single round: cuts pair-matching calls by 75% (falls back to pickRecipe if none match). */
+export const CONNECTION_ROUNDS = 1
 
 /**
  * The first trigger (in pick order) whose things really connect. Several are
