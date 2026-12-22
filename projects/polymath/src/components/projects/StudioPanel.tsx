@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ExternalLink, Flame, Leaf, Loader2, Plus, Sparkles } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { loadSpace } from '../../lib/projectSpace'
@@ -16,6 +17,7 @@ import type { ProjectOutput } from '../../lib/projectOutputs'
 import type { LedgerData } from '../made/Ledger'
 import { PieceSheet } from '../made/PieceSheet'
 import { unitOf } from '../made/MadeShelf'
+import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
 import type { Project } from '../../types'
 
 export type StudioMode = 'studio' | 'composting'
@@ -373,15 +375,17 @@ export function StudioPanel({
               <p className="eyebrow">Waiting on the bench</p>
               <ul className="space-y-2">
                 {sinceLast.slice(0, 3).map(n => (
-                  <li
-                    key={n.id}
-                    className="rounded-xl p-3 text-[14px] leading-snug"
-                    style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
-                  >
-                    <span className="line-clamp-3">{n.said}</span>
-                    <span className="block text-[11px] mt-1" style={{ color: 'var(--brand-text-muted)' }}>
-                      {shortDate(n.created_at)}
-                    </span>
+                  <li key={n.id}>
+                    <Link
+                      to={`/memories?id=${encodeURIComponent(n.id)}`}
+                      className="block rounded-xl p-3 text-[14px] leading-snug transition-colors hover:bg-[var(--raised-2)]"
+                      style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)', color: 'var(--txt)' }}
+                    >
+                      <span className="line-clamp-3">{n.said}</span>
+                      <span className="block text-[11px] mt-1" style={{ color: 'var(--brand-text-muted)' }}>
+                        {shortDate(n.created_at)}
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -399,17 +403,17 @@ export function StudioPanel({
                       href={f.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-medium max-w-full"
-                      style={{ background: 'var(--brand-bg)', color: 'var(--txt)', border: '1px solid var(--edge-bold)' }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-medium max-w-full transition-colors hover:bg-[var(--raised-2)]"
+                      style={{ background: 'var(--brand-bg)', color: 'var(--txt)', border: '1px solid var(--edge)' }}
                     >
                       <span className="truncate max-w-[220px]">{f.title}</span>
-                      <ExternalLink size={11} aria-hidden="true" className="shrink-0" />
+                      <ExternalLink size={11} aria-hidden="true" className="shrink-0" style={{ color: 'var(--brand-text-muted)' }} />
                     </a>
                   ) : (
                     <span
                       key={f.id}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-medium max-w-full"
-                      style={{ background: 'var(--brand-bg)', color: 'var(--txt)', border: '1px solid var(--edge-bold)' }}
+                      style={{ background: 'var(--brand-bg)', color: 'var(--txt)', border: '1px solid var(--edge)' }}
                     >
                       <span className="truncate max-w-[220px]">{f.title}</span>
                     </span>
@@ -418,6 +422,10 @@ export function StudioPanel({
               </div>
             </div>
           )}
+
+          <div className="pt-2 border-t [&_button]:!text-[var(--brand-text-secondary)] [&_button]:hover:!text-[var(--brand-text-primary)]" style={{ borderColor: 'var(--edge)' }}>
+            <MakeEpisodeLink request={{ mode: 'project', project_id: project.id }} label="Talk it through on a walk" />
+          </div>
         </section>
       )}
 

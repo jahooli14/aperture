@@ -16,7 +16,7 @@
 
 import { CoverImg } from '../projects/CoverImg'
 import { useEffect, useRef, useState } from 'react'
-import { Mic } from 'lucide-react'
+import { Leaf, Loader2, Mic, Plus, Sparkles, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { loadSampleStudio } from '../../lib/sampleStudio'
 import {
@@ -36,9 +36,25 @@ import { projectRhythm } from '../../lib/projectRhythm'
 import { mayNag } from '../../lib/projectStage'
 import { noticedFor } from '../../lib/projectBrief'
 import { UpdateSheet } from '../projects/UpdateSheet'
+import { AddMadeSheet } from '../made/AddMadeSheet'
+import { unitOf } from '../made/MadeShelf'
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
 import { MediumRisographMotif } from '../ui/MediumRisographMotif'
+import { api } from '../../lib/apiClient'
+
+interface HomeBenchSummary {
+  walkNotes: number
+  fuelCount: number
+}
+
+interface HomeSpark {
+  prompt: string
+  minutes: number
+  material: string
+}
+
+const benchCache = new Map<string, { at: number; data: HomeBenchSummary }>()
 
 export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandingQuestion?: boolean } = {}) {
   const navigate = useNavigate()
@@ -66,9 +82,53 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   }, [priorityProjectId])
 
   const [updateOpen, setUpdateOpen] = useState(false)
+  const [addingMade, setAddingMade] = useState(false)
   // "Not this — change it" opens too big / wrong thing right here.
   const [tweaking, setTweaking] = useState(false)
   const [loadingSample, setLoadingSample] = useState(false)
+  const [bench, setBench] = useState<HomeBenchSummary | null>(null)
+  const [spark, setSpark] = useState<HomeSpark | null>(null)
+  const [sparkLoading, setSparkLoading] = useState(false)
+
+  // Quietly load studio bench count (zero LLM cost, 2-min cache) so walk notes waiting meet you on Home.
+  const focusId = focusProject?.id ?? null
+  useEffect(() => {
+    setSpark(null)
+    setTweaking(false)
+    if (!focusId) { setBench(null); return }
+    const hit = benchCache.get(focusId)
+    if (hit && Date.now() - hit.at < 120_000) {
+      setBench(hit.data)
+      return
+    }
+    let live = true
+    api.get(`utilities?resource=studio-bench&project_id=${encodeURIComponent(focusId)}`)
+      .then((res) => {
+        if (!live) return
+        const r = res as { sinceLast?: unknown[]; fuel?: unknown[] } | null
+        const summary: HomeBenchSummary = {
+          walkNotes: Array.isArray(r?.sinceLast) ? r.sinceLast.length : 0,
+          fuelCount: Array.isArray(r?.fuel) ? r.fuel.length : 0,
+        }
+        benchCache.set(focusId, { at: Date.now(), data: summary })
+        setBench(summary)
+      })
+      .catch(() => { if (live) setBench(null) })
+    return () => { live = false }
+  }, [focusId])
+
+  const requestSpark = async () => {
+    if (!focusId || sparkLoading) return
+    setSparkLoading(true)
+    try {
+      const res = await api.post('utilities?resource=studio-spark', { project_id: focusId }, { timeout: 15_000 }) as { spark?: HomeSpark }
+      if (res?.spark) setSpark(res.spark)
+    } catch {
+      // Non-fatal; user can retry
+    } finally {
+      setSparkLoading(false)
+    }
+  }
 
   // A project with neither lines nor a move yet gets its first move written
   // as the card shows it, so there is never a button that has to go and make
@@ -150,13 +210,19 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   // (api/_lib/next-move.ts) and cached on the project, so it's on the card
   // the instant the app opens. The same move the session opens with --
   // home never promises one thing and the session another.
-  const storedMove = readStoredMove(focusProject.metadata, focusProject.last_closeout_text)
+  const studioMode = (focusProject.metadata as { studio_mode?: string } | null | undefined)?.studio_mode === 'composting'
+    ? 'composting'
+    : 'studio'
+  const isComposting = studioMode === 'composting'
+  const unit = unitOf(focusProject)
+
+  const storedMove = isComposting ? null : readStoredMove(focusProject.metadata, focusProject.last_closeout_text)
   const nextMove = storedMove?.kind === 'move' ? splitDoneWhen(storedMove.text) : null
   const fork = storedMove?.kind === 'fork' ? storedMove.text : null
 
   const shape = projectShape(focusProject)
   // A big project's next row to tick ("Chapter 2"), never a count.
-  const upNext = shape === 'big' ? nextPart(focusProject.metadata) : null
+  const upNext = !isComposting && shape === 'big' ? nextPart(focusProject.metadata) : null
 
   const lastTouched = focusProject.last_active || focusProject.updated_at || null
   const dormancyDays = lastTouched
@@ -166,7 +232,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   const formattedLastTouched = lastTouched
     ? new Date(lastTouched).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
     : null
-  const dormancyLabel = !mayNag(focusProject) || rhythm === 'slow_burn' ? null
+  const dormancyLabel = isComposting || !mayNag(focusProject) || rhythm === 'slow_burn' ? null
     : dormancyDays >= 28
     ? 'Pick back up'
     : dormancyDays >= 7 && formattedLastTouched
@@ -211,6 +277,13 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
       ? noticedText
       : null
 
+  const benchLine = bench && (bench.walkNotes > 0 || bench.fuelCount > 0)
+    ? [
+        bench.walkNotes > 0 ? `${bench.walkNotes} walk ${bench.walkNotes === 1 ? 'note' : 'notes'}` : null,
+        bench.fuelCount > 0 ? `${bench.fuelCount} ${bench.fuelCount === 1 ? 'reference' : 'references'}` : null,
+      ].filter(Boolean).join(' · ') + ' waiting on the bench'
+    : null
+
   return (
     <div className="space-y-5">
       {!hideStandingQuestion && <StandingQuestion />}
@@ -218,10 +291,17 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
       {/* MAKING NOW — Tactile folder-tab card with framed photo header or risograph Venn/wave print */}
       <div className="relative pt-3">
         <div
-          className="riso-folder-tab on-pastel inline-flex items-center gap-2 px-3.5 py-1 rounded-t-xl border-[1.5px] border-b-0 border-[#11152a] font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
+          className="riso-folder-tab on-pastel inline-flex items-center gap-1.5 px-3.5 py-1 rounded-t-xl border-[1.5px] border-b-0 border-[#11152a] font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
           style={{ background: pastel.bg, color: '#11152a' }}
         >
-          <span>working on</span>
+          {isComposting ? (
+            <>
+              <Leaf size={11} aria-hidden="true" />
+              <span>composting</span>
+            </>
+          ) : (
+            <span>in the studio</span>
+          )}
           {dormancyLabel && (
             <span className="text-[11px] font-medium" style={{ color: 'var(--mut)' }}>· {dormancyLabel}</span>
           )}
@@ -272,44 +352,106 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                   : <div className="mb-3.5" />
               })()}
 
-              {readout && <div className={freshNoticed ? 'mb-2.5' : 'mb-4'}>{readout}</div>}
+              {readout && <div className={freshNoticed || benchLine ? 'mb-2.5' : 'mb-4'}>{readout}</div>}
               {freshNoticed && (
                 <p
-                  className="text-[12px] leading-snug mb-4 line-clamp-2"
+                  className="text-[12px] leading-snug mb-3 line-clamp-2"
                   style={{ color: 'var(--mut)' }}
                 >
                   <span className="font-mono text-[11px] uppercase tracking-[0.08em] font-semibold mr-1.5">Noticed:</span>
                   {freshNoticed}
                 </p>
               )}
+              {benchLine && (
+                <p className="text-[12px] font-medium mb-4 text-[#11152a]/80">
+                  {benchLine} →
+                </p>
+              )}
 
-              <div className="pointer-events-auto flex items-center justify-between gap-3">
+              {spark && (
+                <div
+                  className="pointer-events-auto rounded-xl p-3 mb-4 space-y-1.5"
+                  style={{ background: 'rgba(255, 255, 255, 0.72)', border: '1px solid #11152a', color: '#11152a' }}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono font-bold uppercase tracking-wider">
+                    <span>{spark.minutes}-min warm-up · {spark.material}</span>
+                    <button
+                      type="button"
+                      aria-label="Dismiss warm-up"
+                      onClick={() => setSpark(null)}
+                      className="p-1 -m-1 opacity-70 hover:opacity-100"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                  <p className="text-[14px] font-medium leading-snug">{spark.prompt}</p>
+                  <button
+                    type="button"
+                    onClick={() => { haptic.light(); setAddingMade(true) }}
+                    className="text-[12px] font-bold underline underline-offset-4 min-h-[32px]"
+                  >
+                    Did it — drop {unit ? `a ${unit}` : 'it'} onto the timeline →
+                  </button>
+                </div>
+              )}
+
+              <div className="pointer-events-auto flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => { haptic.medium(); setUpdateOpen(true) }}
-                  className="flex-shrink-0 px-5 min-h-[46px] rounded-[12px] font-bold text-[15px] flex items-center gap-2 bg-[#11152a] text-[#f1f2fa] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.35)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                  className="flex-shrink-0 px-4 min-h-[44px] rounded-[12px] font-bold text-[14px] flex items-center gap-2 bg-[#11152a] text-[#f1f2fa] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.35)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
                 >
                   <Mic className="h-4 w-4" />
                   {!upNext && !nextMove && fork ? 'Answer it' : 'Say how it went'}
                 </button>
-                {!upNext && nextMove && (
+                <button
+                  type="button"
+                  onClick={() => { haptic.light(); setAddingMade(true) }}
+                  className="flex-shrink-0 px-3.5 min-h-[44px] rounded-[12px] font-semibold text-[13px] flex items-center gap-1.5 bg-white/60 text-[#11152a] border-[1.5px] border-[#11152a] transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Drop {unit ? `a ${unit}` : 'a piece'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { haptic.light(); void requestSpark() }}
+                  disabled={sparkLoading}
+                  className="flex-shrink-0 px-3 min-h-[44px] rounded-[12px] font-medium text-[13px] flex items-center gap-1.5 text-[#11152a]/80 hover:text-[#11152a] disabled:opacity-50"
+                >
+                  {sparkLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+                  5-min spark
+                </button>
+              </div>
+              {!upNext && nextMove && (
+                <div className="pointer-events-auto mt-1">
                   <button
                     onClick={() => setTweaking(t => !t)}
-                    className="text-[13px] font-medium min-h-[44px] py-1.5 text-right text-[#343a63] hover:text-[#11152a]"
+                    className="text-[12px] font-medium min-h-[36px] text-[#343a63] underline underline-offset-2 hover:text-[#11152a]"
                   >
                     {tweaking ? 'Keep this one' : 'Not this — change it'}
                   </button>
-                )}
-              </div>
-              {!upNext && nextMove && tweaking && (
-                <div className="pointer-events-auto mt-2">
-                  <MoveTweak projectId={focusProject.id} onClose={() => setTweaking(false)} />
+                  {tweaking && (
+                    <div className="mt-2">
+                      <MoveTweak projectId={focusProject.id} onClose={() => setTweaking(false)} />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           </div>
         </div>
       </div>
-      {updateOpen && <UpdateSheet project={focusProject} onClose={() => setUpdateOpen(false)} />}
+      {updateOpen && <UpdateSheet project={focusProject} onClose={() => setUpdateOpen(false)} onAddMade={() => setAddingMade(true)} />}
+      {addingMade && (
+        <AddMadeSheet
+          projectId={focusProject.id}
+          projectTitle={focusProject.title}
+          unit={unit}
+          onAdded={() => {
+            window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: focusProject.id } }))
+          }}
+          onClose={() => setAddingMade(false)}
+        />
+      )}
     </div>
   )
 }

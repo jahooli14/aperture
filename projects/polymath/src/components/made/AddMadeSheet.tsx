@@ -116,10 +116,26 @@ export function AddMadeSheet({ projectId, projectTitle, unit, pieceName, onAdded
       )}
 
       {mode === null && (
-        <div className="grid grid-cols-3 gap-2">
-          <Choice icon={<Camera size={18} />} label="Photos" onClick={() => photoRef.current?.click()} />
-          <Choice icon={<Mic size={18} />} label="Recording" onClick={() => audioRef.current?.click()} />
-          <Choice icon={<Link2 size={18} />} label="Link" onClick={() => setMode('link')} />
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <Choice icon={<Camera size={18} />} label="Photos" onClick={() => photoRef.current?.click()} />
+            <Choice icon={<Mic size={18} />} label="Recording" onClick={() => audioRef.current?.click()} />
+          </div>
+          <div className="relative">
+            <Link2 size={15} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--brand-text-muted)' }} />
+            <input
+              value={link}
+              onChange={e => {
+                const v = e.target.value
+                setLink(v)
+                if (v.trim()) setMode('link')
+              }}
+              inputMode="url"
+              placeholder="Or paste a link (SoundCloud, YouTube, any URL)…"
+              className="field w-full pl-9 pr-3 py-3 text-[15px]"
+              aria-label="Paste a link"
+            />
+          </div>
         </div>
       )}
 
@@ -160,8 +176,13 @@ export function AddMadeSheet({ projectId, projectTitle, unit, pieceName, onAdded
 
 function Choice({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="glass-card-subtle flex flex-col items-center gap-2 py-4 rounded-xl text-[13px]" style={{ color: 'var(--brand-text-primary)' }}>
-      <span style={{ color: 'var(--peach)' }}>{icon}</span>
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center justify-center gap-2 py-4 rounded-xl text-[14px] font-semibold transition-colors hover:bg-[var(--raised-2)]"
+      style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-primary)', border: '1.5px solid var(--edge-bold)' }}
+    >
+      <span style={{ color: 'var(--brand-primary)' }}>{icon}</span>
       {label}
     </button>
   )

@@ -112,7 +112,7 @@ export function ExtractionSummary() {
               disabled={linking}
               onClick={() => { void handleAddToProject(project) }}
               className="text-xs font-bold underline disabled:opacity-50"
-              style={{ color: 'var(--peach)' }}
+              style={{ color: 'var(--brand-primary)' }}
             >
               {linking ? 'adding…' : `add to ${project.title}`}
             </button>
@@ -122,7 +122,7 @@ export function ExtractionSummary() {
             disabled={linking}
             onClick={() => { setVisible(false); setCreateOpen(true) }}
             className="text-xs font-bold underline disabled:opacity-50"
-            style={{ color: 'var(--peach)' }}
+            style={{ color: 'var(--brand-primary)' }}
           >
             start something new
           </button>
@@ -134,7 +134,7 @@ export function ExtractionSummary() {
         <>
           <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--brand-primary)' }} />
           <span className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>Added to</span>
-          <button onClick={() => { setVisible(false); navigate(`/projects/${project.id}`) }} className="text-xs font-bold underline" style={{ color: 'var(--peach)' }}>
+          <button onClick={() => { setVisible(false); navigate(`/projects/${project.id}`) }} className="text-xs font-bold underline" style={{ color: 'var(--brand-primary)' }}>
             {project.title}
           </button>
         </>
@@ -145,7 +145,7 @@ export function ExtractionSummary() {
         <>
           <ListPlus className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--brand-primary)' }} />
           <span className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>Added to a list.</span>
-          <button onClick={() => { setVisible(false); navigate('/lists') }} className="text-xs font-bold underline" style={{ color: 'var(--peach)' }}>
+          <button onClick={() => { setVisible(false); navigate('/lists') }} className="text-xs font-bold underline" style={{ color: 'var(--brand-primary)' }}>
             see lists
           </button>
         </>
@@ -156,7 +156,7 @@ export function ExtractionSummary() {
         <>
           <BookOpen className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--brand-primary)' }} />
           <span className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>Added to your reading queue.</span>
-          <button onClick={() => { setVisible(false); navigate('/lists?tab=reading') }} className="text-xs font-bold underline" style={{ color: 'var(--peach)' }}>
+          <button onClick={() => { setVisible(false); navigate('/lists?tab=reading') }} className="text-xs font-bold underline" style={{ color: 'var(--brand-primary)' }}>
             open
           </button>
         </>

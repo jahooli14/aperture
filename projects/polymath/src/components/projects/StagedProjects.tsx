@@ -9,7 +9,7 @@
 import { CoverImg } from './CoverImg'
 import { motion, LayoutGroup, MotionConfig } from 'framer-motion'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Leaf, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Project } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
@@ -26,6 +26,8 @@ import { isBuildUpNext, putOnTodayLocally } from './StagePicker'
 import { ProjectIdeasHome } from '../home/ProjectIdeasHome'
 import { SpotlightCard } from '../home/SpotlightCard'
 import { useMoveStore } from '../../stores/useMoveStore'
+import { AddMadeSheet } from '../made/AddMadeSheet'
+import { unitOf } from '../made/MadeShelf'
 
 type Thumb = string | null
 
@@ -49,39 +51,64 @@ function Pastel({ project, thumb, className, children }: {
 }
 
 // One small outlined button on a pastel card. Never more than one per card.
-function CardAction({ label, onPress }: { label: string; onPress: () => void }) {
+function CardAction({ label, icon, onPress }: { label: string; icon?: ReactNode; onPress: () => void }) {
   return (
     <button
       type="button"
       onClick={e => { e.preventDefault(); e.stopPropagation(); onPress() }}
-      className="relative before:absolute before:-inset-2 before:content-[''] inline-flex items-center px-3 min-h-[36px] rounded-full text-[13px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
-      style={{ background: 'rgba(255, 255, 255, 0.5)', color: 'var(--ink)', border: '1.5px solid var(--ink)' }}
+      className="relative before:absolute before:-inset-2 before:content-[''] inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-[13px] font-semibold transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+      style={{ background: 'rgba(255, 255, 255, 0.55)', color: 'var(--ink)', border: '1.5px solid var(--ink)' }}
     >
+      {icon}
       {label}
     </button>
   )
 }
 
 // Making now is the one place colour carries meaning, so it keeps pastel cards.
-function ActiveCard({ project, thumb, onPutOnToday }: { project: Project; thumb: Thumb; onPutOnToday: (id: string) => void }) {
+function ActiveCard({ project, thumb, onPutOnToday, onDropPiece }: {
+  project: Project
+  thumb: Thumb
+  onPutOnToday: (id: string) => void
+  onDropPiece: (project: Project) => void
+}) {
   const onToday = project.state === 'live' || !!project.is_priority
+  const isComposting = (project.metadata as { studio_mode?: string } | null | undefined)?.studio_mode === 'composting'
   const cover = useProjectCover(project, thumb)
-  const upNext = nextPart(project.metadata)
+  const upNext = isComposting ? null : nextPart(project.metadata)
   const line = ideaLine(project)
+  const unit = unitOf(project)
   return (
     <Pastel project={project} thumb={cover} className="">
       {cover && <CoverImg src={cover} frame={16 / 9} className="border-b" style={{ borderColor: 'rgba(17, 21, 42, 0.2)' }} />}
       <div className="p-4">
-        {onToday && <p className="eyebrow mb-1.5">On Today</p>}
+        <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[16px]">
+          {onToday ? (
+            <p className="eyebrow">On Today</p>
+          ) : isComposting ? (
+            <p className="eyebrow inline-flex items-center gap-1"><Leaf size={11} aria-hidden="true" /> Composting</p>
+          ) : <span />}
+          {onToday && isComposting && (
+            <span className="eyebrow inline-flex items-center gap-1"><Leaf size={11} aria-hidden="true" /> Composting</span>
+          )}
+        </div>
         <h3 className="card-title text-[22px] leading-tight">{project.title}</h3>
         {upNext ? (
           <p className="text-[15px] mt-1.5 font-medium">Next: {upNext}</p>
         ) : line ? (
           <p className="text-[14px] mt-1.5 line-clamp-2">{line}</p>
         ) : null}
-        {!onToday && (
-          <div className="mt-3"><CardAction label="Put on Today" onPress={() => onPutOnToday(project.id)} /></div>
-        )}
+        <div className="mt-3">
+          {onToday ? (
+            <CardAction
+              label={`Drop ${unit ? `a ${unit}` : 'a piece'}`}
+              icon={<Plus size={13} aria-hidden="true" />}
+              onPress={() => onDropPiece(project)}
+            />
+          ) : (
+            <CardAction label="Put on Today" onPress={() => onPutOnToday(project.id)} />
+          )}
+        </div>
       </div>
     </Pastel>
   )
@@ -203,6 +230,8 @@ export function StagedProjects({
     }
   }
 
+  const [dropProject, setDropProject] = useState<Project | null>(null)
+
   if (loading && projects.length === 0) {
     return <p className="py-8 text-center text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>Loading…</p>
   }
@@ -226,9 +255,13 @@ export function StagedProjects({
     <MotionConfig reducedMotion="user"><LayoutGroup>
     <div className="space-y-8">
       {groups.active.length > 0 && (
-        <Section id="stage-active" title="Working on">
+        <Section id="stage-active" title="In the studio">
           <div className={groups.active.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'space-y-4'}>
-            {groups.active.map(p => <Moves key={p.id} id={p.id}><ActiveCard project={p} thumb={thumbFor(p)} onPutOnToday={makeNow} /></Moves>)}
+            {groups.active.map(p => (
+              <Moves key={p.id} id={p.id}>
+                <ActiveCard project={p} thumb={thumbFor(p)} onPutOnToday={makeNow} onDropPiece={setDropProject} />
+              </Moves>
+            ))}
           </div>
         </Section>
       )}
@@ -271,6 +304,17 @@ export function StagedProjects({
         <ProjectIdeasHome />
       </section>
     </div>
+    {dropProject && (
+      <AddMadeSheet
+        projectId={dropProject.id}
+        projectTitle={dropProject.title}
+        unit={unitOf(dropProject)}
+        onAdded={() => {
+          window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: dropProject.id } }))
+        }}
+        onClose={() => setDropProject(null)}
+      />
+    )}
     </LayoutGroup></MotionConfig>
   )
 }
