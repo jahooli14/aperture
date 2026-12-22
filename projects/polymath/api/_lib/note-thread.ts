@@ -128,22 +128,12 @@ export async function startNoteThread(
 export const AUTO_PULLS_PER_DAY = 20
 
 /**
- * Every new note finds its true thing by itself, behind the save (gate, Sam:
- * "I'm driving. I won't see the toast… have it waiting"). Never throws.
+ * Disabled for cost discipline: "Go further" now runs strictly on-demand
+ * via `startNoteThread` when the user opens a note and taps it, rather than
+ * spending a Helium call in the background on every single capture.
  */
-export async function autoPullNote(supabase: SupabaseClient, userId: string, memoryId: string): Promise<void> {
-  try {
-    const since = new Date(Date.now() - 24 * 3600_000).toISOString()
-    const { count } = await supabase.from('sparks').select('id', { count: 'exact', head: true })
-      .eq('user_id', userId).eq('subject_kind', 'note_thread').gte('created_at', since)
-    if ((count ?? 0) >= AUTO_PULLS_PER_DAY) return
-    if (await latestNoteThread(supabase, userId, memoryId)) return
-    const trace: string[] = []
-    const out = await startNoteThread(supabase, userId, memoryId, trace)
-    if (!out.ok && out.status !== 422) console.warn('[note-thread] auto pull found nothing:', out.error, trace.join(' | '))
-  } catch (e) {
-    console.warn('[note-thread] auto pull failed:', e)
-  }
+export async function autoPullNote(_supabase: SupabaseClient, _userId: string, _memoryId: string): Promise<void> {
+  return
 }
 
 /** Notes whose true thing landed in the last 3 days and hasn't been opened: the dot on Notes. */

@@ -155,14 +155,12 @@ const noEcho = { recentTexts: [], resonance: '', corrections: '' }
 describe('the mull channel, end to end', () => {
   beforeEach(() => { generateText.mockReset() })
 
-  it('writes several short drafts at once when nobody is waiting, each from a different row', async () => {
+  it('writes one full-corpus draft of four even when nobody is waiting (cost discipline)', async () => {
     respond({ draft: [ONE_TAKE], judge: [ship(1)] })
     await bakeMull(fakeSupabase(corpus()).client, 'u1', noEcho, undefined, false, 30_000)
     const drafts = generateText.mock.calls.map(c => c[0] as string).filter(p => !p.includes('You are the last check'))
-    expect(drafts.length).toBeGreaterThan(1)
-    const starts = drafts.map(p => /START FROM \[(\w+)\]/.exec(p)?.[1]).filter(Boolean)
-    expect(new Set(starts).size).toBe(starts.length)
-    expect(drafts.every(p => /Up to 2 candidates/.test(p))).toBe(true)
+    expect(drafts.length).toBe(1)
+    expect(/Up to 4 candidates/.test(drafts[0])).toBe(true)
   })
 
   it('hands the draft their own words about what they want from takes', async () => {
@@ -828,7 +826,7 @@ describe('one thing to carry: the map, the forms and the spotlight', () => {
     respond({ draft: [ONE_TAKE], judge: [ship(1)] })
     await bakeMull(fakeSupabase(withIdea()).client, 'u1', undefined, [], false, 30_000)
     const drafts = generateText.mock.calls.map(c => c[0] as string).filter(p => !p.includes('You are the last check'))
-    expect(drafts.length).toBeGreaterThan(1)
+    expect(drafts.length).toBe(1)
     expect(drafts.filter(p => /THIS WEEK'S SPOTLIGHT is their idea "Memory house" \[P2\]/.test(p))).toHaveLength(1)
   })
 

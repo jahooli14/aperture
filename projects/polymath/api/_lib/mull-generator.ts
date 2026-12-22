@@ -60,15 +60,11 @@ export const SHELF_LIFE_HOURS = 96
 
 /** One to show, two banked behind it. */
 const QUESTIONS_PER_RUN = 3
-/** With this much time left and nobody waiting, write two drafts at once, a
- *  different lens each. The model writes about 80 tokens a second, so one
- *  draft of six takes would take longer than the whole budget; two drafts of
- *  three take as long as one. */
-const PARALLEL_DRAFT_MIN_MS = 18_000
-/** Parallel drafts, and how many candidates each writes. Short outputs in
- *  parallel take as long as the longest one. */
-const PARALLEL_CALLS = 2
-const CANDIDATES_PER_CALL = 2
+/** Single full-corpus draft per bake: sending the entire ~17k-token notebook
+ *  twice in parallel doubles input spend for marginal variety gain. */
+const PARALLEL_DRAFT_MIN_MS = Number.POSITIVE_INFINITY
+const PARALLEL_CALLS = 1
+const CANDIDATES_PER_CALL = 4
 
 /** Candidates per draft call; the judge sees all that pass the gates. */
 const CANDIDATES_PER_RUN = 4
@@ -675,7 +671,7 @@ export async function generateMull(
     ownFallback: !parallel,
     shapes: shapesFor(call, lens),
   })
-  const prompt = promptFor(0, reach ? 'elsewhere' : parallel && echo.live ? 'live' : undefined)
+  const prompt = promptFor(0, reach ? 'elsewhere' : echo.live ? 'live' : undefined)
   trace.push(`draft prompt: ${prompt.length} chars${echo.live ? `; live "${echo.live.title}"` : ''}${echo.spotlight ? `; spotlight "${echo.spotlight.title}"` : ''}`)
 
   const draftBudget = deadline - Date.now() - MIN_JUDGE_MS - TAIL_MS

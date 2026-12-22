@@ -27,8 +27,8 @@ import { MODELS } from './models.js'
 const MODEL = MODELS.QUALITY
 export const MIN_ROWS = 3
 export const MAX_LINES = 8
-/** Rebuilt at most this often. */
-export const REBUILD_HOURS = 20
+/** Rebuilt at most weekly: overarching themes don't shift overnight. */
+export const REBUILD_HOURS = 168
 
 export interface LineRow { kind: string; id: string; title: string; at?: string }
 export interface PortraitLine {
