@@ -8,6 +8,7 @@ const KIND: Record<SearchResult['type'], string> = {
   project: 'Project',
   article: 'Reading',
   suggestion: 'Taste',
+  episode: 'Podcast',
 }
 
 export function SearchAnswer({ text }: { text: string }) {

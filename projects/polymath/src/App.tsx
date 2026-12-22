@@ -146,6 +146,7 @@ function useIdleRoutePrefetch() {
       void import('./pages/ProjectsPage')
       void import('./pages/ListsPage')
       void import('./pages/ReadingPage')
+      void import('./pages/PodcastPage')
     }
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number

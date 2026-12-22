@@ -39,11 +39,13 @@ export function GlobalPodcastPlayer() {
   const playbackRate = usePodcastPlayerStore(s => s.playbackRate)
   const playRequestId = usePodcastPlayerStore(s => s.playRequestId)
   const pendingSeek = usePodcastPlayerStore(s => s.pendingSeek)
+  const justFinishedEpisodeId = usePodcastPlayerStore(s => s.justFinishedEpisodeId)
 
   const togglePlayPause = usePodcastPlayerStore(s => s.togglePlayPause)
   const pause = usePodcastPlayerStore(s => s.pause)
   const skipBy = usePodcastPlayerStore(s => s.skipBy)
   const dismiss = usePodcastPlayerStore(s => s.dismiss)
+  const clearJustFinished = usePodcastPlayerStore(s => s.clearJustFinished)
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [src, setSrc] = useState<string | null>(null)
@@ -336,10 +338,16 @@ export function GlobalPodcastPlayer() {
 
   const isReaderRoute = location.pathname.startsWith('/reading/') && location.pathname !== '/reading'
 
+  const isJustFinished =
+    Boolean(episode) &&
+    !isPlaying &&
+    currentTime === 0 &&
+    justFinishedEpisodeId === episode?.id
+
   const showMiniPlayer =
     Boolean(user) &&
     Boolean(episode) &&
-    (isPlaying || currentTime > 0) &&
+    (isPlaying || currentTime > 0 || isJustFinished) &&
     !isHiddenRoute
 
   // Let CSS --nav-clearance expand automatically while the floating mini-player is open.
@@ -355,7 +363,11 @@ export function GlobalPodcastPlayer() {
   }, [showMiniPlayer])
 
   const totalDur = duration || episode?.seconds || 0
-  const progressPct = totalDur > 0 ? Math.min(100, (currentTime / totalDur) * 100) : 0
+  const progressPct = isJustFinished
+    ? 100
+    : totalDur > 0
+      ? Math.min(100, (currentTime / totalDur) * 100)
+      : 0
 
   return (
     <>
@@ -387,7 +399,7 @@ export function GlobalPodcastPlayer() {
         >
           <div
             role="region"
-            aria-label="Podcast mini-player"
+            aria-label={isJustFinished ? 'Episode finished — talk back' : 'Podcast mini-player'}
             className="pointer-events-auto w-full max-w-md rounded-[16px] overflow-hidden"
             style={{
               background: 'var(--raised)',
@@ -401,102 +413,157 @@ export function GlobalPodcastPlayer() {
                 className="h-full transition-[width] duration-200"
                 style={{
                   width: `${progressPct}%`,
-                  background: 'var(--txt)',
+                  background: isJustFinished ? 'var(--peach)' : 'var(--txt)',
                 }}
               />
             </div>
 
-            <div className="flex items-center gap-1 px-2 py-1.5">
-              <button
-                type="button"
-                onClick={togglePlayPause}
-                aria-label={isPlaying ? 'Pause episode' : 'Play episode'}
-                className="min-w-[40px] min-h-[40px] w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-transform active:scale-95"
-                style={{
-                  background: 'var(--txt)',
-                  color: 'var(--brand-bg)',
-                }}
-              >
-                {isPlaying ? (
-                  <Pause size={16} fill="currentColor" />
-                ) : (
-                  <Play size={16} fill="currentColor" className="ml-0.5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate('/podcast')}
-                className="min-w-0 flex-1 min-h-[40px] px-1.5 text-left flex flex-col justify-center rounded-lg transition-colors hover:bg-[var(--raised-2)]"
-                aria-label="Open podcast studio"
-              >
-                <span
-                  className="text-[13px] font-semibold leading-tight truncate block"
-                  style={{ color: 'var(--txt)' }}
+            {isJustFinished ? (
+              <div className="flex items-center gap-2 px-2.5 py-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearJustFinished()
+                    navigate('/podcast')
+                  }}
+                  className="min-w-0 flex-1 min-h-[40px] px-1.5 text-left flex flex-col justify-center rounded-lg transition-colors hover:bg-[var(--raised-2)]"
+                  aria-label="Open finished episode in podcast studio"
                 >
-                  {episode.title ?? 'Venn Podcast'}
-                </span>
-                <span
-                  className="font-mono text-[11px] tabular-nums leading-tight mt-0.5 block"
+                  <span
+                    className="font-mono text-[11px] uppercase tracking-[0.12em] leading-tight block"
+                    style={{ color: 'var(--mut)' }}
+                  >
+                    Finished
+                  </span>
+                  <span
+                    className="text-[13px] font-semibold leading-tight truncate block mt-0.5"
+                    style={{ color: 'var(--txt)' }}
+                  >
+                    {episode.carry?.trim() || episode.title || 'Your episode'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearJustFinished()
+                    navigate('/podcast?talk=1')
+                  }}
+                  className="on-pastel min-h-[40px] px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-bold flex-shrink-0 transition-transform active:scale-95"
+                  style={{
+                    background: 'var(--peach)',
+                    color: 'var(--ink)',
+                    border: '1.5px solid var(--ink)',
+                    boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.2)',
+                  }}
+                >
+                  <Mic size={14} aria-hidden />
+                  Answer Ana &amp; Cal
+                </button>
+
+                <button
+                  type="button"
+                  onClick={dismiss}
+                  aria-label="Dismiss finished episode bar"
+                  className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
                   style={{ color: 'var(--mut)' }}
                 >
-                  {formatDuration(currentTime)} / {formatDuration(totalDur)}
-                </span>
-              </button>
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1 px-2 py-1.5">
+                <button
+                  type="button"
+                  onClick={togglePlayPause}
+                  aria-label={isPlaying ? 'Pause episode' : 'Play episode'}
+                  className="min-w-[40px] min-h-[40px] w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-transform active:scale-95"
+                  style={{
+                    background: 'var(--txt)',
+                    color: 'var(--brand-bg)',
+                  }}
+                >
+                  {isPlaying ? (
+                    <Pause size={16} fill="currentColor" />
+                  ) : (
+                    <Play size={16} fill="currentColor" className="ml-0.5" />
+                  )}
+                </button>
 
-              <button
-                type="button"
-                onClick={() => skipBy(-15)}
-                aria-label="Skip back 15 seconds"
-                className="min-w-[40px] min-h-[40px] rounded-lg flex flex-col items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
-                style={{ color: 'var(--txt)' }}
-              >
-                <RotateCcw size={14} aria-hidden />
-                <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
-                  15
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/podcast')}
+                  className="min-w-0 flex-1 min-h-[40px] px-1.5 text-left flex flex-col justify-center rounded-lg transition-colors hover:bg-[var(--raised-2)]"
+                  aria-label="Open podcast studio"
+                >
+                  <span
+                    className="text-[13px] font-semibold leading-tight truncate block"
+                    style={{ color: 'var(--txt)' }}
+                  >
+                    {episode.title ?? 'Venn Podcast'}
+                  </span>
+                  <span
+                    className="font-mono text-[11px] tabular-nums leading-tight mt-0.5 block"
+                    style={{ color: 'var(--mut)' }}
+                  >
+                    {formatDuration(currentTime)} / {formatDuration(totalDur)}
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => skipBy(15)}
-                aria-label="Skip forward 15 seconds"
-                className="min-w-[40px] min-h-[40px] rounded-lg flex flex-col items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
-                style={{ color: 'var(--txt)' }}
-              >
-                <RotateCw size={14} aria-hidden />
-                <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
-                  15
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => skipBy(-15)}
+                  aria-label="Skip back 15 seconds"
+                  className="min-w-[40px] min-h-[40px] rounded-lg flex flex-col items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
+                  style={{ color: 'var(--txt)' }}
+                >
+                  <RotateCcw size={14} aria-hidden />
+                  <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
+                    15
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  pause()
-                  navigate('/podcast?talk=1')
-                }}
-                aria-label="Talk back to this episode"
-                className="on-pastel min-w-[40px] min-h-[40px] w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-transform active:scale-95"
-                style={{
-                  background: 'var(--peach)',
-                  color: 'var(--ink)',
-                  border: '1.5px solid var(--ink)',
-                }}
-              >
-                <Mic size={15} aria-hidden />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => skipBy(15)}
+                  aria-label="Skip forward 15 seconds"
+                  className="min-w-[40px] min-h-[40px] rounded-lg flex flex-col items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
+                  style={{ color: 'var(--txt)' }}
+                >
+                  <RotateCw size={14} aria-hidden />
+                  <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>
+                    15
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={dismiss}
-                aria-label="Close mini-player"
-                className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
-                style={{ color: 'var(--mut)' }}
-              >
-                <X size={16} aria-hidden />
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    pause()
+                    navigate('/podcast?talk=1')
+                  }}
+                  aria-label="Talk back to this episode"
+                  className="on-pastel min-w-[40px] min-h-[40px] w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-transform active:scale-95"
+                  style={{
+                    background: 'var(--peach)',
+                    color: 'var(--ink)',
+                    border: '1.5px solid var(--ink)',
+                  }}
+                >
+                  <Mic size={15} aria-hidden />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={dismiss}
+                  aria-label="Close mini-player"
+                  className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
+                  style={{ color: 'var(--mut)' }}
+                >
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

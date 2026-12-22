@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, ChevronRight, ListPlus, Search, X } from 'lucide-react'
 import { useListStore } from '../../stores/useListStore'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
-import { cn } from '../../lib/utils'
 import { motion } from 'framer-motion'
 import { useToast } from '../ui/toast'
 import { ListIcon } from '../../lib/listTheme'
@@ -23,6 +23,8 @@ interface AddItemToListDialogProps {
 }
 
 export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialogProps) {
+    const location = useLocation()
+    const navigate = useNavigate()
     const { lists, fetchLists, addListItem } = useListStore()
     const { addToast } = useToast()
     const [selectedListId, setSelectedListId] = useState<string | null>(null)
@@ -30,47 +32,71 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
     const [searchQuery, setSearchQuery] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
 
+    // If the user is already viewing a shelf (/lists/:id), pre-select it so
+    // tapping + -> Like jumps straight to typing the item.
+    const routeListId = location.pathname.match(/^\/lists\/([^/]+)$/)?.[1] ?? null
+
     useEffect(() => {
         if (!isOpen) return
-        setSelectedListId(null)
+        const currentLists = useListStore.getState().lists
+        const matchingRouteList = routeListId && currentLists.some(l => l.id === routeListId) ? routeListId : null
+        setSelectedListId(matchingRouteList)
         setContent('')
         setSearchQuery('')
         // The persisted lists are already on screen, so the refresh waits
         // until the sheet has stopped moving instead of re-rendering under it.
         // Only a first-ever open has nothing to show and fetches at once.
-        if (useListStore.getState().lists.length === 0) {
+        if (currentLists.length === 0) {
             void fetchLists()
             return
         }
         const t = setTimeout(() => { void fetchLists() }, 500)
         return () => clearTimeout(t)
-    }, [isOpen, fetchLists])
+    }, [isOpen, fetchLists, routeListId])
 
     const filteredLists = lists.filter(l =>
         l.title.toLowerCase().includes(searchQuery.toLowerCase())
     )
 
+    const selectedList = lists.find(l => l.id === selectedListId)
+
     const handleSubmit = (e?: React.FormEvent) => {
         e?.preventDefault()
         if (!selectedListId || !content.trim() || isSubmitting) return
 
-        // Fire-and-forget: the store applies the optimistic add
-        // synchronously, so the new item is visible the moment the dialog
-        // closes — works the same whether we're online or offline.
+        const targetId = selectedListId
+        const targetTitle = selectedList?.title ?? 'shelf'
+        const trimmed = content.trim()
+        const alreadyOnTarget = routeListId === targetId
+
+        // Optimistic add is applied synchronously by the store; surface a clear
+        // toast naming the shelf (and handle any server failure honestly).
         setIsSubmitting(true)
         void addListItem({
-            list_id: selectedListId,
-            content: content.trim(),
+            list_id: targetId,
+            content: trimmed,
             status: 'pending'
-        }).finally(() => setIsSubmitting(false))
+        })
+            .then(() => {
+                addToast({
+                    title: `Added to ${targetTitle}`,
+                    variant: 'success',
+                    action: alreadyOnTarget ? undefined : { label: 'Open', onClick: () => navigate(`/lists/${targetId}`) },
+                })
+            })
+            .catch(() => {
+                addToast({
+                    title: `Couldn't add to ${targetTitle}`,
+                    description: 'Try again in a moment.',
+                    variant: 'destructive',
+                })
+            })
+            .finally(() => setIsSubmitting(false))
 
-        addToast({ title: "Added to list", variant: "success" })
         setContent('')
         setSelectedListId(null)
         onOpenChange(false)
     }
-
-    const selectedList = lists.find(l => l.id === selectedListId)
 
     return (
         <BottomSheet open={isOpen} onOpenChange={onOpenChange}>
@@ -78,32 +104,35 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                 <BottomSheetHeader>
                     <div className="flex items-center gap-3 mb-2">
                         <ListPlus className="h-6 w-6" style={{ color: "var(--brand-primary)" }} />
-                        <BottomSheetTitle>Add to List</BottomSheetTitle>
+                        <BottomSheetTitle>Add to Shelf</BottomSheetTitle>
                     </div>
                     <BottomSheetDescription>
-                        {selectedListId ? `Adding to ${selectedList?.title}` : 'Choose a list'}
+                        {selectedListId ? `Adding to ${selectedList?.title}` : 'Choose a shelf'}
                     </BottomSheetDescription>
                 </BottomSheetHeader>
 
                 <div className="space-y-4 mt-6">
                     {!selectedListId ? (
                         <div className="space-y-4">
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: "var(--brand-primary)" }} />
-                                <Input
-                                    placeholder="Search your lists…"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pl-10 bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
-                                    data-autofocus
-                                />
-                            </div>
+                            {lists.length > 4 && (
+                                <div className="relative">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: "var(--brand-primary)" }} />
+                                    <Input
+                                        placeholder="Search your shelves…"
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className="pl-10 bg-[var(--raised)] border-[var(--edge-bold)] text-[var(--txt)] focus:border-[var(--peach)] placeholder:text-[var(--brand-text-muted)]"
+                                        data-autofocus
+                                    />
+                                </div>
+                            )}
 
                             <div className="grid grid-cols-1 gap-2 max-h-[300px] overflow-y-auto pr-1">
                                 {filteredLists.length > 0 ? (
                                     filteredLists.map((list, idx) => (
                                         <button
                                             key={list.id}
+                                            type="button"
                                             onClick={() => setSelectedListId(list.id)}
                                             className="on-pastel flex items-center justify-between p-3.5 rounded-2xl transition-all group active:scale-[0.99]"
                                             style={{ backgroundColor: ['var(--peach)', 'var(--butter)', 'var(--mint)', 'var(--lilac)', 'var(--sky)'][idx % 5] }}
@@ -111,7 +140,7 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                             <div className="flex items-center gap-3">
                                                 <div
                                                     className="h-9 w-9 rounded-xl flex items-center justify-center"
-                                                    style={{ backgroundColor: 'rgba(17,21,42,0.12)' }}
+                                                    style={{ backgroundColor: 'rgba(17,21,42,0.12)', color: 'var(--ink)' }}
                                                 >
                                                     {list.icon
                                                         ? <span className="text-lg">{list.icon}</span>
@@ -119,15 +148,27 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                                 </div>
                                                 <div className="text-left">
                                                     <p className="text-[15px] font-bold" style={{ color: "var(--ink)" }}>{list.title}</p>
-                                                    <p className="text-xs" style={{ color: "var(--brand-text-muted)" }}>{list.item_count || 0} items</p>
+                                                    <p className="text-xs" style={{ color: "#343a63" }}>{list.item_count || 0} items</p>
                                                 </div>
                                             </div>
                                             <ChevronRight className="h-4 w-4" style={{ color: "var(--ink)" }} />
                                         </button>
                                     ))
+                                ) : lists.length > 0 ? (
+                                    <div className="text-center py-8 space-y-2">
+                                        <p className="text-sm" style={{ color: "var(--brand-text-secondary)" }}>No shelves match “{searchQuery.trim()}”.</p>
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearchQuery('')}
+                                            className="text-xs font-semibold underline underline-offset-2 min-h-[36px] px-2"
+                                            style={{ color: "var(--txt)" }}
+                                        >
+                                            Clear search
+                                        </button>
+                                    </div>
                                 ) : (
                                     <div className="text-center py-8">
-                                        <p className="text-sm" style={{ color: "var(--brand-text-secondary)" }}>You don't have a list yet. Make one on the Lists page first.</p>
+                                        <p className="text-sm" style={{ color: "var(--brand-text-secondary)" }}>You don&apos;t have a shelf yet. Make one on the Likes page first.</p>
                                     </div>
                                 )}
                             </div>
@@ -160,14 +201,14 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                     ) : null}
                                 </div>
                                 <div className="flex-1">
-                                    <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--brand-text-muted)" }}>Which list</p>
+                                    <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--brand-text-muted)" }}>Shelf</p>
                                     <p className="text-lg font-bold" style={{ color: "var(--brand-text-primary)" }}>{selectedList?.title}</p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => setSelectedListId(null)}
-                                    aria-label="Choose a different list"
-                                    className="p-2 transition-colors hover:bg-[var(--raised-2)] rounded-lg"
+                                    aria-label="Choose a different shelf"
+                                    className="min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors hover:bg-[var(--raised-2)] rounded-lg"
                                     style={{ color: "var(--brand-primary)" }}
                                 >
                                     <X className="h-4 w-4" />
@@ -178,6 +219,7 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                 <div className="space-y-2">
                                     <Label className="font-bold text-xs uppercase tracking-widest text-[var(--brand-text-muted)]">What are we adding?</Label>
                                     <Input
+                                        autoFocus
                                         placeholder="Enter item name..."
                                         value={content}
                                         onChange={(e) => setContent(e.target.value)}
@@ -189,18 +231,17 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
                                     <Button
                                         type="submit"
                                         disabled={isSubmitting || !content.trim()}
-                                        className="w-full h-12 font-bold flex items-center justify-center gap-2 touch-manipulation"
+                                        className="on-pastel w-full h-12 font-bold flex items-center justify-center gap-2 touch-manipulation rounded-xl"
                                         style={{
-                                          background: 'var(--raised-2)',
-                                          border: '1px solid var(--edge-bold)',
-                                          borderRadius: '4px',
-                                          color: 'var(--brand-primary)',
+                                          background: 'var(--peach)',
+                                          border: '1.5px solid var(--ink)',
+                                          color: 'var(--ink)',
                                         }}
                                     >
                                         {isSubmitting ? 'Adding...' : (
                                             <>
                                                 <Check className="h-5 w-5" />
-                                                Add to List
+                                                Add to {selectedList?.title ?? 'Shelf'}
                                             </>
                                         )}
                                     </Button>

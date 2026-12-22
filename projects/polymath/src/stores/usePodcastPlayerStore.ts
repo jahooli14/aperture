@@ -142,6 +142,8 @@ interface PodcastPlayerState {
   pendingSeek: number | null
   /** Newest ready, non-expired episode with audio not yet listened/completed. */
   latestUnlistened: VennEpisode | null
+  /** Set when an episode naturally finishes playing so the mini-player can invite a Talk Back reply. */
+  justFinishedEpisodeId: string | null
 
   // Persisted fields
   persistedEpisodeId: string | null
@@ -161,6 +163,7 @@ interface PodcastPlayerState {
   setPlaybackRate: (rate: number) => void
   cyclePlaybackRate: () => void
   dismiss: () => void
+  clearJustFinished: () => void
   markListened: (id: string) => void
   syncReadyEpisodes: (episodes: VennEpisode[]) => void
   updateEpisodeUrl: (id: string, url: string) => void
@@ -206,6 +209,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   playRequestId: 0,
   pendingSeek: null,
   latestUnlistened: null,
+  justFinishedEpisodeId: null,
 
   persistedEpisodeId: initial.episodeId,
   persistedTime: initial.currentTime,
@@ -259,6 +263,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       persistedEpisodeId: ep.id,
       persistedTime: resumeTime,
       positions: nextPositions,
+      justFinishedEpisodeId: null,
     })
     persistSnapshot({
       persistedEpisodeId: ep.id,
@@ -419,8 +424,15 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       currentTime: 0,
       duration: 0,
       pendingSeek: null,
+      justFinishedEpisodeId: null,
       positions: nextPositions,
     })
+  },
+
+  clearJustFinished: () => {
+    if (get().justFinishedEpisodeId !== null) {
+      set({ justFinishedEpisodeId: null })
+    }
   },
 
   markListened: (id) => {
@@ -563,6 +575,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       readyEpisodeIds: nextReady,
       positions: nextPositions,
       ...(state.latestUnlistened?.id === id ? { latestUnlistened: null } : {}),
+      ...(state.justFinishedEpisodeId === id ? { justFinishedEpisodeId: null } : {}),
       ...(isActive
         ? {
             episode: null,
@@ -587,7 +600,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   },
 
   _onAudioPlay: () => {
-    set({ isPlaying: true })
+    set({ isPlaying: true, justFinishedEpisodeId: null })
   },
 
   _onAudioPause: () => {
@@ -628,6 +641,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
       positions: nextPositions,
       completedIds: nextCompleted,
       listenedIds: nextListened,
+      justFinishedEpisodeId: epId ?? null,
       ...(epId && state.latestUnlistened?.id === epId ? { latestUnlistened: null } : {}),
     })
     if (epId) {

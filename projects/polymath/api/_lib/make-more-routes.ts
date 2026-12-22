@@ -36,16 +36,19 @@ async function loadPast(
   supabase: SupabaseClient, userId: string, projectId: string,
   input: { note: string | null; pastNotes: string[]; captures: string[] },
 ): Promise<string[]> {
-  const [pinned, triaged, pieces] = await Promise.all([
+  const [pinned, pinnedObj, triaged, pieces] = await Promise.all([
     supabase.from('memories').select('body, orig_transcript, tags, created_at').eq('user_id', userId)
       .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`)).order('created_at', { ascending: false }).limit(20),
+    supabase.from('memories').select('body, orig_transcript, tags, created_at').eq('user_id', userId)
+      .filter('source_reference->>type', 'eq', 'project').filter('source_reference->>id', 'eq', projectId)
+      .order('created_at', { ascending: false }).limit(20),
     supabase.from('memories').select('body, orig_transcript, tags, created_at').eq('user_id', userId)
       .filter('triage->>project_id', 'eq', projectId).order('created_at', { ascending: false }).limit(20),
     supabase.from('project_outputs').select('title, note, made_on').eq('user_id', userId).eq('project_id', projectId)
       .not('note', 'is', null).order('made_on', { ascending: false }).limit(20),
   ])
   type M = { body: string | null; orig_transcript: string | null; tags: string[] | null; created_at: string }
-  const notes = [...(pinned.data ?? []), ...(triaged.data ?? [])] as M[]
+  const notes = [...(pinned.data ?? []), ...(pinnedObj.data ?? []), ...(triaged.data ?? [])] as M[]
   const own = notes
     .filter(m => !(m.tags ?? []).some(t => (APP_AUTHORED_TAGS as readonly string[]).includes(t)))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))

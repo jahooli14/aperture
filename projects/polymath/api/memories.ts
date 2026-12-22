@@ -605,6 +605,7 @@ async function handleCapture(req: VercelRequest, res: VercelResponse, supabase: 
           temperature: 0.7, // Reduced for more consistent results
           maxOutputTokens: 500,
           responseMimeType: 'application/json',
+          ...thinkingFragment('minimal'),
           responseSchema: {
             type: SchemaType.OBJECT,
             properties: {

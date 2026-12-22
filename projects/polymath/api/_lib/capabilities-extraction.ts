@@ -2,6 +2,7 @@ import { getSupabaseClient } from './supabase.js'
 import { generateEmbedding, cosineSimilarity } from './gemini-embeddings.js'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { MODELS } from './models.js'
+import { thinkingFragment } from './gemini-thinking.js'
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
 
@@ -93,7 +94,7 @@ export async function extractCapabilities(userId: string) {
     // 2. Analyze with Gemini 3 Flash (Reliable JSON)
     const model = genAI.getGenerativeModel({
       model: MODELS.DEFAULT_CHAT,
-      generationConfig: { responseMimeType: 'application/json' }
+      generationConfig: { responseMimeType: 'application/json', ...thinkingFragment('low') }
     })
 
     const prompt = `Analyze the provided User Projects and Thoughts to extract a list of the user's "Capabilities".

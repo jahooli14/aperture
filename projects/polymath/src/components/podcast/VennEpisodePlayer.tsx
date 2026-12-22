@@ -125,6 +125,7 @@ export function VennEpisodePlayer({
   episode,
   onDelete,
   defaultExpanded = false,
+  focused = false,
   isLatest = false,
   onFollowUp,
   busyMaking = false,
@@ -132,6 +133,7 @@ export function VennEpisodePlayer({
   episode: VennEpisode
   onDelete?: (id: string) => void
   defaultExpanded?: boolean
+  focused?: boolean
   isLatest?: boolean
   onFollowUp?: () => void
   busyMaking?: boolean
@@ -165,7 +167,7 @@ export function VennEpisodePlayer({
   const isCompleted = completedIds.includes(episode.id) || listenedIds.includes(episode.id)
   const remainingSec = totalDur > 0 && current > 5 && current < totalDur - 5 ? totalDur - current : 0
 
-  const [expanded, setExpanded] = useState(defaultExpanded)
+  const [expanded, setExpanded] = useState(defaultExpanded || focused)
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const [talkOpen, setTalkOpen] = useState(false)
   const [talkAutoStart, setTalkAutoStart] = useState(false)
@@ -184,6 +186,10 @@ export function VennEpisodePlayer({
   const waveformRef = useRef<HTMLDivElement | null>(null)
   const draggingRef = useRef(false)
   const activeTurnElRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (focused) setExpanded(true)
+  }, [focused])
 
   // Hydrate persisted Talk Back reply for this episode across reloads.
   const persistedTalkBack = useMemo(() => {
@@ -220,7 +226,10 @@ export function VennEpisodePlayer({
     const next = new URLSearchParams(searchParams)
     next.delete('talk')
     setSearchParams(next, { replace: true })
-  }, [searchParams, setSearchParams, isActive, activeEpisode, defaultExpanded])
+    window.requestAnimationFrame(() => {
+      document.getElementById(`episode-${episode.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }, [searchParams, setSearchParams, isActive, activeEpisode, defaultExpanded, episode.id])
 
   // The takeaway is tried on one thing they're making: saying how it went is
   // an Update on that project, not a loose reaction.

@@ -43,6 +43,7 @@ describe('usePodcastPlayerStore', () => {
       completedIds: [],
       readyEpisodeIds: [],
       latestUnlistened: null,
+      justFinishedEpisodeId: null,
     })
   })
 
@@ -82,7 +83,7 @@ describe('usePodcastPlayerStore', () => {
     expect(usePodcastPlayerStore.getState().completedIds).toContain('ep-1')
   })
 
-  it('marks completed/listened and resets position on ended', () => {
+  it('marks completed/listened, sets justFinishedEpisodeId, and resets position on ended', () => {
     const ep = makeEpisode('ep-2', 100)
     usePodcastPlayerStore.getState().playEpisode(ep)
     usePodcastPlayerStore.getState()._onAudioTimeUpdate(50)
@@ -94,6 +95,10 @@ describe('usePodcastPlayerStore', () => {
     expect(state.positions['ep-2']).toBeUndefined()
     expect(state.listenedIds).toContain('ep-2')
     expect(state.completedIds).toContain('ep-2')
+    expect(state.justFinishedEpisodeId).toBe('ep-2')
+
+    usePodcastPlayerStore.getState().clearJustFinished()
+    expect(usePodcastPlayerStore.getState().justFinishedEpisodeId).toBeNull()
   })
 
   it('avoids double play() by not incrementing playRequestId when reusing loaded audio', () => {

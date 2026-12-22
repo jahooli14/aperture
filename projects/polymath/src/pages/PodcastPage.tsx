@@ -189,6 +189,20 @@ function PodcastStudioInner() {
   // as soon as the shelf has loaded (so a running one isn't doubled).
   const location = useLocation()
   const navigate = useNavigate()
+  const focusedEpisodeId = useMemo(
+    () => new URLSearchParams(location.search).get('episode'),
+    [location.search],
+  )
+  const scrolledEpisodeRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focusedEpisodeId || loading || scrolledEpisodeRef.current === focusedEpisodeId) return
+    const target = document.getElementById(`episode-${focusedEpisodeId}`)
+    if (target) {
+      scrolledEpisodeRef.current = focusedEpisodeId
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [focusedEpisodeId, loading, episodes])
+
   const startedFromLink = useRef(false)
   useEffect(() => {
     const make = (location.state as { make?: EpisodeRequest } | null)?.make
@@ -532,15 +546,17 @@ function PodcastStudioInner() {
                     </div>
                   </div>
                 ) : (
-                  <VennEpisodePlayer
-                    key={ep.id}
-                    episode={ep}
-                    onDelete={id => { void handleDelete(id) }}
-                    defaultExpanded={idx === 0}
-                    isLatest={latestReady?.id === ep.id}
-                    onFollowUp={() => { void handleCreate() }}
-                    busyMaking={isBusy}
-                  />
+                  <div key={ep.id} id={`episode-${ep.id}`} className="scroll-mt-20">
+                    <VennEpisodePlayer
+                      episode={ep}
+                      onDelete={id => { void handleDelete(id) }}
+                      defaultExpanded={focusedEpisodeId ? ep.id === focusedEpisodeId : idx === 0}
+                      focused={focusedEpisodeId === ep.id}
+                      isLatest={latestReady?.id === ep.id}
+                      onFollowUp={() => { void handleCreate() }}
+                      busyMaking={isBusy}
+                    />
+                  </div>
                 ),
               )}
             </div>

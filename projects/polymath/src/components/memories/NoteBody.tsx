@@ -37,7 +37,16 @@ export function NoteBody({ memory }: { memory: Memory }) {
           ))}
         </div>
       ) : (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <p
+              className="text-[17px] leading-[1.65] whitespace-pre-wrap"
+              style={{ color: 'var(--txt)', fontFamily: 'var(--brand-font-reading)' }}
+            >
+              {memory.body}
+            </p>
+          }
+        >
           <MarkdownRenderer
             content={memory.body}
             className="text-[17px] leading-[1.65]"

@@ -2,6 +2,7 @@ import { supabase } from './supabase.js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import type { EvolutionaryFeedback, FeedbackSummary } from './types.js';
 import { MODELS } from './models.js';
+import { thinkingFragment } from '../gemini-thinking.js';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -13,7 +14,10 @@ function getGenAI() {
 }
 
 function getSummarizerModel() {
-  return getGenAI().getGenerativeModel({ model: MODELS.SUMMARIZE });
+  return getGenAI().getGenerativeModel({
+    model: MODELS.SUMMARIZE,
+    generationConfig: { ...thinkingFragment('low', MODELS.SUMMARIZE) },
+  });
 }
 
 /**

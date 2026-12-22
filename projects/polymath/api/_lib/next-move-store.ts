@@ -33,7 +33,7 @@ export async function loadMoveContext(
   projectId: string,
   overrides: Overrides = {},
 ): Promise<MoveContext | null> {
-  const [projectRes, sessionsRes, fragmentsRes, madeRes, triagedRes, pinnedRes] = await Promise.all([
+  const [projectRes, sessionsRes, fragmentsRes, madeRes, triagedRes, pinnedRes, pinnedObjRes] = await Promise.all([
     supabase
       .from('projects')
       .select('title, description, metadata, last_closeout_text, last_session_ended_at, created_at')
@@ -69,6 +69,12 @@ export async function loadMoveContext(
       .from('memories').select('created_at')
       .eq('user_id', userId).filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
       .order('created_at', { ascending: false }).limit(1),
+    supabase
+      .from('memories').select('created_at')
+      .eq('user_id', userId)
+      .filter('source_reference->>type', 'eq', 'project')
+      .filter('source_reference->>id', 'eq', projectId)
+      .order('created_at', { ascending: false }).limit(1),
   ])
   if (projectRes.error || !projectRes.data) {
     console.error('[next-move] project load failed:', projectRes.error?.message)
@@ -94,7 +100,7 @@ export async function loadMoveContext(
 
   // A piece made counts as work, so a project with a photo from last week
   // isn't treated as a month away.
-  const lastNote = [...(triagedRes.data ?? []), ...(pinnedRes.data ?? [])]
+  const lastNote = [...(triagedRes.data ?? []), ...(pinnedRes.data ?? []), ...(pinnedObjRes.data ?? [])]
     .map(r => String((r as { created_at: string }).created_at)).sort().pop() ?? null
   const lastWorked = [project.last_session_ended_at || project.created_at, latestMade(made), lastNote]
     .filter((d): d is string => !!d).sort().pop() ?? null

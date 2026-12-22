@@ -831,6 +831,12 @@ export function ReaderPage() {
             onChoose={handleVerdict}
             onUndo={() => handleVerdict(null)}
             onCaptureThought={() => setShowVoiceNote(true)}
+            onMakeEpisode={() => {
+              const gistLines = Array.isArray(gist?.bullets) ? gist.bullets.filter(Boolean).join(' ') : ''
+              const detail = gistLines || article.excerpt?.trim() || ''
+              const prompt = detail ? `${article.title}\n${detail}`.slice(0, 600) : article.title
+              navigate('/podcast', { state: { make: { mode: 'custom', prompt } } })
+            }}
             onDone={goBack}
           />
         </main>

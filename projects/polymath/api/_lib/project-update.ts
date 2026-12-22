@@ -84,15 +84,36 @@ export async function saveProjectUpdate(
   // "147" 9s later) replaces the first note's words instead of adding one.
   const correcting = recentRows.find(r => isCorrectedResend(r.orig_transcript, clean)) ?? null
 
-  // Their earlier updates, for the one thing worth noticing.
-  const { data: earlierRows } = await supabase
-    .from('memories').select('orig_transcript, body, created_at')
-    .eq('user_id', userId)
-    .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
-    .gte('created_at', new Date(Date.now() - 60 * 86_400_000).toISOString())
-    .order('created_at', { ascending: false })
-    .limit(6)
-  const earlier: EarlierUpdate[] = ((earlierRows ?? []) as { orig_transcript: string | null; body: string | null; created_at: string }[])
+  // Their earlier updates & filed project notes, for the one thing worth noticing.
+  const since60d = new Date(Date.now() - 60 * 86_400_000).toISOString()
+  const [earlierStrRes, earlierObjRes] = await Promise.all([
+    supabase
+      .from('memories').select('id, orig_transcript, body, created_at')
+      .eq('user_id', userId)
+      .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
+      .gte('created_at', since60d)
+      .order('created_at', { ascending: false })
+      .limit(6),
+    supabase
+      .from('memories').select('id, orig_transcript, body, created_at')
+      .eq('user_id', userId)
+      .filter('source_reference->>type', 'eq', 'project')
+      .filter('source_reference->>id', 'eq', projectId)
+      .gte('created_at', since60d)
+      .order('created_at', { ascending: false })
+      .limit(6),
+  ])
+  const seenEarlierIds = new Set<string>()
+  const earlierRows = [...(earlierStrRes.data ?? []), ...(earlierObjRes.data ?? [])]
+    .filter((r: { id?: string }) => {
+      if (!r.id) return true
+      if (seenEarlierIds.has(r.id)) return false
+      seenEarlierIds.add(r.id)
+      return true
+    })
+    .sort((a: { created_at: string }, b: { created_at: string }) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 6)
+  const earlier: EarlierUpdate[] = (earlierRows as { orig_transcript: string | null; body: string | null; created_at: string }[])
     .map(r => ({ text: (r.orig_transcript || r.body || '').trim(), at: r.created_at }))
     .filter(e => e.text)
   // What they said earlier in this sitting: the move and "Noticed" read the

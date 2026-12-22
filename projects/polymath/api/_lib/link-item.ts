@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { cosineSimilarity, generateEmbedding } from './gemini-embeddings.js'
 import { MODELS } from './models.js'
+import { thinkingFragment } from './gemini-thinking.js'
 
 export interface LinkItemParams {
   itemId: string
@@ -151,7 +152,7 @@ Be specific: mention actual shared concepts. Do not say "both are about X".`
   try {
     const result = await model.generateContent({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json' },
+      generationConfig: { responseMimeType: 'application/json', ...thinkingFragment('low') },
     })
     const text = result.response.text()
     const match = text.match(/\[[\s\S]*?\]/)

@@ -1,7 +1,8 @@
 import { readingDb } from './db'
+import type { VennEpisode } from './vennPodcast'
 
 export interface SearchResult {
-  type: 'memory' | 'project' | 'article' | 'suggestion'
+  type: 'memory' | 'project' | 'article' | 'suggestion' | 'episode'
   id: string
   title: string
   body?: string
@@ -24,7 +25,59 @@ export interface SearchResponse {
     projects: number
     articles: number
     suggestions: number
+    episodes?: number
   }
+}
+
+/**
+ * Pure client-side matcher for ready Venn Podcast episodes across title,
+ * summary, closing question, outside lens, threads, and transcript turns.
+ */
+export function searchEpisodes(episodes: VennEpisode[], searchQuery: string): SearchResult[] {
+  const q = searchQuery.trim().toLowerCase()
+  if (q.length < 2) return []
+  const tokens = q.split(/\s+/).filter(Boolean)
+
+  const matches: SearchResult[] = []
+  for (const ep of episodes) {
+    if (ep.status !== 'ready') continue
+    const title = ep.title?.trim() || 'Untitled episode'
+    const summary = ep.summary?.trim() || ''
+    const carry = ep.carry?.trim() || ''
+    const lens = ep.outside_lens?.trim() || ''
+    const threads = (ep.threads ?? []).join(' ')
+    const turns = ep.script?.turns ?? []
+    const transcriptText = turns.map(t => t.line).join(' ')
+
+    const primaryHaystack = `${title} ${summary} ${carry} ${lens} ${threads}`.toLowerCase()
+    const fullHaystack = `${primaryHaystack} ${transcriptText.toLowerCase()}`
+
+    if (!tokens.every(tok => fullHaystack.includes(tok))) continue
+
+    const matchedPrimary = tokens.every(tok => primaryHaystack.includes(tok))
+    let snippet = summary || carry || lens
+    if (!matchedPrimary) {
+      const hitTurn = turns.find(t => {
+        const lower = t.line.toLowerCase()
+        return tokens.some(tok => lower.includes(tok))
+      })
+      if (hitTurn) {
+        const who = hitTurn.speaker?.trim() || hitTurn.who?.trim()
+        snippet = who ? `${who}: ${hitTurn.line}` : hitTurn.line
+      }
+    }
+
+    matches.push({
+      type: 'episode',
+      id: ep.id,
+      title,
+      description: snippet,
+      score: matchedPrimary ? 0.92 : 0.78,
+      created_at: ep.created_at,
+    })
+  }
+
+  return matches.sort((a, b) => b.score - a.score || Date.parse(b.created_at) - Date.parse(a.created_at))
 }
 
 /** Same rule as the server's isQuestionQuery (api/memories.ts). */

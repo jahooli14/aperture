@@ -1,10 +1,12 @@
 /** Quiet links under a note: turn it into an idea, or add it to a project. */
 import { useMemo, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Check } from 'lucide-react'
 import type { Memory, Project } from '../../types'
 import { useMemoryStore } from '../../stores/useMemoryStore'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { newIdeaInput, projectStage } from '../../lib/projectStage'
+import { noteProjectId } from '../../lib/notesList'
 import { useToast } from '../ui/toast'
 import { haptic } from '../../utils/haptics'
 import { api } from '../../lib/apiClient'
@@ -35,6 +37,12 @@ export function NoteFiling({
   const turning = turningIntoIdea ?? localTurning
 
   useEffect(() => { setPickerOpen(false); setShowAllProjects(false); setAdding(null) }, [memory.id])
+
+  const filedProjectId = noteProjectId(memory)
+  const filedProject = useMemo(
+    () => (filedProjectId ? allProjects.find(p => p.id === filedProjectId) ?? null : null),
+    [allProjects, filedProjectId],
+  )
 
   const allTargets = useMemo(() => allProjects
     .filter(p => p.status !== 'completed' && p.status !== 'graveyard' && p.status !== 'archived' && p.status !== 'abandoned')
@@ -72,6 +80,10 @@ export function NoteFiling({
 
   const addToProject = async (project: Project) => {
     if (adding) return
+    if (project.id === filedProjectId) {
+      setPickerOpen(false)
+      return
+    }
     setAdding(project.id)
     try {
       const { memory: updated } = await api.patch(`memories?id=${memory.id}`, {
@@ -83,6 +95,9 @@ export function NoteFiling({
         }))
       }
       window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: project.id } }))
+      if (filedProjectId) {
+        window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: filedProjectId } }))
+      }
       haptic.success()
       setPickerOpen(false)
       addToast({ title: `Added to ${project.title}`, variant: 'success' })
@@ -93,11 +108,24 @@ export function NoteFiling({
   return (
     <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
       <div className="flex flex-wrap items-center gap-x-6">
+        {filedProject && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose()
+              navigate(`/projects/${filedProject.id}`)
+            }}
+            className={`${link} underline underline-offset-2`}
+            style={{ color: 'var(--brand-text-primary)' }}
+          >
+            On {filedProject.title} ↗
+          </button>
+        )}
         <button type="button" disabled={turning} onClick={() => { void turnIntoIdea() }} className={`${link} disabled:opacity-60`} style={{ color: 'var(--brand-text-secondary)' }}>
           {turning ? 'Creating idea…' : 'Turn into an idea'}
         </button>
         <button type="button" aria-expanded={pickerOpen} onClick={togglePicker} className={link} style={{ color: 'var(--brand-text-secondary)' }}>
-          Add to project
+          {filedProject ? 'Move project' : 'Add to project'}
         </button>
       </div>
       {pickerOpen && (
@@ -107,19 +135,23 @@ export function NoteFiling({
           ) : (
             <>
               <ul>
-                {targets.map((project) => (
-                  <li key={project.id} className="border-b" style={{ borderColor: 'var(--edge)' }}>
-                    <button
-                      type="button"
-                      disabled={adding !== null}
-                      onClick={() => { void addToProject(project) }}
-                      className="w-full text-left min-h-[44px] py-2 text-[15px] font-medium disabled:opacity-50"
-                      style={{ color: 'var(--brand-text-primary)' }}
-                    >
-                      {adding === project.id ? 'Adding…' : project.title}
-                    </button>
-                  </li>
-                ))}
+                {targets.map((project) => {
+                  const isCurrent = project.id === filedProjectId
+                  return (
+                    <li key={project.id} className="border-b" style={{ borderColor: 'var(--edge)' }}>
+                      <button
+                        type="button"
+                        disabled={adding !== null}
+                        onClick={() => { void addToProject(project) }}
+                        className="w-full text-left min-h-[44px] py-2 text-[15px] font-medium flex items-center justify-between gap-2 disabled:opacity-50"
+                        style={{ color: 'var(--brand-text-primary)' }}
+                      >
+                        <span className="truncate">{adding === project.id ? 'Adding…' : project.title}</span>
+                        {isCurrent && <Check className="h-4 w-4 shrink-0" style={{ color: 'var(--brand-text-muted)' }} aria-label="Current project" />}
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
               {allTargets.length > 6 && (
                 <button

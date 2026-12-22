@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Check, Loader2, Mic, ThumbsDown, X } from 'lucide-react'
+import { Check, Headphones, Loader2, Mic, ThumbsDown, X } from 'lucide-react'
 import type { ArticleResonance } from '../../types/reading'
 
 interface ArticleVerdictProps {
@@ -10,6 +10,7 @@ interface ArticleVerdictProps {
   onChoose: (verdict: ArticleResonance) => void
   onUndo: () => void
   onCaptureThought: () => void
+  onMakeEpisode?: () => void
   onDone: () => void
 }
 
@@ -32,6 +33,7 @@ export function ArticleVerdict({
   onChoose,
   onUndo,
   onCaptureThought,
+  onMakeEpisode,
   onDone,
 }: ArticleVerdictProps) {
   const [pending, setPending] = useState<ArticleResonance | null>(null)
@@ -64,7 +66,17 @@ export function ArticleVerdict({
           Back to your reading
         </button>
 
-        <div className="mt-4 flex items-center gap-5">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+          {resonance === 'good' && onMakeEpisode && (
+            <button
+              type="button"
+              onClick={onMakeEpisode}
+              className="text-[13px] font-semibold inline-flex items-center gap-1.5 min-h-[44px] underline underline-offset-2"
+              style={{ color: 'var(--txt)' }}
+            >
+              <Headphones className="h-3.5 w-3.5" aria-hidden /> Talk it through on a walk
+            </button>
+          )}
           <button
             onClick={onCaptureThought}
             className="text-[13px] inline-flex items-center gap-1.5 min-h-[44px]"

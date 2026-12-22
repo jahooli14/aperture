@@ -196,7 +196,7 @@ export function StagedProjects({
         await api.post('projects?resource=stage', { project_id: projectId, stage: 'active' })
       }
       await useMoveStore.getState().declareLive(projectId)
-      void useProjectStore.getState().fetchProjects()
+      void useProjectStore.getState().fetchProjects(true)
     } catch {
       useProjectStore.setState({ allProjects: prevAll, projects: prevProjects })
       addToast({ title: "Couldn't promote project", description: 'Try again in a moment.', variant: 'destructive' })

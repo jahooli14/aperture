@@ -9,6 +9,7 @@ import { VoiceRecorder } from 'capacitor-voice-recorder'
 import { isNative, base64ToBlob } from '../lib/platform'
 import { holdRecording } from '../lib/voiceAudio'
 import { appendVoiceVocab } from '../lib/voiceVocabForm'
+import { usePodcastPlayerStore } from '../stores/usePodcastPlayerStore'
 
 interface UseMediaRecorderVoiceOptions {
   onTranscript: (text: string) => void
@@ -34,6 +35,8 @@ export function useMediaRecorderVoice({
   // to a transient blip is the worst thing this flow can do.
   const [error, setError] = useState<string | null>(null)
   const [canRetry, setCanRetry] = useState(false)
+  const [audioLevels, setAudioLevels] = useState<number[]>([])
+  const [silentWarning, setSilentWarning] = useState(false)
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -45,8 +48,79 @@ export function useMediaRecorderVoice({
   const mountedRef = useRef(true)
   const isNativeRecordingRef = useRef(false)
   const isStartingRef = useRef(false)
+  const audioCtxRef = useRef<AudioContext | null>(null)
+  const meterTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const heardVoiceRef = useRef(false)
 
   const MIN_RECORDING_MS = 2000 // Discard recordings shorter than 2 seconds
+  const VU_BAR_COUNT = 12
+
+  const stopMeter = useCallback(() => {
+    if (meterTimerRef.current) {
+      clearInterval(meterTimerRef.current)
+      meterTimerRef.current = null
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {})
+      audioCtxRef.current = null
+    }
+    heardVoiceRef.current = false
+    if (mountedRef.current) {
+      setAudioLevels([])
+      setSilentWarning(false)
+    }
+  }, [])
+
+  const startMeter = useCallback((stream: MediaStream) => {
+    stopMeter()
+    const AudioCtx =
+      typeof window !== 'undefined'
+        ? (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+        : undefined
+    if (!AudioCtx) return
+    try {
+      const ctx = new AudioCtx()
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {})
+      }
+      const source = ctx.createMediaStreamSource(stream)
+      const analyser = ctx.createAnalyser()
+      analyser.fftSize = 256
+      analyser.smoothingTimeConstant = 0.65
+      source.connect(analyser)
+      audioCtxRef.current = ctx
+      heardVoiceRef.current = false
+      const data = new Uint8Array(analyser.fftSize)
+      let bars = new Array<number>(VU_BAR_COUNT).fill(0.08)
+      if (mountedRef.current) {
+        setAudioLevels(bars)
+        setSilentWarning(false)
+      }
+      meterTimerRef.current = setInterval(() => {
+        if (!mountedRef.current) return
+        if (ctx.state !== 'running') return
+        analyser.getByteTimeDomainData(data)
+        let sumSq = 0
+        for (let i = 0; i < data.length; i++) {
+          const norm = (data[i] - 128) / 128
+          sumSq += norm * norm
+        }
+        const rms = Math.sqrt(sumSq / data.length)
+        if (rms >= 0.015) {
+          heardVoiceRef.current = true
+          setSilentWarning(false)
+        } else if (!heardVoiceRef.current && Date.now() - recordingStartTimeRef.current >= 4000) {
+          setSilentWarning(true)
+        }
+        // Map typical speech RMS (0.01..0.22) cleanly onto 0.08..1.0 bar height
+        const level = Math.min(1, Math.max(0.08, rms * 5.2))
+        bars = [...bars.slice(1), level]
+        setAudioLevels(bars)
+      }, 65)
+    } catch {
+      // Metering is progressive enhancement; never block recording if AudioContext fails
+    }
+  }, [stopMeter])
 
   // Check support on mount
   useEffect(() => {
@@ -374,6 +448,7 @@ export function useMediaRecorderVoice({
       setIsRecording(true)
       recordingStartTimeRef.current = Date.now()
       startTimer()
+      startMeter(stream)
 
       console.log('[Web] Recording started with format:', mimeType ?? 'browser-default')
     } catch (error: any) {
@@ -441,6 +516,7 @@ export function useMediaRecorderVoice({
     console.log('[Web] Stopping recording, current state:', mediaRecorderRef.current?.state)
     setIsRecording(false)
     stopTimer()
+    stopMeter()
 
     if (elapsed < MIN_RECORDING_MS) {
       console.log('[Web] Recording too short:', elapsed, 'ms  discarding')
@@ -541,6 +617,10 @@ export function useMediaRecorderVoice({
       console.log('[MediaRecorder] Already recording, starting, or processing, skipping start')
       return
     }
+    // Never let a playing podcast bleed into a voice note, project update, or Talk Back reply.
+    if (usePodcastPlayerStore.getState().isPlaying) {
+      usePodcastPlayerStore.getState().pause()
+    }
     isStartingRef.current = true
     try {
       if (isNative()) {
@@ -583,6 +663,14 @@ export function useMediaRecorderVoice({
       if (timerRef.current) {
         clearInterval(timerRef.current)
         timerRef.current = null
+      }
+      if (meterTimerRef.current) {
+        clearInterval(meterTimerRef.current)
+        meterTimerRef.current = null
+      }
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => {})
+        audioCtxRef.current = null
       }
       streamRef.current?.getTracks().forEach((t) => t.stop())
       streamRef.current = null
@@ -631,6 +719,8 @@ export function useMediaRecorderVoice({
     isSupported,
     error,
     canRetry,
+    audioLevels,
+    silentWarning,
     retry,
     clearError,
     startRecording,

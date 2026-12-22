@@ -7,6 +7,7 @@ import { updateItemConnections } from './_lib/connection-logic.js' // New import
 import { linkItemForUser } from './_lib/link-item.js'
 import { cosineSimilarity, generateEmbedding } from './_lib/gemini-embeddings.js'
 import { MODELS } from './_lib/models.js'
+import { thinkingFragment } from './_lib/gemini-thinking.js'
 import { maintainEmbeddings } from './_lib/embeddings-maintenance.js'
 import { PLAIN_ENGLISH_RULES, findVoiceViolations } from './_lib/plain-english.js'
 
@@ -419,7 +420,10 @@ RULES:
 
 Return ONLY the narrative text with {{STEP:N}} markers. No JSON, no explanation.`
 
-        const model = genAI.getGenerativeModel({ model: MODELS.DEFAULT_CHAT })
+        const model = genAI.getGenerativeModel({
+          model: MODELS.DEFAULT_CHAT,
+          generationConfig: { ...thinkingFragment('low') },
+        })
         const result = await model.generateContent(prompt)
         const narrative = result.response.text().trim()
 

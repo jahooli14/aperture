@@ -7,7 +7,34 @@ import { useEffect, useRef, useState } from 'react'
 import { useToast } from '../components/ui/toast'
 import { haptic } from '../utils/haptics'
 import { useOfflineStore } from '../stores/useOfflineStore'
-import { isQuestion, searchOffline, type SearchResponse, type SearchResult } from '../lib/searchOffline'
+import { isQuestion, searchEpisodes, searchOffline, type SearchResponse, type SearchResult } from '../lib/searchOffline'
+import { listVennEpisodes, type VennEpisode } from '../lib/vennPodcast'
+import { usePodcastPlayerStore } from '../stores/usePodcastPlayerStore'
+
+const EPISODE_CACHE_TTL_MS = 60_000
+let episodeCache: { episodes: VennEpisode[]; fetchedAt: number; readyKey: string } | null = null
+
+async function getSearchableEpisodes(online: boolean): Promise<VennEpisode[]> {
+  const readyKey = usePodcastPlayerStore.getState().readyEpisodeIds.join(',')
+  if (
+    episodeCache &&
+    episodeCache.readyKey === readyKey &&
+    Date.now() - episodeCache.fetchedAt < EPISODE_CACHE_TTL_MS
+  ) {
+    return episodeCache.episodes
+  }
+  if (!online) return episodeCache?.episodes ?? []
+  try {
+    const res = await listVennEpisodes()
+    if (res.available) {
+      episodeCache = { episodes: res.episodes, fetchedAt: Date.now(), readyKey }
+      return res.episodes
+    }
+  } catch {
+    // Non-critical — return any cached episodes
+  }
+  return episodeCache?.episodes ?? []
+}
 
 const isAbort = (e: unknown) =>
   (e instanceof DOMException && e.name === 'AbortError') || (e as { name?: string })?.name === 'AbortError'
@@ -80,11 +107,20 @@ export function useSearchEngine() {
     const isStale = () => searchReqRef.current !== myReq
     try {
       const { isOnline } = useOfflineStore.getState()
+      const episodePromise = getSearchableEpisodes(isOnline)
+        .then(eps => searchEpisodes(eps, searchQuery))
+        .catch(() => [] as SearchResult[])
 
       if (!isOnline) {
-        const offlineResults = await searchOffline(searchQuery)
+        const [offlineResults, epMatches] = await Promise.all([searchOffline(searchQuery), episodePromise])
         if (isStale()) return
-        setResults(offlineResults)
+        const merged = [...offlineResults.results, ...epMatches]
+        setResults({
+          ...offlineResults,
+          total: merged.length,
+          results: merged,
+          breakdown: { ...offlineResults.breakdown, episodes: epMatches.length },
+        })
         haptic.light()
       } else {
         let serverDone = false
@@ -111,19 +147,22 @@ export function useSearchEngine() {
           if (!response.ok) throw new Error('Online search failed')
 
           const data: SearchResponse = await response.json()
-          const local = await localPromise.catch(() => null)
+          const [local, epMatches] = await Promise.all([
+            localPromise.catch(() => null),
+            episodePromise,
+          ])
           serverDone = true
           if (isStale()) return
 
-          // Merge local Taste (lists / listItems) matches so the Taste filter
-          // works online as well as offline.
+          // Merge local Taste (lists / listItems) and Podcast episode matches
+          // so both filters work online as well as offline.
           const existingTasteKeys = new Set(
             data.results.filter(r => r.type === 'suggestion').map(r => `${r.id}::${r.title}`)
           )
           const localTaste = (local?.results ?? []).filter(
             r => r.type === 'suggestion' && !existingTasteKeys.has(`${r.id}::${r.title}`)
           )
-          const mergedResults = [...data.results, ...localTaste]
+          const mergedResults = [...data.results, ...epMatches, ...localTaste]
           setResults({
             ...data,
             total: mergedResults.length,
@@ -133,6 +172,7 @@ export function useSearchEngine() {
               projects: data.breakdown?.projects ?? 0,
               articles: data.breakdown?.articles ?? 0,
               suggestions: (data.breakdown?.suggestions ?? 0) + localTaste.length,
+              episodes: epMatches.length,
             },
             answer: answerRef.current?.req === myReq ? answerRef.current.text : null,
           })
@@ -143,9 +183,15 @@ export function useSearchEngine() {
           serverDone = true
           console.error('[SearchPage] Online search failed, falling back to offline:', onlineError)
           if (isStale()) return
-          const offlineResults = await searchOffline(searchQuery)
+          const [offlineResults, epMatches] = await Promise.all([searchOffline(searchQuery), episodePromise])
           if (isStale()) return
-          setResults(offlineResults)
+          const merged = [...offlineResults.results, ...epMatches]
+          setResults({
+            ...offlineResults,
+            total: merged.length,
+            results: merged,
+            breakdown: { ...offlineResults.breakdown, episodes: epMatches.length },
+          })
           haptic.light()
         }
       }

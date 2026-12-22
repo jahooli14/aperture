@@ -12,12 +12,13 @@ import { useSearchEngine } from '../hooks/useSearchEngine'
 import { handleInputFocus } from '../utils/keyboard'
 import type { SearchResult } from '../lib/searchOffline'
 
-type Filter = 'all' | 'memory' | 'project' | 'suggestion' | 'article'
+type Filter = 'all' | 'memory' | 'project' | 'suggestion' | 'article' | 'episode'
 
 const FILTER_PILLS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'memory', label: 'Notes' },
   { id: 'project', label: 'Projects' },
+  { id: 'episode', label: 'Podcast' },
   { id: 'suggestion', label: 'Taste' },
   { id: 'article', label: 'Reading' },
 ]
@@ -111,6 +112,7 @@ export function SearchPage() {
       case 'project': navigate(`/projects/${result.id}`); break
       case 'article': navigate(`/reading/${result.id}`); break
       case 'suggestion': navigate(result.id ? `/lists/${result.id}` : '/lists'); break
+      case 'episode': navigate(`/podcast?episode=${encodeURIComponent(result.id)}`); break
     }
   }
 
@@ -148,7 +150,7 @@ export function SearchPage() {
               onChange={handleQueryChange}
               onFocus={(e) => { setSearchFocused(true); handleInputFocus(e) }}
               onBlur={() => setSearchFocused(false)}
-              placeholder="Notes, projects, reading…"
+              placeholder="Notes, projects, episodes, reading…"
               className="soft-input soft-input-lg pl-14 pr-5 h-14 w-full"
               style={{
                 border: `1.5px solid ${searchFocused ? 'var(--ink)' : 'var(--edge-bold)'}`,

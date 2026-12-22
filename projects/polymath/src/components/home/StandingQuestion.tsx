@@ -601,7 +601,7 @@ export function StandingQuestion() {
               {steps > 1 ? `Thread · step ${steps}` : 'To think about'}
             </p>
             {carrying && (
-              <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#11152a]/10 text-[#11152a] border border-[#11152a]/20">
+              <span className="shrink-0 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#11152a]/10 text-[#11152a] border border-[#11152a]/20">
                 Carrying
               </span>
             )}

@@ -26,4 +26,18 @@ describe('ArticleVerdict', () => {
     fireEvent.click(screen.getByText(/Sparked something\? Say it/))
     expect(onCaptureThought).toHaveBeenCalledTimes(1)
   })
+
+  it('offers Talk it through on a walk only after a good verdict', () => {
+    const onMakeEpisode = vi.fn()
+    const { rerender } = render(
+      <ArticleVerdict resonance="good" saving={false} onChoose={noop} onUndo={noop} onCaptureThought={noop} onMakeEpisode={onMakeEpisode} onDone={noop} />,
+    )
+    fireEvent.click(screen.getByText(/Talk it through on a walk/))
+    expect(onMakeEpisode).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <ArticleVerdict resonance="not_for_me" saving={false} onChoose={noop} onUndo={noop} onCaptureThought={noop} onMakeEpisode={onMakeEpisode} onDone={noop} />,
+    )
+    expect(screen.queryByText(/Talk it through on a walk/)).toBeNull()
+  })
 })

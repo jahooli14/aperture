@@ -47,6 +47,8 @@ export function VoiceInput({
     isSupported,
     error,
     canRetry,
+    audioLevels,
+    silentWarning,
     retry,
     toggleRecording,
     startRecording,
@@ -160,6 +162,40 @@ export function VoiceInput({
           >
             {fmtTime(elapsed)}
           </div>
+
+          {/* Live Dictaphone VU meter — confirms mic input in real time */}
+          {audioLevels.length > 0 && (
+            <div
+              className="flex items-end justify-center gap-1 h-7 mb-3"
+              aria-hidden="true"
+            >
+              {audioLevels.map((lvl, idx) => {
+                const heightPct = Math.round(Math.max(14, Math.min(100, lvl * 100)))
+                const isActiveBar = lvl > 0.14
+                return (
+                  <span
+                    key={idx}
+                    className="w-1.5 rounded-full transition-[height] duration-75 motion-reduce:transition-none"
+                    style={{
+                      height: `${heightPct}%`,
+                      background: isActiveBar ? 'var(--peach)' : 'var(--edge-bold)',
+                      border: isActiveBar ? '1px solid var(--ink)' : 'none',
+                    }}
+                  />
+                )
+              })}
+            </div>
+          )}
+
+          {silentWarning && (
+            <p
+              className="text-center text-[12px] font-medium mb-2.5"
+              style={{ color: WARN_COLOR }}
+              role="status"
+            >
+              Not hearing anything yet — check your mic.
+            </p>
+          )}
 
           {/* Progress toward the cap */}
           <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--raised-2)' }}>

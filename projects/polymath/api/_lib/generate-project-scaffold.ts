@@ -5,6 +5,7 @@
 
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { MODELS } from './models.js'
+import { thinkingFragment } from './gemini-thinking.js'
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
 
 interface ProjectScaffold {
@@ -77,6 +78,7 @@ Return ONLY valid JSON (no markdown, no code blocks):
       temperature: 0.7,
       maxOutputTokens: 2048,
       responseMimeType: 'application/json',
+      ...thinkingFragment('low'),
     }
   })
 
@@ -145,6 +147,7 @@ Return ONLY valid JSON (no markdown, no code blocks):
       temperature: 0.8,
       maxOutputTokens: 2048,
       responseMimeType: 'application/json',
+      ...thinkingFragment('low'),
     }
   })
 

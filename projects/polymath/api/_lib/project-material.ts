@@ -52,7 +52,7 @@ export async function loadProjectMaterial(
   userId: string,
   projectId: string,
 ): Promise<ProjectMaterial | null> {
-  const [projectRes, fragRes, memRes, sessRes, linkedRes] = await Promise.all([
+  const [projectRes, fragRes, memRes, sessRes, linkedRes, linkedObjRes] = await Promise.all([
     supabase.from('projects')
       .select('title, description, status, metadata, notes_doc, last_active, last_session_ended_at')
       .eq('id', projectId).eq('user_id', userId).single(),
@@ -70,12 +70,18 @@ export async function loadProjectMaterial(
       .eq('project_id', projectId).eq('user_id', userId)
       .not('ended_at', 'is', null)
       .order('ended_at', { ascending: false }).limit(PER_SOURCE),
-    // Said on the project's own page: the client tags the note
-    // `project:<id>` (explicit-project.ts). Older ones were never pinned.
+    // Said on the project's own page or filed under it: legacy string `project:<id>`
+    // and structured `{ type: 'project', id }` (NoteFiling, StandingQuestion, projectSpace).
     supabase.from('memories')
       .select('id, title, body, tags, created_at, triage')
       .eq('user_id', userId)
       .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
+      .order('created_at', { ascending: false }).limit(PER_SOURCE),
+    supabase.from('memories')
+      .select('id, title, body, tags, created_at, triage')
+      .eq('user_id', userId)
+      .filter('source_reference->>type', 'eq', 'project')
+      .filter('source_reference->>id', 'eq', projectId)
       .order('created_at', { ascending: false }).limit(PER_SOURCE),
   ])
   if (projectRes.error || !projectRes.data) {
@@ -89,7 +95,15 @@ export async function loadProjectMaterial(
   // Self-heal: a note tagged to this project that the model filed as
   // something else is pinned now, so everything else that reads a project's
   // notes (the days you touched it, the catch-up) sees it too.
-  for (const m of linkedRes.data ?? []) {
+  const seenLinked = new Set<string>()
+  const linkedRows = [...(linkedRes.data ?? []), ...(linkedObjRes.data ?? [])].filter(m => {
+    const id = (m as { id?: string }).id
+    if (!id) return true
+    if (seenLinked.has(id)) return false
+    seenLinked.add(id)
+    return true
+  })
+  for (const m of linkedRows) {
     const filed = (m as { triage?: { project_id?: string | null } | null }).triage?.project_id
     if (filed !== projectId) {
       const { error: pinErr } = await supabase.from('memories')
@@ -111,7 +125,7 @@ export async function loadProjectMaterial(
     if ((f as { memory_id?: string | null }).memory_id) continue
     if (typeof f.text === 'string' && f.text.trim() && !isSensitive(f.text)) rows.push({ kind: 'note', text: f.text.trim(), at: f.created_at })
   }
-  for (const m of [...(memRes.data ?? []), ...(linkedRes.data ?? [])].filter(m => !isAppAuthored(m) && !isSensitive(`${m.title ?? ''} ${m.body ?? ''}`))) {
+  for (const m of [...(memRes.data ?? []), ...linkedRows].filter(m => !isAppAuthored(m) && !isSensitive(`${m.title ?? ''} ${m.body ?? ''}`))) {
     const text = [m.title, m.body].filter((t: unknown) => typeof t === 'string' && t.trim()).join(' — ')
     if (text) rows.push({ kind: 'note', text, at: m.created_at })
   }
