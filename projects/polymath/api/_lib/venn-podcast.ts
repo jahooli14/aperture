@@ -342,7 +342,6 @@ export async function handleVennPodcast(
     let usage: Usage = new Map()
     let anchor: MakingProject | null = null
     let insightPath = false
-    let nothingConnects = false
     if (mode === 'venn' && !projectId && !customPrompt && projectIds.length === 0) {
       try {
         const nodes = await loadGraphNodes(supabase, userId)
@@ -368,14 +367,15 @@ export async function handleVennPodcast(
           anchor = nearest ? corpus.making.find(m => m.id === nearest.id) ?? null : null
           recipe = threadRecipe(pick, { ...outside, shared: found.connection.shared, shape, lead }, anchor)
           insightPath = true
-        } else if (nodes.filter(n => n.kind === 'memory').length >= 8) {
-          nothingConnects = true
+        } else {
+          // Never leave the user empty-handed when they explicitly asked for an episode:
+          // fall through to pickRecipe below (active project, books, taste, far pool).
+          trace.push('graph: no connected thread passed — falling back to pickRecipe')
         }
       } catch (e) {
         pick = null
         trace.push(`graph failed: ${e instanceof Error ? e.message.slice(0, 80) : String(e)}`)
       }
-      if (nothingConnects) throw new Error("Nothing in your notes lines up well enough today. Add a note or two and try again.")
     }
     // Otherwise code picks the project, its problem, a far thing and a far field (venn-recipe.ts).
     if (!recipe) {
