@@ -125,10 +125,16 @@ export function VennEpisodePlayer({
   episode,
   onDelete,
   defaultExpanded = false,
+  isLatest = false,
+  onFollowUp,
+  busyMaking = false,
 }: {
   episode: VennEpisode
   onDelete?: (id: string) => void
   defaultExpanded?: boolean
+  isLatest?: boolean
+  onFollowUp?: () => void
+  busyMaking?: boolean
 }) {
   const { addToast } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -148,6 +154,8 @@ export function VennEpisodePlayer({
   const skipBy = usePodcastPlayerStore(s => s.skipBy)
   const cyclePlaybackRate = usePodcastPlayerStore(s => s.cyclePlaybackRate)
 
+  const memories = useMemoryStore(s => s.memories)
+
   const isActive = activeEpisode?.id === episode.id
   const playing = isActive && storeIsPlaying
   const savedPos = positions[episode.id] ?? (persistedEpisodeId === episode.id ? persistedTime : 0)
@@ -163,7 +171,7 @@ export function VennEpisodePlayer({
   const [talkAutoStart, setTalkAutoStart] = useState(false)
   const [talkText, setTalkText] = useState('')
   const [savingTalk, setSavingTalk] = useState(false)
-  const [talkSaved, setTalkSaved] = useState(false)
+  const [localTalkReply, setLocalTalkReply] = useState<string | null>(null)
   const [makeFirstOpen, setMakeFirstOpen] = useState(false)
   const [tinyMakeCreated, setTinyMakeCreated] = useState<{ id: string; title: string } | null>(null)
   const [sharing, setSharing] = useState(false)
@@ -175,6 +183,23 @@ export function VennEpisodePlayer({
 
   const waveformRef = useRef<HTMLDivElement | null>(null)
   const draggingRef = useRef(false)
+  const activeTurnElRef = useRef<HTMLDivElement | null>(null)
+
+  // Hydrate persisted Talk Back reply for this episode across reloads.
+  const persistedTalkBack = useMemo(() => {
+    const epTitle = episode.title ?? 'Venn episode'
+    const expectedTitle = `Reaction to "${epTitle}"`
+    const epCreatedMs = Date.parse(episode.created_at) || 0
+    return (memories ?? []).find(m => {
+      if (!Array.isArray(m.tags) || !m.tags.includes('podcast-reaction')) return false
+      if (m.source_reference?.type === 'episode' && m.source_reference?.id === episode.id) return true
+      if (m.title === expectedTitle && (Date.parse(m.created_at) || 0) >= epCreatedMs) return true
+      return false
+    }) ?? null
+  }, [memories, episode.id, episode.title, episode.created_at])
+
+  const talkReply = localTalkReply ?? persistedTalkBack?.body?.trim() ?? null
+  const talkSaved = Boolean(talkReply)
 
   // Auto-reset delete confirmation after 4 seconds
   useEffect(() => {
@@ -409,6 +434,12 @@ export function VennEpisodePlayer({
     }
   }
 
+  // Keep the active transcript line gently scrolled into view while listening.
+  useEffect(() => {
+    if (!transcriptOpen || activeTurnIdx < 0) return
+    activeTurnElRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [transcriptOpen, activeTurnIdx])
+
   const handleSaveTalkBack = async () => {
     const trimmed = talkText.trim()
     if (!trimmed || savingTalk) return
@@ -441,7 +472,7 @@ export function VennEpisodePlayer({
         window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: carryProject.id } }))
       }
       setTalkText('')
-      setTalkSaved(true)
+      setLocalTalkReply(trimmed)
       setTalkOpen(false)
       setTalkAutoStart(false)
     } finally {
@@ -807,6 +838,7 @@ export function VennEpisodePlayer({
                     return (
                       <div
                         key={i}
+                        ref={isCurrent ? activeTurnElRef : null}
                         className="rounded-[9px] px-2.5 py-2 transition-colors"
                         style={
                           isCurrent
@@ -870,10 +902,12 @@ export function VennEpisodePlayer({
           {/* A question to take away, or a step to try, plus Talk back */}
           {episode.carry && (
             <div
-              className="rounded-[12px] p-3 space-y-2.5"
+              className="rounded-[12px] p-3.5 space-y-2.5"
               style={{
                 background: 'var(--raised-2)',
-                border: '1px dashed var(--edge-bold)',
+                border: isCompleted && !talkSaved
+                  ? '1.5px solid var(--edge-bold)'
+                  : '1px dashed var(--edge-bold)',
               }}
             >
               <p
@@ -881,7 +915,7 @@ export function VennEpisodePlayer({
                 style={{ color: 'var(--mut)' }}
               >
                 {isQuestion ? (
-                  'To think about'
+                  isCompleted && !talkSaved ? 'Finished listening · Your turn' : 'To think about'
                 ) : carryProject ? (
                   <>
                     Try it on{' '}
@@ -909,6 +943,54 @@ export function VennEpisodePlayer({
                   <Check size={14} className="flex-shrink-0" />
                   <span>Logged on {carryProject.title} — future episodes will build on it</span>
                 </p>
+              )}
+
+              {talkReply && (
+                <div
+                  className="rounded-[10px] p-2.5 space-y-1.5"
+                  style={{
+                    background: 'var(--raised)',
+                    border: '1px solid var(--edge)',
+                  }}
+                >
+                  <p
+                    className="font-mono text-[11px] uppercase tracking-[0.1em]"
+                    style={{ color: 'var(--mut)' }}
+                  >
+                    You talked back
+                  </p>
+                  <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--txt)' }}>
+                    “{talkReply}”
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <span
+                      className="inline-flex items-center gap-1.5 text-[12px] font-medium"
+                      style={{ color: 'rgb(var(--color-success-rgb))' }}
+                    >
+                      <Check size={13} className="flex-shrink-0" />
+                      {isLatest
+                        ? 'Ana & Cal will pick this up next time'
+                        : carryProject
+                          ? `Saved on ${carryProject.title}`
+                          : 'Saved to your thoughts'}
+                    </span>
+                    {isLatest && onFollowUp && (
+                      <button
+                        type="button"
+                        disabled={busyMaking}
+                        onClick={onFollowUp}
+                        className="on-pastel inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full text-[12px] font-bold transition-transform active:scale-95 disabled:opacity-50"
+                        style={{
+                          background: 'var(--peach)',
+                          color: 'var(--ink)',
+                          border: '1.5px solid var(--ink)',
+                        }}
+                      >
+                        Hear their reply →
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
 
               <div className="pt-0.5 flex flex-wrap items-center gap-2">
@@ -954,17 +1036,7 @@ export function VennEpisodePlayer({
                   )
                 )}
 
-                {talkSaved ? (
-                  <span
-                    className="inline-flex items-center gap-1.5 text-[12px] font-medium"
-                    style={{ color: 'rgb(var(--color-success-rgb))' }}
-                  >
-                    <Check size={14} />{' '}
-                    {carryProject
-                      ? `Saved on ${carryProject.title} — future episodes will build on it`
-                      : 'Saved to your thoughts — future episodes will build on it'}
-                  </span>
-                ) : (
+                {!talkSaved && (
                   <button
                     type="button"
                     onClick={() => {
@@ -972,21 +1044,46 @@ export function VennEpisodePlayer({
                         const next = !prev
                         if (next) {
                           usePodcastPlayerStore.getState().pause()
+                          if (isCompleted) setTalkAutoStart(true)
                         } else {
                           setTalkAutoStart(false)
                         }
                         return next
                       })
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] text-[12px] font-semibold px-3.5 py-2 rounded-full transition-colors hover:bg-[var(--raised)]"
-                    style={{
-                      border: '1px solid var(--edge-bold)',
-                      background: 'transparent',
-                      color: 'var(--txt)',
-                    }}
+                    className={
+                      isCompleted && !talkOpen
+                        ? 'on-pastel inline-flex items-center gap-1.5 min-h-[44px] text-[13px] font-bold px-4 py-2 rounded-full transition-transform active:scale-95'
+                        : 'inline-flex items-center gap-1.5 min-h-[40px] text-[12px] font-semibold px-3.5 py-2 rounded-full transition-colors hover:bg-[var(--raised)]'
+                    }
+                    style={
+                      isCompleted && !talkOpen
+                        ? {
+                            border: '1.5px solid var(--ink)',
+                            background: 'var(--peach)',
+                            color: 'var(--ink)',
+                            boxShadow: 'var(--shadow-offset)',
+                          }
+                        : {
+                            border: '1px solid var(--edge-bold)',
+                            background: 'transparent',
+                            color: 'var(--txt)',
+                          }
+                    }
                   >
-                    <Mic size={13} /> {talkOpen ? 'Close reply' : 'Talk back'}
+                    <Mic size={14} />{' '}
+                    {talkOpen
+                      ? 'Close reply'
+                      : isCompleted
+                        ? 'Answer Ana & Cal'
+                        : 'Talk back'}
                   </button>
+                )}
+
+                {isCompleted && !talkSaved && !talkOpen && (
+                  <span className="text-[12px]" style={{ color: 'var(--mut)' }}>
+                    Your reply shapes the next episode.
+                  </span>
                 )}
               </div>
 

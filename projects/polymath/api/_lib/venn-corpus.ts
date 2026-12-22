@@ -40,6 +40,8 @@ export interface CorpusBundle {
   pastRecipes: PastRecipe[]
   /** The last takeaway and what they said after trying it, if they did. */
   lastTry: { carry: string; project: string; said: string } | null
+  /** Unanswered Talk Back reaction to the latest episode, if they replied. */
+  pendingTalkBack?: { episodeTitle: string; carry: string | null; said: string } | null
 }
 
 interface PastRow {
@@ -87,6 +89,29 @@ async function loadLastTry(
   const said = ((data ?? []) as { body?: string | null }[])[0]?.body?.trim()
   if (!said || isSensitive(said)) return null
   return { carry: last.carry, project: titles.get(last.project_id) ?? 'their project', said: said.slice(0, 300) }
+}
+
+/** Unanswered Talk Back reaction saved after the most recent ready episode. */
+async function loadPendingTalkBack(
+  supabase: SupabaseClient, userId: string, past: PastRow[],
+): Promise<NonNullable<CorpusBundle['pendingTalkBack']> | null> {
+  const latest = past[0]
+  if (!latest?.created_at) return null
+  const { data } = await supabase
+    .from('memories')
+    .select('body, created_at')
+    .eq('user_id', userId)
+    .contains('tags', ['podcast-reaction'])
+    .gt('created_at', latest.created_at)
+    .order('created_at', { ascending: false })
+    .limit(1)
+  const said = ((data ?? []) as { body?: string | null }[])[0]?.body?.trim()
+  if (!said || said.length < 8 || isSensitive(said)) return null
+  return {
+    episodeTitle: latest.title?.trim() || 'your last episode',
+    carry: latest.carry?.trim() || null,
+    said: said.slice(0, 320),
+  }
 }
 
 export async function gatherCorpus(
@@ -335,7 +360,10 @@ export async function gatherCorpus(
     const id = e.project_id ?? null
     return { anchor_id: id, anchor_title: id ? titles.get(id) ?? null : null, field: null, far: null, format: 'question' }
   })
-  const lastTry = await loadLastTry(supabase, userId, pastRows, titles).catch(() => null)
+  const [lastTry, pendingTalkBack] = await Promise.all([
+    loadLastTry(supabase, userId, pastRows, titles).catch(() => null),
+    loadPendingTalkBack(supabase, userId, pastRows).catch(() => null),
+  ])
 
-  return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes, making, liveId, farPool, books, patterns, pastRecipes, lastTry }
+  return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes, making, liveId, farPool, books, patterns, pastRecipes, lastTry, pendingTalkBack }
 }

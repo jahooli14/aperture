@@ -226,7 +226,38 @@ function PodcastStudioInner() {
     )
   }
 
+  const latestUnlistened = usePodcastPlayerStore(s => s.latestUnlistened)
+
   const readyOrFailed = episodes.filter(e => e.status !== 'making')
+  const latestReady = useMemo(
+    () => readyOrFailed.find(e => e.status === 'ready') ?? null,
+    [readyOrFailed],
+  )
+  const latestReadyMs = latestReady ? Date.parse(latestReady.created_at) || 0 : 0
+
+  const pendingTalkBack = useMemo(() => {
+    if (!latestReadyMs) return null
+    return (memories ?? []).find(m =>
+      Array.isArray(m.tags) &&
+      m.tags.includes('podcast-reaction') &&
+      (Date.parse(m.created_at) || 0) > latestReadyMs &&
+      Boolean(m.body?.trim()),
+    ) ?? null
+  }, [memories, latestReadyMs])
+
+  const freshNotesSinceLast = useMemo(() => {
+    if (!latestReadyMs) return []
+    return (memories ?? [])
+      .filter(m => {
+        const t = Date.parse(m.created_at) || 0
+        if (t <= latestReadyMs) return false
+        const tags = Array.isArray(m.tags) ? m.tags : []
+        if (tags.includes('podcast-reaction') || tags.includes('podcast-clip')) return false
+        return Boolean(m.title?.trim() || m.body?.trim())
+      })
+      .slice(0, 3)
+  }, [memories, latestReadyMs])
+
   const hasFavourites = (lists ?? []).some(
     l => (l.item_count ?? l.items?.length ?? 0) > 0,
   )
@@ -239,6 +270,10 @@ function PodcastStudioInner() {
     (memories?.length ?? 0) === 0 &&
     !hasFavourites
 
+  const isBusy = submitting || Boolean(makingEpisode)
+  const hasUnlistened = Boolean(latestUnlistened)
+  const makeIsPrimary = !hasUnlistened || Boolean(pendingTalkBack)
+
   return (
     <div className="page-bottom">
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
@@ -247,7 +282,7 @@ function PodcastStudioInner() {
             Your episodes
           </h1>
           <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-            A short chat from your notes, favourites and projects, with one small thing to try after. Good for a walk.
+            Two friends on a walk, colliding your notes with surprising true stories — and picking up wherever you talk back.
           </p>
         </header>
 
@@ -264,9 +299,7 @@ function PodcastStudioInner() {
           </div>
         )}
 
-        {/* One button. Code picks the project, the question and the far
-            lens for each episode (venn-recipe.ts); a take's "Make an
-            episode" still sends its own. */}
+        {/* Studio desk: shows unanswered Talk Back or fresh notes waiting to collide. */}
         {available && (
           <section className="space-y-3">
             {isColdStart && (
@@ -274,40 +307,116 @@ function PodcastStudioInner() {
                 Episodes get sharper once you've added a few notes, favourites or a project. You can still try one now.
               </p>
             )}
-            <button
-              type="button"
-              disabled={submitting || Boolean(makingEpisode)}
-              onClick={() => { void handleCreate() }}
-              className="riso-btn on-pastel w-full sm:w-auto justify-center min-h-[48px] px-5 !rounded-full text-[14px] font-bold disabled:opacity-50"
-              style={{
-                background: 'var(--peach)',
-                color: 'var(--ink)',
-                border: '1.5px solid var(--ink)',
-                boxShadow: 'var(--shadow-offset)',
-              }}
-            >
-              {submitting || makingEpisode ? (
-                <>
-                  <Loader2 size={15} className="animate-spin" />
-                  Making it…
-                </>
-              ) : (
-                <>
-                  <Radio size={15} />
-                  Make an episode
-                </>
-              )}
-            </button>
-            {!(submitting || makingEpisode) && (
+
+            {!isBusy && pendingTalkBack && (
+              <div
+                className="rounded-[14px] p-3.5 space-y-2"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1.5px solid var(--edge-bold)',
+                  boxShadow: 'var(--shadow-offset)',
+                }}
+              >
+                <p
+                  className="font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
+                  style={{ color: 'var(--mut)' }}
+                >
+                  On the desk · Your reply is waiting
+                </p>
+                <p className="text-[14px] leading-snug line-clamp-2" style={{ color: 'var(--txt)' }}>
+                  “{pendingTalkBack.body.trim()}”
+                </p>
+                <p className="text-[12.5px]" style={{ color: 'var(--brand-text-secondary)' }}>
+                  Ana & Cal will open the next episode by picking up what you pushed back on.
+                </p>
+              </div>
+            )}
+
+            {!isBusy && !pendingTalkBack && !hasUnlistened && freshNotesSinceLast.length > 0 && (
+              <div
+                className="rounded-[14px] p-3.5 space-y-2"
+                style={{
+                  background: 'var(--raised)',
+                  border: '1px solid var(--edge)',
+                }}
+              >
+                <p
+                  className="font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
+                  style={{ color: 'var(--mut)' }}
+                >
+                  On the desk · {freshNotesSinceLast.length === 1 ? '1 new note' : `${freshNotesSinceLast.length} new notes`} since last time
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {freshNotesSinceLast.map(n => (
+                    <span
+                      key={n.id}
+                      className="px-2.5 py-1 rounded-full text-[12px] font-medium max-w-[220px] truncate"
+                      style={{
+                        background: 'var(--raised-2)',
+                        border: '1px solid var(--edge)',
+                        color: 'var(--txt)',
+                      }}
+                    >
+                      {n.title?.trim() || n.body.trim().slice(0, 40)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => setTopicOpen(true)}
-                className="block text-[15px] underline underline-offset-4 min-h-[44px]"
-                style={{ color: 'var(--brand-text-secondary)' }}
+                disabled={isBusy}
+                onClick={() => { void handleCreate() }}
+                className={
+                  makeIsPrimary
+                    ? 'riso-btn on-pastel w-full sm:w-auto justify-center min-h-[48px] px-5 !rounded-full text-[14px] font-bold disabled:opacity-50'
+                    : 'inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-[44px] px-4 rounded-full text-[14px] font-semibold transition-colors hover:bg-[var(--raised-2)] disabled:opacity-50'
+                }
+                style={
+                  makeIsPrimary
+                    ? {
+                        background: 'var(--peach)',
+                        color: 'var(--ink)',
+                        border: '1.5px solid var(--ink)',
+                        boxShadow: 'var(--shadow-offset)',
+                      }
+                    : {
+                        background: 'var(--raised)',
+                        color: 'var(--txt)',
+                        border: '1.5px solid var(--edge-bold)',
+                      }
+                }
               >
-                Or choose what it's about
+                {isBusy ? (
+                  <>
+                    <Loader2 size={15} className="animate-spin" />
+                    Making it…
+                  </>
+                ) : pendingTalkBack ? (
+                  <>
+                    <Radio size={15} />
+                    Hear their reply
+                  </>
+                ) : (
+                  <>
+                    <Radio size={15} />
+                    Make an episode
+                  </>
+                )}
               </button>
-            )}
+              {!isBusy && (
+                <button
+                  type="button"
+                  onClick={() => setTopicOpen(true)}
+                  className="text-[14px] underline underline-offset-4 min-h-[44px] px-1"
+                  style={{ color: 'var(--brand-text-secondary)' }}
+                >
+                  Or choose what it's about
+                </button>
+              )}
+            </div>
             <EpisodeTopicSheet
               open={topicOpen}
               onOpenChange={setTopicOpen}
@@ -428,6 +537,9 @@ function PodcastStudioInner() {
                     episode={ep}
                     onDelete={id => { void handleDelete(id) }}
                     defaultExpanded={idx === 0}
+                    isLatest={latestReady?.id === ep.id}
+                    onFollowUp={() => { void handleCreate() }}
+                    busyMaking={isBusy}
                   />
                 ),
               )}

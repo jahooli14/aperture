@@ -402,6 +402,7 @@ export async function handleVennPodcast(
       const state = stateBlock(anchor)
       // A step needs their own last words on the project to rest on; a description alone makes homework.
       const ending = endingFor(corpus.pastEpisodes.map(e => e.carry), !!state && !!anchor?.lastSaid)
+      const talkBack = corpus.pendingTalkBack ?? null
       const plan: InsightPlan = {
         things,
         question: th.question ?? '',
@@ -414,20 +415,25 @@ export async function handleVennPodcast(
         shape: th.shape ?? 'versus',
         lead: th.lead ?? 'A',
         past: corpus.pastEpisodes.map(e => ({ title: e.title, summary: e.summary })),
+        talkBack,
       }
-      // Only what they actually said is protected from being read back; a project's description is just what it is.
+      // Only raw notes are protected from being read back verbatim; a short Talk Back reply can be referenced cleanly.
       const theirWords = [...things.filter(t => t.kind === 'memory').map(t => t.said), anchor?.lastSaid ?? ''].filter(Boolean)
-      const allowed = [...theirWords, ...things.map(t => t.said), ...things.map(t => t.title), plan.state ?? '', anchor?.description ?? '', ...th.outside]
+      const allowed = [...theirWords, talkBack?.said ?? '', ...things.map(t => t.said), ...things.map(t => t.title), plan.state ?? '', anchor?.description ?? '', talkBack?.episodeTitle ?? '', talkBack?.carry ?? '', ...th.outside]
       // Only the views this shape actually tells are sources (a one-case episode leaves the other out).
       const told = orderViews(plan.shape, th.outside)
-      trace.push(`ending: ${ending}${state ? '' : ' (no project state)'}`)
+      trace.push(`ending: ${ending}${state ? '' : ' (no project state)'}${talkBack ? ' | picks up Talk Back' : ''}`)
+      const sourceThings = [
+        ...things.map(t => `${t.title}. ${t.said}${t.month ? ` (${t.month})` : ''}`),
+        ...(talkBack ? [`Their Talk Back reply after "${talkBack.episodeTitle}": ${talkBack.said}`] : []),
+      ]
       parsed = await draftInsightScript(
         buildInsightPrompt(plan),
         {
           maxTurns: 40, deadline, trace, theirWords, allowed, known: told, lap,
-          sources: { things: things.map(t => `${t.title}. ${t.said}${t.month ? ` (${t.month})` : ''}`), state: plan.state, outside: told },
+          sources: { things: sourceThings, state: plan.state, outside: told },
         },
-        liveInsightDraftDeps(4096),
+        liveInsightDraftDeps(8192),
       )
     } else {
       const prompt = buildVennPrompt(mode, length, corpus, customPrompt, recipe)

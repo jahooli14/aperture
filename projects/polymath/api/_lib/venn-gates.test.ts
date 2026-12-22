@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  eitherOrEnding,
+  echoFiller, eitherOrEnding, genericProjectEnding,
   draftInsightScript, inventedSpecific, judgeNote, judgeShips, ownComparison, parseJudge, readsBack,
   scriptProblem, strayName, type InsightDraftDeps, type JudgeResult,
 } from './venn-gates.js'
@@ -89,13 +89,27 @@ describe('the judge', () => {
 })
 
 describe('draftInsightScript', () => {
+  const goodLines = [
+    'The dog shows up early in the draft.',
+    'One writer leaves clues before anyone notices.',
+    'Another waits until the final scene to reveal the stake.',
+    'Both choices change how tension builds across pages.',
+    'Readers forgive a late turn when the rhythm holds.',
+    'Early signals create dread instead of surprise.',
+    'Cutting back setup forces sharper dialogue.',
+    'Keeping the setup lets quiet details carry weight.',
+    'Neither method saves a flat ending.',
+    'Timing decides whether the reveal lands.',
+    'The middle bends around whichever clock you pick.',
+    'Why would a reader forgive a late clue?',
+  ]
   const good = JSON.stringify({
     title: 'T', summary: 'S', threads: ['a'], outside_lens: 'Two views on it.', outside_facts: [], carry: 'Why would a reader forgive a late clue?', carry_project: '',
-    turns: Array.from({ length: 12 }, (_, i) => ({ who: i % 2 ? 'B' : 'A', line: `A plain line number ${i} about the dog.` })),
+    turns: goodLines.map((line, i) => ({ who: i % 2 ? 'B' : 'A', line })),
   })
   const bad = JSON.stringify({
     title: 'T', summary: 'S', threads: [], outside_lens: '', outside_facts: [], carry: 'Is it a clue?', carry_project: '',
-    turns: Array.from({ length: 12 }, (_, i) => ({ who: i % 2 ? 'B' : 'A', line: i === 4 ? "It's like polishing the front door when the plumbing's not done." : `A plain line number ${i}.` })),
+    turns: goodLines.map((line, i) => ({ who: i % 2 ? 'B' : 'A', line: i === 4 ? "It's like polishing the front door when the plumbing's not done." : line })),
   })
   const opts = () => ({
     maxTurns: 40, deadline: Date.now() + 200_000, trace: [] as string[], theirWords: ['the dog'], allowed: ['the dog'], known: [],
@@ -141,5 +155,110 @@ describe('eitherOrEnding', () => {
   })
   it('ignores an earlier "or" when the last sentence is open', () => {
     expect(eitherOrEnding(s('You can plant early or late. Why does the reader forgive one and not the other?'))).toBeNull()
+  })
+})
+
+describe('genericProjectEnding', () => {
+  const s = (carry: string): ParsedVennScript => ({ title: 't', summary: null, threads: [], outside_lens: null, outside_facts: [], carry, carry_project: '', turns: [{ who: 'A', line: 'Something.' }, { who: 'B', line: carry }] } as unknown as ParsedVennScript)
+  it('catches "your project" and "your work" in closing questions', () => {
+    expect(genericProjectEnding(s('What would that cost your project?'))).toMatch(/your project/)
+    expect(genericProjectEnding(s('Why does that matter for your work?'))).toMatch(/your work/)
+  })
+  it('lets named things through', () => {
+    expect(genericProjectEnding(s('What would that cost the willow block?'))).toBeNull()
+  })
+})
+
+describe('echoFiller', () => {
+  it('catches short middle turns that echo the previous turn or drop empty reactions', () => {
+    expect(echoFiller(script([
+      'He cut half the words in one edit before publishing the book.',
+      'Half the words gone in one edit?',
+      'Why does cutting that deep change who owns the voice?',
+    ]))).toMatch(/Half the words/)
+    expect(echoFiller(script([
+      'The bridge closed four months after opening.',
+      'That has to sting.',
+      'What would the builders have seen if they tested the deck first?',
+    ]))).toMatch(/has to sting/)
+  })
+  it('lets substantive follow-ups through and never flags opening or closing turns', () => {
+    expect(echoFiller(script([
+      'He cut half the words in one edit before publishing the book.',
+      'Wait, did the stories still sound like Carver after that?',
+      'Why does cutting that deep change who owns the voice?',
+    ]))).toBeNull()
+  })
+})
+
+describe('judge pull scoring', () => {
+  it('reads pull and rejects stiff briefings', () => {
+    const j = parseJudge('{"unsupported": [], "filler": [], "contradicts": [], "contrast": 7, "new_view": 6, "pull": 3}')!
+    expect(j.pull).toBe(3)
+    expect(judgeShips(j)).toBe(false)
+    expect(judgeNote(j, script(['one', 'two']))).toMatch(/STIFF BRIEFING/)
+    expect(judgeShips({ ...j, pull: 7 })).toBe(true)
+  })
+})
+
+describe('table-read punch-up pass', () => {
+  const baseLines = [
+    'The dog shows up early in the draft.',
+    'One writer leaves clues before anyone notices.',
+    'Another waits until the final scene to reveal the stake.',
+    'Both choices change how tension builds across pages.',
+    'Readers forgive a late turn when the rhythm holds.',
+    'Early signals create dread instead of surprise.',
+    'Cutting back setup forces sharper dialogue.',
+    'Keeping the setup lets quiet details carry weight.',
+    'Neither method saves a flat ending.',
+    'Timing decides whether the reveal lands.',
+    'The middle bends around whichever clock you pick.',
+    'Why would a reader forgive a late clue?',
+  ]
+  const base = JSON.stringify({
+    title: 'T', summary: 'S', threads: ['a'], outside_lens: 'Two views.', outside_facts: [], carry: 'Why would a reader forgive a late clue?', carry_project: '',
+    turns: baseLines.map((line, i) => ({ who: i % 2 ? 'B' : 'A', line })),
+  })
+  const opts = () => ({
+    maxTurns: 40, deadline: Date.now() + 200_000, trace: [] as string[], theirWords: ['the dog'], allowed: ['the dog'], known: [],
+    sources: { things: ['the dog'], state: null, outside: [] },
+  })
+  const clean: JudgeResult = { unsupported: [], filler: [], contradicts: [], newView: 7, contrast: 7, pull: 7 }
+
+  it('applies a clean punch-up and falls back if punch-up introduces a violation', async () => {
+    const polished = JSON.stringify({
+      carry: 'What breaks if the clue lands late?',
+      turns: baseLines.map((line, i) => ({
+        who: i % 2 ? 'B' : 'A',
+        line: i === 0 ? 'So the dog shows up right at the start.' : i === 11 ? 'What breaks if the clue lands late?' : line,
+      })),
+    })
+    const o1 = opts()
+    const out1 = await draftInsightScript('p', o1, {
+      draft: async () => base,
+      judge: async () => clean,
+      check: async () => ({ verdict: 'true' }),
+      punchUp: async () => polished,
+    })
+    expect(out1.turns[0].line).toBe('So the dog shows up right at the start.')
+    expect(o1.trace).toContain('punchup: applied')
+
+    const broken = JSON.stringify({
+      carry: 'What breaks if the clue lands late?',
+      turns: baseLines.map((line, i) => ({
+        who: i % 2 ? 'B' : 'A',
+        line: i === 2 ? 'Imagine a house on sand.' : line,
+      })),
+    })
+    const o2 = opts()
+    const out2 = await draftInsightScript('p', o2, {
+      draft: async () => base,
+      judge: async () => clean,
+      check: async () => ({ verdict: 'true' }),
+      punchUp: async () => broken,
+    })
+    expect(out2.turns[2].line).toBe(baseLines[2])
+    expect(o2.trace.some(t => t.startsWith('punchup skipped'))).toBe(true)
   })
 })

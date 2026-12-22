@@ -40,12 +40,12 @@ function digits(text: string): string {
 // Hard checks: any one of these and the script is redrafted.
 
 /**
- * A turn that reads their words back: a run of six of their own words in a
+ * A turn that reads their words back: a run of eight of their own words in a
  * row, or a quoted span of five or more. Pure.
  * Why: raw notes carry "like", "yeah", "I guess"; quoted back they sound sloppy
  * (owner, 20 Dec 2026). Say the sense instead.
  */
-export function readsBack(script: ParsedVennScript, theirWords: string[], run = 6): string | null {
+export function readsBack(script: ParsedVennScript, theirWords: string[], run = 8): string | null {
   const grams = new Set<string>()
   for (const t of theirWords) {
     const w = bare(t).split(' ').filter(Boolean)
@@ -85,6 +85,48 @@ export function eitherOrEnding(script: ParsedVennScript): string | null {
   if (!q) return null
   const sentence = q.trim().split(/(?<=[.!?])\s+/).pop() ?? q
   return /\b(?:or|versus|vs\.?)\b/i.test(sentence) ? sentence : null
+}
+
+/**
+ * A closing question that says "your project" or "your work" instead of naming
+ * the actual thing from their notes (e.g., "the rewrite", "the willow block"). Pure.
+ */
+export function genericProjectEnding(script: ParsedVennScript): string | null {
+  const last = script.turns[script.turns.length - 1]?.line.trim() ?? ''
+  const q = [script.carry ?? '', last].find(t => /\?["”')]*\s*$/.test(t.trim()))
+  if (!q) return null
+  return /\byour (?:current )?(?:project|work)\b/i.test(q) ? q : null
+}
+
+const ECHO_STOP = new Set([
+  'a', 'an', 'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'from',
+  'is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did',
+  'that', 'this', 'these', 'those', 'it', 'its', 'he', 'she', 'they', 'we', 'you', 'i', 'so', 'just',
+  'really', 'very', 'all', 'not', 'no', 'yes', 'yeah', 'right', 'well', 'wait', 'huh', 'oh', 'what',
+])
+
+const EMPTY_REACTION = /^(?:(?:oh|wow|huh|yeah|right|wait|man|god)[,.\s!?]*)*(?:that(?:'s| is| must| has to)? (?:wild|crazy|rough|brutal|tough|hard|interesting|fascinating|huge|a lot|sting|hurt)|(?:he|she|they) must have (?:worried|hated|loved|felt)\b)[^.!?]*[.!?]?$/i
+
+/**
+ * A short middle turn (<= 10 words) that only echoes the previous turn's
+ * content words (>= 75% overlap) or drops an empty reaction ("Half the words
+ * gone in one edit?", "That has to sting."). Never touches opening or closing. Pure.
+ */
+export function echoFiller(script: ParsedVennScript): string | null {
+  const turns = script.turns
+  if (turns.length < 3) return null
+  for (let i = 1; i < turns.length - 1; i++) {
+    const line = turns[i].line.trim()
+    const words = bare(line).split(' ').filter(Boolean)
+    if (words.length === 0 || words.length > 10) continue
+    if (EMPTY_REACTION.test(line)) return line
+    const content = words.filter(w => w.length > 2 && !ECHO_STOP.has(w))
+    if (content.length < 2) continue
+    const prevSet = new Set(bare(turns[i - 1].line).split(' ').filter(w => w.length > 2 && !ECHO_STOP.has(w)))
+    const overlap = content.filter(w => prevSet.has(w)).length
+    if (overlap / content.length >= 0.75) return line
+  }
+  return null
 }
 
 export function ownComparison(script: ParsedVennScript): string | null {
@@ -139,7 +181,7 @@ export function strayName(script: ParsedVennScript, allowed: string[]): string |
 }
 
 export type Problem =
-  | { kind: 'reads_back' | 'comparison' | 'invented' | 'figure' | 'mind' | 'fight' | 'name' | 'either_or'; line: string }
+  | { kind: 'reads_back' | 'comparison' | 'invented' | 'figure' | 'mind' | 'fight' | 'name' | 'either_or' | 'echo' | 'generic_ending'; line: string }
 
 /** The first thing wrong with a script, in order of how much it matters. Pure. */
 export function scriptProblem(
@@ -161,6 +203,10 @@ export function scriptProblem(
   if (fight) return { kind: 'fight', line: fight }
   const either = eitherOrEnding(script)
   if (either) return { kind: 'either_or', line: either }
+  const generic = genericProjectEnding(script)
+  if (generic) return { kind: 'generic_ending', line: generic }
+  const echo = echoFiller(script)
+  if (echo) return { kind: 'echo', line: echo }
   const name = strayName(script, ctx.allowed)
   if (name) return { kind: 'name', line: name }
   return null
@@ -184,6 +230,10 @@ export function problemNote(p: Problem): string {
       return `\n\nYOUR LAST DRAFT STAGED AN ARGUMENT: "${line}". Cut every "I disagree", "fair enough", "you win that". The disagreement is between the two outside cases, not the hosts. Same rules as above.`
     case 'either_or':
       return `\n\nYOUR LAST DRAFT ENDED ON A THIS-OR-THAT QUESTION: "${line}". Rewrite the ending as an open question with no "or" in it: a why, a what would have to be true, or a what would you lose. Same rules as above.`
+    case 'generic_ending':
+      return `\n\nYOUR LAST DRAFT ENDED WITH A GENERIC PHRASE ("your project" / "your work"): "${line}". Name the actual concrete thing from THEIR THINGS or the project title instead. Same rules as above.`
+    case 'echo':
+      return `\n\nYOUR LAST DRAFT HAD AN ECHO-FILLER TURN: "${line}". Cut it or replace it with a real follow-up that challenges a premise or exposes a hidden cost. Never repeat the previous turn's words back as a short reaction. Same rules as above.`
     case 'name':
       return `\n\nYOUR LAST DRAFT USED A NAME THAT IS IN NONE OF THE SOURCES: "${line}". Use only names written in THEIR THINGS, PROJECT STATE or OUTSIDE VIEWS, and never give a character or person a name or role that is not written there. Same rules as above.`
   }
@@ -199,6 +249,8 @@ export interface JudgeResult {
   newView: number
   /** How differently the two outside views answer the question, 0 to 10. Null when there are not two. */
   contrast: number | null
+  /** How engaging & conversational vs stiff briefing/recap, 0 to 10. Optional for older fixtures. */
+  pull?: number | null
 }
 
 export interface JudgeSources {
@@ -208,7 +260,7 @@ export interface JudgeSources {
 }
 
 export function judgePrompt(script: ParsedVennScript, src: JudgeSources): string {
-  return `You are checking a short two-host podcast script before it is recorded. Be strict: a listener will trust the whole thing less for one false line.
+  return `You are checking a short two-host podcast script before it is recorded. Be strict: a listener will trust the whole thing less for one false line, and won't come back tomorrow if it sounds like a stiff briefing.
 
 THE ONLY SOURCES (nothing else is known to be true):
 THEIR THINGS (what the listener said or saved):
@@ -221,13 +273,15 @@ ${src.outside.length ? src.outside.map(t => `- ${t}`).join('\n') : '(none)'}
 SCRIPT:
 ${script.turns.map((t, i) => `[${i + 1}] ${t.who === 'A' ? HOSTS.A : HOSTS.B}: ${t.line}`).join('\n')}
 
-List, by line number, ONLY lines that would mislead the listener. At most the three worst in each list. A line is fine if a fair reader of the sources would agree with it, even in other words.
-- "unsupported": a made-up fact, event, number, name, deed or relationship about the listener, their work, a person in their book, or the world. Check names, numbers, what they did, how far along they are, who a character is. NOT unsupported: rewording, a small obvious inference (a dog is a pet), a link or transition between lines, a host's opinion, reaction or question, a plain retelling of a source.
-- "filler": an analogy, metaphor or scene the hosts made up, or a stock idiom. NOT filler: a short transition ("so what does that mean?"), a retold outside case, a plain restatement.
+List, by line number, ONLY lines that would genuinely mislead or bore the listener. At most the three worst in each list. A line is fine if a fair reader of the sources would agree with it, even in other words.
+- "unsupported": a real factual error that would mislead the listener (wrong person, wrong year, wrong outcome, invented chapter/page/progress, invented character or relationship). Do NOT flag harmless spoken rewording or synonyms of a source (e.g. "prune adjectives" for "trim weak phrases", or "skimming walls flat" for "plastering over"). NOT unsupported: rewording, a small obvious inference, a host's opinion, reaction or question, a plain retelling of a source.
+- "filler": a cliché idiom ("tip of the iceberg", "at the end of the day", "polishing the front door"), a hollow echo reply that adds zero new thought, or a multi-line closing recap that re-explains views already told. NOT filler: a retold outside case, vivid spoken phrasing of a source's own image, a host elaborating on what a case implies for the craft, a sharp follow-up, a real turn/insight, or the closing question itself.
 - "contradicts": a line that contradicts another line or a source.
-Then "contrast": 0 to 10, how differently the two outside cases answer the question in what they DID (two cases that both end up saying the same thing is 2); null if there are not two cases. Then "new_view": 0 to 10, how much the script shows them about their own question that rereading their own notes would not (a recap of their notes is 2).
+Then "contrast": 0 to 10, how differently the two outside cases answer the question in what they DID (two cases that both end up saying the same thing is 2); null if there are not two cases.
+Then "new_view": 0 to 10, how much the script shows them about their own question that rereading their own notes would not (a recap of their notes is 2).
+Then "pull": 0 to 10, does this sound like two sharp friends telling a surprising story you'd want to hear again tomorrow, or a stiff briefing trading single sentences and recapping itself (a stiff briefing or closing recap is 3).
 
-Reply with JSON only: {"unsupported": [{"line": 3, "why": "short"}], "filler": [], "contradicts": [], "contrast": 7, "new_view": 6}`
+Reply with JSON only: {"unsupported": [{"line": 3, "why": "short"}], "filler": [], "contradicts": [], "contrast": 7, "new_view": 6, "pull": 7}`
 }
 
 function readList(v: unknown): { line: number; why: string }[] {
@@ -248,12 +302,14 @@ export function parseJudge(text: string): JudgeResult | null {
     if (!p || typeof p !== 'object') return null
     const o = p as Record<string, unknown>
     const n = typeof o.new_view === 'number' ? o.new_view : parseFloat(String(o.new_view ?? ''))
+    const pull = typeof o.pull === 'number' && Number.isFinite(o.pull) ? o.pull : null
     return {
       unsupported: readList(o.unsupported),
       filler: readList(o.filler),
       contradicts: readList(o.contradicts),
       newView: Number.isFinite(n) ? n : 5,
       contrast: typeof o.contrast === 'number' && Number.isFinite(o.contrast) ? o.contrast : null,
+      pull,
     }
   } catch {
     return null
@@ -262,10 +318,19 @@ export function parseJudge(text: string): JudgeResult | null {
 
 export const MIN_NEW_VIEW = 4
 export const MIN_CONTRAST = 5
+export const MIN_PULL = 5
 
 /** Does it ship? Pure. */
 export function judgeShips(j: JudgeResult): boolean {
-  return !j.unsupported.length && !j.filler.length && !j.contradicts.length && j.newView >= MIN_NEW_VIEW && (j.contrast === null || j.contrast >= MIN_CONTRAST)
+  const fillerOk = j.filler.length === 0 || (j.filler.length === 1 && j.newView >= 6 && (j.pull == null || j.pull >= 6))
+  return (
+    !j.unsupported.length &&
+    fillerOk &&
+    !j.contradicts.length &&
+    j.newView >= MIN_NEW_VIEW &&
+    (j.contrast === null || j.contrast >= MIN_CONTRAST) &&
+    (j.pull == null || j.pull >= MIN_PULL)
+  )
 }
 
 /** Told to the redraft. Pure. */
@@ -276,10 +341,11 @@ export function judgeNote(j: JudgeResult, script: ParsedVennScript): string {
   }
   const parts: string[] = []
   if (j.unsupported.length) parts.push(`UNSUPPORTED, cut or say only what the sources say: ${j.unsupported.slice(0, 3).map(at).join('; ')}`)
-  if (j.filler.length) parts.push(`FILLER OR AN INVENTED COMPARISON, cut: ${j.filler.slice(0, 3).map(at).join('; ')}`)
+  if (j.filler.length) parts.push(`FILLER, ECHO OR CLOSING RECAP, cut: ${j.filler.slice(0, 3).map(at).join('; ')}`)
   if (j.contradicts.length) parts.push(`CONTRADICTION: ${j.contradicts.slice(0, 2).map(at).join('; ')}`)
   if (j.newView < MIN_NEW_VIEW) parts.push(`TOO MUCH A RECAP OF THEIR NOTES: the middle must show them something about their own question that rereading would not, by setting the two outside views against it`)
   if (j.contrast !== null && j.contrast < MIN_CONTRAST) parts.push(`THE TWO VIEWS DO NOT DIFFER ENOUGH: say plainly what each one did differently, and make the difference the middle of the episode`)
+  if (j.pull != null && j.pull < MIN_PULL) parts.push(`SOUNDS LIKE A STIFF BRIEFING: let the teller deliver each case as a flowing 35–65 word story with a real turning point, cut every echo reaction and closing recap, and land a sharper turn before the ending`)
   return `\n\nA READER CHECKED YOUR LAST DRAFT AND FOUND: ${parts.join(' | ')}. Fix exactly this and keep every other rule above.`
 }
 
@@ -290,6 +356,39 @@ export interface InsightDraftDeps {
   draft: (prompt: string, timeoutMs: number) => Promise<string>
   judge: (script: ParsedVennScript, src: JudgeSources, timeoutMs: number) => Promise<JudgeResult | null>
   check: (claim: string, timeoutMs: number) => Promise<FactCheck>
+  /** Optional second pass that rewrites verified dialogue for natural spoken radio cadence. */
+  punchUp?: (prompt: string, timeoutMs: number) => Promise<string>
+}
+
+export function punchUpPrompt(script: ParsedVennScript): string {
+  const lines = script.turns.map((t, i) => `[${i + 1}] ${t.who}: ${t.line}`).join('\n')
+  return `You are a veteran radio producer (Search Engine / Heavyweight) doing a table-read rewrite on a short two-host podcast script (${HOSTS.A} = A, ${HOSTS.B} = B).
+The facts and outside stories are ALREADY verified and locked. Your ONLY job is to make this sound so alive, unscripted, and human that even a cynical podcast snob hits play again tomorrow.
+
+SCRIPT TO POLISH:
+${lines}
+
+CORE CLOSING TENSION (under 16 words, one clean question for "carry"):
+${script.carry}
+
+RULES (strict):
+1. ZERO new facts, ZERO new names, ZERO new numbers/dates, ZERO made-up metaphors ("it's like...", "imagine..."). Stay 100% inside the facts already in the script above.
+2. BREAK THE PARAGRAPH PING-PONG WITH REAL INTERRUPTIONS:
+   - Never let both hosts trade neat 25–35 word essay paragraphs back and forth.
+   - Include at least 3 crisp **3–8 word spoken interjections** that actually steer the story or push back ("Wait — out of cardboard?", "Hold on, why didn't it snap?", "Yeah, no, I'm not buying that.", "Wait, seriously — a chainsaw?") — NEVER passive nods ("Exactly", "That's wild").
+   - Contrast those short bursts against 40–60 word flowing storytelling runs with contractions and natural pauses.
+3. KILL AI TEMPLATES, DATELINES & DATABASE NAME-DROPS:
+   - NEVER open with "City, Year. Famous person..." ("London, 1962..."). Start mid-thought or on a weird human decision.
+   - NEVER say "you logged", "your notes", "you wrote", "you noted", "the app", or "this episode".
+   - Refer to their work casually like a friend ("on chapter two", "those ambient tracks", "that willow rail") — never paste a full project title like a database field ("Look at the Platform Four EP").
+4. ONE COHERENT SPINE (NO WHIPLASH): If a secondary note or side-reference feels shoehorned in late and derails the main image, drop it or weave it tightly into the exact same beat.
+5. KILL THE "NEAT THESIS SUMMARY" BLOCK: Delete any turn near the end that tidily summarizes or contrasts both cases ("That's the actual split in the logic right there...", "While X did A, Y did B..."). Stay inside the real argument.
+6. WARM, EARNED WALK-OFF (NOT A COLD QUIZ STOP): Don't slam the brakes on an abrupt 10-word rhetorical question. Let the final turn have one warm, human sentence that lands the feeling of two friends finishing a walk, flowing naturally into one lingering question (copy ONLY the clean question into "carry").
+7. NEVER use theatrical debate labels ("I disagree", "fair enough", "you win that") or flattery ("fascinating", "brilliant").
+8. Keep at least 10 turns, alternating A and B.
+
+Reply with JSON only:
+{"carry": "just the clean closing question (under 16 words)", "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]}`
 }
 
 export const liveInsightDraftDeps = (maxTokens: number): InsightDraftDeps => ({
@@ -303,6 +402,13 @@ export const liveInsightDraftDeps = (maxTokens: number): InsightDraftDeps => ({
     }
   },
   check: checkFactSafely,
+  punchUp: async (prompt, timeoutMs) => {
+    try {
+      return await generateText(prompt, { model: MODELS.PRO, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 8192, timeoutMs })
+    } catch {
+      return generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 3500, timeoutMs: Math.min(12_000, timeoutMs) })
+    }
+  },
 })
 
 const LEAVE_FOR_AUDIO_MS = 35_000
@@ -323,6 +429,47 @@ export interface InsightDraftOpts {
   sources: JudgeSources
   /** Seconds taken by each step, for the trace. */
   lap?: (label: string) => void
+}
+
+async function maybePunchUp(
+  script: ParsedVennScript,
+  opts: InsightDraftOpts,
+  deps: InsightDraftDeps,
+): Promise<ParsedVennScript> {
+  if (!deps.punchUp) return script
+  const left = opts.deadline - Date.now()
+  if (left < LEAVE_FOR_AUDIO_MS + 18_000) return script
+  try {
+    const raw = await deps.punchUp(punchUpPrompt(script), Math.min(28_000, left - LEAVE_FOR_AUDIO_MS))
+    opts.lap?.('punchup')
+    const stripped = raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '').trim()
+    const parsed = parseModelJson(stripped) as { carry?: unknown; turns?: unknown } | null
+    if (!parsed || !Array.isArray(parsed.turns)) return script
+    const merged = parseVennJson(
+      JSON.stringify({
+        title: script.title,
+        summary: script.summary,
+        threads: script.threads,
+        outside_lens: script.outside_lens,
+        outside_fact: script.outside_fact,
+        outside_facts: script.outside_facts,
+        carry: typeof parsed.carry === 'string' && parsed.carry.trim() ? parsed.carry.trim() : script.carry,
+        carry_project: script.carry_project,
+        turns: parsed.turns,
+      }),
+      opts.maxTurns,
+    )
+    if (!merged) return script
+    const prob = scriptProblem(merged, { theirWords: opts.theirWords, allowed: opts.allowed })
+    if (prob) {
+      opts.trace.push(`punchup skipped (${prob.kind})`)
+      return script
+    }
+    opts.trace.push('punchup: applied')
+    return merged
+  } catch {
+    return script
+  }
 }
 
 /**
@@ -391,13 +538,13 @@ export async function draftInsightScript(
     opts.lap?.('judge')
     if (!verdict) {
       trace.push('judge could not run: shipping on the code checks')
-      return finish(script)
+      return finish(await maybePunchUp(script, opts, deps))
     }
     trace.push(`judge: ${verdict.unsupported.length} unsupported, ${verdict.filler.length} filler, ${verdict.contradicts.length} contradicts, new view ${verdict.newView}`)
     for (const l of [...verdict.unsupported, ...verdict.filler, ...verdict.contradicts].slice(0, 4)) {
       trace.push(`  line ${l.line}: "${(script.turns[l.line - 1]?.line ?? '').slice(0, 90)}"${l.why ? ` (${l.why})` : ''}`)
     }
-    if (judgeShips(verdict)) return finish(script)
+    if (judgeShips(verdict)) return finish(await maybePunchUp(script, opts, deps))
     lastWhy = 'judge'
     if (room) {
       addNote(judgeNote(verdict, script))

@@ -175,12 +175,12 @@ export function stateBlock(anchor: MakingProject | null): string | null {
 
 export type Ending = 'question' | 'step'
 
-/** Question endings rotate, so they are not all a this-or-that. Pure. */
+/** Question endings rotate, so they are not all a this-or-that. One punchy spoken clause, never a two-part homework prompt. Pure. */
 export const QUESTION_STYLES = [
-  'Its form is WHY: why did one of the people in the views choose as they did, and what does that make you ask about your own thing?',
-  'Its form is WHAT WOULD HAVE TO BE TRUE: what would have to be true of their thing for one of the views to be right about it?',
-  'Its form is WHAT WOULD YOU LOSE: what would one of the views cost their thing, in plain words, if it were taken all the way?',
-  'Its form is WHAT IS UNDERNEATH: a question both views skip past, that their things raise.',
+  'One short, haunting WHAT WOULD HAPPEN question (under 16 words, ONE clause — never two questions joined with "and what does that..."). Example: "If you pulled one whole layer out of the track right now, what would suddenly get loud?"',
+  'One short, haunting WHICH PART question (under 16 words, ONE clause — never two questions joined with "and"). Example: "Which quiet room in the book is actually carrying the whole thing?"',
+  'One short, haunting WHAT WOULD YOU LOSE question (under 16 words, ONE clause — never two questions joined with "and"). Example: "What dies in the chair the second you force that back rail straight?"',
+  'One short, haunting WHY question (under 16 words, ONE clause — never two questions joined with "and"). Example: "Why does the moment a sound stops hit harder than anything you add?"',
 ]
 export function questionStyle(n: number): string {
   return QUESTION_STYLES[n % QUESTION_STYLES.length]
@@ -213,14 +213,16 @@ export interface InsightPlan {
   lead: Lead
   /** Titles and questions of past episodes, so this asks a new one. */
   past: { title: string; summary: string | null }[]
+  /** If the listener talked back to a recent episode, pick up their thread. */
+  talkBack?: { episodeTitle: string; carry: string | null; said: string } | null
 }
 
 /** Words and turns: as long as the material, never longer. Pure. */
 export function insightSize(outside: number): { words: number; turns: string; minutes: string } {
-  if (outside >= 3) return { words: 520, turns: '20 to 28 turns', minutes: 'about three and a half minutes' }
-  if (outside >= 2) return { words: 420, turns: '16 to 24 turns', minutes: 'about three minutes' }
-  if (outside === 1) return { words: 320, turns: '12 to 18 turns', minutes: 'about two minutes' }
-  return { words: 220, turns: '10 to 14 turns', minutes: 'under two minutes' }
+  if (outside >= 3) return { words: 540, turns: '16 to 24 turns', minutes: 'about three and a half minutes' }
+  if (outside >= 2) return { words: 460, turns: '14 to 20 turns', minutes: 'about three minutes' }
+  if (outside === 1) return { words: 350, turns: '12 to 16 turns', minutes: 'about two minutes' }
+  return { words: 240, turns: '10 to 14 turns', minutes: 'under two minutes' }
 }
 
 function outsideBlock(outside: InsightPlan['outside'], shape: Shape): string {
@@ -229,7 +231,7 @@ function outsideBlock(outside: InsightPlan['outside'], shape: Shape): string {
   }
   return `OUTSIDE VIEWS (each was checked on the web; these are the only facts about the world in the episode):
 ${outside.map((o, i) => `${i + 1}. [${o.stance || `view ${i + 1}`}] ${o.claim}`).join('\n')}
-- ${shape === 'fan' ? 'The views answer the question three different ways. Tell each in your own spoken words, once, briefly, using ONLY what its paragraph says. Then say plainly what each one costs or gives up compared with the others, using only what the paragraphs say. Do not stage an argument between the hosts.' : outside.length > 1 ? 'The views answer the question differently. Tell each in your own spoken words, once, over a few turns, using ONLY what its paragraph says. Then say plainly how they differ and which parts of their things each one fits. Do not stage an argument between the hosts: the disagreement is between the two cases.' : 'Tell this case in your own spoken words, once, using ONLY what its paragraph says, then say where it fits their things and where it does not.'}
+- ${shape === 'fan' ? 'The views answer the question three different ways. Tell each casually in your own spoken words — NEVER recite the paragraph like an encyclopedia ("In Burbank in 1962, aeronautical engineer..."). Instead talk like a friend ("So back in \'62, Kelly Johnson\'s team is building..."). Then push on what each one costs, using only what the paragraphs say.' : outside.length > 1 ? 'The views answer the question differently. Tell each casually in your own spoken words — NEVER recite the paragraph like an encyclopedia ("In Burbank in 1962, aeronautical engineer..."). Instead talk like a friend telling a wild true story. Then let the other host challenge where each case breaks down against their things.' : 'Tell this case casually in your own spoken words — NEVER recite the paragraph like an encyclopedia. Talk like a friend telling a wild true story, then let the other host push back hard on where the case breaks down against their things.'}
 - Add no name, number, date, quote or consequence that is not in the paragraph.`
 }
 
@@ -237,14 +239,19 @@ export function buildInsightPrompt(plan: InsightPlan): string {
   const views = orderViews(plan.shape, plan.outside)
   const size = insightSize(views.length)
   const [tells, asks] = plan.lead === 'B' ? [HOSTS.B, HOSTS.A] : [HOSTS.A, HOSTS.B]
+  const namedThing = plan.anchorTitle
+    ? `Name the actual thing ("${plan.anchorTitle}" or the concrete noun from THEIR THINGS — e.g. "the rewrite", "the willow rail", "the border") and NEVER say "your project" or "your work".`
+    : `Name the concrete noun from THEIR THINGS (e.g. "the rewrite", "the willow rail", "the border") and NEVER say "your project" or "your work".`
   const ending = plan.ending === 'question'
     ? `THE ENDING: one question for them to take away, said once by the last host as the final turn, and copied word for word into "carry".
 - ${questionStyle(plan.past.length)}
-- It uses their nouns and a real tension in the material. It has NO "or" in it: never "A, or B?", never "X or Y?". It is not yes/no, not advice, not a task, not "what do you think". Someone could think about it on a walk for ten minutes and still not be done.
-- Bad: "Does the dog belong as a clue or as a weight?" Good (a why): "Why would someone who plants nothing early still trust the reader to notice it late?"
+- ${namedThing}
+- Keep it under 16 words, ONE clean spoken sentence — never a breathless two-part thesis ("Why did X, and what does that make you ask about Y?").
+- It uses their nouns and a real tension in the material. It has NO "or" in it: never "A, or B?", never "X or Y?". It is not yes/no, not advice, not a task, not "what do you think".
+- Bad: "Does the dog belong as a clue or as a weight?" Bad: "What would that cost your project?" Bad: "Why did Murch do X, and what does that ask about your book?" Good: "Which quiet room in The Quiet House is actually carrying the whole book?"
 - Leave "carry_project" as "".`
     : `THE ENDING: one small step of under ten minutes on "${plan.anchorTitle}", said once by the last host as the final turn, and copied word for word into "carry".
-- It may use ONLY what PROJECT STATE says. No chapter, page, scene, track, character or number that is not written there. If the state does not say enough to name a step, end on a question instead (a real tension between the views, not yes/no) and leave "carry_project" as "".
+- It may use ONLY what PROJECT STATE says. No chapter, page, scene, track, character or number that is not written there. If the state does not say enough to name a step, end on a question instead (under 16 words, one clause, naming the concrete thing, never "your project") and leave "carry_project" as "".
 - It is the next small piece of what their last words say they are doing, seen through this question. Not a new task, not a review or an audit, not "look at" or "think about". One plain sentence starting with a verb, under 22 words, one action. Nothing that takes more than ten minutes.
 - Set "carry_project" to "${plan.anchorTitle}".`
 
@@ -252,13 +259,25 @@ export function buildInsightPrompt(plan: InsightPlan): string {
     ? `PAST EPISODES (ask a different question from every one of these):\n${plan.past.slice(0, 8).map(e => `- "${e.title}"${e.summary ? `: ${e.summary}` : ''}`).join('\n')}\n\n`
     : ''
 
-  return `Write a short two-voice audio episode: ${HOSTS.A} and ${HOSTS.B}, two friends on a walk. It gives one person an insight about something they are making, and then shows them how real people have handled the same question, so it never just agrees with them.
+  const talkBackBlock = plan.talkBack
+    ? `CONTINUITY FROM LAST TIME (they replied to a recent episode — pick up the thread):
+- After "${plan.talkBack.episodeTitle}"${plan.talkBack.carry ? ` (which ended on: "${plan.talkBack.carry}")` : ''}, they talked back: "${scrubSaid(plan.talkBack.said)}"
+- Open with a casual 1–2 turn nod to what they pushed back on — like two friends picking up a conversation from yesterday's walk — before letting today's thread take over. Never flatter them for replying; engage with the actual point they raised.\n\n`
+    : ''
 
-THEIR THINGS (what they said or saved, from different times). This is all you know about them:
-${plan.things.map(itemLine).join('\n')}
-- Say what each one is about in your own words, in a clause or two, with its month. Never read it out: no quotation marks, no run of their words. The hosts talk TO them as "you" when they talk about these. A list item or project: say what it is, not as a sentence they wrote.
+  // With 1+ outside cases, keep THEIR THINGS focused on the primary trigger (+ project)
+  // so the episode stays on one sharp spine instead of shoehorning a tangential second note.
+  const focusedThings = views.length >= 1
+    ? plan.things.filter((t, i) => i === 0 || t.kind === 'project')
+    : plan.things
+
+  return `Write a sharp, gripping two-voice audio episode: ${HOSTS.A} and ${HOSTS.B}, two smart friends on a walk who love a surprising true story. It gives one person an insight about something they are making, and tests it against real people who handled the same question differently, so it never just agrees with them.
+
+${talkBackBlock}THEIR THINGS (what they said or saved). This is all you know about them:
+${focusedThings.map(itemLine).join('\n')}
+- Weave their things in CASUALLY as a friend who knows their work would ("that's the exact snag you hit in chapter two", "like those cedar tables you saw with the chisel marks under the apron"). NEVER recite dates or read a dossier ("In December, you noticed...", "Back in October, you caught..."). Never read it out: no quotation marks, no run of their words.
 - Their words are rough speech. Say the sense, never "like", "yeah" or "I guess" from them.
-- One sentence on each thing is plenty, then move on. Say each no more specifically than it was said, and keep its tense: "we're going to go for a walk" is not "you took a walk"; "I wonder if" is not "you decided". Leave out a detail you are not sure of.
+- Keep its tense: "we're going to go for a walk" is not "you took a walk"; "I wonder if" is not "you decided". Leave out any detail you are not sure of.
 
 THE QUESTION these raise together (a question any maker has met): ${plan.question}
 ${plan.shared ? `WHAT THEY PLAINLY SHARE: ${plan.shared}\n` : ''}
@@ -267,16 +286,26 @@ ${outsideBlock(views, plan.shape)}
 
 ${past}${runBlock(plan.shape, tells, asks)}
 
-THE INSIGHT is the middle of the episode: something about the question that they could not get by rereading their own notes. It comes from putting their things next to the views. The hosts say it plainly in their own words, in a line or two.
+THE TURN (the insight that makes them stop walking): do not just lay the views beside their notes and summarize them. Name the ONE non-obvious mechanism, hidden cost, or inversion that only shows up when their specific things collide with these views — something they could NOT get by rereading their own notes. Say it cleanly once in a line or two, then go straight to the ending with ZERO recap.
 
 ${ending}
 
-HOW IT SOUNDS (hard rules):
-- No comparisons of your own. Never "it's like…", "imagine…", "picture…", "think of it as…", no scene or metaphor the hosts make up, no stock phrase ("at the end of the day", "the tip of the iceberg", "moving the needle"). If a comparison helps, it is one of the OUTSIDE VIEWS and nothing else. A plain sentence beats a clever one every time.
+HOW REAL SPOKEN RADIO SOUNDS (vs. AI essay-ping-pong — follow this cadence):
+- Talk out loud, NEVER like an essay or Wikipedia card read aloud. Ban abstract academic jargon ("narrative cues", "conscious limit", "foreground event", "visual currency", "immense physical weight", "structural integrity") AND ban solemn aphorisms ("The missing piece creates the force.").
+- ${asks} IS THE SKEPTIC IN THE ROOM — NEVER A YES-MAN. After ${tells} tells a case, ${asks} NEVER nods, summarizes, or echoes it ("Exactly.", "He just cut the building in half.", "He cut right into the flaw."). Instead, ${asks} pushes back on the premise — pointing out why that case might be a trap, an extreme stunt, or fail on the listener's actual material. That real pushback is what makes it a conversation instead of a lecture.
+- Match this spoken texture (unrelated example — notice how ${HOSTS.B} actually pushes back instead of nodding):
+  ${HOSTS.A}: "So back in '24, a clockmaker in Geneva gets sick of mainsprings snapping in the winter. Everyone else is forging thicker steel. He does the weird thing — drills tiny holes right through the thickest part of the plate so the metal has room to flex."
+  ${HOSTS.B}: "Okay, neat trick — except drilling holes in a clock plate just sounds like a faster way to break it. Why didn't it?"
+  ${HOSTS.A}: "Because the solid plate wasn't stronger, it was just trapping the stress in one corner. The Swiss plates with holes outlasted the solid ones by thirty years."
+  ${HOSTS.B}: "Hold on, though — that only works if the stress actually moves through the whole plate. If it's stuck at a single joint..."
+- Let the teller take a 35–65 word spoken run when telling a story, interrupted by crisp 8–22 word skeptical pushbacks or pivots — NEVER neat 25-word ping-pong essays back and forth.
+- ZERO echo filler: never write a turn that just restates or admires the previous turn.
+- ZERO closing recap: once the views have been told, never re-explain or summarize them before the ending.
+- No comparisons of your own. Never "it's like…", "imagine…", "picture…", "think of it as…", no scene or metaphor the hosts make up, no stock phrase ("at the end of the day", "the tip of the iceberg", "moving the needle"). If a comparison helps, it is one of the OUTSIDE VIEWS and nothing else.
 - No stock lines that announce the point: never "the insight here is", "the central question is", "all three come down to", "both come down to the same choice", "that raises a basic choice". Say the point itself.
 - Nothing is invented: no fact about the world, no detail of their project, no character name, no number, no what they did, wanted, felt or feared. If they wrote "I wonder", say "you wondered".
-- ${size.minutes}: about ${size.words} words, ${size.turns}. As long as the material needs and not a word longer. A short true episode is right; padding is wrong. Never repeat a point to fill time.
-- Natural speech with contractions, mostly 10 to 28 words a turn, the odd one- or two-word reaction. ${HOSTS.A} is concrete and physical; ${HOSTS.B} is the friendly skeptic who asks what the views would each say about this. No flattery, no "fascinating". Disagree only when a host really sees it differently, and say why in a sentence; never "I disagree", "fair enough", "you win that".
+- ${size.minutes}: about ${size.words} words, ${size.turns}. As long as the material needs and not a word longer.
+- Natural speech with contractions. ${HOSTS.A} is concrete and hands-on; ${HOSTS.B} is the sharp skeptic who tests every idea until it cracks. No flattery, no "fascinating". Never use theatrical debate labels ("I disagree", "fair enough", "you win that").
 - Call the maker "you" when speaking about their things, otherwise "they". Never "our maker", never "the app", "the notes", "this episode".
 - Say the project's title at most once, short.
 

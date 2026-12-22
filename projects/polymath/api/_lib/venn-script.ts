@@ -260,11 +260,29 @@ const MIND_READING = /\b(you (race|rush|rushed|tend|always|never|keep (doing|on)
 // a deed they never reported (five testers, 20 Dec 2026). Only flagged when the
 // verb isn't in their own words.
 const DEEDS = /\byou(?:'ve)? (kept|started|decided|began|chose|made|cut|trimmed|stopped|switched|rewrote|dropped|gave up|pared|figured|felt|wanted|installed|removed)\b/gi
+const DEED_SYNONYMS: Record<string, string[]> = {
+  trimmed: ['cut', 'trimmed', 'pared', 'stripped', 'removed'],
+  cut: ['cut', 'trimmed', 'pared', 'stripped', 'removed'],
+  removed: ['cut', 'trimmed', 'pared', 'stripped', 'removed'],
+  dropped: ['cut', 'dropped', 'removed'],
+  pared: ['pared', 'cut', 'trimmed'],
+}
 export function mindReading(script: ParsedVennScript, captures: string[] = []): string | null {
   const theirs = captures.join(' ').toLowerCase()
   for (const t of script.turns) {
-    if (MIND_READING.test(t.line)) return t.line.trim()
-    for (const m of t.line.matchAll(DEEDS)) if (captures.length && !theirs.includes(m[1].toLowerCase())) return t.line.trim()
+    const m = t.line.match(MIND_READING)
+    if (m) {
+      // Hypothetical craft conditionals ("if the house only exists because you spent pages...") aren't mind-reading.
+      const isHypotheticalBecause = /^because you$/i.test(m[0]) && /\bif\b[^.!?]*\bbecause you\b/i.test(t.line)
+      if (!isHypotheticalBecause) return t.line.trim()
+    }
+    for (const dm of t.line.matchAll(DEEDS)) {
+      const verb = dm[1].toLowerCase()
+      // Causative "you made it move" isn't inventing a physical object they made.
+      if (verb === 'made' && /\byou(?:'ve)? made (?:it|that|them)\b/i.test(t.line)) continue
+      const alts = DEED_SYNONYMS[verb] ?? [verb]
+      if (captures.length && !alts.some(v => theirs.includes(v))) return t.line.trim()
+    }
   }
   return null
 }

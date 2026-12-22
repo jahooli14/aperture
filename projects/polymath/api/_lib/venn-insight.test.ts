@@ -122,6 +122,19 @@ describe('buildInsightPrompt', () => {
     expect(insightSize(2).words).toBeGreaterThan(insightSize(1).words)
     expect(insightSize(1).words).toBeGreaterThan(insightSize(0).words)
   })
+  it('weaves in an unanswered Talk Back reply when present', () => {
+    const p = buildInsightPrompt(plan({
+      talkBack: {
+        episodeTitle: 'Why rough edges stay',
+        carry: 'What would smoothing it out cost the border?',
+        said: 'Yeah, I think the rough border is the whole point, like it proves a hand made it.',
+      },
+    }))
+    expect(p).toMatch(/CONTINUITY FROM LAST TIME/)
+    expect(p).toMatch(/Why rough edges stay/)
+    expect(p).toMatch(/rough border is the whole point/)
+    expect(p).not.toMatch(/Yeah, I think/)
+  })
 })
 
 describe('cutAtWord', () => {

@@ -77,41 +77,41 @@ export function orderViews<T>(shape: Shape, views: T[]): T[] {
 
 /** The part of the prompt that says how this episode runs. `who` names the host telling the views. Pure. */
 export function runBlock(shape: Shape, whoTells: string, whoAsks: string): string {
-  const hang = `Never open with "In <month> you noted", never list all their things one after another at the start, and use a month at most once or twice in the whole episode.`
-  const collide = `Then, and only where it really collides, where one of their things touches a view, in a clause. Say what the thing is and the one place it touches; never sort their things into the views' two boxes ("that's Nolan's side", "that one is pure mechanics"), never give a note a meaning it does not state, and mention each of their things once. Leave out any of their things that does not truly bear on the question; two is fine, one is fine. Never bring in a project or note of theirs just to have something of theirs in it, and never tie the question to a project that is not one of THEIR THINGS.`
-  const who = `${whoTells} tells the views; ${whoAsks} asks the questions a curious friend would and reacts.`
+  const hang = `Never open with "In <month> you noted", never open with a dateline ("London, 1962. Person X..."), never list all their things one after another at the start, and use a month at most once in the whole episode.`
+  const collide = `STAY ON ONE SPINE (no tonal whiplash): connect the case directly to their main dilemma and go deep on the actual craft mechanics. You do NOT have to mention every item in THEIR THINGS — skip any secondary note if jumping to it would derail the image you already built. Never sort their things into two neat boxes, never end in a string of 12-word fortune-cookie aphorisms, and NEVER do a closing recap.`
+  const who = `${whoTells} tells each case casually in a flowing spoken run (35–65 words when a story needs room to land — never chopped into stiff single-sentence fact bullets). ${whoAsks} NEVER echoes or nods at what ${whoTells} just said; instead ${whoAsks} pushes back on the premise, challenges whether the case actually applies to their real material, or flips the angle.`
   switch (shape) {
     case 'pull_first':
       return `HOW IT RUNS (this episode starts with the view that pulls against them):
-1. Open cold inside the FIRST view below (a place, a year, a person, what they did), as if telling a story to a friend. No question yet, no mention of their things. ${hang}
-2. Say plainly where that case lands, then bring in the question it answers and one of their things that it touches (a clause on what it is).
-3. The second view: someone who went the other way, and what that looked like. ${who}
+1. Open cold inside the FIRST view below — drop straight into the weird decision or human stake as if telling a friend at dinner (NEVER "City, Year. Famous person..."). No question yet, no mention of their things. ${hang}
+2. Land the twist of that case, then bring in the question it raises and their main dilemma that it collides with.
+3. The second view (if there is one): someone who went the other way, and what that cost them. ${who}
 4. ${collide}
-5. The ending.`
+5. Land the final 2 turns like two real friends wrapping up a walk — let the realization breathe, then leave one natural, earned question hanging.`
     case 'one_case':
       return `HOW IT RUNS (this episode is one story told properly):
-1. Open cold inside the case below (a place, a year, a person), as if telling a story to a friend. Give it most of the episode: what they did, how it came out, in order. ${who} ${hang}
-2. Then turn to the question it answers and how it touches one or two of their things (a clause each).
+1. Open cold inside the case below — drop straight into the weird decision or human stake as if telling a friend at dinner (NEVER "City, Year. Famous person..."). Give it room: what they tried, the unexpected turn, how it came out. ${who} ${hang}
+2. Turn straight into their main dilemma and actually wrestle with where the case holds up and where it breaks on their real material.
 3. ${collide}
-4. The ending.`
+4. Land the final 2 turns like two real friends wrapping up a walk — let the realization breathe, then leave one natural, earned question hanging.`
     case 'fan':
       return `HOW IT RUNS (this episode shows there are more than two answers):
-1. Open on the question in a line, hung on ONE of their things (what it is, in a clause). ${hang}
-2. Three views, each told briefly in your own words over a few turns, each different in what the person DID. ${who} Do not rank them and do not pair them off: the point is that there are at least three ways, and each costs something different.
+1. Open on the tension in a sharp spoken line, hung on their main dilemma. ${hang}
+2. Three views, each told cleanly in your own spoken words with its specific turning point. ${who} Do not rank them and do not pair them off: the point is that there are at least three ways, and each pays a different price.
 3. ${collide}
-4. The ending.`
+4. Land the final 2 turns like two real friends wrapping up a walk — let the realization breathe, then leave one natural, earned question hanging.`
     case 'their_only':
       return `HOW IT RUNS:
-1. Open on the question, in a line or two, hung on ONE of their things. ${hang}
-2. What their things plainly have in common and the question it leaves.
+1. Open on the tension, in a sharp spoken line, hung on their main dilemma. ${hang}
+2. What their things plainly have in common and the tension it leaves.
 3. ${collide}
-4. The ending.`
+4. Land the final 2 turns like two real friends wrapping up a walk — let the realization breathe, then leave one natural, earned question hanging.`
     default:
       return `HOW IT RUNS:
-1. Open on the question, in a line or two, hung on ONE of their things (what it is, in a clause). ${hang}
-2. The views, one after the other, each in your own spoken words. ${who}
+1. Open on the tension, in a sharp spoken line, hung on their main dilemma. ${hang}
+2. The views, one after the other, each told casually as a real story with its turning point (never "City, Year..."). ${who}
 3. ${collide}
-4. The ending.`
+4. Land the final 2 turns like two real friends wrapping up a walk — let the realization breathe, then leave one natural, earned question hanging.`
   }
 }
 

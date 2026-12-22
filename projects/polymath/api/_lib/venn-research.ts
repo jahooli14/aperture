@@ -42,17 +42,18 @@ ${question
     ? `STEP 1. The question these raise, already agreed: "${question}"`
     : `STEP 1. In one plain sentence, say the question about making things that these share. Not about the person: a question anyone who makes things has met. Do not read their feelings or reasons into it.`}
 
-STEP 2. Search the web and find THREE real cases of people who have faced exactly that question, and handled it DIFFERENTLY from each other. The point is contrast: someone who would tell the person to keep going the way their words lean, and someone who did the opposite and had good reason. Each is a specific person, place, year or event that a reference page describes.
-- Prefer well-known people who make the same kind of thing, or a craft that works the same way, and whose approach is written about or said in their own words (a book, an interview, a studio's method, a famous case). Not a forum post, a hobbyist's how-to, a username, a video, a shop listing. A far-off analogy is worse than a near one, and an analogy dressed up as a case is worst.
-- Not the first examples anyone would give for this debate: a real but less-quoted case beats the most famous one. The two must really differ in what they did, not in how they describe it.
+STEP 2. Search the web and find THREE real cases of people who have faced exactly that question, and handled it DIFFERENTLY from each other. The point is genuine surprise and contrast: someone who would tell the person to keep going the way their words lean, and someone who did the opposite and had good reason. Each is a specific person, place, year or event that a reference page describes.
+- BAN SAME-CRAFT & POP-PODCAST TEXTBOOK CASES. Never pick an example from the listener's own craft that any practitioner already knows (for writers: no Carver/Lish, no Hemingway, no Chekhov; for woodworkers: no Nakashima butterfly keys; for musicians/producers: no Beatles / Tomorrow Never Knows, no Miles Davis, no Brian Eno, no John Cage, no Walter Murch) AND never pick exhausted pop-engineering or film-school clichés (no Citicorp Center, no Tacoma Narrows Bridge, no SR-71 Blackbird, no Lawrence of Arabia match cut).
+- STRICT CROSS-POLLINATION: pick cases from DIFFERENT crafts or disciplines than the listener's own (civil engineering, aviation, surgery, watchmaking, film editing, boatbuilding, printmaking, acoustics, architecture, cooking, urban planning, clockmaking) where a real practitioner faced the EXACT same structural decision — not a loose analogy, the same actual problem in another world.
+- No forum posts, hobbyist how-tos, usernames, videos, or shop listings. Use cases documented in a book, interview, biography, studio record, or reference page. The cases must genuinely differ in what the person DID, not just how they talked about it.
 - List the side that fits their words first, the side that pulls against it second, ${three ? 'and a third that answers it a genuinely different way from both (not a middle path between them).' : 'a third only if it adds a genuinely different answer.'}
-- Each case is 2 to 3 plain sentences, under 60 words: who, where, when, what they did, how it came out. Say only what a reference page plainly says. No statistics you aren't sure of, no quotes, no "legend has it", nothing bigger than the page says.
+- Each case is 2 to 3 crisp, verifiable sentences, 40 to 70 words: who, where, when, the specific constraint they faced, what they actually did, and the surprising outcome. Keep every claim indisputable from a reference page so a fact-check confirms it cleanly. No statistics you aren't sure of, no quotes, no "legend has it", nothing bigger than the page says.
 - "stance" is a few plain words for how that case answers the question ("plant it early and often", "leave it out until the end").
 ${have.length ? `- Already found and kept: ${have.map(h => `"${h.slice(0, 80)}"`).join('; ')}. Find cases that answer the question the OPPOSITE way from these.\n` : ''}${retry ? '- Not any case you gave last time.\n' : ''}${pastLenses.length ? `\nAlready used in past episodes (find different cases): ${pastLenses.slice(0, 6).map(l => `"${l.slice(0, 90)}"`).join('; ')}\n` : ''}
 ${PLAIN_ENGLISH_RULES}
 
 Reply with JSON only:
-{"question": "the shared question, one plain sentence", "finds": [{"stance": "how this case answers it, a few words", "claim": "the 2-3 sentence case", "url": "the page that says it"}]}`
+{"question": "the shared question, one plain sentence", "finds": [{"stance": "how this case answers it, a few words", "claim": "the 3-4 sentence case with a concrete turning point", "url": "the page that says it"}]}`
 }
 
 /** Reads the answer. Anything unreadable gives nothing. Pure. */
@@ -71,7 +72,8 @@ export function parseResearch(text: string): { question: string | null; finds: O
     const o = (f ?? {}) as Record<string, unknown>
     const claim = str(o.claim).replace(/\s+/g, ' ')
     // A case with no substance, or a paragraph that has run on, isn't one.
-    if (claim.split(' ').length < 12 || claim.split(' ').length > 90) continue
+    const words = claim.split(' ').length
+    if (words < 12 || words > 115) continue
     finds.push({ field: str(o.field).slice(0, 40), claim, stance: str(o.stance).slice(0, 80) })
   }
   return { question, finds }
@@ -120,7 +122,7 @@ export async function findOutsideMaterial(
   for (let attempt = 0; attempt < 2 && claims.length < keep; attempt++) {
     const left = deadline - Date.now()
     // The draft and the recording still need their time: a second look only with plenty to spare.
-    if (left < (attempt === 0 ? 120_000 : 170_000)) break
+    if (left < (attempt === 0 ? 110_000 : 130_000)) break
     try {
       const text = await deps.ask(researchPrompt(items, pastLenses, attempt > 0, agreed, stances, keep >= MOST_VIEWS), Math.min(ASK_MS, left - 60_000))
       const read = parseResearch(text)
