@@ -14,7 +14,7 @@
 import { GoogleGenAI } from '@google/genai'
 import { parseModelJson } from './schemas.js'
 import { MODELS } from './models.js'
-import { checkFactSafely, type FactCheck } from './fact-check.js'
+import { checkFactSafely, checkFactsBatchSafely, type FactCheck } from './fact-check.js'
 import { PLAIN_ENGLISH_RULES } from './plain-english.js'
 import type { ThreadItem } from './venn-recipe.js'
 
@@ -82,6 +82,8 @@ export function parseResearch(text: string): { question: string | null; finds: O
 export interface ResearchDeps {
   ask: (prompt: string, timeoutMs: number) => Promise<string>
   check: (claim: string, timeoutMs: number) => Promise<FactCheck>
+  /** Optional batched verifier (1 grounded search call for all finds). */
+  checkBatch?: (claims: string[], timeoutMs: number) => Promise<FactCheck[]>
 }
 
 const liveDeps: ResearchDeps = {
@@ -99,6 +101,7 @@ const liveDeps: ResearchDeps = {
     return response.text ?? ''
   },
   check: checkFactSafely,
+  checkBatch: checkFactsBatchSafely,
 }
 
 /**
@@ -127,7 +130,9 @@ export async function findOutsideMaterial(
       const text = await deps.ask(researchPrompt(items, pastLenses, attempt > 0, agreed, stances, keep >= MOST_VIEWS), Math.min(ASK_MS, left - 60_000))
       const read = parseResearch(text)
       question = question ?? read.question
-      const checks = await Promise.all(read.finds.map(f => deps.check(f.claim, CHECK_MS)))
+      const checks = deps.checkBatch
+        ? await deps.checkBatch(read.finds.map(f => f.claim), CHECK_MS)
+        : await Promise.all(read.finds.map(f => deps.check(f.claim, CHECK_MS)))
       read.finds.forEach((f, i) => {
         trace.push(`outside ${checks[i].verdict}: ${f.claim.slice(0, 70)}${checks[i].why ? ` (${checks[i].why})` : ''}`)
         if (checks[i].verdict === 'true' && claims.length < keep && !claims.includes(f.claim)) {

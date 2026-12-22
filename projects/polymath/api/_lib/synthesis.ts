@@ -11,6 +11,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai'
 import { COST_OPTS } from './optimization-config.js'
 import { batchGenerateEmbeddings, cosineSimilarity } from './gemini-embeddings.js'
 import { MODELS } from './models.js'
+import { thinkingFragment } from './gemini-thinking.js'
 import { auditCandidate } from './intersection-critic.js'
 import { PLAIN_ENGLISH_RULES } from './plain-english.js'
 import { selectCorpusArticles } from './reading-corpus.js'
@@ -539,7 +540,11 @@ Only return items scoring 7+. Fewer is fine.`
   const model = genAI.getGenerativeModel({ model: MODELS.PRO })
   const result = await model.generateContent({
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { responseMimeType: 'application/json' },
+    generationConfig: {
+      responseMimeType: 'application/json',
+      maxOutputTokens: 8192,
+      ...thinkingFragment('low', MODELS.PRO),
+    },
   })
   const text = result.response.text()
 

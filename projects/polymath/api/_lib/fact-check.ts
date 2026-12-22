@@ -145,3 +145,65 @@ export async function checkFactSafely(claim: string, timeoutMs: number): Promise
     return { verdict: 'unsure', why: `check failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 120) }
   }
 }
+
+export function batchFactCheckPrompt(claims: string[]): string {
+  const list = claims.map((c, i) => `[${i + 1}] ${c}`).join('\n')
+  return `Check each numbered claim below with a web search. Be strict: "true" only if reliable sources say it plainly. "false" if they contradict it, or it overstates what happened. "unsure" otherwise.
+
+CLAIMS:
+${list}
+
+Reply with JSON only — one entry per numbered claim in order:
+{"results": [{"index": 1, "verdict": "true" | "false" | "unsure", "why": "under 12 words"}]}`
+}
+
+/** Reads a batched fact-check reply. Missing or unreadable entries default to "unsure". Pure. */
+export function parseBatchFactCheck(text: string, count: number): FactCheck[] | null {
+  let raw: Record<string, unknown> = {}
+  try {
+    const parsed = parseModelJson(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '').trim())
+    if (!parsed || typeof parsed !== 'object') return null
+    raw = parsed as Record<string, unknown>
+  } catch {
+    return null
+  }
+  const items = Array.isArray(raw.results) ? raw.results : Array.isArray(raw) ? (raw as unknown[]) : null
+  if (!items) return null
+  const out: FactCheck[] = Array.from({ length: count }, () => ({ verdict: 'unsure', why: 'missing verdict' }))
+  for (let i = 0; i < items.length; i++) {
+    const o = (items[i] ?? {}) as Record<string, unknown>
+    const idx = typeof o.index === 'number' && Number.isInteger(o.index) ? o.index - 1 : i
+    if (idx < 0 || idx >= count) continue
+    const v: Verdict = o.verdict === 'true' || o.verdict === true ? 'true' : o.verdict === 'false' || o.verdict === false ? 'false' : 'unsure'
+    const why = typeof o.why === 'string' ? o.why.trim().slice(0, 120) : ''
+    out[idx] = why ? { verdict: v, why } : { verdict: v }
+  }
+  return out
+}
+
+/**
+ * Checks 2-3 claims in ONE independent Google-grounded search call instead of
+ * N separate $35/1k search calls. Never throws; unreadable replies default to "unsure".
+ */
+export async function checkFactsBatchSafely(claims: string[], timeoutMs: number): Promise<FactCheck[]> {
+  if (!claims.length) return []
+  if (claims.length === 1) return [await checkFactSafely(claims[0], timeoutMs)]
+  try {
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+    const response = await ai.models.generateContent({
+      model: MODEL,
+      contents: batchFactCheckPrompt(claims),
+      config: {
+        tools: [{ googleSearch: {} }],
+        thinkingConfig: { thinkingLevel: 'low' } as never,
+        abortSignal: AbortSignal.timeout(timeoutMs),
+      },
+    })
+    const parsed = parseBatchFactCheck(response.text ?? '', claims.length)
+    if (parsed) return parsed
+    return claims.map(() => ({ verdict: 'unsure', why: 'unreadable batch check' }))
+  } catch (e) {
+    const why = `check failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 120)
+    return claims.map(() => ({ verdict: 'unsure', why }))
+  }
+}

@@ -48,17 +48,28 @@ export function resetTokenStats() {
 }
 
 /**
- * Track token usage for an operation
+ * Track token usage for an operation (estimates real tier pricing including thinking tokens).
  */
-function trackTokenUsage(operation: string, inputTokens: number, outputTokens: number) {
+function trackTokenUsage(
+  operation: string,
+  inputTokens: number,
+  outputTokens: number,
+  thinkingTokens = 0,
+  modelName: string = MODELS.DEFAULT_CHAT,
+) {
+  const billedOutput = outputTokens + thinkingTokens
   tokenStats.total_requests++
   tokenStats.total_input_tokens += inputTokens
-  tokenStats.total_output_tokens += outputTokens
-  tokenStats.total_tokens += inputTokens + outputTokens
+  tokenStats.total_output_tokens += billedOutput
+  tokenStats.total_tokens += inputTokens + billedOutput
 
-  // Gemini 3.1 Flash-Lite pricing (as of March 2026): $0.25 per 1M input tokens, $1.50 per 1M output tokens
-  const inputCost = (inputTokens / 1_000_000) * 0.25
-  const outputCost = (outputTokens / 1_000_000) * 1.50
+  // Approximate per-1M rates: Flash-Lite $0.25/$1.50, Flash $0.50/$3.00, Pro/Hydrogen $1.25/$10.00
+  const isProTier = /pro|hydrogen/i.test(modelName)
+  const isLiteTier = /lite/i.test(modelName)
+  const inRate = isProTier ? 1.25 : isLiteTier ? 0.25 : 0.5
+  const outRate = isProTier ? 10.0 : isLiteTier ? 1.5 : 3.0
+  const inputCost = (inputTokens / 1_000_000) * inRate
+  const outputCost = (billedOutput / 1_000_000) * outRate
   tokenStats.estimated_cost_usd += inputCost + outputCost
 
   if (!tokenStats.by_operation[operation]) {
@@ -66,7 +77,7 @@ function trackTokenUsage(operation: string, inputTokens: number, outputTokens: n
   }
   tokenStats.by_operation[operation].count++
   tokenStats.by_operation[operation].input_tokens += inputTokens
-  tokenStats.by_operation[operation].output_tokens += outputTokens
+  tokenStats.by_operation[operation].output_tokens += billedOutput
 }
 
 /**
@@ -83,9 +94,9 @@ export async function generateText(
     /** Optional system instruction passed to the model separate from the user turn. */
     systemInstruction?: string
     model?: string
-    // Gemini 3.x thinking depth. Unset leaves the model default (no behaviour
-    // change). Pass 'minimal'/'low' for mechanical calls to save output tokens,
-    // or set GEMINI_THINKING_LEVEL to dial every wired call globally.
+    // Gemini 3.x thinking depth. Defaults to 'low' so callers that forget to
+    // pass a level never silently fall back to uncapped HIGH thinking. Pass
+    // 'minimal' for mechanical Flash-Lite calls or 'medium'/'high' explicitly.
     thinkingLevel?: ThinkingLevel
     /** Abort the request after this long. Unset waits as long as the SDK does. */
     timeoutMs?: number
@@ -97,9 +108,11 @@ export async function generateText(
     throw new Error('GEMINI_API_KEY environment variable is not configured')
   }
 
+  const targetModel = options.model || MODELS.DEFAULT_CHAT
+
   try {
     const model = genAI.getGenerativeModel({
-      model: options.model || MODELS.DEFAULT_CHAT,
+      model: targetModel,
       ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
       safetySettings: [
         { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
@@ -120,7 +133,7 @@ export async function generateText(
         ...(options.responseSchema && {
           responseSchema: options.responseSchema
         }),
-        ...thinkingFragment(options.thinkingLevel, options.model || MODELS.DEFAULT_CHAT)
+        ...thinkingFragment(options.thinkingLevel ?? 'low', targetModel)
       }
     }, options.timeoutMs ? { timeout: options.timeoutMs } : undefined)
 
@@ -137,10 +150,11 @@ export async function generateText(
       // Track token usage
       const usage = result.response.usageMetadata
       if (usage) {
+        const thinkingTokens = (usage as { thoughtsTokenCount?: number }).thoughtsTokenCount ?? 0
         options.onUsage?.({
           input: usage.promptTokenCount || 0,
           output: usage.candidatesTokenCount || 0,
-          thinking: (usage as { thoughtsTokenCount?: number }).thoughtsTokenCount ?? 0,
+          thinking: thinkingTokens,
           // Which model actually answered: "-latest" is an alias, and what it
           // points at can change under us.
           model: (result.response as { modelVersion?: string }).modelVersion,
@@ -148,8 +162,8 @@ export async function generateText(
           // leave out (hidden thinking) show up as total - in - out.
           total: usage.totalTokenCount,
         })
-        trackTokenUsage('generateText', usage.promptTokenCount || 0, usage.candidatesTokenCount || 0)
-        console.log(`[Token Stats] Input: ${usage.promptTokenCount}, Output: ${usage.candidatesTokenCount}, Thinking: ${(usage as { thoughtsTokenCount?: number }).thoughtsTokenCount ?? 0}, Total cost: $${tokenStats.estimated_cost_usd.toFixed(4)}`)
+        trackTokenUsage('generateText', usage.promptTokenCount || 0, usage.candidatesTokenCount || 0, thinkingTokens, targetModel)
+        console.log(`[Token Stats] Input: ${usage.promptTokenCount}, Output: ${usage.candidatesTokenCount}, Thinking: ${thinkingTokens}, Total cost: $${tokenStats.estimated_cost_usd.toFixed(4)}`)
       }
 
       return text

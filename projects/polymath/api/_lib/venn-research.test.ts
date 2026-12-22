@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { findOutsideMaterial, parseResearch, researchPrompt } from './venn-research.js'
+import { parseBatchFactCheck } from './fact-check.js'
 import type { ThreadItem } from './venn-recipe.js'
 
 const items: ThreadItem[] = [
@@ -58,5 +59,31 @@ describe('findOutsideMaterial', () => {
     let asked = 0
     await findOutsideMaterial(items, [], Date.now() + 60_000, [], { ask: async () => { asked++; return answer }, check: async () => ({ verdict: 'true' }) })
     expect(asked).toBe(0)
+  })
+  it('uses checkBatch in a single call when provided', async () => {
+    let batchCalls = 0
+    let singleCalls = 0
+    const out = await findOutsideMaterial(items, [], Date.now() + 200_000, [], {
+      ask: async () => answer,
+      check: async () => { singleCalls++; return { verdict: 'true' } },
+      checkBatch: async claims => {
+        batchCalls++
+        return claims.map(c => ({ verdict: c === case1 ? 'false' : 'true' }))
+      },
+    })
+    expect(batchCalls).toBe(1)
+    expect(singleCalls).toBe(0)
+    expect(out.claims).toEqual([case2, case2 + ' More.'])
+  })
+})
+
+describe('parseBatchFactCheck', () => {
+  it('reads per-claim verdicts and defaults missing entries to unsure', () => {
+    const out = parseBatchFactCheck(
+      '{"results": [{"index": 1, "verdict": "true", "why": "confirmed"}, {"index": 3, "verdict": "false", "why": "wrong year"}]}',
+      3,
+    )!
+    expect(out.map(r => r.verdict)).toEqual(['true', 'unsure', 'false'])
+    expect(parseBatchFactCheck('not json', 2)).toBeNull()
   })
 })

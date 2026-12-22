@@ -145,16 +145,16 @@ jobs:
           fi
 
           # ── Every 2h ──────────────────────────────────────────────────
-          # Idea Engine generator (was every 30 min, then hourly; cut again
-          # because the daily review step only ever processes 10 pending
-          # ideas/day — hourly was generating up to 24/day, more than double
-          # what review could consume. 12/day still comfortably covers it.
+          # Daily voice-note reminder push — checked every 2h; fires once
+          # local time reaches the user's configured hour (see api/cron/jobs.ts).
+          # Also sends the opt-in Saturday pick-up (api/_lib/weekend-nudge.ts).
+          # Idea Engine generator was cut from 12x/day to 2x/day (08:17 UTC
+          # below + 20:xx UTC here) to save ~300 background Flash runs/month.
           if [ "$SCHEDULE" = "23 */2 * * *" ] || [ "$FORCE" = "true" ]; then
-            hit "/api/idea-engine?action=generate" &
-            # Daily voice-note reminder push — checked every 2h; fires once
-            # local time reaches the user's configured hour (see api/cron/jobs.ts).
-            # Also sends the opt-in Saturday pick-up (api/_lib/weekend-nudge.ts).
             hit "/api/cron/jobs?job=voice-reminder" &
+            if [ "$(date -u +%H)" = "20" ] || [ "$FORCE" = "true" ]; then
+              hit "/api/idea-engine?action=generate" &
+            fi
           fi
 
           # ── 08:00 UTC daily: Polymath project ideas ──────────────────
@@ -165,6 +165,7 @@ jobs:
           # chance to fire most days instead of just after Sunday's run.
           if [ "$SCHEDULE" = "17 8 * * *" ] || [ "$FORCE" = "true" ]; then
             hit "/api/utilities?resource=generate-project-ideas" &
+            hit "/api/idea-engine?action=generate" &
             # Today's question, baked once overnight so it's instant and
             # offline-available on first open.
             hit "/api/utilities?resource=bake" &
