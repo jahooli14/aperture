@@ -63,11 +63,11 @@ function trackTokenUsage(
   tokenStats.total_output_tokens += billedOutput
   tokenStats.total_tokens += inputTokens + billedOutput
 
-  // Approximate per-1M rates: Flash-Lite $0.25/$1.50, Flash $0.50/$3.00, Pro/Hydrogen $1.25/$10.00
-  const isProTier = /pro|hydrogen/i.test(modelName)
+  // Per-1M rates (Dec 2026 / Jan 2027): Flash-Lite $0.25/$1.50, Helium/Hydrogen $1.50/$7.50, Pro $2.00/$12.00
+  const isProTier = /\bpro\b|neon|carbon/i.test(modelName)
   const isLiteTier = /lite/i.test(modelName)
-  const inRate = isProTier ? 1.25 : isLiteTier ? 0.25 : 0.5
-  const outRate = isProTier ? 10.0 : isLiteTier ? 1.5 : 3.0
+  const inRate = isProTier ? 2.0 : isLiteTier ? 0.25 : 1.5
+  const outRate = isProTier ? 12.0 : isLiteTier ? 1.5 : 7.5
   const inputCost = (inputTokens / 1_000_000) * inRate
   const outputCost = (billedOutput / 1_000_000) * outRate
   tokenStats.estimated_cost_usd += inputCost + outputCost

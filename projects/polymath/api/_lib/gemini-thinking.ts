@@ -47,8 +47,8 @@ export function resolveThinkingLevel(requested?: ThinkingLevel): ThinkingLevel |
  */
 export function thinkingFragment(requested?: ThinkingLevel, model?: string): Partial<GenerationConfig> {
   let level = resolveThinkingLevel(requested)
-  // `minimal` is Flash-Lite only; Gemini 4 and Pro 400 on it. Say `low` instead.
-  if (level === 'minimal' && model && !/lite/i.test(model)) level = 'low'
+  // `minimal` is supported on Flash-Lite and Gemini Helium; Hydrogen and Pro 400 on it.
+  if (level === 'minimal' && model && !/lite|helium/i.test(model)) level = 'low'
   if (!level) return {}
   // thinkingConfig is a v1beta field not yet in the legacy SDK's type; the
   // cast keeps it type-safe to spread while still reaching the API at runtime.

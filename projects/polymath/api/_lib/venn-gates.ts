@@ -404,9 +404,9 @@ export const liveInsightDraftDeps = (maxTokens: number): InsightDraftDeps => ({
   check: checkFactSafely,
   punchUp: async (prompt, timeoutMs) => {
     try {
-      return await generateText(prompt, { model: MODELS.PRO, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 8192, timeoutMs })
+      return await generateText(prompt, { model: MODELS.QUALITY, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 4096, timeoutMs })
     } catch {
-      return generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 3500, timeoutMs: Math.min(12_000, timeoutMs) })
+      return generateText(prompt, { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 3500, timeoutMs: Math.min(12_000, timeoutMs) })
     }
   },
 })

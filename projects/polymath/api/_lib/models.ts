@@ -21,15 +21,12 @@
  * break cosine similarity against every stored embedding. Never alias these.
  */
 
-// Two tiers of "full Flash". Measured on the live API (Nov 2026, same prompt):
-//   gemini-flash-latest  ~3.5s   cheap     good enough once facts are checked
-//   gemini-4-hydrogen    ~11s    ~5x price best answers: precise, relevant cases
-// Hydrogen is for work nobody waits on (the overnight portrait). Anything a
-// person is waiting for (a take, go further, a summary, the new-project chat)
-// stays on FLASH. Override either from Vercel without a code change:
-// GEMINI_FLASH_MODEL, GEMINI_QUALITY_MODEL (then redeploy).
-const FLASH = process.env.GEMINI_FLASH_MODEL?.trim() || 'gemini-flash-latest'
-const QUALITY = process.env.GEMINI_QUALITY_MODEL?.trim() || 'gemini-flash-latest'
+// Two-tier post-Jan 1, 2027 architecture:
+//   gemini-flash-lite-latest ($0.25/$1.50) — bulk extraction, judges, utilities
+//   gemini-helium            ($1.50/$7.50) — creative drafts, podcast, portrait
+// Override from Vercel without a code change: GEMINI_FLASH_MODEL, GEMINI_QUALITY_MODEL.
+const FLASH = process.env.GEMINI_FLASH_MODEL?.trim() || 'gemini-helium'
+const QUALITY = process.env.GEMINI_QUALITY_MODEL?.trim() || 'gemini-helium'
 
 export const MODELS = {
   FLASH,

@@ -13,15 +13,13 @@ export const MODELS = {
   // metamaterials"); Flash kept the frontier (Bénard cells as clonal
   // selection, persistent homology for word senses) in the same plain voice.
   // ~12 drafts a day, so the price difference is pennies.
-  GENERATE: process.env.IDEA_GENERATE_MODEL || 'gemini-flash-latest',
+  GENERATE: process.env.IDEA_GENERATE_MODEL || 'gemini-helium',
 
   // Pre-filter: Score ideas before storage
   FILTER: 'gemini-flash-lite-latest',
 
-  // Review: Hydrogen at low thinking, not Pro (Nov 2026). Hydrogen matched
-  // Pro on 4 of 5 review calls elsewhere, costs less and has no 35s tail.
-  // Set IDEA_REVIEW_MODEL=gemini-pro-latest to go back.
-  REVIEW: process.env.IDEA_REVIEW_MODEL || 'gemini-flash-latest',
+  // Review: Helium at low thinking ($1.50/$7.50).
+  REVIEW: process.env.IDEA_REVIEW_MODEL || 'gemini-helium',
 
   // Summarize: Feedback compression
   SUMMARIZE: 'gemini-flash-lite-latest',
