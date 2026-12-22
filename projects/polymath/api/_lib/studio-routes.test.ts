@@ -6,6 +6,7 @@ import { readLedger } from './ledger.js'
 describe('isQuotaMove', () => {
   it('rejects mechanical page, word, and time quotas', () => {
     expect(isQuotaMove('Write the next 3 pages.')).toBe(true)
+    expect(isQuotaMove('Rewrite the next three pages of chapter five.')).toBe(true)
     expect(isQuotaMove('Draft 500 words before dinner.')).toBe(true)
     expect(isQuotaMove('Work for 30 minutes on the canvas.')).toBe(true)
     expect(isQuotaMove('Sketch for 15 mins.')).toBe(true)

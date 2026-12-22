@@ -55,11 +55,13 @@ export function StudioPanel({
   mode,
   onModeChange,
   onDropPiece,
+  showControls = true,
 }: {
   project: Project
   mode: StudioMode
   onModeChange: (next: StudioMode) => void
   onDropPiece: () => void
+  showControls?: boolean
 }) {
   const [space, setSpace] = useState<SpaceData>({ notes: [], made: [], made_available: false })
   const [sinceLast, setSinceLast] = useState<BenchNote[]>([])
@@ -163,9 +165,14 @@ export function StudioPanel({
   const timeline = [...chronological].reverse()
   const visibleTimeline = showAllPieces ? timeline : timeline.slice(0, 5)
 
+  if (!showControls && totalMade === 0 && sinceLast.length === 0 && fuel.length === 0) {
+    return null
+  }
+
   return (
     <div className="space-y-4">
-      {/* 1. Honest Creative Mode Bar + Quick Drop + 5-Min Spark */}
+      {/* 1. Honest Creative Mode Bar + Quick Drop + 5-Min Spark (only when not hosted in ProjectBrief) */}
+      {showControls && (
       <div
         className="rounded-2xl p-3.5 space-y-3"
         style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
@@ -261,6 +268,7 @@ export function StudioPanel({
           </div>
         )}
       </div>
+      )}
 
       {/* 2. The Arc + Chronological Studio Timeline */}
       {totalMade > 0 && (
@@ -281,7 +289,7 @@ export function StudioPanel({
           {ledger?.arc ? (
             <div
               className="on-pastel rounded-xl p-3.5 space-y-2"
-              style={{ background: 'var(--mint)', color: '#11152a', border: '1.5px solid #11152a' }}
+              style={{ background: 'var(--mint)', color: '#11152a', border: '1px solid #11152a' }}
             >
               <div className="text-[13px] leading-snug"><span className="font-bold">Started:</span> {ledger.arc.started}</div>
               <div className="text-[13px] leading-snug"><span className="font-bold">Shifted:</span> {ledger.arc.shifted}</div>
@@ -293,7 +301,7 @@ export function StudioPanel({
             </p>
           ) : null}
 
-          <ol className="space-y-2.5 border-l-2 pl-3.5" style={{ borderColor: 'var(--edge-bold)' }}>
+          <ol className="space-y-2 border-l-2 pl-3.5" style={{ borderColor: 'var(--edge)' }}>
             {visibleTimeline.map(item => {
               const num = numberById.get(item.id) ?? 1
               const host = hostOf(item.link)
@@ -304,11 +312,11 @@ export function StudioPanel({
                     type="button"
                     onClick={() => setSelectedPieceId(item.id)}
                     className="w-full text-left rounded-xl p-2.5 flex items-start gap-3 transition-colors hover:bg-[var(--raised-2)]"
-                    style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge-bold)' }}
+                    style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)' }}
                   >
                     <span
                       className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 mt-0.5"
-                      style={{ background: 'var(--raised)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
+                      style={{ background: 'var(--raised)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge)' }}
                     >
                       #{String(num).padStart(2, '0')}
                     </span>

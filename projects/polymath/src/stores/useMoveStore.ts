@@ -21,10 +21,14 @@ export type MoveChange =
   | { action: 'feedback'; reason: 'too_big' | 'wrong_thing'; text?: undefined }
   | { action: 'say' | 'answer' | 'set'; text: string; reason?: undefined }
 
+/** Mechanical page/word/time quotas ("Rewrite the next three pages...") are never shown as moves. */
+const QUOTA_MOVE_RE = /\b(?:write|rewrite|draft|edit|revise|paint|sketch|draw|record|work|spend)\s+(?:the\s+)?(?:next\s+|another\s+|for\s+)?(?:\d+|one|two|three|four|five|ten|fifteen|twenty|thirty)\s+(?:pages?|words?|minutes?|mins?|hours?|chapters?|paragraphs?|tracks?)\b/i
+
 /** `said` is their last Update words (last_closeout_text): an old Update move they don't back is hidden. */
 export function readStoredMove(metadata: unknown, said?: string | null): SessionMove | null {
   const m = (metadata as { next_move?: Partial<SessionMove> } | null | undefined)?.next_move
   if (!m || typeof m.text !== 'string' || !m.text.trim()) return null
+  if (QUOTA_MOVE_RE.test(m.text)) return null
   if (!showsAsOwn({ text: m.text, from: m.from, written_at: m.written_at }, said)) return null
   return { text: m.text.trim(), kind: m.kind === 'fork' ? 'fork' : 'move', from: m.from, written_at: m.written_at }
 }

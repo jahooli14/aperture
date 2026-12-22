@@ -347,6 +347,9 @@ export function ProjectDetailPage() {
                   oneOff={oneOff}
                   hideMove={hideMove || studioMode === 'composting'}
                   tint={pastel.bg}
+                  unit={unitOf(project)}
+                  studioMode={studioMode}
+                  onStudioModeChange={setStudioMode}
                   onUpdate={() => setUpdateOpen(true)}
                   onAddMade={() => setAddingMade(true)}
                 />
@@ -358,6 +361,7 @@ export function ProjectDetailPage() {
                   mode={studioMode}
                   onModeChange={setStudioMode}
                   onDropPiece={() => setAddingMade(true)}
+                  showControls={!isActive}
                 />
               )}
 

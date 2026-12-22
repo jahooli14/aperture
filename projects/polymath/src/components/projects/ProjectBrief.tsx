@@ -20,7 +20,7 @@
 
 import { isGraveyard } from '../../utils/projectStatus'
 import { useEffect, useState } from 'react'
-import { Flag, Loader2 } from 'lucide-react'
+import { Flag, Flame, Leaf, Loader2, Mic, Plus, Sparkles, X } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
 import { splitDoneWhen } from '../../lib/moveText'
@@ -31,9 +31,16 @@ import { ROW_ASK } from '../../lib/rowLine'
 import { UpdateBox } from './UpdateBox'
 import { lastUpdateAt } from '../../lib/lastUpdate'
 import { editLastUpdate } from './useUpdateSave'
+import type { StudioMode } from './StudioPanel'
 import type { Project } from '../../types'
 
 const muted = { color: 'var(--brand-text-muted)' }
+
+interface StudioSpark {
+  prompt: string
+  minutes: number
+  material: string
+}
 
 function dayLabel(iso: string | null): string | null {
   if (!iso) return null
@@ -60,9 +67,20 @@ function useUpToSpeed(project: Project): { data: UpToSpeed | null; loading: bool
   return { data, loading }
 }
 
-export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hideMove, tint }: {
+export function ProjectBrief({
+  project,
+  updates,
+  onUpdate,
+  onAddMade,
+  oneOff,
+  hideMove,
+  tint,
+  unit,
+  studioMode = 'studio',
+  onStudioModeChange,
+}: {
   project: Project
-  /** The project's own pastel: the Next block wears it. */
+  /** The project's own pastel: used as a subtle accent. */
   tint?: string
   updates: Dated[]
   /** Opens the sheet: only to answer a fork now. */
@@ -71,6 +89,10 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   oneOff: boolean
   /** Threads are leading (ongoing, worked lately) or it can't be started yet. */
   hideMove?: boolean
+  /** Contextual unit for Drop button (e.g. "mix", "sketch", "chapter"). */
+  unit?: string | null
+  studioMode?: StudioMode
+  onStudioModeChange?: (next: StudioMode) => void
 }) {
   const live = project.status !== 'completed' && !isGraveyard(project.status)
   const { data: summary, loading } = useUpToSpeed(project)
@@ -82,6 +104,19 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
 
   const moveBusy = useMoveStore(s => s.moveBusy)
   const [tweaking, setTweaking] = useState(false)
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [savingMode, setSavingMode] = useState(false)
+  const [spark, setSpark] = useState<StudioSpark | null>(null)
+  const [sparkLoading, setSparkLoading] = useState(false)
+  const [sparkError, setSparkError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setComposerOpen(false)
+    setSpark(null)
+    setSparkError(null)
+    setTweaking(false)
+  }, [project.id])
+
   // Puts any stored move of theirs in the move store; never writes one.
   useEffect(() => {
     if (!live || stored || hideMove) return
@@ -101,16 +136,86 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
   const nextPart = Array.isArray(parts) ? parts.find(p => p && !p.done && typeof p.label === 'string')?.label as string | undefined : undefined
   const nextText = showMove && move ? move.move : (!oneOff ? nextPart ?? null : null)
 
-  // Nothing said yet: the card is just the box to say it in, in colour.
   const bare = !where && !nextText && !fork && !loading
+  const showComposer = bare || composerOpen
+
+  const switchMode = async (next: StudioMode) => {
+    if (!onStudioModeChange || next === studioMode || savingMode) return
+    setSavingMode(true)
+    onStudioModeChange(next)
+    try {
+      await api.post('utilities?resource=studio-mode', { project_id: project.id, mode: next })
+    } catch {
+      onStudioModeChange(studioMode)
+    } finally {
+      setSavingMode(false)
+    }
+  }
+
+  const requestSpark = async () => {
+    if (sparkLoading) return
+    setSparkLoading(true)
+    setSparkError(null)
+    try {
+      const res = await api.post('utilities?resource=studio-spark', { project_id: project.id }, { timeout: 15_000 }) as { spark?: StudioSpark }
+      if (res?.spark) setSpark(res.spark)
+    } catch (e) {
+      setSparkError(e instanceof Error ? e.message : "Couldn't get a warm-up right now.")
+    } finally {
+      setSparkLoading(false)
+    }
+  }
+
   return (
     <section
-      aria-label="Where this project is"
-      className={`update-focus rounded-2xl p-4 space-y-4 ${bare ? 'on-pastel' : ''}`}
-      style={{ background: bare ? 'var(--peach)' : 'var(--raised)', border: '2px solid var(--ink)', boxShadow: '3px 3px 0 var(--ink)' }}
+      aria-label="Studio desk"
+      className="update-focus rounded-2xl p-4 space-y-3.5"
+      style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
     >
+      {/* Top bar: Honest Creative Mode switch */}
+      {onStudioModeChange && (
+        <div className="flex items-center justify-between gap-2">
+          <div
+            className="inline-flex rounded-xl p-0.5"
+            style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)' }}
+            role="tablist"
+            aria-label="Studio mode"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={studioMode === 'studio'}
+              disabled={savingMode}
+              onClick={() => { void switchMode('studio') }}
+              className={`min-h-[34px] px-2.5 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors ${studioMode === 'studio' ? 'on-pastel' : ''}`}
+              style={studioMode === 'studio'
+                ? { background: 'var(--butter)', color: '#11152a', border: '1px solid #11152a' }
+                : { color: 'var(--brand-text-secondary)' }}
+            >
+              <Flame size={12} aria-hidden="true" /> In the Studio
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={studioMode === 'composting'}
+              disabled={savingMode}
+              onClick={() => { void switchMode('composting') }}
+              className={`min-h-[34px] px-2.5 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors ${studioMode === 'composting' ? 'on-pastel' : ''}`}
+              style={studioMode === 'composting'
+                ? { background: 'var(--mint)', color: '#11152a', border: '1px solid #11152a' }
+                : { color: 'var(--brand-text-secondary)' }}
+            >
+              <Leaf size={12} aria-hidden="true" /> Composting
+            </button>
+          </div>
+          {studioMode === 'composting' && (
+            <span className="text-[12px]" style={muted}>Gathering quietly</span>
+          )}
+        </div>
+      )}
+
       {loading && !where && (
-        <p className="flex items-center gap-2 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
+        <p className="flex items-center gap-2 text-[14px]" style={{ color: 'var(--brand-text-secondary)' }}>
           <Loader2 size={14} className="animate-spin" /> Reading your notes on this…
         </p>
       )}
@@ -121,8 +226,8 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
             <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
           ) : (
             <>
-              <p className="text-[13px]" style={muted}>Where you are, from your {summary?.where?.from ?? 'notes'}</p>
-              <p className="text-[15px] leading-snug line-clamp-4" style={{ color: 'var(--brand-text-secondary)' }}>{where.text}</p>
+              <p className="text-[12px]" style={muted}>Where you are, from your {summary?.where?.from ?? 'notes'}</p>
+              <p className="text-[15px] leading-snug line-clamp-3" style={{ color: 'var(--brand-text-secondary)' }}>{where.text}</p>
             </>
           )}
           {noticed && <p className="text-[13px] leading-snug pt-1" style={{ color: 'var(--brand-text-primary)' }}>{noticed}</p>}
@@ -130,12 +235,15 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
       )}
 
       {(nextText || fork || (showMove && moveBusy)) && (
-        <div className="on-pastel rounded-xl p-3.5 space-y-1" style={{ background: tint ?? 'var(--butter)', border: '1.5px solid var(--ink)' }}>
+        <div
+          className="pl-3.5 py-1 space-y-1"
+          style={{ borderLeft: `3px solid ${tint ?? 'var(--butter)'}` }}
+        >
           <p className="eyebrow">{fork ? 'First, decide' : 'Next'}</p>
           {nextText || fork ? (
             <p className="type-lead">{nextText ?? fork}</p>
           ) : (
-            <p className="flex items-center gap-2 text-[15px]" style={{ color: 'var(--brand-text-secondary)' }}>
+            <p className="flex items-center gap-2 text-[14px]" style={{ color: 'var(--brand-text-secondary)' }}>
               <Loader2 size={14} className="animate-spin" /> Working out where to start…
             </p>
           )}
@@ -147,7 +255,7 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
           )}
           {showMove && move && (
             <>
-              <button onClick={() => setTweaking(t => !t)} className="text-[13px] min-h-[44px] underline underline-offset-2" style={{ color: 'var(--brand-text-secondary)' }}>
+              <button onClick={() => setTweaking(t => !t)} className="text-[12px] min-h-[36px] underline underline-offset-2" style={{ color: 'var(--brand-text-muted)' }}>
                 {tweaking ? 'Keep this one' : 'Not this — change it'}
               </button>
               {tweaking && <MoveTweak projectId={project.id} onClose={() => setTweaking(false)} />}
@@ -156,11 +264,90 @@ export function ProjectBrief({ project, updates, onUpdate, onAddMade, oneOff, hi
         </div>
       )}
 
-      <div className={bare ? '' : 'on-pastel rounded-xl p-3.5'} style={bare ? undefined : { background: 'var(--peach)', border: '1.5px solid var(--ink)' }}>
+      {sparkError && (
+        <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{sparkError}</p>
+      )}
+
+      {spark && (
+        <div
+          className="on-pastel rounded-xl p-3.5 space-y-2"
+          style={{ background: 'var(--peach)', color: '#11152a', border: '1px solid #11152a' }}
+        >
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider">
+            <span>{spark.minutes}-min warm-up · {spark.material}</span>
+            <button
+              type="button"
+              aria-label="Dismiss warm-up"
+              onClick={() => setSpark(null)}
+              className="p-1 -m-1 opacity-70 hover:opacity-100"
+            >
+              <X size={13} />
+            </button>
+          </div>
+          <p className="text-[15px] font-medium leading-snug">{spark.prompt}</p>
+          {onAddMade && (
+            <button
+              type="button"
+              onClick={onAddMade}
+              className="text-[13px] font-bold underline underline-offset-4 min-h-[36px]"
+            >
+              Did it — drop it onto the timeline →
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Contextual Quick-Add Bar */}
+      <div className="pt-2.5 border-t" style={{ borderColor: 'var(--edge)' }}>
         {fork && showMove ? (
-          <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">Answer it</button>
+          <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">
+            Answer it
+          </button>
         ) : (
-          <UpdateBox project={project} onAddMade={onAddMade} label={where || nextText ? undefined : ROW_ASK} />
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setComposerOpen(o => !o)}
+                aria-expanded={showComposer}
+                className={`min-h-[42px] px-3.5 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors ${showComposer ? 'on-pastel' : ''}`}
+                style={showComposer
+                  ? { background: 'var(--peach)', color: '#11152a', border: '1px solid #11152a' }
+                  : { background: 'var(--brand-bg)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
+              >
+                <Mic size={14} aria-hidden="true" />
+                {showComposer && !bare ? 'Close update' : 'Log update'}
+              </button>
+
+              {onAddMade && (
+                <button
+                  type="button"
+                  onClick={onAddMade}
+                  className="on-pastel min-h-[42px] px-3.5 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5"
+                  style={{ background: 'var(--lilac)', color: '#11152a', border: '1px solid #11152a' }}
+                >
+                  <Plus size={14} aria-hidden="true" /> Drop {unit ? `a ${unit}` : 'a piece'}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => { void requestSpark() }}
+                disabled={sparkLoading}
+                className="min-h-[42px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5"
+                style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-secondary)', border: '1px solid var(--edge)' }}
+              >
+                {sparkLoading ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} aria-hidden="true" />}
+                {spark ? 'Another spark' : '5-min spark'}
+              </button>
+            </div>
+
+            {showComposer && (
+              <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
+                <UpdateBox project={project} onAddMade={onAddMade} label={where || nextText ? undefined : ROW_ASK} />
+              </div>
+            )}
+          </div>
         )}
       </div>
     </section>

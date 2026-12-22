@@ -210,8 +210,9 @@ export async function generateGroundedStep(
         model: MODEL,
         contents: prompt,
         config: {
+          responseMimeType: 'application/json',
           thinkingConfig: { thinkingLevel: 'low' } as never,
-          maxOutputTokens: 512,
+          maxOutputTokens: 1200,
           abortSignal: AbortSignal.timeout(Math.min(11_000, left)),
         },
       })

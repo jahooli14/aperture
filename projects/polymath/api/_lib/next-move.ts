@@ -213,7 +213,7 @@ export interface ParsedMove {
 
 /** Mechanical quotas ("write the next 3 pages", "work for 30 minutes") add
  *  zero creative value and feel like a bad manager. Rejected at the gate. */
-const QUOTA_MOVE = /\b(write|draft|read|paint|sketch|practise|practice|work|spend|do)\s+(for\s+)?(the\s+)?(next\s+)?(\d+|one|two|three|four|five|ten|fifteen|twenty|thirty|half\s+an?)\s+(pages?|words?|paragraphs?|minutes?|mins?|hours?|hrs?)\b/i
+const QUOTA_MOVE = /\b(write|rewrite|edit|revise|draft|read|paint|sketch|practise|practice|work|spend|do)\s+(for\s+)?(the\s+)?(next\s+)?(\d+|one|two|three|four|five|ten|fifteen|twenty|thirty|half\s+an?)\s+(pages?|words?|paragraphs?|minutes?|mins?|hours?|hrs?)\b/i
 
 export function isQuotaMove(text: string): boolean {
   return QUOTA_MOVE.test(text)

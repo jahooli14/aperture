@@ -63,12 +63,15 @@ export function extractGroundingCitations(
 }
 
 export function factCheckPrompt(claim: string): string {
-  return `Check this claim with a web search. Be strict: "true" only if reliable sources say it plainly. "false" if they contradict it, or it overstates what happened. "unsure" otherwise.
+  return `Check this factual claim against established historical, scientific, or cultural knowledge.
+- "true": the person, event, or phenomenon is real and the claim is substantially accurate.
+- "false": the claim contradicts well-known facts, invents a fake person/event, or gets the core fact wrong.
+- "unsure": you genuinely do not recognise the claim or cannot verify it.
 
 CLAIM: ${claim}
 
 Reply with JSON only:
-{"verdict": "true" | "false" | "unsure", "why": "under 12 words", "topic": "2-5 words naming the thing, e.g. Dazzle camouflage", "url": "the single best page from your search that says it"}`
+{"verdict": "true" | "false" | "unsure", "why": "under 12 words", "topic": "2-5 words naming the thing, e.g. Dazzle camouflage", "url": ""}`
 }
 
 /** Reads the model's answer. Anything unreadable is "unsure": never ship on a guess. Pure. */
@@ -76,7 +79,8 @@ export function parseFactCheck(text: string): { verdict: Verdict; topic: string;
   let raw: Record<string, unknown> = {}
   try {
     const parsed = parseModelJson(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '').trim())
-    if (parsed && typeof parsed === 'object') raw = parsed as Record<string, unknown>
+    if (!parsed || typeof parsed !== 'object') return { verdict: 'unsure', topic: '', url: '', why: 'unreadable answer' }
+    raw = parsed as Record<string, unknown>
   } catch {
     return { verdict: 'unsure', topic: '', url: '', why: 'unreadable answer' }
   }
@@ -98,9 +102,7 @@ export async function checkFact(claim: string, timeoutMs: number): Promise<FactC
     model: MODEL,
     contents: factCheckPrompt(claim),
     config: {
-      // Paid Gemini 3 googleSearch grounding billed £20.88 (81% of total spend)
-      // in 3 days via per-query SKU "Generate content search query gemini 3 paid one".
-      // Verify with pure Flash knowledge instead (say "unsure" if not 100% certain).
+      responseMimeType: 'application/json',
       thinkingConfig: { thinkingLevel: 'low' } as never,
       abortSignal: AbortSignal.timeout(timeoutMs),
     },
@@ -148,7 +150,8 @@ export async function checkFactSafely(claim: string, timeoutMs: number): Promise
 
 export function batchFactCheckPrompt(claims: string[]): string {
   const list = claims.map((c, i) => `[${i + 1}] ${c}`).join('\n')
-  return `Check each numbered claim below with a web search. Be strict: "true" only if reliable sources say it plainly. "false" if they contradict it, or it overstates what happened. "unsure" otherwise.
+  return `Verify each numbered claim below against established historical, scientific, technical, or cultural knowledge.
+Be accurate and fair: "true" if the core fact is well-established and accurate. "false" if it contradicts known facts, misattributes a quote/work, or invents a non-existent person/book/event. "unsure" only if you genuinely cannot tell.
 
 CLAIMS:
 ${list}
@@ -182,8 +185,8 @@ export function parseBatchFactCheck(text: string, count: number): FactCheck[] | 
 }
 
 /**
- * Checks 2-3 claims in ONE independent Google-grounded search call instead of
- * N separate $35/1k search calls. Never throws; unreadable replies default to "unsure".
+ * Checks 2-3 claims in ONE Flash-Lite call (no paid Google Search grounding).
+ * Never throws; unreadable replies default to "unsure".
  */
 export async function checkFactsBatchSafely(claims: string[], timeoutMs: number): Promise<FactCheck[]> {
   if (!claims.length) return []
@@ -194,6 +197,7 @@ export async function checkFactsBatchSafely(claims: string[], timeoutMs: number)
       model: MODEL,
       contents: batchFactCheckPrompt(claims),
       config: {
+        responseMimeType: 'application/json',
         thinkingConfig: { thinkingLevel: 'low' } as never,
         abortSignal: AbortSignal.timeout(timeoutMs),
       },
