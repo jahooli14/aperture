@@ -153,6 +153,15 @@ async function route(req: VercelRequest, res: VercelResponse) {
     if (!userId) return res.status(401).json({ error: 'Unauthorized' })
     return handleSeason(req, res, getSupabaseClient(), userId)
   }
+  if (resource === 'studio-bench' || resource === 'studio-mode' || resource === 'studio-spark') {
+    const userId = await getUserId(req)
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' })
+    const supabase = getSupabaseClient()
+    const mod = await import('./_lib/studio-routes.js')
+    if (resource === 'studio-bench') return mod.handleStudioBench(req, res, supabase, userId)
+    if (resource === 'studio-mode') return mod.handleStudioMode(req, res, supabase, userId)
+    return mod.handleStudioSpark(req, res, supabase, userId)
+  }
   // The picture of them (portrait.ts): read by the "What it knows" page.
   if (resource === 'portrait') {
     const userId = await getUserId(req)

@@ -37,12 +37,19 @@ export interface LedgerInput {
 }
 
 export interface CanLine { text: string; pieces: number[] }
+export interface StudioArcSummary {
+  started: string
+  shifted: string
+  emerging: string
+}
 export interface Ledger {
   can: CanLine[]
   still: string | null
   size_up: string | null
   /** A short name for the size up, if they make it a project. */
   size_up_title: string | null
+  /** Chronological 3-beat trajectory across pieces: started -> shifted -> emerging. */
+  arc?: StudioArcSummary | null
 }
 
 export const MIN_WORDED_PIECES = 2
@@ -54,7 +61,7 @@ export function buildLedgerPrompt(input: LedgerInput): string {
   const notes = input.notes.slice(0, 8).map((n, i) => `[note ${i + 1}] ${n}`).join('\n')
   return `Here is what someone has made for "${input.title}"${input.description ? ` (${input.description})` : ''}, and what they said about it.
 
-THE PIECES
+THE PIECES (in chronological order)
 ${pieces}
 ${notes ? `\nTHEIR NOTES\n${notes}\n` : ''}
 Write a quiet ledger. Not praise. The voice of a good teacher writing in a workshop log: calm, exact, proud only of what the work proves.
@@ -62,6 +69,11 @@ Write a quiet ledger. Not praise. The voice of a good teacher writing in a works
 1. "can": up to ${MAX_CAN} things these pieces show they can do. Each is a short verb phrase under ${MAX_CAN_WORDS} words, about the craft, citing the piece numbers that prove it. Only what the pieces' own words show, and something the title alone doesn't already say ("Records a DJ mix" under a mix is just its name). It must be a skill they could use again on something else, not a description of what is in the pieces ("Keeps the route the same in both drafts" describes; "Holds one route steady across two drafts" is a skill). No speed or time claims. Fewer is better than a weak one; none is fine.
 2. "still": one thing they said they are still working on or not happy with, copied word for word from their notes. Empty if they never said one. Never write one for them.
 3. "size_up": one bigger finished thing they could make next, built from pieces they already have: a set, a series, a longer one, a collection, one for someone. Not a technique to practise. One step bigger, not ten. Stay inside this project: never pair it with other work. Under 25 words. Empty if nothing real fits. "size_up_title": a plain name for it, under 6 words.
+4. "arc": trace the real development across the numbered pieces from earliest to latest in 3 crisp sentences (each under 18 words, grounded only in what the pieces/notes actually say — no flattery):
+   - "started": what the earliest piece(s) were exploring or doing.
+   - "shifted": what changed, tightened, or evolved in later pieces.
+   - "emerging": what thread or direction is visibly emerging now.
+   Leave "arc" null if there isn't enough substance in the pieces to see a real shift yet.
 
 Never: adjectives about the person (talented, gifted, brilliant), praise (amazing, impressive, great work), "you are", comparisons with anyone, "mastered", "expert".
 
@@ -73,7 +85,7 @@ BAD size_up: "Practise pulling handles more slowly." (a technique, not a bigger 
 ${PLAIN_ENGLISH_RULES}
 
 Respond with JSON only:
-{ "can": [{ "text": "", "pieces": [1] }], "still": "", "size_up": "", "size_up_title": "" }`
+{ "can": [{ "text": "", "pieces": [1] }], "still": "", "size_up": "", "size_up_title": "", "arc": { "started": "", "shifted": "", "emerging": "" } }`
 }
 
 const BOAST = /\b(talent\w*|gift\w*|brilliant\w*|amazing|impressive|incredible|stunning|beautiful|great work|natural|master\w*|expert\w*|genius|world[- ]class|best|perfect\w*|you are|you're)\b/i
@@ -121,8 +133,24 @@ export function readLedger(raw: unknown, input: LedgerInput): Ledger | null {
   const titleRaw = typeof obj.size_up_title === 'string' ? obj.size_up_title.replace(/\s+/g, ' ').trim().replace(/[.]+$/, '') : ''
   const size_up_title = size_up && titleRaw && titleRaw.split(' ').length <= 6 && !BOAST.test(titleRaw) ? titleRaw : null
 
-  if (!can.length && !still && !size_up) return null
-  return { can, still, size_up, size_up_title }
+  let arc: StudioArcSummary | null = null
+  const rawArc = obj.arc && typeof obj.arc === 'object' ? (obj.arc as Record<string, unknown>) : null
+  if (rawArc) {
+    const cleanBeat = (v: unknown) => {
+      const t = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : ''
+      if (!t || t.split(' ').length > 24 || BOAST.test(t)) return ''
+      return t
+    }
+    const started = cleanBeat(rawArc.started)
+    const shifted = cleanBeat(rawArc.shifted)
+    const emerging = cleanBeat(rawArc.emerging)
+    if (started && shifted && emerging) {
+      arc = { started, shifted, emerging }
+    }
+  }
+
+  if (!can.length && !still && !size_up && !arc) return null
+  return { can, still, size_up, size_up_title, ...(arc ? { arc } : {}) }
 }
 
 /** A cheap fingerprint of what the ledger was read from. */

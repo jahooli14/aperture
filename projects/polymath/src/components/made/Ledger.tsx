@@ -21,6 +21,7 @@ export interface LedgerData {
   size_up: string | null
   size_up_title?: string | null
   size_up_answer?: 'yes' | 'no'
+  arc?: { started: string; shifted: string; emerging: string } | null
 }
 
 const pieceList = (ns: number[]) => ns.map(n => `No ${n}`).join(', ')

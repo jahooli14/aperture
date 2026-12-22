@@ -136,7 +136,7 @@ function NoteField({ note, setNote, disabled }: { note: string; setNote: (f: (s:
         disabled={disabled}
         rows={3}
         maxLength={1200}
-        placeholder="What worked, what surprised you, or what you'd push further next time…"
+        placeholder="One line on what you tried, or what shifted (builds your Arc)…"
         className="field w-full px-3 py-2.5 pr-12 text-[15px]"
         aria-label="A few words"
       />

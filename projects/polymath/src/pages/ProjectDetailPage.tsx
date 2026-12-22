@@ -41,6 +41,9 @@ import { useProjectPastel, projectPhoto } from '../hooks/useProjectPastel'
 import { useSparkedBy } from '../hooks/useSparkedBy'
 import { useProjectActions } from '../hooks/useProjectActions'
 import { useProjectCover } from '../hooks/useProjectCover'
+import { StudioPanel, type StudioMode } from '../components/projects/StudioPanel'
+import { AddMadeSheet } from '../components/made/AddMadeSheet'
+import { unitOf } from '../components/made/MadeShelf'
 import type { Project } from '../types'
 import { isGraveyard } from '../utils/projectStatus'
 
@@ -64,6 +67,11 @@ export function ProjectDetailPage() {
   const [stageOpen, setStageOpen] = useState(false)
 
   const project = useProjectStore(state => state.allProjects.find(p => p.id === id))
+  const storedStudioMode = (project?.metadata as { studio_mode?: StudioMode } | null | undefined)?.studio_mode
+  const [studioMode, setStudioMode] = useState<StudioMode>(storedStudioMode === 'composting' ? 'composting' : 'studio')
+  useEffect(() => {
+    setStudioMode(storedStudioMode === 'composting' ? 'composting' : 'studio')
+  }, [id, storedStudioMode])
   const updates = useProjectUpdates(project)
 
   const sparkedByMemories = useSparkedBy(id)
@@ -337,12 +345,33 @@ export function ProjectDetailPage() {
                   project={project}
                   updates={updates}
                   oneOff={oneOff}
-                  hideMove={hideMove}
+                  hideMove={hideMove || studioMode === 'composting'}
                   tint={pastel.bg}
                   onUpdate={() => setUpdateOpen(true)}
                   onAddMade={() => setAddingMade(true)}
                 />
               ) : null}
+
+              {project.status !== 'completed' && (
+                <StudioPanel
+                  project={project}
+                  mode={studioMode}
+                  onModeChange={setStudioMode}
+                  onDropPiece={() => setAddingMade(true)}
+                />
+              )}
+
+              {addingMade && (
+                <AddMadeSheet
+                  projectId={project.id}
+                  projectTitle={project.title}
+                  unit={unitOf(project)}
+                  onAdded={() => {
+                    window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: project.id } }))
+                  }}
+                  onClose={() => setAddingMade(false)}
+                />
+              )}
 
               {isIdea && (
                 <div

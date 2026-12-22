@@ -175,6 +175,7 @@ HOW TO FIND THE MOVE:
 - If they stopped part way through something, the move picks it up exactly there.
 - The old plan is background. Use a step from it only if nothing fresher says what's next.
 - One move. Not a list, not a plan, not advice.
+- NEVER write a mechanical quota ("write the next 3 pages", "write 500 words", "work for 30 minutes", "spend an hour on it", "keep going"). Name a specific creative tension, decision, scene, or concrete piece of the work from their notes instead.
 ${feedbackLines(input.feedback).map(l => `- ${l}`).join('\n')}
 ${canFork ? `
 IF NOTHING IS DECIDED YET: when the notes show the project hasn't settled what it's about, and there's a real fork in them, ask it instead of giving a move. One short question with two concrete sides from their notes, answerable in a sentence.
@@ -210,6 +211,14 @@ export interface ParsedMove {
   rejected: string | null
 }
 
+/** Mechanical quotas ("write the next 3 pages", "work for 30 minutes") add
+ *  zero creative value and feel like a bad manager. Rejected at the gate. */
+const QUOTA_MOVE = /\b(write|draft|read|paint|sketch|practise|practice|work|spend|do)\s+(for\s+)?(the\s+)?(next\s+)?(\d+|one|two|three|four|five|ten|fifteen|twenty|thirty|half\s+an?)\s+(pages?|words?|paragraphs?|minutes?|mins?|hours?|hrs?)\b/i
+
+export function isQuotaMove(text: string): boolean {
+  return QUOTA_MOVE.test(text)
+}
+
 function clean(raw: unknown, max: number): string | null {
   if (typeof raw !== 'string') return null
   const t = raw.trim().replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ')
@@ -217,9 +226,9 @@ function clean(raw: unknown, max: number): string | null {
 }
 
 /**
- * The gate: one line, no admin verbs, nothing named that the evidence
- * doesn't name, and not a move they already turned down. A fork only when
- * one was allowed. Null move when it fails -- the caller falls back.
+ * The gate: one line, no admin verbs, no mechanical quotas, nothing named that
+ * the evidence doesn't name, and not a move they already turned down. A fork
+ * only when one was allowed. Null move when it fails -- the caller falls back.
  */
 export function parseMove(raw: unknown, input: MoveInput, evidence: Ev[], from: MoveFrom, now = new Date()): ParsedMove {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -244,6 +253,7 @@ export function parseMove(raw: unknown, input: MoveInput, evidence: Ev[], from: 
   const move = clean(obj.move, input.aim === 'finish' ? 170 : 140)?.replace(/[.]*$/, '.')
   if (!move) return { move: null, finish, rejected: 'no move' }
   if (isAdminItem(move)) return { move: null, finish, rejected: `admin: ${move}` }
+  if (isQuotaMove(move)) return { move: null, finish, rejected: `quota: ${move}` }
   if (!known(move)) return { move: null, finish, rejected: `invented: ${move}` }
   const norm = (t: string) => stripDoneWhen(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
   const turnedDown = input.feedback.slice(-4).map(x => norm(x.move))
