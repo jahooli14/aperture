@@ -14,7 +14,7 @@
 export const PLAIN_VOICE_SINCE = '2026-12-06T10:30:00Z'
 
 export function servable(row: { form?: string | null; created_at?: string | null }): boolean {
-  if (row.form === 'constraint') return false
+  if (row.form === 'constraint' || row.form === 'idea') return false
   if (row.created_at && row.created_at < PLAIN_VOICE_SINCE) return false
   return true
 }

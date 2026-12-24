@@ -37,8 +37,11 @@ describe('formMisfits', () => {
     expect(formMisfits('constraint', [{ kind: 'memory', id: 'm1' }])).toMatch(/retired/)
     expect(formMisfits('constraint', [{ kind: 'project', id: 'p1' }])).toMatch(/retired/)
   })
-  it('the other forms need no project', () => {
-    for (const f of ['fact', 'idea', 'thought_experiment'] as TakeForm[]) {
+  it('forced mashup "idea" is also retired', () => {
+    expect(formMisfits('idea', [{ kind: 'memory', id: 'm1' }])).toMatch(/retired/)
+  })
+  it('the remaining forms need no project', () => {
+    for (const f of ['fact', 'thought_experiment'] as TakeForm[]) {
       expect(formMisfits(f, [{ kind: 'memory', id: 'm1' }])).toBeNull()
     }
   })

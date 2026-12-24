@@ -14,12 +14,13 @@ export const TAKE_FORMS = ['thought_experiment', 'constraint', 'fact', 'idea'] a
 export type TakeForm = (typeof TAKE_FORMS)[number]
 
 /**
- * The forms a new take may be written in. "constraint" ("Try this") is
- * retired (Dec 2026): 11 shown, 0 answered, and the owner called it
- * forced; tied to a project it came out as homework ("cut the cleverest
- * piece of exposition from each scene"). Still read, so old ones show.
+ * The forms a new take may be written in.
+ * - "constraint" ("Try this") was retired (Dec 2026): 11 shown, 0 answered, forced homework.
+ * - "idea" ("where two or three of their things meet") is retired (Dec 2026): produces
+ *   forced "mash Project A + Project B together" gimmicks ("paint a wood block layer for
+ *   each rewritten chapter"). Still in TAKE_FORMS so old rows parse cleanly.
  */
-export const DRAFT_FORMS = ['thought_experiment', 'fact', 'idea'] as const satisfies readonly TakeForm[]
+export const DRAFT_FORMS = ['thought_experiment', 'fact'] as const satisfies readonly TakeForm[]
 
 /** The small label on the card. */
 export const FORM_LABELS: Record<TakeForm, string> = {
@@ -31,9 +32,9 @@ export const FORM_LABELS: Record<TakeForm, string> = {
 
 /** What each form is, as the draft is told it. */
 export const FORM_BRIEFS: Record<TakeForm, string> = {
-  thought_experiment: 'a plain question about their thing that has no right answer, best as one sentence with no set-up. No "imagine", no "what if a man...", no invented scene, no "If your X..., which Y?"',
+  thought_experiment: 'a sharp, plain question about ONE real creative tension or choice in their work that has no easy answer, best as one sentence with no set-up. Never mash two unrelated projects into a gimmick. No "imagine", no "what if a man...", no invented scene, no "If your X..., which Y?"',
   constraint: 'a small exercise for one of their projects, doable on a walk in a few minutes, with one odd rule; only when it would help that project',
-  fact: 'one true, astonishing fact from the world, told concretely, that turns out to be about one of their things; no question needed',
+  fact: 'one true, astonishing fact from the world, told concretely, that turns out to illuminate one of their things; no question needed',
   idea: 'a project only they would make, from where two or three of their things meet; one sentence of what it is',
 }
 

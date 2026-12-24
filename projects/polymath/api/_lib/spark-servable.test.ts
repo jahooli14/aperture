@@ -68,7 +68,7 @@ describe('bankNeedsTakes', () => {
   it('waits while two showable takes are banked', () => {
     const rows = [
       { form: 'fact', created_at: fresh, shown_at: null },
-      { form: 'idea', created_at: fresh, shown_at: null },
+      { form: 'thought_experiment', created_at: fresh, shown_at: null },
     ]
     expect(bankNeedsTakes(rows, Date.parse(fresh), now)).toBe(false)
   })
