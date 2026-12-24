@@ -281,9 +281,9 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
 
   const benchLine = bench && (bench.walkNotes > 0 || bench.fuelCount > 0)
     ? [
-        bench.walkNotes > 0 ? `${bench.walkNotes} walk ${bench.walkNotes === 1 ? 'note' : 'notes'}` : null,
-        bench.fuelCount > 0 ? `${bench.fuelCount} ${bench.fuelCount === 1 ? 'reference' : 'references'}` : null,
-      ].filter(Boolean).join(' · ') + ' waiting on the bench'
+        bench.walkNotes > 0 ? `${bench.walkNotes} new ${bench.walkNotes === 1 ? 'note' : 'notes'} since your last update` : null,
+        bench.fuelCount > 0 ? `${bench.fuelCount} related from your likes & reading` : null,
+      ].filter(Boolean).join(' · ')
     : null
 
   return (
