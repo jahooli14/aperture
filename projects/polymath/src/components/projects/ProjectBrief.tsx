@@ -261,9 +261,9 @@ export function ProjectBrief({
         </div>
       )}
 
-      {/* How Theseus sees this — calm 2-line reality check with 1-tap steer */}
+      {/* How Theseus sees this — your Creative Compass with 1-tap steer */}
       {localDossier?.vision && (
-        <div className="space-y-1 pb-2.5 border-b" style={{ borderColor: 'var(--edge)' }}>
+        <div className="space-y-2 pb-3 border-b" style={{ borderColor: 'var(--edge)' }}>
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-mono uppercase tracking-wider" style={muted}>How Theseus sees this</p>
             <button
@@ -275,13 +275,35 @@ export function ProjectBrief({
               Not quite — steer it
             </button>
           </div>
-          <p className="text-[14px] leading-snug line-clamp-2" style={{ color: 'var(--txt)' }}>
+          <p className="text-[15px] leading-snug font-medium" style={{ color: 'var(--txt)' }}>
             {localDossier.vision}
           </p>
           {localDossier.tension && (
-            <p className="text-[13px] leading-snug line-clamp-2" style={{ color: 'var(--brand-text-secondary)' }}>
-              <span className="font-semibold">Live tension:</span> {localDossier.tension}
+            <p className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
+              <span className="font-semibold" style={{ color: 'var(--txt)' }}>Live tension:</span> {localDossier.tension}
             </p>
+          )}
+          {(localDossier.taste_anchors.length > 0 || localDossier.anti_goals.length > 0) && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {localDossier.taste_anchors.map(anchor => (
+                <span
+                  key={`dna-${anchor}`}
+                  className="text-[11px] font-medium px-2 py-0.5 rounded-md"
+                  style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-secondary)', border: '1px solid var(--edge)' }}
+                >
+                  {anchor}
+                </span>
+              ))}
+              {localDossier.anti_goals.map(anti => (
+                <span
+                  key={`anti-${anti}`}
+                  className="text-[11px] font-medium px-2 py-0.5 rounded-md"
+                  style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-muted)', border: '1px dashed var(--edge-bold)' }}
+                >
+                  Not: {anti}
+                </span>
+              ))}
+            </div>
           )}
         </div>
       )}

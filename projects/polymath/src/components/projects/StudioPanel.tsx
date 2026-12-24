@@ -17,7 +17,6 @@ import type { ProjectOutput } from '../../lib/projectOutputs'
 import type { LedgerData } from '../made/Ledger'
 import { PieceSheet } from '../made/PieceSheet'
 import { unitOf } from '../made/MadeShelf'
-import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
 import type { Project } from '../../types'
 
 export type StudioMode = 'studio' | 'composting'
@@ -422,10 +421,6 @@ export function StudioPanel({
               </div>
             </div>
           )}
-
-          <div className="pt-2 border-t [&_button]:!text-[var(--brand-text-secondary)] [&_button]:hover:!text-[var(--brand-text-primary)]" style={{ borderColor: 'var(--edge)' }}>
-            <MakeEpisodeLink request={{ mode: 'project', project_id: project.id }} label="Talk it through on a walk" />
-          </div>
         </section>
       )}
 

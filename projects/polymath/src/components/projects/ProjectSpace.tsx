@@ -32,13 +32,15 @@ const EMPTY: SpaceData = { notes: [], made: [], made_available: false }
 /** A quiet add link: 44px tall, no box. */
 const ADD = 'inline-flex items-center gap-1.5 min-h-[44px] text-[13px] font-semibold text-[color:var(--brand-text-secondary)]'
 
-export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpdateAbove }: {
+export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpdateAbove, hideAddControls }: {
   project: Project
   /** "Made something?" after an Update opens the made sheet from here. */
   addingMade?: boolean
   onAddingMadeChange?: (open: boolean) => void
   /** The newest Update already shows above as "where you are": don't repeat it. */
   lastUpdateAbove?: boolean
+  /** The Studio Desk above already hosts Log update + Drop a piece. */
+  hideAddControls?: boolean
 }) {
   const [raw, setData] = useState<SpaceData>(EMPTY)
   const data = lastUpdateAbove ? withoutLatestUpdate(raw) : raw
@@ -103,8 +105,8 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpda
       {/* Their own words come first: the project's free-writing page lives here, in the one space. */}
       {!editorBelow && <ProjectNotes embedded projectId={project.id} notesDoc={project.notes_doc} />}
 
-      {/* Quiet links, not a row of buttons: the writing box above and the +
-          (which files a note under this project) already take words. */}
+      {/* Quiet links, not a row of buttons: hidden when the Studio Desk above already hosts capture. */}
+      {!hideAddControls && (
       <div className="flex flex-wrap items-center gap-x-6">
         <button className={ADD} onClick={() => photoInput.current?.click()}><Camera size={14} /> Add a photo</button>
         <button className={ADD} onClick={() => setAdding('link')}><Link2 size={14} /> Add a link</button>
@@ -122,6 +124,7 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpda
           onChange={e => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) { setFiles(f); setAdding('photo') } }}
         />
       </div>
+      )}
 
       {shownPhotos.length > 0 && (
         <div className="grid grid-cols-3 gap-2">

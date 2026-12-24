@@ -205,11 +205,46 @@ export async function handleStudioBench(
     : 0
   const mode: StudioMode = explicitMode ?? (meta.stage === 'idea' || quietDays >= 28 ? 'composting' : 'studio')
 
-  // Exclude the note that is literally the last closeout text already shown above.
+  // Only surface genuinely fresh walk notes captured AFTER the latest project update
+  // (never replay old 12 Dec updates that already live in More → Notes).
+  const [updStrRes, updObjRes] = await Promise.all([
+    supabase
+      .from('memories')
+      .select('created_at')
+      .eq('user_id', userId)
+      .filter('source_reference', 'eq', JSON.stringify(`project:${projectId}`))
+      .like('audiopen_id', 'update_%')
+      .order('created_at', { ascending: false })
+      .limit(1),
+    supabase
+      .from('memories')
+      .select('created_at')
+      .eq('user_id', userId)
+      .filter('source_reference->>type', 'eq', 'project')
+      .filter('source_reference->>id', 'eq', projectId)
+      .like('audiopen_id', 'update_%')
+      .order('created_at', { ascending: false })
+      .limit(1),
+  ])
+  const updateTimes = [
+    ...((updStrRes.data ?? []) as { created_at?: string }[]),
+    ...((updObjRes.data ?? []) as { created_at?: string }[]),
+  ]
+    .map(r => (r.created_at ? Date.parse(r.created_at) : NaN))
+    .filter(Number.isFinite)
+  const lastUpdateMs = updateTimes.length ? Math.max(...updateTimes) : 0
+
   const closeoutNorm = (project.last_closeout_text ?? '').trim().toLowerCase()
   const sinceLast: BenchNote[] = notes
-    .filter(n => !closeoutNorm || n.said.trim().toLowerCase() !== closeoutNorm)
-    .slice(0, 5)
+    .filter(n => {
+      const saidNorm = n.said.trim().toLowerCase()
+      if (closeoutNorm && saidNorm === closeoutNorm) return false
+      if (n.title.startsWith('Brief on ') || n.title.startsWith('Reply on ')) return false
+      const createdMs = Date.parse(n.created_at)
+      if (lastUpdateMs > 0 && Number.isFinite(createdMs) && createdMs <= lastUpdateMs) return false
+      return true
+    })
+    .slice(0, 4)
     .map(n => ({ id: n.id, title: n.title, said: n.said, created_at: n.created_at }))
 
   const tags = Array.isArray(meta.tags) ? (meta.tags as string[]).join(' ') : ''
@@ -374,11 +409,11 @@ ${modeHint}
 ${p.description ? `PROJECT DESCRIPTION: ${p.description}\n` : ''}${existingBlock ? `CURRENT DOSSIER:\n${existingBlock}\n` : ''}NEW WORDS FROM THE MAKER:
 "${said}"
 
-Distil this into crisp, faithful, plain-English fields using ONLY what they actually said (plus anything uncontradicted from CURRENT DOSSIER). Never invent influences, characters, or goals they did not mention.
-- "vision": 1–2 plain sentences capturing what this project really is and feels like when it's working (max 220 chars).
-- "tension": 1 plain sentence naming the live creative choice, snag, or question they haven't cracked yet (max 180 chars, or "" if none mentioned).
+Distil this into a crisp **Creative Compass** that the maker wants pinned above their desk every time they sit down to work — using ONLY what they actually said (plus anything uncontradicted from CURRENT DOSSIER). Never invent influences, characters, or goals they did not mention.
+- "vision": 1–2 punchy, direct sentences capturing the *spirit, texture, and creative aim* of the work (max 200 chars). NEVER write in awkward third-person about the user ("the author tries to...", "the maker wants to...", "a user is writing..."). Write directly about the work itself. Bad: "A man drops off the internet while the author tries to write a clever book." Good: "A dry, human novel about going offline to become a postman — genuinely clever and understated, never preachy."
+- "tension": 1 sharp sentence naming the single live creative question or choice that matters most right now (max 180 chars, or "" if none mentioned).
 - "taste_anchors": array of 0–5 short named touchstones they mentioned (artists, films, books, places, eras, aesthetics).
-- "anti_goals": array of 0–4 clichés or things they explicitly refuse to let it become.
+- "anti_goals": array of 0–4 clichés or things they explicitly refuse to let it become (short phrases, e.g. "smug tech satire", "sterile chill-beats").
 ${PLAIN_ENGLISH_RULES}
 
 Reply with JSON only:

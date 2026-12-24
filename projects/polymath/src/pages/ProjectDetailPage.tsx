@@ -223,12 +223,24 @@ export function ProjectDetailPage() {
   const hideMove = !!blocked || isIdea
   const isActive = stage === 'active'
   const isDetailsOpen = detailsOpen ?? false
+  const hasDossierVision = Boolean(
+    (project.metadata as { dossier?: { vision?: unknown } } | null | undefined)?.dossier?.vision,
+  )
   // On a project being made the Update box above is where words go, and its
   // newest Update shows there: the space doesn't repeat either.
-  const space = <ProjectSpace project={project} addingMade={addingMade} onAddingMadeChange={setAddingMade} lastUpdateAbove={isActive && isOwnWords(project.last_closeout_text)} />
-  // What it is, two lines, nested under the title. A project with a "what it
-  // is now" paragraph reads that; otherwise the description, tap to change.
-  const overview = (isActive && shape !== 'quick') || (isIdea && hasIdeaSummary) ? (
+  const space = (
+    <ProjectSpace
+      project={project}
+      addingMade={addingMade}
+      onAddingMadeChange={setAddingMade}
+      lastUpdateAbove={isActive && isOwnWords(project.last_closeout_text)}
+      hideAddControls={isActive}
+    />
+  )
+  // What it is, two lines, nested under the title. Once the project has a Living
+  // Dossier ("How Theseus sees this"), that compass is the single source of truth
+  // so the hero banner doesn't show a second competing summary right above it.
+  const overview = hasDossierVision ? null : (isActive && shape !== 'quick') || (isIdea && hasIdeaSummary) ? (
     <WhatItIs project={project} only="text" lines={2} />
   ) : project.description?.trim() ? (
     <InlineEdit value={project.description ?? ''} label="the description" multiline display={<span className="block text-[15px] leading-snug line-clamp-2" style={{ color: 'var(--brand-text-secondary)' }}>{project.description}</span>} onSave={description => useProjectStore.getState().updateProject(project.id, { description })} />
