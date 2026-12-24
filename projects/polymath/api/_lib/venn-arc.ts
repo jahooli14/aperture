@@ -21,6 +21,8 @@ export interface ArcOptions {
   lens: string
   /** True when the listener has no active project yet (0-project episode). */
   noProject?: boolean
+  /** True for project deep-dives backed by a Living Dossier with Taste DNA. */
+  studioDeepDive?: boolean
 }
 
 /** Words and turns per length. One place, so the two can't disagree. */
@@ -44,10 +46,14 @@ export function episodeSize(deep: boolean, format?: EpisodeFormat, outside = 2):
     : { words: 720, turns: 'at least 32 turns', minutes: '5-minute' }
 }
 
-export function episodeArc({ format, deep, lastTry, lens, noProject = false }: ArcOptions): string {
+export function episodeArc({ format, deep, lastTry, lens, noProject = false, studioDeepDive = false }: ArcOptions): string {
   const steps: string[] = []
   if (lastTry) steps.push('HOW IT WENT: one or two turns on how the last thing to try went (see HOW THE LAST ONE WENT), in their words, no praise or verdict. Then:')
-  if (format === 'story') {
+  if (studioDeepDive) {
+    steps.push(`COLD OPEN ON THE TOUCHSTONE'S CRAFT MOVE: Turn 1 opens directly inside a specific, verifiable studio choice made by one of their named touchstones (e.g. Burial, Ishiguro, Agnes Martin, Ed Ruscha) — NEVER reciting the maker's status or last update. 3–4 lively turns unpacking what that artist actually did and what it cost.`)
+    steps.push(`THE COLLISION: Pivot straight into the maker's live tension and pieces — testing whether that touchstone's move actually works here or breaks the project.`)
+    steps.push(`REAL SPARRING: ${HOSTS.B} directly challenges the maker's framing or blind spot ("Wait — what if the real problem isn't X at all?"); ${HOSTS.A} pushes back with concrete studio craft (texture, pacing, structure). Genuine disagreement, zero politeness.`)
+  } else if (format === 'story') {
     steps.push('COLD OPEN, INSIDE THE STORY: the first line is the outside story: a place, a year, a person, what they were up against. Two or three turns. Stop before how it came out.')
     if (noProject) {
       steps.push('THE TURN: one line on the concrete thing in their note or favourite, and what it sparks for them. A stranger is caught up in one sentence.')

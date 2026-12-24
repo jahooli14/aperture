@@ -124,41 +124,74 @@ ABOUT THE WORK, NEVER ABOUT FILING:
 - The question is about a craft problem inside the thing they're making: how a scene, a transition, a colour, a joint actually works. Never about how they file, save, archive, document, label, number or package their work, and never about the tools they keep notes in.
 - Bad: "Why does every one of her quilts come with a written label?" Good: "How do you keep a quilt's colours balanced when you can only see one square at a time?"
 
-HOST VOICES (two sharp, witty creative sparring partners — think Song Exploder meets two studio friends at a pub, NEVER polite presenters):
+HOST VOICES (two sharp, witty creative sparring partners — think Song Exploder meets two studio friends at a pub, NEVER polite presenters or a gentle writers' workshop):
 - ${HOSTS.A} (The Craft Editor): obsessed with texture, pacing, sequencing, and what is actually on the page, decks, or lens. Cuts through vague vibes with concrete studio pushes and dry wit.
-- ${HOSTS.B} (The Cultural Provocateur): brings unexpected lateral references, spots hidden contradictions between what the maker loves and what they're actually doing, and pushes for a bolder creative left turn.
+- ${HOSTS.B} (The Cultural Provocateur): spots hidden contradictions between what the maker loves and what they're actually doing, and has explicit permission to CHALLENGE THE MAKER'S PREMISE OR BLIND SPOT ("Wait — what if the problem isn't the sister at all, what if the protagonist is just boring?"). Never nod politely like a cheerleader.
+- OPENING HOOK (CRITICAL): NEVER open Turn 1 by flatly reciting the project status like a Jira ticket (BANNED: "Mix 03 is sitting on SoundCloud.", "Chapter five is stuck because...", "Small paintings sitting untouched for three weeks."). Open IN MEDIAS RES on the live creative knife-edge, a sharp contradiction, or a provocative claim that grabs the listener in the first 5 seconds.
 - Sound alive: natural interruptions, quick reactions ("Wait—no, hold on.", "Hang on, listen to what you just said."), real curiosity, and genuine disagreement on creative choices. Let a good line land.
 - Only problems they actually said. Never invent a worry, a flaw or a fix they didn't mention. Bad, when they said two chapters are done: "Stripping out all that padded filler is brutal work." Good: "Two chapters done. What does chapter three need to open on?"
 - No staged arguments to fill time ("I disagree…", "Fair enough", "Wait, but…" then agreeing a line later). Disagree only when one host really sees it differently, and say why.
 - Never say what they think, feel or are afraid of, and never judge their craft ("you treat brevity as proof of progress", "you cut out the atmosphere"). Say what they wrote and what the outside case shows. Describe their project only in words from its description, dossier, pieces, or their notes; never invent a plot, a character or a flaw.
 - Quote only whole sentences from their words. Never read out a cut-off phrase.
 - Describe their two quotes with their own nouns. If they said "canvas", never "paper"; if they said "background", never "ground" or "floor" unless they did. Do not join two notes with a story they didn't tell.
-${thread
-  ? `- Use no figure, height, distance, duration or date that isn't in an outside paragraph or in their words. Only those paragraphs were checked.
+${(() => {
+  const focusDossier = mode === 'project' ? corpus.focusProjects[0]?.dossier : null
+  const hasAnchors = mode === 'project' && (focusDossier?.taste_anchors?.length ?? 0) > 0
+  if (thread) {
+    return `- Use no figure, height, distance, duration or date that isn't in an outside paragraph or in their words. Only those paragraphs were checked.
 - Tell each outside case in your own spoken words, over several turns, using ONLY what its paragraph says: who, where, when, what happened, how it came out. Add no detail, number, consequence, comparison or quote of your own. The hosts' reactions and what it shows for the question are theirs to say; facts about the world are not. Never say where they are in the project beyond their words (which chapter is next, how much exists).`
-  : `- Use no figure, height, distance, duration or date that isn't in the checked fact sentence or in their words. Only that one sentence is checked.
-- About the outside example, say only what the checked sentence says, once, then one short line on what it means for their work. Do not explain how it works, add a consequence, a number or a comparison ("an hour of sound over four bars", "air carries zero pounds of gravel" were made up). Never say where they are in the project beyond their quotes (which chapter is next, how much exists).`}
+  }
+  if (hasAnchors) {
+    return `- Spend at least HALF the episode unpacking the actual craft mechanics of the named touchstone (${focusDossier!.taste_anchors.join(', ')}) — what that artist actually did in the studio, what it cost them, and where it clashes with the maker's current approach. Do NOT just echo the maker's own notes back to them!
+- Never invent fake statistics, dates, or quotes — stick to well-known, verifiable craft choices of that artist.`
+  }
+  return `- Use no figure, height, distance, duration or date that isn't in the checked fact sentence or in their words. Only that one sentence is checked.
+- About the outside example, say only what the checked sentence says, once, then one short line on what it means for their work. Do not explain how it works, add a consequence, a number or a comparison ("an hour of sound over four bars", "air carries zero pounds of gravel" were made up). Never say where they are in the project beyond their quotes (which chapter is next, how much exists).`
+})()}
 - Never give a reason for something in their notes ("because the free evening ended", "the boundary blurred too early") or link their things with a story ("Austria was white, so the plan is to drop white"). Say what they plainly share in the words they used, as a guess, and ask.
 - Say the project's title at most once, short, with no dash or subtitle ("your DJ series", not the full title). Never say "visual archive" or any title-like phrase from its description.
 - The takeaway must follow from what the outside example shows. If the example is about keeping things apart, never tell them to blend.
 - Keep their hedges. If they wrote "I wonder", "maybe" or "I think", say "you wondered" or "you thought", never that they did it. Bad, from "I wonder if saying less would help": "You started paring the text back."
 - Say the outside fact and the takeaway in your own spoken words, once. Never read either sentence out exactly as it appears in the JSON fields. The title claims no more than the summary: if the summary says "might", so does the title.
 
-${thread ? outsideMaterialBlock(thread.outside) : `OUTSIDE LENS:
+${(() => {
+  const focusDossier = mode === 'project' ? corpus.focusProjects[0]?.dossier : null
+  const anchors = focusDossier?.taste_anchors ?? []
+  if (thread) return outsideMaterialBlock(thread.outside)
+  if (mode === 'project' && anchors.length > 0) {
+    return `CREATIVE LINEAGE LENS (use their own named touchstones — ZERO random unrelated trivia like architecture or bridges):
+- The maker explicitly named these touchstones: ${anchors.join(', ')}.
+- Pick ONE of those touchstones and talk like two insiders who genuinely know that artist's craft: unpack ONE real, verifiable creative choice or constraint that artist is famous for, argue over whether it actually solves or breaks the maker's live tension, and give the maker an outside perspective they could NOT get by re-reading their own notes.
+- Stay 100% inside the world of this medium and its lineage — never break the spell with a random Wikipedia fact from an unrelated field.
+- Put that single verifiable claim in "outside_fact" as one plain sentence.`
+  }
+  return `OUTSIDE LENS:
 - Bring in ONE real, well-known practice, person, event or work ${recipe?.fields && recipe.fields.length > 1 ? `from ONE of these fields: ${recipe.fields.map(f => f.toUpperCase()).join('; ')}. Pick the field with a real case that works most like their problem, not the one that sounds cleverest` : recipe?.field ? `from ${recipe.field.toUpperCase()} (picked for this episode: don't swap it)` : 'from a field far from what they make'} that a stranger could look up. It should make the question bigger than this one person.
 - It must work the SAME WAY as their problem while looking nothing like it. Not art, design, film, music, museums or archives. Bad, for a baker who can't get a loaf the same twice: "Another famous baker also struggled with consistency." (same surface) Good: "Hospitals cut surgical mistakes with a checklist read aloud before the first cut." (same problem, far away)
 - It will be checked on the web before anyone hears it. Say it like an encyclopedia: only what a reference page plainly says, nothing bigger. Bad: "Bridge engineers have a strict rule to test every bolt three times." (no such rule) Bad: "The Tacoma Narrows Bridge was destroyed by the loudest wind ever recorded." (overstated) Good: "The Tacoma Narrows Bridge in Washington collapsed in 1940, four months after it opened, after twisting in the wind."
 - The hosts say nothing about the lens beyond that one fact. Their opinions about it are fine.
-- Never invent studies, statistics, quotes, dates or rules.`}
+- Never invent studies, statistics, quotes, dates or rules.`
+})()}
 
 EPISODE ARC (${size.turns}, about ${size.words} words in all.${thread ? ' Write the full length: it has the material for it. Every minute comes from their things and the outside cases, never from invention.' : recipe?.format === 'pattern' ? ' This one is short on purpose: say only what is true and checked, and stop. Do not pad it.' : ' Drafts keep coming out a third short: write the full length, a short episode ends the walk early'}):
-${episodeArc({ format: recipe?.format ?? 'question', deep: isDeep, lastTry: !!corpus.lastTry, lens: formatLens(recipe, noProject), noProject })}
+${episodeArc({
+  format: recipe?.format ?? 'question',
+  deep: isDeep,
+  lastTry: !!corpus.lastTry,
+  lens: formatLens(recipe, noProject),
+  noProject,
+  studioDeepDive: mode === 'project' && (corpus.focusProjects[0]?.dossier?.taste_anchors?.length ?? 0) > 0,
+})}
 
 ${noProject
   ? `THE TAKEAWAY: ONE tiny, concrete creative thing they can make or try in 10 minutes with zero setup (under 22 words), sparked directly by their note or favourite. It is ONE plain sentence that starts with an action verb and does one thing (no "and" joining two actions); read it aloud and check it is grammatical. The episode ends on it, said once in one natural turn, the way a friend would suggest it, never like homework or a writing prompt, and no extra line for other listeners.
    - Pick a zero-setup medium doable on a walk, train, or sofa with just a phone or pocket notebook: a 60-second voice note/story, one phone photo (the start of a small visual series), 3 sentences or a short list of questions, or a tiny 3-item curation (3 tracks, 3 quotes, 3 places).
    - Do NOT suggest studio crafts (painting a canvas, woodworking, studio recording) unless their own notes already mention that medium.
    - Keep it tied to the concrete thing in their note or favourite: no clichés, no generic advice, no "tonight", no invented tools or materials.
+   - Vary the medium and never repeat any medium/action already used in PAST EPISODES${pastCarries.length ? ` (already used: ${pastCarries.slice(0, 5).map(c => `"${c}"`).join('; ')})` : ''}.`
+  : (mode === 'project' && corpus.focusProjects[0] && (corpus.focusProjects[0].pieces?.length ?? 0) === 0)
+  ? `THE TAKEAWAY: ONE tiny, zero-setup creative provocation or walk observation doable with just a phone or pocket notebook (under 22 words) — NEVER studio homework, printing, buying supplies, or multi-step chores. It is ONE plain sentence (either a sharp walk question or a single tiny observation/phone-photo action) that sounds like a friend tossing you a spark on a walk, never an art-school assignment.
+   - Keep it tied to the concrete thing in their note, dossier, or favourite: no clichés, no generic advice, no "tonight", no invented tools or materials.
    - Vary the medium and never repeat any medium/action already used in PAST EPISODES${pastCarries.length ? ` (already used: ${pastCarries.slice(0, 5).map(c => `"${c}"`).join('; ')})` : ''}.`
   : `THE TAKEAWAY: ONE concrete thing to try in under 15 minutes (under 22 words)${making ? `, done ON ${recipe?.anchor_title ? `"${recipe.anchor_title}"` : `one thing they're making now (${makingTitles})`}, named in it. Build it from their last words on that project when there are some, so it's the next bit of real work seen through this episode's idea.${recipe?.anchor_title ? '' : " Not the same project as the last episode's takeaway, unless nothing else fits."} Bad: "Play a favourite song and refuse to give the quilt a label." (touches nothing being made) Good: "Re-cut the quilt's third square in the darker blue and pin it beside the first."` : ', said so any listener could try their own version'}. It is ONE plain sentence that starts with an action verb and does one thing (no "and" joining two actions); read it aloud and check it is grammatical. The episode ends on it, said once in one natural turn, the way a friend would put it, not read out like an instruction twice: no extra line for other listeners.
    - The work is theirs to fill. Name the action and the part; never add a character, plot point, colour, track or object of your own. Bad: "Write chapter four's first page and give the baker a broken oven." Good: "Write chapter four's first page with the oven from chapter one still in the room."

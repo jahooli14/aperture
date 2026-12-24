@@ -140,3 +140,36 @@ describe('0-project episode prompt', () => {
     expect(active).toContain('done ON "Going Analogue"')
   })
 })
+
+describe('project deep-dive with Living Dossier', () => {
+  it('opens on the named Taste DNA touchstone and avoids homework on 0-piece projects', () => {
+    const dossierCorpus: CorpusBundle = {
+      ...corpus,
+      focusProjects: [{
+        id: 'petrol',
+        title: 'Scenic Petrol Stations',
+        stage: 'active',
+        description: 'Rural roadside stations',
+        waiting: null,
+        lastCloseout: null,
+        pieces: [],
+        dossier: {
+          vision: 'Independent rural petrol stations framed by mountains.',
+          tension: 'Photo zine vs quiet phone album.',
+          taste_anchors: ['Ed Ruscha', 'Stephen Shore'],
+          anti_goals: ['glossy travel photography'],
+          updated_at: '2026-12-24T00:00:00Z',
+        },
+      }],
+    }
+    const p = buildVennPrompt('project', 'quick', dossierCorpus, null, {
+      ...recipe,
+      anchor_id: 'petrol',
+      anchor_title: 'Scenic Petrol Stations',
+    })
+    expect(p).toContain('CREATIVE LINEAGE LENS')
+    expect(p).toContain('Ed Ruscha, Stephen Shore')
+    expect(p).toContain("COLD OPEN ON THE TOUCHSTONE'S CRAFT MOVE")
+    expect(p).toContain('NEVER studio homework, printing')
+  })
+})

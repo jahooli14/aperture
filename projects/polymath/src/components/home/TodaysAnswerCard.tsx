@@ -16,7 +16,7 @@
 
 import { CoverImg } from '../projects/CoverImg'
 import { useEffect, useRef, useState } from 'react'
-import { Leaf, Loader2, Mic, Plus, Sparkles, X } from 'lucide-react'
+import { Headphones, Leaf, Loader2, Mic, Plus, Sparkles, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { loadSampleStudio } from '../../lib/sampleStudio'
 import {
@@ -38,6 +38,7 @@ import { noticedFor } from '../../lib/projectBrief'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import { AddMadeSheet } from '../made/AddMadeSheet'
 import { unitOf } from '../made/MadeShelf'
+import { ProjectDossierSheet, type DossierSheetMode, type ProjectDossier } from '../projects/ProjectDossierSheet'
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
 import { MediumRisographMotif } from '../ui/MediumRisographMotif'
@@ -83,6 +84,7 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
 
   const [updateOpen, setUpdateOpen] = useState(false)
   const [addingMade, setAddingMade] = useState(false)
+  const [dossierSheet, setDossierSheet] = useState<DossierSheetMode | null>(null)
   // "Not this — change it" opens too big / wrong thing right here.
   const [tweaking, setTweaking] = useState(false)
   const [loadingSample, setLoadingSample] = useState(false)
@@ -368,6 +370,26 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                 </p>
               )}
 
+              {(() => {
+                const rawDossier = (focusProject.metadata as { dossier?: ProjectDossier } | null | undefined)?.dossier ?? null
+                const hostQ = typeof rawDossier?.host_question === 'string' && rawDossier.host_question.trim() ? rawDossier.host_question.trim() : null
+                if (!hostQ) return null
+                return (
+                  <button
+                    type="button"
+                    onClick={() => { haptic.light(); setDossierSheet('reply') }}
+                    className="pointer-events-auto w-full text-left rounded-xl p-3 mb-4 space-y-1 transition-colors hover:bg-white/85"
+                    style={{ background: 'rgba(255, 255, 255, 0.72)', border: '1px solid #11152a', color: '#11152a' }}
+                  >
+                    <span className="block text-[11px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
+                      <Headphones size={11} aria-hidden="true" /> Ana &amp; Cal asked
+                    </span>
+                    <span className="block text-[14px] font-medium leading-snug">“{hostQ}”</span>
+                    <span className="block text-[12px] font-bold underline underline-offset-4">Reply in 15s →</span>
+                  </button>
+                )
+              })()}
+
               {spark && (
                 <div
                   className="pointer-events-auto rounded-xl p-3 mb-4 space-y-1.5"
@@ -420,6 +442,16 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                   {sparkLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
                   5-min spark
                 </button>
+                {!((focusProject.metadata as { dossier?: ProjectDossier } | null | undefined)?.dossier?.vision) && (
+                  <button
+                    type="button"
+                    onClick={() => { haptic.light(); setDossierSheet('brief') }}
+                    className="flex-shrink-0 px-3 min-h-[44px] rounded-[12px] font-medium text-[13px] flex items-center gap-1.5 text-[#11152a]/80 hover:text-[#11152a]"
+                  >
+                    <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                    Brief the hosts
+                  </button>
+                )}
               </div>
               {!upNext && nextMove && (
                 <div className="pointer-events-auto mt-1">
@@ -450,6 +482,15 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
             window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: focusProject.id } }))
           }}
           onClose={() => setAddingMade(false)}
+        />
+      )}
+      {dossierSheet && (
+        <ProjectDossierSheet
+          project={focusProject}
+          mode={dossierSheet}
+          existing={((focusProject.metadata as { dossier?: ProjectDossier } | null | undefined)?.dossier) ?? null}
+          onSaved={() => {}}
+          onClose={() => setDossierSheet(null)}
         />
       )}
     </div>
