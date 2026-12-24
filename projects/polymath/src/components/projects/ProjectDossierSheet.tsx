@@ -203,7 +203,7 @@ export function ProjectDossierSheet({
               className="field w-full px-3 py-2.5 pr-12 text-[15px]"
               aria-label={currentBrief.prompt}
             />
-            <InFieldMic onTranscript={t => setAnswerAt(step, c => (c ? `${c} ${t}` : t))} maxDuration={120} />
+            <InFieldMic key={step} onTranscript={t => setAnswerAt(step, c => (c ? `${c} ${t}` : t))} maxDuration={120} />
           </div>
 
           {error && <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{error}</p>}

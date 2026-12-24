@@ -38,6 +38,12 @@ export function useMediaRecorderVoice({
   const [audioLevels, setAudioLevels] = useState<number[]>([])
   const [silentWarning, setSilentWarning] = useState(false)
 
+  // Always call the latest callbacks from memoized stopRecording/retry closures.
+  const onTranscriptRef = useRef(onTranscript)
+  onTranscriptRef.current = onTranscript
+  const onErrorRef = useRef(onError)
+  onErrorRef.current = onError
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const chunksRef = useRef<Blob[]>([])
@@ -265,7 +271,7 @@ export function useMediaRecorderVoice({
       lastBlobRef.current = null
       if (mountedRef.current) {
         setTranscript(text)
-        onTranscript(text)
+        onTranscriptRef.current(text)
         if (autoSubmit) setTranscript('')
       }
     } catch (transcribeError: any) {
@@ -302,7 +308,7 @@ export function useMediaRecorderVoice({
         // retry without speaking again, and surface a plain-English message.
         setError("Couldn't transcribe that — your recording is safe. Tap to try again.")
         setCanRetry(true)
-        onError?.("Couldn't transcribe that — tap to try again.")
+        onErrorRef.current?.("Couldn't transcribe that — tap to try again.")
       }
     } finally {
       if (mountedRef.current) setIsProcessing(false)
