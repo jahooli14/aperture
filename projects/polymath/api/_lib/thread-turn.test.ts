@@ -21,10 +21,11 @@ describe('the turn after a thread step', () => {
     expect(readTurn('A vocal sample repeated over a loop can lock into a key without tuning software.', 'Diana Deutsch found looping speech makes it sound sung.', book)).toBeNull()
   })
 
-  it('drops advice, orders and questions', () => {
+  it('drops advice and orders, but keeps thought-provoking questions', () => {
     expect(readTurn('You should leave the dog in your book unnamed until the end.', fact, book)).toBeNull()
     expect(readTurn('Try leaving the dog in your book unnamed.', fact, book)).toBeNull()
-    expect(readTurn('Could the dog in your book stay nameless the whole way?', fact, book)).toBeNull()
+    expect(readTurn('Could the dog in your book stay nameless the whole way?', fact, book))
+      .toBe('Could the dog in your book stay nameless the whole way?')
   })
 
   it('drops a name or number nobody checked', () => {
@@ -46,7 +47,7 @@ describe('the turn after a thread step', () => {
   it('refuses anything that is not a line', () => {
     expect(readTurn(undefined, fact, book)).toBeNull()
     expect(readTurn('Your book.', fact, book)).toBeNull()
-    expect(readTurn(Array(30).fill('your').join(' '), fact, book)).toBeNull()
+    expect(readTurn(Array(35).fill('your').join(' '), fact, book)).toBeNull()
   })
 
   it('shows the fact, then the turn', () => {
@@ -61,13 +62,9 @@ describe('the turn after a thread step', () => {
 })
 
 describe('wantsTurn', () => {
-  it('never turns two steps in a row', () => {
-    expect(wantsTurn(2, 'Horseflies avoid striped hides.', 'a novel about sleep')).toBe(false)
-  })
-  it('skips the turn when the fact already names their thing', () => {
-    expect(wantsTurn(1, 'Zebra stripes confuse horseflies.', 'zebra stripes painting')).toBe(false)
-  })
-  it('turns when the link is not plain', () => {
+  it('always includes a turn back to the work so bare trivia never ships alone', () => {
     expect(wantsTurn(1, 'Horseflies avoid striped hides.', 'a novel about sleep')).toBe(true)
+    expect(wantsTurn(2, 'Horseflies avoid striped hides.', 'a novel about sleep')).toBe(true)
+    expect(wantsTurn(1, 'Zebra stripes confuse horseflies.', 'zebra stripes painting')).toBe(true)
   })
 })

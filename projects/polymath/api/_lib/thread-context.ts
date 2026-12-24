@@ -227,5 +227,8 @@ export async function loadProjectContext(
   const { project, notes } = await loadProjectWithNotes(supabase, userId, projectId)
   if (!project) return base
   const seedLine = buildProjectSeedLine({ title: project.title, description: project.description, metadata: project.metadata })
-  return { ...mergeProjectNotesIntoContext(base, project.title, notes), project: seedLine || undefined }
+  const { readDossier, formatDossierForPrompt } = await import('./studio-routes.js')
+  const dossierText = formatDossierForPrompt(readDossier(project.metadata))
+  const projectBlock = [seedLine, dossierText].filter(Boolean).join('\n')
+  return { ...mergeProjectNotesIntoContext(base, project.title, notes), project: projectBlock || undefined }
 }

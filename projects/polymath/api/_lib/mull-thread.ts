@@ -84,28 +84,26 @@ THE THREAD SO FAR:
 ${numbered(chain)}
 </thread_history>
 ${answer ? `\nWHAT THEY SAID BACK TO THE LAST STEP, in their words -- build on this, it matters more than anything above:\n<user_reply>\n${answer}\n</user_reply>\n` : ''}
-Write THREE different candidates for the NEXT LINE, best first. Each is one plain, surprising fact that a curious person would not guess, found by pulling this thread${answer ? ', starting from what they just said' : ''}.
-- Pick each fact for what it does to WHERE IT STARTED, reached by way of the last line. A fact that only follows the last line's topic (striped cows, then who named the road crossing) has wandered off: drop it.
-- Each candidate goes a different way: a different field, place or person. Not three versions of one fact, and not the same kind of case as the line before (another loyal dog after a loyal dog).
-- Do NOT answer the question the last line asks. If it wonders how many, or whether, leave that open. Open a door next to it instead, with something that makes the question stranger.
-- The fact: one sentence, under 20 words, naming the specific thing (a person, place, year or experiment). Like: "Horseflies crash into the stripes and can't land." Then: "Japanese farmers painted stripes on cows, and fly bites halved."
-- Not a general finding ("readers miss changes"). A named, concrete case.
-- In the fact: no question, no "you", no moral, no wondering, no "what if".
-- Only facts you are certain are true; each is checked against the web. Encyclopedia wording, no absolutes ("halved", not "stopped").
-- Never clever: no big ideas, no debunking. A fact about the thing itself.
-- Never a fact already in the thread, in new words. Each line must tell them something the lines above did not.
+Write THREE different candidates for the NEXT LINE, best first. Each combines ONE surprising, verifiable fact with ONE sharp, thought-provoking turn back to their actual work${answer ? ', starting from what they just said' : ''}.
+- NEVER repeat the same pattern or mechanism as the line before (e.g. if the previous step was "Ezra Pound cut Eliot's manuscript in half", NEVER give "Gordon Lish cut Raymond Carver's manuscript in half" — that's just stacking the same trivia!). Instead, bring a COUNTER-EXAMPLE, a HIDDEN COST, or a COMPLETELY DIFFERENT ANGLE (e.g. when cutting too much killed the warmth, or when an artist kept an awkward detour because it carried the soul of the piece).
+- Pick each fact for what it does to WHERE IT STARTED, reached by way of the last line. A fact that only follows the last line's topic has wandered off: drop it.
+- Each candidate goes a different way: a different field, place or person.
+- Do NOT answer the question the last line asks — open a sharper door next to it instead.
+- The fact: one sentence, under 22 words, naming the specific thing (a person, place, year or experiment). Concrete, verifiable, plain English, no absolutes.
+- In the fact: no question, no "you", no moral.
+- Never a fact already in the thread, in new words. Each line must complicate or deepen the tension.
 ${back
-    ? `- THIS LINE COMES BACK. The thread has been away for a while. The FIRST candidate must be a true, named case about the kind of thing they make${context?.project ? ' in <their_project>' : ''} or one of their notes (for a DJ mix: a real mix, record, DJ or cover; for a book: a real book or writer), that sits next to where the thread has got to. Still a fact about the world, still no "you". The other two may go on.\n`
+    ? `- THIS LINE COMES BACK. The FIRST candidate must be a true, named case about the kind of thing they make${context?.project ? ' in <their_project>' : ''} or one of their notes (for a DJ mix: a real mix, record, DJ or cover; for a book: a real book or writer), that pushes the creative tension further. Still a fact about the world, still no "you". The other two may go on.\n`
     : ''}
-THE TURN. Each candidate also gets a "turn": one plain sentence, under 18 words, that puts the fact next to their thing and says what it shows about it, in their own words for their thing.
-- It says something about THEIR thing (line 1${context?.project ? ' or <their_project>' : ''}), not about the fact again, and not about some other project of theirs. Say it to them: "your book", "your mix".
-- No advice, no "try", no "should", no task, no question. "could" is fine.
+THE TURN (THIS IS WHAT MAKES IT USEFUL AND THOUGHT-PROVOKING — NEVER SKIP IT):
+Each candidate MUST include a "turn": ONE sharp, thought-provoking question (ending in ?) OR a bold creative reframe (under 24 words) aimed directly at THEIR work ("your book", "your rewrite", "your mix").
+- Challenge an assumption or illuminate a real trade-off in THEIR thing (line 1${context?.project ? ' or <their_project>' : ''}) — never restate the fact, never give bossy advice ("you should", "try").
 - No new names, numbers or dates: only ones already in the fact or in their own words above.
-- Plain, not clever. Bad (on a pottery series of cracked cups): "This reframes your relationship with imperfection." Good: "The crack in each of your cups could be the brightest line on it." (after a fact about kintsugi menders filling cracks with gold).
-- No advice, no tasks, nothing about their health or family.
+- Bad (generic): "This reframes your relationship with editing."
+- Good (thought-provoking): "What if cutting your rewrite down removes the exact awkwardness that makes your book feel human?" or "The crack in each of your cups could be the brightest line on it."
 ${retryNote ? `- ${retryNote}\n` : ''}${PLAIN_ENGLISH_RULES}
 
-JSON only: {"steps": [{"take": "the fact", "outside": "the same fact, said plainly enough to check", "turn": "what it shows about their thing"}, {...}, {...}]}`
+JSON only: {"steps": [{"take": "the fact", "outside": "the same fact, said plainly enough to check", "turn": "sharp thought-provoking question or reframe for their work"}, {...}, {...}]}`
 }
 
 /** One drafted step: the fact, the same fact said plainly to check, and the unchecked turn. */

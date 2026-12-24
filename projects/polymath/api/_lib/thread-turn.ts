@@ -21,7 +21,7 @@ import { findVoiceViolations } from './plain-english.js'
 import { factKeys } from './fact-repeat.js'
 import { motifWords } from './spark-echo.js'
 
-export const TURN_MAX_WORDS = 22
+export const TURN_MAX_WORDS = 28
 
 /** Advice or a task, not a reading. "could" and "might" are fine: they name a possibility. */
 const ADVISES = /\b(should|must|need to|needs to|have to|try|consider|remember to|make sure|don'?t forget)\b/i
@@ -44,9 +44,8 @@ export function readTurn(raw: unknown, fact: string, ground: TurnGround): string
   if (!turn) return null
   const words = turn.split(' ').length
   if (words < 4 || words > TURN_MAX_WORDS) return null
-  if (turn.includes('?')) return null
   if (ADVISES.test(turn) || ORDERS.test(turn)) return null
-  // About their thing, said to them. Without "your", a turn drifts into a
+  // About their thing, said to them. Without "you"/"your", a turn drifts into a
   // second, unchecked claim about the world ("A vocal sample repeated over
   // a loop can lock into a key without tuning software").
   if (!/\byour?\b/i.test(turn)) return null
@@ -61,19 +60,14 @@ export function readTurn(raw: unknown, fact: string, ground: TurnGround): string
     if (!known.includes(n)) return null
   }
 
-  // It has to say something of its own, not restate the fact. (Matching
-  // the anchor's words was tried and threw out good turns: "the slips in
-  // your mix" after "transitions were a bit off". "your" does that job.)
-  // With no project, "your" alone let a turn about a note on contentment
-  // land on a DJ mix from somewhere else ("Your DJ mix could stop at the
-  // track that works"). Then it has to share a word with line 1.
+  // It has to say something of its own, not restate the fact.
   if (!ground.hasProject && !sharesAWord(turn, ground.anchor)) return null
   const turnWords = motifWords(turn)
   const factWords = new Set(motifWords(fact))
   const fresh = turnWords.filter(w => !factWords.has(w))
   if (fresh.length < 2) return null
 
-  return /[.!]$/.test(turn) ? turn : `${turn}.`
+  return /[.!?]$/.test(turn) ? turn : `${turn}.`
 }
 
 const SMALL = new Set(['the', 'and', 'you', 'your', 'could', 'would', 'might', 'with', 'that', 'this', 'for', 'from', 'into', 'can', 'not', 'its', 'his', 'her', 'one', 'all', 'was', 'are', 'has', 'had', 'but', 'out', 'any', 'how', 'own', 'way', 'who', 'more', 'just', 'like', 'them', 'they', 'their', 'what', 'when', 'than', 'then', 'there', 'been', 'will', 'each', 'every', 'even', 'only', 'still', 'said', 'say', 'about', 'some', 'very', 'have', 'does', 'did'])
@@ -91,18 +85,11 @@ export function sharesAWord(a: string, b: string): boolean {
   return false
 }
 
-/** Pure: what the card shows for one step: the fact, then the turn when there is one. */
 /**
- * Whether this step gets a turn at all. The owner's complaint (15 Dec 2026)
- * was takes that always tied back ("a then b then c"); a turn on every step
- * is the same formula in the thread (hand-over gate, 17 Dec). So: never two
- * in a row, and none when the fact already names something of theirs, since
- * then the link is plain and spelling it out is homework. Pure.
+ * Every thread step gets a turn back to the maker's work so "dig into this"
+ * never degrades into bare Wikipedia trivia flashcards. Pure.
  */
-export function wantsTurn(stepNumber: number, fact: string, anchor: string): boolean {
-  if (stepNumber % 2 === 0) return false
-  const theirs = new Set(motifWords(anchor))
-  for (const w of motifWords(fact)) if (theirs.has(w)) return false
+export function wantsTurn(_stepNumber: number, _fact: string, _anchor: string): boolean {
   return true
 }
 
