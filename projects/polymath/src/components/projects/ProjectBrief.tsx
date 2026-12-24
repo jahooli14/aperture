@@ -20,7 +20,7 @@
 
 import { isGraveyard } from '../../utils/projectStatus'
 import { useEffect, useState } from 'react'
-import { Flag, Flame, Leaf, Loader2, Mic, Plus, Sparkles, X } from 'lucide-react'
+import { Flag, Flame, Headphones, Leaf, Loader2, Mic, Plus, Sparkles, X } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
 import { splitDoneWhen } from '../../lib/moveText'
@@ -31,6 +31,7 @@ import { ROW_ASK } from '../../lib/rowLine'
 import { UpdateBox } from './UpdateBox'
 import { lastUpdateAt } from '../../lib/lastUpdate'
 import { editLastUpdate } from './useUpdateSave'
+import { ProjectDossierSheet, type DossierSheetMode, type ProjectDossier } from './ProjectDossierSheet'
 import type { StudioMode } from './StudioPanel'
 import type { Project } from '../../types'
 
@@ -40,6 +41,28 @@ interface StudioSpark {
   prompt: string
   minutes: number
   material: string
+}
+
+function readClientDossier(metadata: unknown): ProjectDossier | null {
+  if (!metadata || typeof metadata !== 'object') return null
+  const raw = (metadata as { dossier?: unknown }).dossier
+  if (!raw || typeof raw !== 'object') return null
+  const d = raw as Record<string, unknown>
+  const vision = typeof d.vision === 'string' ? d.vision.trim() : ''
+  const tension = typeof d.tension === 'string' ? d.tension.trim() : ''
+  const host_question = typeof d.host_question === 'string' && d.host_question.trim() ? d.host_question.trim() : null
+  const taste_anchors = Array.isArray(d.taste_anchors) ? d.taste_anchors.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []
+  const anti_goals = Array.isArray(d.anti_goals) ? d.anti_goals.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []
+  if (!vision && !tension && !host_question && !taste_anchors.length) return null
+  return {
+    vision,
+    tension,
+    taste_anchors,
+    anti_goals,
+    host_question,
+    host_question_at: typeof d.host_question_at === 'string' ? d.host_question_at : null,
+    updated_at: typeof d.updated_at === 'string' ? d.updated_at : new Date().toISOString(),
+  }
 }
 
 function dayLabel(iso: string | null): string | null {
@@ -109,13 +132,17 @@ export function ProjectBrief({
   const [spark, setSpark] = useState<StudioSpark | null>(null)
   const [sparkLoading, setSparkLoading] = useState(false)
   const [sparkError, setSparkError] = useState<string | null>(null)
+  const [dossierSheet, setDossierSheet] = useState<DossierSheetMode | null>(null)
+  const [localDossier, setLocalDossier] = useState<ProjectDossier | null>(() => readClientDossier(project.metadata))
 
   useEffect(() => {
     setComposerOpen(false)
     setSpark(null)
     setSparkError(null)
     setTweaking(false)
-  }, [project.id])
+    setDossierSheet(null)
+    setLocalDossier(readClientDossier(project.metadata))
+  }, [project.id, project.metadata])
 
   // Puts any stored move of theirs in the move store; never writes one.
   useEffect(() => {
@@ -210,6 +237,51 @@ export function ProjectBrief({
           </div>
           {studioMode === 'composting' && (
             <span className="text-[12px]" style={muted}>Gathering quietly</span>
+          )}
+        </div>
+      )}
+
+      {/* Hosts' Question Back — waiting after your last walk episode */}
+      {localDossier?.host_question && (
+        <div
+          className="on-pastel rounded-xl p-3.5 space-y-2"
+          style={{ background: 'var(--butter)', color: '#11152a', border: '1px solid #11152a' }}
+        >
+          <p className="text-[11px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
+            <Headphones size={12} aria-hidden="true" /> Ana &amp; Cal asked
+          </p>
+          <p className="text-[15px] font-medium leading-snug">“{localDossier.host_question}”</p>
+          <button
+            type="button"
+            onClick={() => setDossierSheet('reply')}
+            className="text-[13px] font-bold underline underline-offset-4 min-h-[36px]"
+          >
+            Reply in 15s (updates your project) →
+          </button>
+        </div>
+      )}
+
+      {/* How Theseus sees this — calm 2-line reality check with 1-tap steer */}
+      {localDossier?.vision && (
+        <div className="space-y-1 pb-2.5 border-b" style={{ borderColor: 'var(--edge)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-mono uppercase tracking-wider" style={muted}>How Theseus sees this</p>
+            <button
+              type="button"
+              onClick={() => setDossierSheet('steer')}
+              className="text-[12px] font-semibold underline underline-offset-2 min-h-[32px]"
+              style={{ color: 'var(--brand-text-secondary)' }}
+            >
+              Not quite — steer it
+            </button>
+          </div>
+          <p className="text-[14px] leading-snug line-clamp-2" style={{ color: 'var(--txt)' }}>
+            {localDossier.vision}
+          </p>
+          {localDossier.tension && (
+            <p className="text-[13px] leading-snug line-clamp-2" style={{ color: 'var(--brand-text-secondary)' }}>
+              <span className="font-semibold">Live tension:</span> {localDossier.tension}
+            </p>
           )}
         </div>
       )}
@@ -340,6 +412,18 @@ export function ProjectBrief({
                 {sparkLoading ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} aria-hidden="true" />}
                 {spark ? 'Another spark' : '5-min spark'}
               </button>
+
+              {!localDossier?.vision && (
+                <button
+                  type="button"
+                  onClick={() => setDossierSheet('brief')}
+                  className="min-h-[42px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5"
+                  style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-secondary)', border: '1px solid var(--edge)' }}
+                >
+                  <Headphones size={13} aria-hidden="true" />
+                  Brief the hosts
+                </button>
+              )}
             </div>
 
             {showComposer && (
@@ -350,6 +434,16 @@ export function ProjectBrief({
           </div>
         )}
       </div>
+
+      {dossierSheet && (
+        <ProjectDossierSheet
+          project={project}
+          mode={dossierSheet}
+          existing={localDossier}
+          onSaved={setLocalDossier}
+          onClose={() => setDossierSheet(null)}
+        />
+      )}
     </section>
   )
 }

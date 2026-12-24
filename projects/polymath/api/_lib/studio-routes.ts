@@ -36,6 +36,60 @@ export interface StudioSpark {
   material: string
 }
 
+export interface ProjectDossier {
+  /** 1-2 plain sentences capturing what this project really is in their head. */
+  vision: string
+  /** The real creative choice, snag, or tension they're wrestling with right now. */
+  tension: string
+  /** Named artists, films, books, places, or sensibilities that share its DNA. */
+  taste_anchors: string[]
+  /** What they refuse to let it become (clichés, anti-goals). */
+  anti_goals: string[]
+  /** Latest pointed question left by the podcast hosts for their next update. */
+  host_question?: string | null
+  host_question_at?: string | null
+  updated_at: string
+}
+
+/** Pure: read a validated ProjectDossier from project.metadata. */
+export function readDossier(metadata: unknown): ProjectDossier | null {
+  if (!metadata || typeof metadata !== 'object') return null
+  const raw = (metadata as { dossier?: unknown }).dossier
+  if (!raw || typeof raw !== 'object') return null
+  const d = raw as Record<string, unknown>
+  const vision = typeof d.vision === 'string' ? d.vision.trim() : ''
+  const tension = typeof d.tension === 'string' ? d.tension.trim() : ''
+  const host_question = typeof d.host_question === 'string' && d.host_question.trim() ? d.host_question.trim() : null
+  const host_question_at = typeof d.host_question_at === 'string' ? d.host_question_at : null
+  const taste_anchors = Array.isArray(d.taste_anchors)
+    ? d.taste_anchors.filter((x): x is string => typeof x === 'string' && !!x.trim()).map(x => x.trim()).slice(0, 6)
+    : []
+  const anti_goals = Array.isArray(d.anti_goals)
+    ? d.anti_goals.filter((x): x is string => typeof x === 'string' && !!x.trim()).map(x => x.trim()).slice(0, 5)
+    : []
+  if (!vision && !tension && !host_question && !taste_anchors.length) return null
+  return {
+    vision,
+    tension,
+    taste_anchors,
+    anti_goals,
+    host_question,
+    host_question_at,
+    updated_at: typeof d.updated_at === 'string' ? d.updated_at : new Date().toISOString(),
+  }
+}
+
+/** Pure: render a ProjectDossier into concise prompt lines for the podcast & spark engines. */
+export function formatDossierForPrompt(dossier: ProjectDossier | null | undefined): string {
+  if (!dossier) return ''
+  const lines: string[] = []
+  if (dossier.vision) lines.push(`What it really is in their head: ${dossier.vision}`)
+  if (dossier.tension) lines.push(`Live creative tension: ${dossier.tension}`)
+  if (dossier.taste_anchors.length) lines.push(`Taste DNA / touchstones: ${dossier.taste_anchors.join(', ')}`)
+  if (dossier.anti_goals.length) lines.push(`Refuses to become: ${dossier.anti_goals.join('; ')}`)
+  return lines.join('\n')
+}
+
 const STOP = new Set([
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'about', 'some',
   'your', 'have', 'been', 'will', 'more', 'just', 'like', 'make', 'making', 'project',
@@ -159,14 +213,15 @@ export async function handleStudioBench(
     .map(n => ({ id: n.id, title: n.title, said: n.said, created_at: n.created_at }))
 
   const tags = Array.isArray(meta.tags) ? (meta.tags as string[]).join(' ') : ''
+  const dossier = readDossier(project.metadata)
   const fuel = matchCreativeFuel(
-    `${project.title} ${project.description ?? ''} ${tags}`,
+    `${project.title} ${project.description ?? ''} ${dossier?.vision ?? ''} ${dossier?.taste_anchors.join(' ') ?? ''} ${tags}`,
     (readRes.data ?? []) as any[],
     (listRes.data ?? []) as any[],
     4,
   )
 
-  return res.status(200).json({ mode, sinceLast, fuel })
+  return res.status(200).json({ mode, sinceLast, fuel, dossier })
 }
 
 export async function handleStudioMode(
@@ -216,7 +271,7 @@ export async function handleStudioSpark(
   const [projRes, notes] = await Promise.all([
     supabase
       .from('projects')
-      .select('id, title, description, last_closeout_text')
+      .select('id, title, description, last_closeout_text, metadata')
       .eq('id', projectId)
       .eq('user_id', userId)
       .single(),
@@ -224,8 +279,15 @@ export async function handleStudioSpark(
   ])
 
   if (projRes.error || !projRes.data) return res.status(404).json({ error: 'Project not found' })
-  const p = projRes.data as { title: string; description: string | null; last_closeout_text: string | null }
+  const p = projRes.data as {
+    title: string
+    description: string | null
+    last_closeout_text: string | null
+    metadata: Record<string, unknown> | null
+  }
+  const dossierText = formatDossierForPrompt(readDossier(p.metadata))
   const contextLines = [
+    dossierText || null,
     p.description ? `About: ${p.description}` : null,
     p.last_closeout_text ? `Last note: ${p.last_closeout_text.slice(0, 260)}` : null,
     ...notes.slice(0, 3).map(n => `Note: ${n.said.slice(0, 200)}`),
@@ -260,5 +322,120 @@ Respond with JSON only:
     return res.status(200).json({ spark: { prompt: text, minutes, material } satisfies StudioSpark })
   } catch (e) {
     return res.status(500).json({ error: e instanceof Error ? e.message : 'Could not generate a warm-up right now' })
+  }
+}
+
+/**
+ * POST ?resource=studio-dossier
+ * Distils a 30–60s voice brief, steer/correction, or reply to a podcast host question
+ * into a Living Project Dossier stored on `project.metadata.dossier` (Flash-Lite, ~0.02p).
+ */
+export async function handleStudioDossier(
+  req: VercelRequest,
+  res: VercelResponse,
+  supabase: SupabaseClient,
+  userId: string,
+) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' })
+  const projectId = typeof req.body?.project_id === 'string' ? req.body.project_id : ''
+  const said = typeof req.body?.said === 'string' ? req.body.said.replace(/\s+/g, ' ').trim().slice(0, 3000) : ''
+  const mode = req.body?.mode === 'steer' ? 'steer' : req.body?.mode === 'reply' ? 'reply' : 'brief'
+  const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 300) : null
+  if (!projectId || !said) return res.status(400).json({ error: 'project_id and said required' })
+
+  const { data: project, error: fetchErr } = await supabase
+    .from('projects')
+    .select('id, title, description, last_closeout_text, metadata')
+    .eq('id', projectId)
+    .eq('user_id', userId)
+    .single()
+
+  if (fetchErr || !project) return res.status(404).json({ error: 'Project not found' })
+
+  const p = project as {
+    id: string
+    title: string
+    description: string | null
+    last_closeout_text: string | null
+    metadata: Record<string, unknown> | null
+  }
+  const existing = readDossier(p.metadata)
+  const existingBlock = formatDossierForPrompt(existing)
+
+  const modeHint = mode === 'steer'
+    ? 'They are CORRECTING how Theseus understands this project. Trust their new words over anything in the old dossier that conflicts.'
+    : mode === 'reply'
+      ? `They are REPLYING to a question the podcast hosts asked${question ? ` ("${question}")` : ''}. Fold their answer cleanly into the dossier so the next episode knows their stance.`
+      : 'They just gave a 60-second creative brief explaining what this project really is in their head.'
+
+  const prompt = `Update the Living Creative Dossier for the project "${p.title}".
+${modeHint}
+
+${p.description ? `PROJECT DESCRIPTION: ${p.description}\n` : ''}${existingBlock ? `CURRENT DOSSIER:\n${existingBlock}\n` : ''}NEW WORDS FROM THE MAKER:
+"${said}"
+
+Distil this into crisp, faithful, plain-English fields using ONLY what they actually said (plus anything uncontradicted from CURRENT DOSSIER). Never invent influences, characters, or goals they did not mention.
+- "vision": 1–2 plain sentences capturing what this project really is and feels like when it's working (max 220 chars).
+- "tension": 1 plain sentence naming the live creative choice, snag, or question they haven't cracked yet (max 180 chars, or "" if none mentioned).
+- "taste_anchors": array of 0–5 short named touchstones they mentioned (artists, films, books, places, eras, aesthetics).
+- "anti_goals": array of 0–4 clichés or things they explicitly refuse to let it become.
+${PLAIN_ENGLISH_RULES}
+
+Reply with JSON only:
+{"vision": "", "tension": "", "taste_anchors": [], "anti_goals": []}`
+
+  try {
+    const raw = await generateText(prompt, {
+      model: MODELS.DEFAULT_CHAT,
+      responseFormat: 'json',
+      thinkingLevel: 'low',
+      maxTokens: 450,
+      temperature: 0.3,
+      timeoutMs: 15_000,
+    })
+    const parsed = parseModelJson(raw) as Record<string, unknown> | null
+    const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+    const arr = (v: unknown, maxItems: number, maxLen: number) =>
+      Array.isArray(v)
+        ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()).map(x => x.trim().slice(0, maxLen)).slice(0, maxItems)
+        : []
+
+    const now = new Date().toISOString()
+    const nextDossier: ProjectDossier = {
+      vision: str(parsed?.vision, 240) || existing?.vision || said.slice(0, 220),
+      tension: str(parsed?.tension, 200) || existing?.tension || '',
+      taste_anchors: arr(parsed?.taste_anchors, 6, 60),
+      anti_goals: arr(parsed?.anti_goals, 5, 80),
+      host_question: mode === 'reply' ? null : (existing?.host_question ?? null),
+      host_question_at: mode === 'reply' ? null : (existing?.host_question_at ?? null),
+      updated_at: now,
+    }
+
+    const nextMetadata = {
+      ...(p.metadata && typeof p.metadata === 'object' ? p.metadata : {}),
+      dossier: nextDossier,
+    }
+
+    const { error: upErr } = await supabase
+      .from('projects')
+      .update({ metadata: nextMetadata, last_active: now })
+      .eq('id', projectId)
+      .eq('user_id', userId)
+    if (upErr) return res.status(500).json({ error: upErr.message })
+
+    // Also save their words as a project-linked note so search, bench, and embeddings stay in sync.
+    void supabase.from('memories').insert({
+      user_id: userId,
+      title: mode === 'reply' ? `Reply on ${p.title}` : `Brief on ${p.title}`,
+      body: said,
+      orig_transcript: said,
+      tags: ['studio-brief', mode === 'reply' ? 'host-reply' : 'project-dossier'],
+      source_reference: { type: 'project', id: projectId },
+      processed: true,
+    })
+
+    return res.status(200).json({ dossier: nextDossier })
+  } catch (e) {
+    return res.status(500).json({ error: e instanceof Error ? e.message : 'Could not update dossier right now' })
   }
 }

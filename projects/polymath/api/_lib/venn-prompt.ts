@@ -9,6 +9,7 @@ import { makingBlock } from './venn-carry.js'
 import type { CorpusBundle, VennMode } from './venn-corpus.js'
 import type { Recipe } from './venn-recipe.js'
 import { episodeArc, episodeSize } from './venn-arc.js'
+import { formatDossierForPrompt } from './studio-routes.js'
 
 export type VennLength = 'quick' | 'deep'
 
@@ -30,13 +31,21 @@ export function buildVennPrompt(
     venn: recipe?.anchor_title
       ? `MODE: ONE PROJECT, SEEN FROM FAR AWAY. The episode is about the project and problem in THIS EPISODE'S RECIPE below. Everything else in their world is side material.`
       : `MODE: MIDDLE OF THE VENN. Find the sharpest, non-obvious thread linking 2 to 3 seemingly unrelated things from their projects, notes, and taste. Do NOT pick the most obvious pairing — surface a hidden pattern they haven't named yet.`,
-    project: `MODE: UNSTICK A PROJECT. Focus squarely on the FOCUS PROJECT below. Collide it with 1–2 unrelated pieces of their taste or older notes, and attack the real-world friction honestly (time, mess, setup, perfectionism) to find a surprising, low-friction way forward.`,
+    project: `MODE: STUDIO DEEP-DIVE ON THE FOCUS PROJECT. Treat the FOCUS PROJECT below as the centerpiece of a real 3-act studio critique (never a 1-minute surface skim):
+- Act 1 (Inside the Real Work): Dig straight into its Creative Dossier (what it's really about, its live tension, its taste DNA, what it refuses to become) and the actual numbered pieces they've made so far.
+- Act 2 (Real Creative Disagreement + Lateral Lens): Collide that specific tension with a surprising outside reference where ${HOSTS.A} and ${HOSTS.B} take genuinely opposing creative stances — one pushing for restraint/craft/structure, the other pushing for risk/texture/a bold left turn.
+- Act 3 (Provocation + Question Back): End with one sharp creative provocation AND leave one pointed "host_question" they can answer on their next walk so the next episode picks up the thread.`,
     weekly: `MODE: THIS WEEK'S SYNTHESIS. Weave together what they captured, worked on, and read recently. Spot the recurring question or contradiction they've been circling without realising it, and test it against an older note or favourite.`,
     custom: `MODE: BUILT AROUND ONE IDEA. Start from this: "${customPrompt ?? 'Connect the selected projects'}". It may be a request, or a thought the app showed them. Build the episode around it, pulling in their notes and taste for concrete friction.`,
   }
 
   const focusBlock = corpus.focusProjects
-    .map(p => `- ${p.title} [${p.stage}]${p.description ? `: ${p.description}` : ''}${p.waiting ? ` (waiting on: ${p.waiting})` : ''}${p.lastCloseout ? ` | last stopped at: ${p.lastCloseout}` : ''}`)
+    .map(p => {
+      const base = `- ${p.title} [${p.stage}]${p.description ? `: ${p.description}` : ''}${p.waiting ? ` (waiting on: ${p.waiting})` : ''}${p.lastCloseout ? ` | last stopped at: ${p.lastCloseout}` : ''}`
+      const dossier = formatDossierForPrompt(p.dossier)
+      const pieces = p.pieces?.length ? `Recent pieces made:\n    ${p.pieces.join('\n    ')}` : ''
+      return [base, dossier ? `  ${dossier.replace(/\n/g, '\n  ')}` : '', pieces ? `  ${pieces}` : ''].filter(Boolean).join('\n')
+    })
     .join('\n')
 
   const otherBlock = corpus.otherProjects
@@ -115,13 +124,13 @@ ABOUT THE WORK, NEVER ABOUT FILING:
 - The question is about a craft problem inside the thing they're making: how a scene, a transition, a colour, a joint actually works. Never about how they file, save, archive, document, label, number or package their work, and never about the tools they keep notes in.
 - Bad: "Why does every one of her quilts come with a written label?" Good: "How do you keep a quilt's colours balanced when you can only see one square at a time?"
 
-HOST VOICES:
-- ${HOSTS.A}: the tactile maker. Concrete, physical, impatient with theory. "Okay, but what does the ten-minute version look like tonight?"
-- ${HOSTS.B}: the friendly skeptic and pattern-spotter. Finds where what they love and what they avoid don't match. "Wait, why does it need X before it can start?"
-- Two friends on a walk, not presenters. Short reactions are fine ("Huh." "No, go on."). Let a turn land before the next one jumps.
+HOST VOICES (two sharp, witty creative sparring partners — think Song Exploder meets two studio friends at a pub, NEVER polite presenters):
+- ${HOSTS.A} (The Craft Editor): obsessed with texture, pacing, sequencing, and what is actually on the page, decks, or lens. Cuts through vague vibes with concrete studio pushes and dry wit.
+- ${HOSTS.B} (The Cultural Provocateur): brings unexpected lateral references, spots hidden contradictions between what the maker loves and what they're actually doing, and pushes for a bolder creative left turn.
+- Sound alive: natural interruptions, quick reactions ("Wait—no, hold on.", "Hang on, listen to what you just said."), real curiosity, and genuine disagreement on creative choices. Let a good line land.
 - Only problems they actually said. Never invent a worry, a flaw or a fix they didn't mention. Bad, when they said two chapters are done: "Stripping out all that padded filler is brutal work." Good: "Two chapters done. What does chapter three need to open on?"
 - No staged arguments to fill time ("I disagree…", "Fair enough", "Wait, but…" then agreeing a line later). Disagree only when one host really sees it differently, and say why.
-- Never say what they think, feel or are afraid of, and never judge their craft ("you treat brevity as proof of progress", "you cut out the atmosphere"). Say what they wrote and what the outside case shows. Describe their project only in words from its description or their notes; never add a plot, a character or a flaw.
+- Never say what they think, feel or are afraid of, and never judge their craft ("you treat brevity as proof of progress", "you cut out the atmosphere"). Say what they wrote and what the outside case shows. Describe their project only in words from its description, dossier, pieces, or their notes; never invent a plot, a character or a flaw.
 - Quote only whole sentences from their words. Never read out a cut-off phrase.
 - Describe their two quotes with their own nouns. If they said "canvas", never "paper"; if they said "background", never "ground" or "floor" unless they did. Do not join two notes with a story they didn't tell.
 ${thread
@@ -180,6 +189,7 @@ Reply with JSON only:
     : `"outside_fact": "The one claim about the outside lens the hosts make, as one plain encyclopedia sentence: who or what, and what actually happened",`}
   "carry": "${noProject ? 'The one tiny thing to make or try in 10 minutes (under 22 words), matching the final turn, sparked by their note or favourite' : `The one thing to try (under 22 words), matching the final turn${making ? ', done on one thing they are making now' : ', doable by any listener'}`}",
   "carry_project": "${making ? 'The exact title of the project the takeaway is tried on, copied from WHAT THEY\'RE MAKING NOW' : ''}",
+  "host_question": "One sharp, friendly question (under 18 words, ending in ?) that ${HOSTS.A} and ${HOSTS.B} want the maker to answer on their next update so the next episode can go even deeper",
   "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]
 }`
 }

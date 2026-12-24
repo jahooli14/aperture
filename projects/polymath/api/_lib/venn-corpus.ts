@@ -11,6 +11,7 @@ import { lastSaid, madeLine, wholeSaid, type MakingProject } from './venn-carry.
 import { isAppSuggested } from './mull-corpus.js'
 import { loadPortrait } from './portrait.js'
 import { NOT_THE_WORK, type FarThing, type PastRecipe, type PatternLine } from './venn-recipe.js'
+import { readDossier, type ProjectDossier } from './studio-routes.js'
 
 /** Captures shown per pattern, spread over time, and how much of each. */
 export const PATTERN_CAPTURES = 6
@@ -19,7 +20,16 @@ export const PATTERN_SAID_CHARS = 280
 export type VennMode = 'venn' | 'project' | 'weekly' | 'custom'
 
 export interface CorpusBundle {
-  focusProjects: { id: string; title: string; stage: string; description: string; waiting: string | null; lastCloseout: string | null }[]
+  focusProjects: {
+    id: string
+    title: string
+    stage: string
+    description: string
+    waiting: string | null
+    lastCloseout: string | null
+    dossier?: ProjectDossier | null
+    pieces?: string[]
+  }[]
   otherProjects: { id: string; title: string; stage: string; description: string }[]
   recentNotes: { title: string; body: string; created_at: string }[]
   olderNotes: { title: string; body: string; created_at: string }[]
@@ -165,8 +175,9 @@ export async function gatherCorpus(
     loadPast(supabase, userId),
     supabase
       .from('project_outputs')
-      .select('project_id, made_on')
+      .select('project_id, made_on, title, note, created_at')
       .eq('user_id', userId)
+      .order('made_on', { ascending: true, nullsFirst: false })
       .limit(500),
     // Everything on their lists, rated or not: a to-read is a signal too.
     supabase
@@ -189,12 +200,23 @@ export async function gatherCorpus(
   }[]
   const titles = new Map(rawProjects.map(p => [p.id, p.title]))
 
+  const piecesByProject = new Map<string, string[]>()
+  for (const o of (outputsRes.data ?? []) as { project_id?: string | null; made_on?: string | null; title?: string | null; note?: string | null }[]) {
+    if (!o.project_id) continue
+    const arr = piecesByProject.get(o.project_id) ?? []
+    const num = arr.length + 1
+    const label = [o.title?.trim(), o.note?.trim() ? `“${o.note.trim().slice(0, 140)}”` : null].filter(Boolean).join(' — ')
+    if (label) arr.push(`#${String(num).padStart(2, '0')} (${o.made_on ?? 'recent'}): ${label}`)
+    piecesByProject.set(o.project_id, arr)
+  }
+
   const targetIds = new Set<string>([...(projectId ? [projectId] : []), ...projectIds])
 
   const formatProj = (p: (typeof rawProjects)[number]) => {
     const meta = (p.metadata ?? {}) as Record<string, unknown>
     const stage = typeof meta.stage === 'string' ? meta.stage : (p.status === 'completed' ? 'done' : 'build')
     const waiting = typeof meta.waiting === 'string' && meta.waiting.trim() ? meta.waiting.trim() : null
+    const allPieces = piecesByProject.get(p.id) ?? []
     return {
       id: p.id,
       title: p.title,
@@ -202,6 +224,8 @@ export async function gatherCorpus(
       description: (p.description ?? '').slice(0, 260),
       waiting,
       lastCloseout: lastSaid(p.last_closeout_text, p.metadata),
+      dossier: readDossier(p.metadata),
+      pieces: allPieces.slice(-4),
     }
   }
 

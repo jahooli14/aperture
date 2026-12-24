@@ -305,7 +305,7 @@ HOW REAL SPOKEN RADIO SOUNDS (vs. AI essay-ping-pong — follow this cadence):
 - No stock lines that announce the point: never "the insight here is", "the central question is", "all three come down to", "both come down to the same choice", "that raises a basic choice". Say the point itself.
 - Nothing is invented: no fact about the world, no detail of their project, no character name, no number, no what they did, wanted, felt or feared. If they wrote "I wonder", say "you wondered".
 - ${size.minutes}: about ${size.words} words, ${size.turns}. As long as the material needs and not a word longer.
-- Natural speech with contractions. ${HOSTS.A} is concrete and hands-on; ${HOSTS.B} is the sharp skeptic who tests every idea until it cracks. No flattery, no "fascinating". Never use theatrical debate labels ("I disagree", "fair enough", "you win that").
+- Natural speech with contractions. ${HOSTS.A} (the craft editor) is concrete, tactile, and focused on pacing, texture, and what is actually on the page or decks; ${HOSTS.B} (the cultural provocateur) brings sharp skepticism and tests every premise until it cracks. No flattery, no "fascinating". Never use theatrical debate labels ("I disagree", "fair enough", "you win that").
 - Call the maker "you" when speaking about their things, otherwise "they". Never "our maker", never "the app", "the notes", "this episode".
 - Say the project's title at most once, short.
 
@@ -320,6 +320,7 @@ Reply with JSON only:
   "outside_facts": [${plan.outside.length ? 'each view you used, copied EXACTLY from OUTSIDE VIEWS above (without the [stance] tag)' : ''}],
   "carry": "the ending, word for word",
   "carry_project": "",
+  "host_question": "One sharp question (under 18 words, ending in ?) that ${HOSTS.A} and ${HOSTS.B} want the maker to answer on their next update so the next episode goes deeper",
   "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]
 }`
 }

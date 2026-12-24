@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { matchCreativeFuel } from './studio-routes.js'
+import { formatDossierForPrompt, matchCreativeFuel, readDossier } from './studio-routes.js'
 import { isQuotaMove } from './next-move.js'
 import { readLedger } from './ledger.js'
 
@@ -79,5 +79,26 @@ describe('readLedger arc trajectory', () => {
       input,
     )
     expect(boastful).toBeNull()
+  })
+})
+
+describe('ProjectDossier helpers', () => {
+  it('reads and formats a Living Project Dossier cleanly', () => {
+    const dossier = readDossier({
+      dossier: {
+        vision: 'Late-night motorway petrol stations photographed like Edward Hopper paintings.',
+        tension: 'Deciding whether to keep people out of frame or let a lone figure anchor the scale.',
+        taste_anchors: ['Edward Hopper', 'Wim Wenders'],
+        anti_goals: ['Instagram neon clichés'],
+        host_question: 'Does a lone figure break the stillness or prove it?',
+      },
+    })
+    expect(dossier?.vision).toContain('Edward Hopper')
+    expect(dossier?.host_question).toContain('lone figure')
+    const prompt = formatDossierForPrompt(dossier)
+    expect(prompt).toContain('What it really is in their head:')
+    expect(prompt).toContain('Live creative tension:')
+    expect(prompt).toContain('Taste DNA / touchstones: Edward Hopper, Wim Wenders')
+    expect(prompt).toContain('Refuses to become: Instagram neon clichés')
   })
 })

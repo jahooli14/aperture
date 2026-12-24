@@ -506,6 +506,44 @@ export async function handleVennPodcast(
     // Quiet push notification when the episode finishes brewing.
     waitUntil(notifyEpisodeReady(supabase, userId, (readyRow as EpisodeRow).title).catch(() => {}))
 
+    // Save the hosts' pointed question back onto the target project's Living Dossier
+    // so it greets the user on the Studio Desk after their walk.
+    const hostTargetId = (readyRow as EpisodeRow).project_id ?? projectId ?? recipe.anchor_id ?? corpus.liveId ?? null
+    const hostQ = parsed.host_question || (/\?\s*$/.test(parsed.carry) ? parsed.carry : null)
+    if (hostTargetId && hostQ) {
+      waitUntil((async () => {
+        const { data: proj } = await supabase
+          .from('projects')
+          .select('metadata')
+          .eq('id', hostTargetId)
+          .eq('user_id', userId)
+          .single()
+        if (!proj) return
+        const meta = (proj.metadata && typeof proj.metadata === 'object' ? proj.metadata : {}) as Record<string, unknown>
+        const prevDossier = (meta.dossier && typeof meta.dossier === 'object' ? meta.dossier : {}) as Record<string, unknown>
+        const nowIso = new Date().toISOString()
+        await supabase
+          .from('projects')
+          .update({
+            metadata: {
+              ...meta,
+              dossier: {
+                vision: typeof prevDossier.vision === 'string' ? prevDossier.vision : '',
+                tension: typeof prevDossier.tension === 'string' ? prevDossier.tension : '',
+                taste_anchors: Array.isArray(prevDossier.taste_anchors) ? prevDossier.taste_anchors : [],
+                anti_goals: Array.isArray(prevDossier.anti_goals) ? prevDossier.anti_goals : [],
+                ...prevDossier,
+                host_question: hostQ,
+                host_question_at: nowIso,
+                updated_at: typeof prevDossier.updated_at === 'string' ? prevDossier.updated_at : nowIso,
+              },
+            },
+          })
+          .eq('id', hostTargetId)
+          .eq('user_id', userId)
+      })().catch(() => {}))
+    }
+
     trace.push(timingsLine())
     // Best effort: the recipe column keeps how long each step took.
     await updateRow({ recipe: { ...recipe, timings } }).then(() => {}, () => {})

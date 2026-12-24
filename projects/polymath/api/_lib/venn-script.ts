@@ -34,6 +34,8 @@ export interface ParsedVennScript {
   carry: string
   /** The title of the project the takeaway is tried on, as the model wrote it. */
   carry_project: string
+  /** Optional pointed question the hosts leave for the maker's next update. */
+  host_question?: string | null
   turns: WalkTurn[]
 }
 
@@ -109,7 +111,8 @@ export function parseVennJson(rawText: string, maxTurns: number): ParsedVennScri
   }
 
   const carry_project = str(parsed.carry_project).slice(0, 120)
-  return { title, summary, threads, outside_lens, outside_fact, outside_facts, carry, carry_project, turns }
+  const host_question = str(parsed.host_question) ? cleanLine(str(parsed.host_question)).slice(0, 200) : null
+  return { title, summary, threads, outside_lens, outside_fact, outside_facts, carry, carry_project, host_question, turns }
 }
 
 /** Told to the redraft when its fact failed the check. Pure. */
