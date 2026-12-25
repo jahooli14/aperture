@@ -31,10 +31,10 @@ export function buildVennPrompt(
     venn: recipe?.anchor_title
       ? `MODE: ONE PROJECT, SEEN FROM FAR AWAY. The episode is about the project and problem in THIS EPISODE'S RECIPE below. Everything else in their world is side material.`
       : `MODE: MIDDLE OF THE VENN. Find the sharpest, non-obvious thread linking 2 to 3 seemingly unrelated things from their projects, notes, and taste. Do NOT pick the most obvious pairing — surface a hidden pattern they haven't named yet.`,
-    project: `MODE: STUDIO DEEP-DIVE ON THE FOCUS PROJECT. Treat the FOCUS PROJECT below as the centerpiece of a real 3-act studio critique (never a 1-minute surface skim):
-- Act 1 (Inside the Real Work): Dig straight into its Creative Dossier (what it's really about, its live tension, its taste DNA, what it refuses to become) and the actual numbered pieces they've made so far.
-- Act 2 (Real Creative Disagreement + Lateral Lens): Collide that specific tension with a surprising outside reference where ${HOSTS.A} and ${HOSTS.B} take genuinely opposing creative stances — one pushing for restraint/craft/structure, the other pushing for risk/texture/a bold left turn.
-- Act 3 (Provocation + Question Back): End with one sharp creative provocation AND leave one pointed "host_question" they can answer on their next walk so the next episode picks up the thread.`,
+    project: `MODE: GENUINE STUDIO DEEP-DIVE ON THE FOCUS PROJECT. Treat the FOCUS PROJECT below as the centerpiece of a warm, sharp, plain-English 5-minute walk conversation (never forced contrarianism, never a 1-minute surface skim):
+- Act 1 (Inside the Real Work): Dig into its Creative Compass (what it really is, its live thematic questions, its taste DNA) and the actual pieces they've made so far.
+- Act 2 (Timely Creative Angle): Surface dormant potential or a genuinely helpful direction BEFORE their next session (e.g. for a book rewrite: a thematic question worth holding before the second half; for a mix series: a fresh direction contrasting with recent sets; for visual art: an evocative pairing of ideas). ${HOSTS.A} and ${HOSTS.B} think out loud like two smart creative friends — genuine, plain English, zero gimmicks.
+- Act 3 (Carry + Question Back): End with one vivid thought to sit with on the walk AND leave one pointed "host_question" they can answer in 15 seconds next time.`,
     weekly: `MODE: THIS WEEK'S SYNTHESIS. Weave together what they captured, worked on, and read recently. Spot the recurring question or contradiction they've been circling without realising it, and test it against an older note or favourite.`,
     custom: `MODE: BUILT AROUND ONE IDEA. Start from this: "${customPrompt ?? 'Connect the selected projects'}". It may be a request, or a thought the app showed them. Build the episode around it, pulling in their notes and taste for concrete friction.`,
   }

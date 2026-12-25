@@ -1,10 +1,12 @@
 /** One piece, big: the photo, the player or the link, and its title, words and day, all editable. */
 
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Check, ExternalLink, Image as ImageIcon, Loader2, RotateCcw, RotateCw, Share2 } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { editOutput, listOutputs, removeOutput, replaceOutputImage, rotateOutputImage, type ProjectOutput } from '../../lib/projectOutputs'
 import { pieceLabel, pieceName } from '../../lib/projectOutputsOps'
+import { shortDate } from '../../lib/projectSpaceOps'
 import { Sheet, PieceFieldsForm } from './Sheet'
 
 /** A quiet text action: 44px tall, no box. */
@@ -14,6 +16,7 @@ export function PieceSheet({
   item,
   total,
   projectTitle,
+  nearbyNotes,
   isCover = false,
   usingPhotoCover = false,
   onSetCover,
@@ -26,6 +29,8 @@ export function PieceSheet({
   item: ProjectOutput
   total: number
   projectTitle?: string
+  /** Walk/project notes captured around when this piece was made (±7 days). */
+  nearbyNotes?: { id: string; text: string; at: string }[]
   isCover?: boolean
   usingPhotoCover?: boolean
   onSetCover?: () => Promise<void>
@@ -355,6 +360,30 @@ export function PieceSheet({
         title={title} setTitle={setTitle} note={note} setNote={f => setNote(f)} madeOn={madeOn} setMadeOn={setMadeOn}
         titlePlaceholder="Title" disabled={busy}
       />
+
+      {nearbyNotes && nearbyNotes.length > 0 && (
+        <div className="pt-3 border-t space-y-2" style={{ borderColor: 'var(--edge)' }}>
+          <p className="eyebrow">Thoughts &amp; inspiration around this piece</p>
+          <ul className="space-y-1.5">
+            {nearbyNotes.map(n => (
+              <li key={n.id}>
+                <Link
+                  to={`/memories?id=${encodeURIComponent(n.id)}`}
+                  onClick={onClose}
+                  className="block rounded-xl p-2.5 text-[13px] leading-snug transition-colors hover:bg-[var(--raised-2)]"
+                  style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)', color: 'var(--txt)' }}
+                >
+                  <span className="line-clamp-3">“{n.text}”</span>
+                  <span className="block text-[11px] mt-1" style={{ color: 'var(--brand-text-muted)' }}>
+                    {shortDate(n.at)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {error && <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{error}</p>}
 
       <div className="flex items-center justify-between gap-3">

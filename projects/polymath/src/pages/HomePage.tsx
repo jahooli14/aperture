@@ -316,7 +316,50 @@ export function HomePage() {
                     Episodes
                   </Link>
                 </div>
-              ) : null}
+              ) : (
+                <Link
+                  to="/podcast"
+                  state={{ make: { mode: 'venn' } }}
+                  className="riso-slip p-3.5 pr-5 flex items-center gap-3 transition-transform active:translate-x-[1px] active:translate-y-[1px]"
+                  style={{
+                    border: '1.5px solid var(--edge-bold)',
+                    boxShadow: 'var(--shadow-offset)',
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="on-pastel w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center flex-shrink-0"
+                    style={{
+                      background: 'var(--butter)',
+                      color: 'var(--ink)',
+                      border: '1.5px solid var(--ink)',
+                      boxShadow: 'var(--shadow-offset)',
+                    }}
+                  >
+                    <Radio size={17} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-left">
+                    <span
+                      className="block font-mono text-[11px] uppercase tracking-[0.12em] leading-snug whitespace-nowrap truncate"
+                      style={{ color: 'var(--mut)' }}
+                    >
+                      For your walk · 5 min
+                    </span>
+                    <span
+                      className="block text-[15px] font-semibold leading-snug truncate"
+                      style={{ color: 'var(--txt)' }}
+                    >
+                      Make a walk episode
+                    </span>
+                  </span>
+                  <span
+                    className="min-h-[40px] px-1.5 inline-flex items-center text-[12px] font-medium underline underline-offset-2 flex-shrink-0"
+                    style={{ color: 'var(--mut)' }}
+                  >
+                    Start →
+                  </span>
+                </Link>
+              )}
               {allProjects.length === 0 ? (
                 <>
                   {/* Zero-guilt home: lead with today's question above the fold when no projects exist yet. */}

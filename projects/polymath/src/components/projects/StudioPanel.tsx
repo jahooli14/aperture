@@ -9,10 +9,10 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Flame, Leaf, Loader2, Plus, Sparkles } from 'lucide-react'
+import { ExternalLink, Flame, Leaf, Plus } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { loadSpace } from '../../lib/projectSpace'
-import { shortDate, type SpaceData } from '../../lib/projectSpaceOps'
+import { PHOTO_ONLY_BODY, shortDate, type SpaceData } from '../../lib/projectSpaceOps'
 import type { ProjectOutput } from '../../lib/projectOutputs'
 import type { LedgerData } from '../made/Ledger'
 import { PieceSheet } from '../made/PieceSheet'
@@ -36,12 +36,6 @@ interface BenchFuel {
   url?: string | null
 }
 
-interface StudioSpark {
-  prompt: string
-  minutes: number
-  material: string
-}
-
 function hostOf(url: string | null | undefined): string | null {
   if (!url) return null
   try {
@@ -49,6 +43,24 @@ function hostOf(url: string | null | undefined): string | null {
   } catch {
     return null
   }
+}
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
+
+function nearbyNotesFor(piece: ProjectOutput, notes: SpaceData['notes']) {
+  const anchorMs = new Date(piece.made_on || piece.created_at).getTime()
+  if (Number.isNaN(anchorMs)) return []
+  return notes
+    .filter(n => {
+      const text = n.text?.trim()
+      if (!text || text === PHOTO_ONLY_BODY) return false
+      const ms = new Date(n.at).getTime()
+      if (Number.isNaN(ms)) return false
+      return Math.abs(ms - anchorMs) <= SEVEN_DAYS_MS
+    })
+    .sort((a, b) => Math.abs(new Date(a.at).getTime() - anchorMs) - Math.abs(new Date(b.at).getTime() - anchorMs))
+    .slice(0, 4)
+    .map(n => ({ id: n.id, text: n.text.trim(), at: n.at }))
 }
 
 export function StudioPanel({
@@ -69,9 +81,6 @@ export function StudioPanel({
   const [fuel, setFuel] = useState<BenchFuel[]>([])
   const [ledger, setLedger] = useState<LedgerData | null>(null)
   const [savingMode, setSavingMode] = useState(false)
-  const [spark, setSpark] = useState<StudioSpark | null>(null)
-  const [sparkLoading, setSparkLoading] = useState(false)
-  const [sparkError, setSparkError] = useState<string | null>(null)
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null)
   const [showAllPieces, setShowAllPieces] = useState(false)
 
@@ -82,8 +91,6 @@ export function StudioPanel({
 
   useEffect(() => {
     let live = true
-    setSpark(null)
-    setSparkError(null)
     setShowAllPieces(false)
 
     void Promise.all([
@@ -145,26 +152,12 @@ export function StudioPanel({
     }
   }
 
-  const requestSpark = async () => {
-    if (sparkLoading) return
-    setSparkLoading(true)
-    setSparkError(null)
-    try {
-      const res = await api.post('utilities?resource=studio-spark', { project_id: project.id }, { timeout: 15_000 }) as { spark?: StudioSpark }
-      if (res?.spark) setSpark(res.spark)
-    } catch (e) {
-      setSparkError(e instanceof Error ? e.message : "Couldn't get a warm-up right now.")
-    } finally {
-      setSparkLoading(false)
-    }
-  }
-
   // Chronological numbering (#01 = oldest, #N = newest), displayed newest first
   const totalMade = space.made.length
   const chronological = [...space.made].sort((a, b) => (a.made_on || a.created_at).localeCompare(b.made_on || b.created_at))
   const numberById = new Map(chronological.map((item, idx) => [item.id, idx + 1]))
   const timeline = [...chronological].reverse()
-  const visibleTimeline = showAllPieces ? timeline : timeline.slice(0, 5)
+  const visibleTimeline = showAllPieces ? timeline : timeline.slice(0, 6)
 
   if (!showControls && totalMade === 0 && sinceLast.length === 0 && fuel.length === 0) {
     return null
@@ -172,7 +165,7 @@ export function StudioPanel({
 
   return (
     <div className="space-y-4">
-      {/* 1. Honest Creative Mode Bar + Quick Drop + 5-Min Spark (only when not hosted in ProjectBrief) */}
+      {/* 1. Honest Creative Mode Bar + Quick Add (only when not hosted in ProjectBrief) */}
       {showControls && (
       <div
         className="rounded-2xl p-3.5 space-y-3"
@@ -213,76 +206,38 @@ export function StudioPanel({
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          {space.made_available && (
             <button
               type="button"
-              onClick={() => { void requestSpark() }}
-              disabled={sparkLoading}
-              className="min-h-[40px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5"
-              style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-primary)', border: '1.5px solid var(--edge-bold)' }}
+              onClick={onDropPiece}
+              className="on-pastel min-h-[40px] px-3 rounded-xl text-[13px] font-bold inline-flex items-center gap-1"
+              style={{ background: 'var(--lilac)', color: '#11152a', border: '1.5px solid #11152a' }}
             >
-              {sparkLoading ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} aria-hidden="true" />}
-              {spark ? 'Another 5-min spark' : 'Start in 5 mins'}
+              <Plus size={14} aria-hidden="true" /> Add {unit ? `a ${unit}` : 'piece'}
             </button>
-            {space.made_available && (
-              <button
-                type="button"
-                onClick={onDropPiece}
-                className="on-pastel min-h-[40px] px-3 rounded-xl text-[13px] font-bold inline-flex items-center gap-1"
-                style={{ background: 'var(--lilac)', color: '#11152a', border: '1.5px solid #11152a' }}
-              >
-                <Plus size={14} aria-hidden="true" /> Drop {unit ? `a ${unit}` : 'a piece'}
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
         {mode === 'composting' && (
           <p className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
-            Gathering quietly — no next-step nagging. Drop references, walk notes, or a 5-minute study whenever the itch hits.
+            Gathering quietly — drop references, walk notes, or a finished piece whenever the itch hits.
           </p>
-        )}
-
-        {sparkError && (
-          <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{sparkError}</p>
-        )}
-
-        {spark && (
-          <div
-            className="on-pastel rounded-xl p-3.5 space-y-2"
-            style={{ background: 'var(--peach)', color: '#11152a', border: '1.5px solid #11152a' }}
-          >
-            <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider">
-              <span>{spark.minutes}-min warm-up</span>
-              <span>{spark.material}</span>
-            </div>
-            <p className="text-[15px] font-medium leading-snug">{spark.prompt}</p>
-            {space.made_available && (
-              <button
-                type="button"
-                onClick={onDropPiece}
-                className="text-[13px] font-bold underline underline-offset-4 min-h-[36px]"
-              >
-                Did it — drop it onto the timeline →
-              </button>
-            )}
-          </div>
         )}
       </div>
       )}
 
-      {/* 2. The Arc + Chronological Studio Timeline */}
+      {/* 2. Showcase & Arc — what you've made, its thought pattern, and how the batch is evolving */}
       {totalMade > 0 && (
         <section
-          aria-label="The Arc and Studio Timeline"
+          aria-label="Showcase and Arc"
           className="rounded-2xl p-4 space-y-4"
           style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
         >
           <div className="flex items-baseline justify-between gap-2">
             <div>
-              <p className="eyebrow">The Arc</p>
+              <p className="eyebrow">Showcase &amp; Arc</p>
               <p className="text-[13px] mt-0.5" style={{ color: 'var(--brand-text-secondary)' }}>
-                {totalMade} {totalMade === 1 ? (unit ?? 'piece') : (unit ? `${unit}s` : 'pieces')} logged
+                {totalMade} {totalMade === 1 ? (unit ?? 'piece') : (unit ? `${unit}s` : 'pieces')} · tap any to see its notes &amp; inspiration
               </p>
             </div>
           </div>
@@ -298,7 +253,7 @@ export function StudioPanel({
             </div>
           ) : totalMade >= 2 && wordedCount < 2 ? (
             <p className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
-              Tap any two pieces below to add a 1-line studio note — The Arc will trace how the work is evolving.
+              Tap any two pieces below to add a 1-line note — The Arc will trace how the batch is evolving.
             </p>
           ) : null}
 
@@ -306,6 +261,7 @@ export function StudioPanel({
             {visibleTimeline.map(item => {
               const num = numberById.get(item.id) ?? 1
               const host = hostOf(item.link)
+              const thumb = item.kind === 'image' ? item.url : item.link_meta?.image ?? null
               const label = item.title?.trim() || item.link_meta?.title?.trim() || (unit ? `${unit} #${num}` : `Piece #${num}`)
               return (
                 <li key={item.id} className="relative">
@@ -315,15 +271,26 @@ export function StudioPanel({
                     className="w-full text-left rounded-xl p-2.5 flex items-start gap-3 transition-colors hover:bg-[var(--raised-2)]"
                     style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)' }}
                   >
-                    <span
-                      className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 mt-0.5"
-                      style={{ background: 'var(--raised)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge)' }}
-                    >
-                      #{String(num).padStart(2, '0')}
-                    </span>
+                    {thumb ? (
+                      <img
+                        src={thumb}
+                        alt=""
+                        className="h-12 w-12 rounded-lg object-cover shrink-0 border"
+                        style={{ borderColor: 'var(--edge)' }}
+                      />
+                    ) : (
+                      <span
+                        className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 mt-0.5"
+                        style={{ background: 'var(--raised)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge)' }}
+                      >
+                        #{String(num).padStart(2, '0')}
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[14px] font-semibold truncate" style={{ color: 'var(--txt)' }}>{label}</span>
+                        <span className="text-[14px] font-semibold truncate" style={{ color: 'var(--txt)' }}>
+                          {thumb ? `#${String(num).padStart(2, '0')} · ${label}` : label}
+                        </span>
                         <span className="text-[11px] shrink-0" style={{ color: 'var(--brand-text-muted)' }}>
                           {shortDate(item.made_on || item.created_at)}
                         </span>
@@ -334,7 +301,7 @@ export function StudioPanel({
                         </p>
                       ) : (
                         <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
-                          Tap to add a 1-line studio note
+                          Tap to add what sparked this
                         </p>
                       )}
                       {host && (
@@ -434,6 +401,7 @@ export function StudioPanel({
           item={selectedPiece}
           total={space.made.length}
           projectTitle={project.title}
+          nearbyNotes={nearbyNotesFor(selectedPiece, space.notes)}
           onClose={() => setSelectedPieceId(null)}
           onChanged={() => {
             window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: project.id } }))

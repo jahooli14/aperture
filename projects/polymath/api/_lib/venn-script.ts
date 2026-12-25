@@ -306,8 +306,15 @@ export function strayQuoteNote(quote: string): string {
 const episodeText = (e: { title: string; summary: string | null }) => `${e.title}. ${e.summary ?? ''}`
 
 const liveDeps = (maxTokens: number, past: PastEpisode[]): DraftDeps => ({
-  draft: (prompt, timeoutMs) =>
-    generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens, timeoutMs }),
+  draft: async (prompt, timeoutMs) => {
+    try {
+      return await generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens, timeoutMs })
+    } catch (primaryErr) {
+      // Bulletproof fallback: if Helium hiccups or times out on a pram walk, fall back to Flash-Lite.
+      console.warn('[venn-script] Primary model failed, falling back to Flash-Lite:', primaryErr instanceof Error ? primaryErr.message : primaryErr)
+      return generateText(prompt, { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens, timeoutMs: Math.min(timeoutMs, 25_000) })
+    }
+  },
   check: checkFactSafely,
   repeats: async script => {
     if (!past.length) return null
@@ -344,12 +351,11 @@ export async function draftCheckedScript(
   let fails = 0
   let unreadable = 0
   let redraftedForRepeat = false
-  // Kept on every later redraft too: a redraft for a repeat or a fact had
-  // swapped the book straight back (17 Dec 2026).
   let bookNote = ''
   let redraftedForQuote = false
   let toneRedrafts = 0
   let redraftedForLength = false
+  let lastValid: ParsedVennScript | null = null
 
   while (unreadable < 2) {
     const left = deadline - Date.now()
@@ -361,6 +367,7 @@ export async function draftCheckedScript(
       trace.push(`script unreadable (${unreadable})`)
       continue
     }
+    lastValid = script
     // A book episode must be about the picked book: one redraft, if there's time.
     if (opts.book && !bookNote && !namesBook(script, opts.book) && deadline - Date.now() > REDRAFT_ROOM_MS) {
       bookNote = wrongBookNote(opts.book)
@@ -378,8 +385,8 @@ export async function draftCheckedScript(
         continue
       }
     }
-    // Scripted arguing gets one redraft, if there's time.
-    if (toneRedrafts < 2) {
+    // Scripted arguing gets at most one redraft, if there's time.
+    if (toneRedrafts < 1) {
       const fight = stagedFight(script)
       const reads = fight ? null : mindReading(script, opts.captures)
       const fig = fight || reads ? null : strayFigure(script, [...script.outside_facts, ...(opts.known ?? []), ...(opts.captures ?? [])])
@@ -425,6 +432,11 @@ export async function draftCheckedScript(
     if (fails >= 2 && !hasTaste && !opts.known) break
     if (fails >= 3) break
     note = bookNote + (fails === 1 ? failedFactNote(toCheck[failed], checks[failed].why) : opts.known ? NO_OUTSIDE_NOTE : OWN_LENS_NOTE)
+  }
+  // Never fail a walk when we already have a clean, readable script and simply ran out of redraft budget.
+  if (lastValid && fails === 0) {
+    trace.push('shipping last valid script (budget reached)')
+    return lastValid
   }
   throw new Error(
     fails > 0

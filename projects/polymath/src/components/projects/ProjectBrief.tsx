@@ -20,28 +20,20 @@
 
 import { isGraveyard } from '../../utils/projectStatus'
 import { useEffect, useState } from 'react'
-import { Flag, Flame, Headphones, Leaf, Loader2, Mic, Plus, Sparkles, X } from 'lucide-react'
+import { Flame, Headphones, Leaf, Loader2, Mic, Plus } from 'lucide-react'
 import { api } from '../../lib/apiClient'
-import { readStoredMove, useMoveStore } from '../../stores/useMoveStore'
-import { splitDoneWhen } from '../../lib/moveText'
 import { daysQuiet, isLiveStatus, UP_TO_SPEED_AFTER_DAYS, type UpToSpeed } from '../../lib/projectThemes'
 import { noticedFor, pickWhere, type Dated } from '../../lib/projectBrief'
-import { MoveTweak } from '../home/MoveTweak'
 import { ROW_ASK } from '../../lib/rowLine'
 import { UpdateBox } from './UpdateBox'
 import { lastUpdateAt } from '../../lib/lastUpdate'
 import { editLastUpdate } from './useUpdateSave'
 import { ProjectDossierSheet, type DossierSheetMode, type ProjectDossier } from './ProjectDossierSheet'
+import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
 import type { StudioMode } from './StudioPanel'
 import type { Project } from '../../types'
 
 const muted = { color: 'var(--brand-text-muted)' }
-
-interface StudioSpark {
-  prompt: string
-  minutes: number
-  material: string
-}
 
 function readClientDossier(metadata: unknown): ProjectDossier | null {
   if (!metadata || typeof metadata !== 'object') return null
@@ -93,11 +85,7 @@ function useUpToSpeed(project: Project): { data: UpToSpeed | null; loading: bool
 export function ProjectBrief({
   project,
   updates,
-  onUpdate,
   onAddMade,
-  oneOff,
-  hideMove,
-  tint,
   unit,
   studioMode = 'studio',
   onStudioModeChange,
@@ -106,11 +94,10 @@ export function ProjectBrief({
   /** The project's own pastel: used as a subtle accent. */
   tint?: string
   updates: Dated[]
-  /** Opens the sheet: only to answer a fork now. */
+  /** Kept for caller compatibility. */
   onUpdate: () => void
   onAddMade?: () => void
   oneOff: boolean
-  /** Threads are leading (ongoing, worked lately) or it can't be started yet. */
   hideMove?: boolean
   /** Contextual unit for Drop button (e.g. "mix", "sketch", "chapter"). */
   unit?: string | null
@@ -120,35 +107,16 @@ export function ProjectBrief({
   const live = project.status !== 'completed' && !isGraveyard(project.status)
   const { data: summary, loading } = useUpToSpeed(project)
 
-  const stored = readStoredMove(project.metadata, project.last_closeout_text)
-  const move = stored?.kind === 'move' ? splitDoneWhen(stored.text) : null
-  const fork = stored?.kind === 'fork' ? stored.text : null
-  const showMove = !hideMove
-
-  const moveBusy = useMoveStore(s => s.moveBusy)
-  const [tweaking, setTweaking] = useState(false)
   const [composerOpen, setComposerOpen] = useState(false)
   const [savingMode, setSavingMode] = useState(false)
-  const [spark, setSpark] = useState<StudioSpark | null>(null)
-  const [sparkLoading, setSparkLoading] = useState(false)
-  const [sparkError, setSparkError] = useState<string | null>(null)
   const [dossierSheet, setDossierSheet] = useState<DossierSheetMode | null>(null)
   const [localDossier, setLocalDossier] = useState<ProjectDossier | null>(() => readClientDossier(project.metadata))
 
   useEffect(() => {
     setComposerOpen(false)
-    setSpark(null)
-    setSparkError(null)
-    setTweaking(false)
     setDossierSheet(null)
     setLocalDossier(readClientDossier(project.metadata))
   }, [project.id, project.metadata])
-
-  // Puts any stored move of theirs in the move store; never writes one.
-  useEffect(() => {
-    if (!live || stored || hideMove) return
-    void useMoveStore.getState().loadMove(project.id)
-  }, [project.id, live, stored, hideMove])
 
   if (!live) return null
 
@@ -158,12 +126,8 @@ export function ProjectBrief({
     closeout: { text: project.last_closeout_text ?? null, at: lastUpdateAt(updates, project.last_closeout_text, project.last_active ?? null) },
   })
   const noticed = where?.own ? noticedFor(project.metadata, project.last_closeout_text) : null
-  // What's next: their own move, else the next thing they set up to tick off.
-  const parts = (project.metadata as { parts?: { label?: unknown; done?: unknown }[] } | null | undefined)?.parts
-  const nextPart = Array.isArray(parts) ? parts.find(p => p && !p.done && typeof p.label === 'string')?.label as string | undefined : undefined
-  const nextText = showMove && move ? move.move : (!oneOff ? nextPart ?? null : null)
 
-  const bare = !where && !nextText && !fork && !loading
+  const bare = !where && !loading
   const showComposer = bare || composerOpen
 
   const switchMode = async (next: StudioMode) => {
@@ -179,29 +143,15 @@ export function ProjectBrief({
     }
   }
 
-  const requestSpark = async () => {
-    if (sparkLoading) return
-    setSparkLoading(true)
-    setSparkError(null)
-    try {
-      const res = await api.post('utilities?resource=studio-spark', { project_id: project.id }, { timeout: 15_000 }) as { spark?: StudioSpark }
-      if (res?.spark) setSpark(res.spark)
-    } catch (e) {
-      setSparkError(e instanceof Error ? e.message : "Couldn't get a warm-up right now.")
-    } finally {
-      setSparkLoading(false)
-    }
-  }
-
   return (
     <section
       aria-label="Studio desk"
       className="update-focus rounded-2xl p-4 space-y-3.5"
       style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
     >
-      {/* Top bar: Honest Creative Mode switch */}
-      {onStudioModeChange && (
-        <div className="flex items-center justify-between gap-2">
+      {/* Top bar: Honest Creative Mode switch + 1-tap 5-min walk episode */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {onStudioModeChange ? (
           <div
             className="inline-flex rounded-xl p-0.5"
             style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)' }}
@@ -235,11 +185,20 @@ export function ProjectBrief({
               <Leaf size={12} aria-hidden="true" /> Composting
             </button>
           </div>
-          {studioMode === 'composting' && (
-            <span className="text-[12px]" style={muted}>Gathering quietly</span>
-          )}
+        ) : <span />}
+
+        <div
+          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl"
+          style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
+        >
+          <Headphones size={13} aria-hidden="true" style={{ color: 'var(--txt)' }} />
+          <MakeEpisodeLink
+            request={{ mode: 'project', project_id: project.id }}
+            label="5-min walk"
+            className="text-[12px] font-semibold transition-opacity hover:opacity-80"
+          />
         </div>
-      )}
+      </div>
 
       {/* Hosts' Question Back — waiting after your last walk episode */}
       {localDossier?.host_question && (
@@ -320,7 +279,7 @@ export function ProjectBrief({
             <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
           ) : (
             <>
-              <p className="text-[12px]" style={muted}>Where you are, from your {summary?.where?.from ?? 'notes'}</p>
+              <p className="text-[12px]" style={muted}>Where you left off, from your {summary?.where?.from ?? 'notes'}</p>
               <p className="text-[15px] leading-snug line-clamp-3" style={{ color: 'var(--brand-text-secondary)' }}>{where.text}</p>
             </>
           )}
@@ -328,133 +287,53 @@ export function ProjectBrief({
         </div>
       )}
 
-      {(nextText || fork || (showMove && moveBusy)) && (
-        <div
-          className="pl-3.5 py-1 space-y-1"
-          style={{ borderLeft: `3px solid ${tint ?? 'var(--butter)'}` }}
-        >
-          <p className="eyebrow">{fork ? 'First, decide' : 'Next'}</p>
-          {nextText || fork ? (
-            <p className="type-lead">{nextText ?? fork}</p>
-          ) : (
-            <p className="flex items-center gap-2 text-[14px]" style={{ color: 'var(--brand-text-secondary)' }}>
-              <Loader2 size={14} className="animate-spin" /> Working out where to start…
-            </p>
-          )}
-          {showMove && move?.doneWhen && (
-            <p className="flex items-start gap-2 text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
-              <Flag size={13} className="mt-0.5 flex-shrink-0" style={{ color: 'rgb(var(--brand-primary-rgb))' }} />
-              {move.doneWhen}
-            </p>
-          )}
-          {showMove && move && (
-            <>
-              <button onClick={() => setTweaking(t => !t)} className="text-[12px] min-h-[36px] underline underline-offset-2" style={{ color: 'var(--brand-text-muted)' }}>
-                {tweaking ? 'Keep this one' : 'Not this — change it'}
-              </button>
-              {tweaking && <MoveTweak projectId={project.id} onClose={() => setTweaking(false)} />}
-            </>
-          )}
-        </div>
-      )}
-
-      {sparkError && (
-        <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{sparkError}</p>
-      )}
-
-      {spark && (
-        <div
-          className="on-pastel rounded-xl p-3.5 space-y-2"
-          style={{ background: 'var(--peach)', color: '#11152a', border: '1px solid #11152a' }}
-        >
-          <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider">
-            <span>{spark.minutes}-min warm-up · {spark.material}</span>
-            <button
-              type="button"
-              aria-label="Dismiss warm-up"
-              onClick={() => setSpark(null)}
-              className="p-1 -m-1 opacity-70 hover:opacity-100"
-            >
-              <X size={13} />
-            </button>
-          </div>
-          <p className="text-[15px] font-medium leading-snug">{spark.prompt}</p>
-          {onAddMade && (
-            <button
-              type="button"
-              onClick={onAddMade}
-              className="text-[13px] font-bold underline underline-offset-4 min-h-[36px]"
-            >
-              Did it — drop it onto the timeline →
-            </button>
-          )}
-        </div>
-      )}
-
       {/* Contextual Quick-Add Bar */}
       <div className="pt-2.5 border-t" style={{ borderColor: 'var(--edge)' }}>
-        {fork && showMove ? (
-          <button onClick={onUpdate} className="neon-button w-full py-3 rounded-xl text-[15px] font-semibold">
-            Answer it
-          </button>
-        ) : (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setComposerOpen(o => !o)}
+              aria-expanded={showComposer}
+              className={`min-h-[42px] px-3.5 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors ${showComposer ? 'on-pastel' : ''}`}
+              style={showComposer
+                ? { background: 'var(--peach)', color: '#11152a', border: '1px solid #11152a' }
+                : { background: 'var(--brand-bg)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
+            >
+              <Mic size={14} aria-hidden="true" />
+              {showComposer && !bare ? 'Close update' : 'Log update'}
+            </button>
+
+            {onAddMade && (
               <button
                 type="button"
-                onClick={() => setComposerOpen(o => !o)}
-                aria-expanded={showComposer}
-                className={`min-h-[42px] px-3.5 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors ${showComposer ? 'on-pastel' : ''}`}
-                style={showComposer
-                  ? { background: 'var(--peach)', color: '#11152a', border: '1px solid #11152a' }
-                  : { background: 'var(--brand-bg)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
+                onClick={onAddMade}
+                className="on-pastel min-h-[42px] px-3.5 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5"
+                style={{ background: 'var(--lilac)', color: '#11152a', border: '1px solid #11152a' }}
               >
-                <Mic size={14} aria-hidden="true" />
-                {showComposer && !bare ? 'Close update' : 'Log update'}
+                <Plus size={14} aria-hidden="true" /> Add {unit ? `a ${unit}` : 'piece'}
               </button>
+            )}
 
-              {onAddMade && (
-                <button
-                  type="button"
-                  onClick={onAddMade}
-                  className="on-pastel min-h-[42px] px-3.5 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5"
-                  style={{ background: 'var(--lilac)', color: '#11152a', border: '1px solid #11152a' }}
-                >
-                  <Plus size={14} aria-hidden="true" /> Drop {unit ? `a ${unit}` : 'a piece'}
-                </button>
-              )}
-
+            {!localDossier?.vision && (
               <button
                 type="button"
-                onClick={() => { void requestSpark() }}
-                disabled={sparkLoading}
+                onClick={() => setDossierSheet('brief')}
                 className="min-h-[42px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5"
                 style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-secondary)', border: '1px solid var(--edge)' }}
               >
-                {sparkLoading ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} aria-hidden="true" />}
-                {spark ? 'Another spark' : '5-min spark'}
+                <Headphones size={13} aria-hidden="true" />
+                Brief the hosts
               </button>
-
-              {!localDossier?.vision && (
-                <button
-                  type="button"
-                  onClick={() => setDossierSheet('brief')}
-                  className="min-h-[42px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5"
-                  style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-secondary)', border: '1px solid var(--edge)' }}
-                >
-                  <Headphones size={13} aria-hidden="true" />
-                  Brief the hosts
-                </button>
-              )}
-            </div>
-
-            {showComposer && (
-              <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
-                <UpdateBox project={project} onAddMade={onAddMade} label={where || nextText ? undefined : ROW_ASK} />
-              </div>
             )}
           </div>
-        )}
+
+          {showComposer && (
+            <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
+              <UpdateBox project={project} onAddMade={onAddMade} label={where ? undefined : ROW_ASK} />
+            </div>
+          )}
+        </div>
       </div>
 
       {dossierSheet && (

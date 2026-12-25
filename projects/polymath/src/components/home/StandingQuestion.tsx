@@ -761,16 +761,9 @@ export function StandingQuestion() {
                 >
                   <Mic className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <button
-                  className={quietLink}
-                  disabled={furthering || rerolling}
-                  onClick={() => { haptic.light(); void further() }}
-                >
-                  {furthering ? 'following the thread…' : 'dig into this'}
-                </button>
                 <MakeEpisodeLink
                   request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
-                  label="Listen as an episode"
+                  label="5-min walk on this"
                   className={quietLink}
                 />
                 <button
@@ -790,20 +783,11 @@ export function StandingQuestion() {
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <button
-                className={tryOpen ? quietLink : "whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75"}
-                disabled={furthering || rerolling}
-                onClick={() => { haptic.light(); void further() }}
-              >
-                {furthering && (
-                  <span className="inline-flex items-center gap-1" aria-hidden="true">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '140ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
-                  </span>
-                )}
-                <span>{furthering ? 'following the thread…' : 'dig into this'}</span>
-              </button>
+              <MakeEpisodeLink
+                request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
+                label="Listen as a 5-min walk"
+                className="whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2"
+              />
               <div className="inline-flex items-center gap-1.5">
                 <button
                   className={quietLink}
@@ -822,11 +806,6 @@ export function StandingQuestion() {
                   <Mic className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-              <MakeEpisodeLink
-                request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
-                label="Listen as an episode"
-                className={quietLink}
-              />
             </div>
           )}
 
