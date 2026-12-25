@@ -35,8 +35,8 @@ const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString()
 function corpus() {
   return {
     projects: [
-      { user_id: 'u1', id: 'p-book', title: 'The book', description: 'A novel where characters get swapped out partway through', state: 'mull', status: 'active', is_priority: false, metadata: {}, created_at: ago(600), last_active: ago(20) },
-      { user_id: 'u1', id: 'p-dead', title: 'Abandoned mural', description: 'A wall mural nobody finished', state: 'mull', status: 'abandoned', is_priority: false, metadata: {}, created_at: ago(500), last_active: ago(400) },
+      { user_id: 'u1', id: 'p-book', title: 'The book', description: 'A novel where characters get swapped out partway through', state: 'mull', status: 'active', is_priority: false, last_closeout_text: null, metadata: {}, created_at: ago(600), last_active: ago(20) },
+      { user_id: 'u1', id: 'p-dead', title: 'Abandoned mural', description: 'A wall mural nobody finished', state: 'mull', status: 'abandoned', is_priority: false, last_closeout_text: null, metadata: {}, created_at: ago(500), last_active: ago(400) },
     ],
     memories: [
       { user_id: 'u1', id: 'm1', title: 'Dad', body: 'Ten more proper conversations with dad, probably, and we spend them on the greenhouse. It is the only tidy room in a messy house.', created_at: ago(280), tags: [], source_reference: null, triage: null },
@@ -817,9 +817,9 @@ describe('one thing to carry: the map, the forms and the spotlight', () => {
   })
 
   it('the best goes first, whatever its form', async () => {
-    respond({ draft: [{ ...GREENHOUSE, form: 'fact' }, { ...ONE_TAKE, form: 'idea' }], judge: [ship(1, { revelation: 4 }), ship(2, { revelation: 9 })] })
+    respond({ draft: [{ ...GREENHOUSE, form: 'fact' }, { ...ONE_TAKE, form: 'thought_experiment' }], judge: [ship(1, { revelation: 4 }), ship(2, { revelation: 9 })] })
     const baked = await bakeMull(fakeSupabase(corpus()).client, 'u1', noEcho)
-    expect(baked.map(b => b.form)).toEqual(['idea', 'fact'])
+    expect(baked.map(b => b.form)).toEqual(['thought_experiment', 'fact'])
   })
 
   it("tells one draft this week's spotlight idea, by its ref", async () => {

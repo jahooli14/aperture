@@ -1,0 +1,360 @@
+/**
+ * Calm, hands-off Pram-Walk Audio Mode for a Venn Podcast episode.
+ *
+ * Built for pushing a pram with one hand:
+ * - Oversized transport controls (72px Play/Pause, -15s / +15s, speed pill)
+ * - Soft live caption of what Ana or Cal is saying right now
+ * - Giant 1-thumb "Catch a thought" mic dock: tap once to auto-pause and speak,
+ *   tap again to transcribe, save straight to the project/notes, and auto-resume.
+ */
+
+import { useEffect, useRef, useState } from 'react'
+import { Check, Loader2, Mic, Pause, Play, RotateCcw, RotateCw, Square, X } from 'lucide-react'
+import { formatDuration, type VennEpisode, type VennTranscriptTurn } from '../../lib/vennPodcast'
+import { usePodcastPlayerStore } from '../../stores/usePodcastPlayerStore'
+import { useMemoryStore } from '../../stores/useMemoryStore'
+import { useMediaRecorderVoice } from '../../hooks/useMediaRecorderVoice'
+import { haptic } from '../../utils/haptics'
+
+type TimedTurn = VennTranscriptTurn & { start_sec?: number }
+
+function speakerName(turn: TimedTurn): string {
+  return turn.speaker?.trim() || turn.who?.trim() || 'Host'
+}
+
+export function WalkPlayerOverlay({
+  episode,
+  carryProject,
+  activeTurn,
+  current,
+  totalDur,
+  onClose,
+}: {
+  episode: VennEpisode
+  carryProject: { id: string; title: string } | null
+  activeTurn: TimedTurn | null
+  current: number
+  totalDur: number
+  onClose: () => void
+}) {
+  const activeEpisode = usePodcastPlayerStore(s => s.episode)
+  const storeIsPlaying = usePodcastPlayerStore(s => s.isPlaying)
+  const playbackRate = usePodcastPlayerStore(s => s.playbackRate)
+  const toggleEpisode = usePodcastPlayerStore(s => s.toggleEpisode)
+  const pause = usePodcastPlayerStore(s => s.pause)
+  const seekTo = usePodcastPlayerStore(s => s.seekTo)
+  const skipBy = usePodcastPlayerStore(s => s.skipBy)
+  const cyclePlaybackRate = usePodcastPlayerStore(s => s.cyclePlaybackRate)
+
+  const isActive = activeEpisode?.id === episode.id
+  const playing = isActive && storeIsPlaying
+  const progress = totalDur > 0 ? Math.min(100, (current / totalDur) * 100) : 0
+
+  const wasPlayingBeforeMicRef = useRef(false)
+  const [savingNote, setSavingNote] = useState(false)
+  const [savedBanner, setSavedBanner] = useState<string | null>(null)
+  const [savedCount, setSavedCount] = useState(0)
+
+  const resumeIfNeeded = () => {
+    if (wasPlayingBeforeMicRef.current) {
+      wasPlayingBeforeMicRef.current = false
+      const st = usePodcastPlayerStore.getState()
+      if (!st.isPlaying) {
+        st.toggleEpisode(episode)
+      }
+    }
+  }
+
+  const voice = useMediaRecorderVoice({
+    maxDuration: 90,
+    onTranscript: async (text) => {
+      const cleaned = text.trim()
+      if (!cleaned) {
+        resumeIfNeeded()
+        return
+      }
+      setSavingNote(true)
+      try {
+        const stamp = formatDuration(current)
+        await useMemoryStore.getState().createMemory({
+          title: carryProject
+            ? `Walk note on ${carryProject.title}`
+            : `Walk note from "${episode.title ?? 'Venn episode'}" (${stamp})`,
+          body: cleaned,
+          memory_type: 'quick-note',
+          source_reference: carryProject
+            ? {
+                type: 'project',
+                id: carryProject.id,
+                title: (episode.title ?? carryProject.title).slice(0, 500),
+              }
+            : {
+                type: 'episode',
+                id: episode.id,
+                title: (episode.title ?? 'Venn episode').slice(0, 500),
+              },
+          tags: [
+            'walk-note',
+            'podcast-reaction',
+            ...episode.threads
+              .slice(0, 3)
+              .map(t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28)),
+          ],
+        })
+        if (carryProject) {
+          window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: carryProject.id } }))
+        }
+        haptic.light()
+        setSavedCount(c => c + 1)
+        setSavedBanner(carryProject ? `Saved to ${carryProject.title}` : 'Saved to your notes')
+        window.setTimeout(() => setSavedBanner(null), 3500)
+      } finally {
+        setSavingNote(false)
+        resumeIfNeeded()
+      }
+    },
+    onError: () => {
+      // Keep paused if they want to retry; user can tap Play or Try again.
+    },
+  })
+
+  // Lock body scroll while Walk Mode is open; Escape closes.
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !voice.isRecording) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [onClose, voice.isRecording])
+
+  const handleMicPress = () => {
+    haptic.light()
+    if (voice.isRecording) {
+      voice.stopRecording()
+      return
+    }
+    if (voice.isProcessing || savingNote) return
+    wasPlayingBeforeMicRef.current = playing
+    if (playing) pause()
+    voice.clearError()
+    void voice.startRecording()
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Walk mode player"
+      className="fixed inset-0 z-50 flex flex-col justify-between px-5 pt-5 pb-7 sm:px-8"
+      style={{ background: 'var(--brand-bg)', color: 'var(--txt)' }}
+    >
+      {/* Top bar */}
+      <div className="flex items-center justify-between gap-3 max-w-lg w-full mx-auto">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
+            style={{
+              background: playing ? 'var(--peach)' : 'var(--edge-bold)',
+              boxShadow: playing ? '0 0 0 4px rgba(255, 198, 165, 0.35)' : undefined,
+            }}
+          />
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em]" style={{ color: 'var(--mut)' }}>
+            Walk mode {savedCount > 0 ? `· ${savedCount} caught` : ''}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={voice.isRecording}
+          aria-label="Close walk mode"
+          className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-colors hover:bg-[var(--raised)] disabled:opacity-40"
+          style={{ border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
+        >
+          <X size={20} />
+        </button>
+      </div>
+
+      {/* Center calm visual & live spoken caption */}
+      <div className="flex-1 flex flex-col items-center justify-center text-center max-w-lg w-full mx-auto py-6 space-y-5 min-h-0">
+        {carryProject && (
+          <span
+            className="px-3 py-1 rounded-full text-[12px] font-semibold"
+            style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)', color: 'var(--brand-text-secondary)' }}
+          >
+            {carryProject.title}
+          </span>
+        )}
+
+        <h2 className="font-display text-[26px] sm:text-[30px] font-bold leading-tight tracking-tight">
+          {episode.title ?? 'Walk episode'}
+        </h2>
+
+        {savedBanner ? (
+          <div
+            className="on-pastel inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[14px] font-bold"
+            style={{ background: 'var(--mint)', color: '#11152a', border: '1.5px solid #11152a' }}
+          >
+            <Check size={16} strokeWidth={2.5} /> {savedBanner}
+          </div>
+        ) : activeTurn ? (
+          <div
+            className="w-full rounded-2xl p-4 text-left space-y-1.5"
+            style={{ background: 'var(--raised)', border: '1px solid var(--edge)' }}
+          >
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
+              {speakerName(activeTurn)}
+            </p>
+            <p className="text-[16px] leading-relaxed line-clamp-4" style={{ color: 'var(--txt)' }}>
+              {activeTurn.line}
+            </p>
+          </div>
+        ) : episode.summary ? (
+          <p className="text-[15px] leading-relaxed max-w-md" style={{ color: 'var(--brand-text-secondary)' }}>
+            {episode.summary}
+          </p>
+        ) : null}
+      </div>
+
+      {/* Transport + 1-thumb Catch a Thought dock */}
+      <div className="max-w-lg w-full mx-auto space-y-6">
+        {/* Progress bar */}
+        <div className="space-y-1.5">
+          <div
+            role="progressbar"
+            aria-valuenow={Math.round(current)}
+            aria-valuemax={Math.round(totalDur)}
+            onClick={e => {
+              if (!totalDur) return
+              const rect = e.currentTarget.getBoundingClientRect()
+              const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+              seekTo(ratio * totalDur, episode)
+            }}
+            className="h-3 w-full rounded-full overflow-hidden cursor-pointer"
+            style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}
+          >
+            <div
+              className="h-full rounded-full transition-[width] duration-200"
+              style={{ width: `${progress}%`, background: 'var(--txt)' }}
+            />
+          </div>
+          <div className="flex items-center justify-between font-mono text-[12px] tabular-nums" style={{ color: 'var(--mut)' }}>
+            <span>{formatDuration(current)}</span>
+            <span>{formatDuration(totalDur)}</span>
+          </div>
+        </div>
+
+        {/* Oversized one-thumb transport */}
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={cyclePlaybackRate}
+            className="min-h-[48px] min-w-[56px] px-3 rounded-full font-mono text-[13px] font-semibold"
+            style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)', color: 'var(--txt)' }}
+            aria-label={`Playback speed ${playbackRate}x`}
+          >
+            {playbackRate}×
+          </button>
+
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => skipBy(-15, episode)}
+              aria-label="Skip back 15 seconds"
+              className="w-14 h-14 rounded-full flex flex-col items-center justify-center transition-colors hover:bg-[var(--raised)]"
+              style={{ border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
+            >
+              <RotateCcw size={18} />
+              <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>15</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                haptic.light()
+                toggleEpisode(episode)
+              }}
+              aria-label={playing ? 'Pause episode' : 'Play episode'}
+              className="on-pastel w-[72px] h-[72px] rounded-full flex items-center justify-center transition-transform active:scale-95"
+              style={{
+                background: 'var(--peach)',
+                color: '#11152a',
+                border: '2px solid #11152a',
+                boxShadow: 'var(--shadow-offset)',
+              }}
+            >
+              {playing ? <Pause size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" className="ml-1" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => skipBy(15, episode)}
+              aria-label="Skip forward 15 seconds"
+              className="w-14 h-14 rounded-full flex flex-col items-center justify-center transition-colors hover:bg-[var(--raised)]"
+              style={{ border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
+            >
+              <RotateCw size={18} />
+              <span className="font-mono text-[11px] leading-none mt-0.5" style={{ color: 'var(--mut)' }}>15</span>
+            </button>
+          </div>
+
+          <span className="min-w-[56px]" aria-hidden="true" />
+        </div>
+
+        {/* 1-thumb Catch a Thought mic dock */}
+        <div className="space-y-2">
+          {voice.error && (
+            <div className="flex items-center justify-between gap-2 text-[13px] px-1" style={{ color: 'var(--brand-text-secondary)' }}>
+              <span>{voice.error}</span>
+              {voice.canRetry && (
+                <button
+                  type="button"
+                  onClick={() => { void voice.retry() }}
+                  className="font-bold underline underline-offset-2 min-h-[36px]"
+                  style={{ color: 'var(--txt)' }}
+                >
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleMicPress}
+            disabled={voice.isProcessing || savingNote}
+            className="on-pastel w-full min-h-[64px] px-5 rounded-2xl text-[16px] font-bold flex items-center justify-center gap-3 transition-transform active:scale-[0.98] disabled:opacity-70"
+            style={
+              voice.isRecording
+                ? { background: 'var(--rose)', color: '#11152a', border: '2px solid #11152a', boxShadow: 'var(--shadow-offset)' }
+                : voice.isProcessing || savingNote
+                  ? { background: 'var(--mint)', color: '#11152a', border: '2px solid #11152a' }
+                  : { background: 'var(--butter)', color: '#11152a', border: '2px solid #11152a', boxShadow: 'var(--shadow-offset)' }
+            }
+          >
+            {voice.isRecording ? (
+              <>
+                <Square size={18} fill="currentColor" />
+                <span>Listening… tap to save &amp; resume</span>
+              </>
+            ) : voice.isProcessing || savingNote ? (
+              <>
+                <Loader2 size={18} className="animate-spin" />
+                <span>Saving your thought…</span>
+              </>
+            ) : (
+              <>
+                <Mic size={20} />
+                <span>Catch a thought{carryProject ? ` for ${carryProject.title}` : ''}</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

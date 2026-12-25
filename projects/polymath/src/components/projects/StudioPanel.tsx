@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Flame, Leaf, Plus } from 'lucide-react'
+import { ExternalLink, Flame, LayoutGrid, Leaf, List, Plus } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { loadSpace } from '../../lib/projectSpace'
 import { PHOTO_ONLY_BODY, shortDate, type SpaceData } from '../../lib/projectSpaceOps'
@@ -83,6 +83,7 @@ export function StudioPanel({
   const [savingMode, setSavingMode] = useState(false)
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null)
   const [showAllPieces, setShowAllPieces] = useState(false)
+  const [showcaseView, setShowcaseView] = useState<'auto' | 'gallery' | 'timeline'>('auto')
 
   const unit = unitOf(project)
   const selectedPiece: ProjectOutput | null = selectedPieceId
@@ -226,108 +227,212 @@ export function StudioPanel({
       </div>
       )}
 
-      {/* 2. Showcase & Arc — what you've made, its thought pattern, and how the batch is evolving */}
-      {totalMade > 0 && (
-        <section
-          aria-label="Showcase and Arc"
-          className="rounded-2xl p-4 space-y-4"
-          style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
-        >
-          <div className="flex items-baseline justify-between gap-2">
-            <div>
-              <p className="eyebrow">Showcase &amp; Arc</p>
-              <p className="text-[13px] mt-0.5" style={{ color: 'var(--brand-text-secondary)' }}>
-                {totalMade} {totalMade === 1 ? (unit ?? 'piece') : (unit ? `${unit}s` : 'pieces')} · tap any to see its notes &amp; inspiration
-              </p>
-            </div>
-          </div>
-
-          {ledger?.arc ? (
-            <div
-              className="on-pastel rounded-xl p-3.5 space-y-2"
-              style={{ background: 'var(--mint)', color: '#11152a', border: '1px solid #11152a' }}
-            >
-              <div className="text-[13px] leading-snug"><span className="font-bold">Started:</span> {ledger.arc.started}</div>
-              <div className="text-[13px] leading-snug"><span className="font-bold">Shifted:</span> {ledger.arc.shifted}</div>
-              <div className="text-[13px] leading-snug"><span className="font-bold">Emerging:</span> {ledger.arc.emerging}</div>
-            </div>
-          ) : totalMade >= 2 && wordedCount < 2 ? (
-            <p className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
-              Tap any two pieces below to add a 1-line note — The Arc will trace how the batch is evolving.
-            </p>
-          ) : null}
-
-          <ol className="space-y-2 border-l-2 pl-3.5" style={{ borderColor: 'var(--edge)' }}>
-            {visibleTimeline.map(item => {
-              const num = numberById.get(item.id) ?? 1
-              const host = hostOf(item.link)
-              const thumb = item.kind === 'image' ? item.url : item.link_meta?.image ?? null
-              const label = item.title?.trim() || item.link_meta?.title?.trim() || (unit ? `${unit} #${num}` : `Piece #${num}`)
-              return (
-                <li key={item.id} className="relative">
+      {/* 2. Showcase & Arc — visual gallery / mixtape shelf + how the whole batch evolved */}
+      {totalMade > 0 && (() => {
+        const visualCount = timeline.filter(m => (m.kind === 'image' && !!m.url) || !!m.link_meta?.image).length
+        const hasVisuals = visualCount > 0
+        const useGallery = showcaseView === 'gallery' || (showcaseView === 'auto' && visualCount >= Math.ceil(timeline.length / 2))
+        return (
+          <section
+            aria-label="Showcase and Arc"
+            className="rounded-2xl p-4 space-y-4"
+            style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="eyebrow">Showcase &amp; Arc</p>
+                <p className="text-[13px] mt-0.5" style={{ color: 'var(--brand-text-secondary)' }}>
+                  {totalMade} {totalMade === 1 ? (unit ?? 'piece') : (unit ? `${unit}s` : 'pieces')} · tap any for its story &amp; notes
+                </p>
+              </div>
+              {hasVisuals && (
+                <div
+                  className="inline-flex rounded-lg p-0.5 shrink-0"
+                  style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)' }}
+                  role="group"
+                  aria-label="Showcase layout"
+                >
                   <button
                     type="button"
-                    onClick={() => setSelectedPieceId(item.id)}
-                    className="w-full text-left rounded-xl p-2.5 flex items-start gap-3 transition-colors hover:bg-[var(--raised-2)]"
-                    style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)' }}
+                    onClick={() => setShowcaseView('gallery')}
+                    aria-label="Gallery view"
+                    aria-pressed={useGallery}
+                    className="p-1.5 rounded-md transition-colors"
+                    style={useGallery ? { background: 'var(--raised-2)', color: 'var(--txt)' } : { color: 'var(--brand-text-muted)' }}
                   >
-                    {thumb ? (
-                      <img
-                        src={thumb}
-                        alt=""
-                        className="h-12 w-12 rounded-lg object-cover shrink-0 border"
-                        style={{ borderColor: 'var(--edge)' }}
-                      />
-                    ) : (
-                      <span
-                        className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 mt-0.5"
-                        style={{ background: 'var(--raised)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge)' }}
-                      >
-                        #{String(num).padStart(2, '0')}
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[14px] font-semibold truncate" style={{ color: 'var(--txt)' }}>
-                          {thumb ? `#${String(num).padStart(2, '0')} · ${label}` : label}
-                        </span>
-                        <span className="text-[11px] shrink-0" style={{ color: 'var(--brand-text-muted)' }}>
-                          {shortDate(item.made_on || item.created_at)}
+                    <LayoutGrid size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowcaseView('timeline')}
+                    aria-label="Timeline view"
+                    aria-pressed={!useGallery}
+                    className="p-1.5 rounded-md transition-colors"
+                    style={!useGallery ? { background: 'var(--raised-2)', color: 'var(--txt)' } : { color: 'var(--brand-text-muted)' }}
+                  >
+                    <List size={14} />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {ledger?.arc ? (
+              <div
+                className="on-pastel rounded-xl p-3.5 space-y-2"
+                style={{ background: 'var(--mint)', color: '#11152a', border: '1px solid #11152a' }}
+              >
+                <div className="text-[13px] leading-snug"><span className="font-bold">Started:</span> {ledger.arc.started}</div>
+                <div className="text-[13px] leading-snug"><span className="font-bold">Shifted:</span> {ledger.arc.shifted}</div>
+                <div className="text-[13px] leading-snug"><span className="font-bold">Emerging:</span> {ledger.arc.emerging}</div>
+              </div>
+            ) : totalMade >= 2 && wordedCount < 2 ? (
+              <p className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
+                Tap any two pieces below to add a 1-line note — The Arc will trace how the batch is evolving.
+              </p>
+            ) : null}
+
+            {useGallery ? (
+              <div className="grid grid-cols-2 gap-3">
+                {visibleTimeline.map(item => {
+                  const num = numberById.get(item.id) ?? 1
+                  const host = hostOf(item.link)
+                  const thumb = item.kind === 'image' ? item.url : item.link_meta?.image ?? null
+                  const label = item.title?.trim() || item.link_meta?.title?.trim() || (unit ? `${unit} #${num}` : `Piece #${num}`)
+                  const noteCount = nearbyNotesFor(item, space.notes).length
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedPieceId(item.id)}
+                      className="text-left rounded-xl overflow-hidden flex flex-col transition-transform active:scale-[0.98]"
+                      style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge-bold)' }}
+                    >
+                      <div className="relative w-full aspect-square overflow-hidden" style={{ background: 'var(--raised-2)' }}>
+                        {thumb ? (
+                          <img src={thumb} alt={label} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center">
+                            <span className="font-mono text-[22px] font-bold" style={{ color: 'var(--txt)' }}>
+                              #{String(num).padStart(2, '0')}
+                            </span>
+                            {host && (
+                              <span className="text-[11px] mt-1 truncate max-w-full" style={{ color: 'var(--brand-text-muted)' }}>
+                                {host}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        <span
+                          className="absolute top-2 left-2 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md"
+                          style={{ background: 'rgba(17, 21, 42, 0.82)', color: '#faf6ef' }}
+                        >
+                          #{String(num).padStart(2, '0')}
                         </span>
                       </div>
-                      {item.note?.trim() ? (
-                        <p className="text-[13px] leading-snug line-clamp-2" style={{ color: 'var(--brand-text-secondary)' }}>
-                          “{item.note.trim()}”
-                        </p>
-                      ) : (
-                        <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
-                          Tap to add what sparked this
-                        </p>
-                      )}
-                      {host && (
-                        <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--brand-text-muted)' }}>
-                          <ExternalLink size={11} aria-hidden="true" /> {host}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
+                      <div className="p-2.5 space-y-1 flex-1 flex flex-col justify-between">
+                        <div className="space-y-0.5">
+                          <p className="text-[13px] font-semibold leading-snug line-clamp-1" style={{ color: 'var(--txt)' }}>
+                            {label}
+                          </p>
+                          {item.note?.trim() && (
+                            <p className="text-[12px] leading-snug line-clamp-2" style={{ color: 'var(--brand-text-secondary)' }}>
+                              “{item.note.trim()}”
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between gap-1 pt-1 text-[10px] font-mono" style={{ color: 'var(--brand-text-muted)' }}>
+                          <span>{shortDate(item.made_on || item.created_at)}</span>
+                          {noteCount > 0 && <span>{noteCount} {noteCount === 1 ? 'note' : 'notes'}</span>}
+                        </div>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <ol className="space-y-2 border-l-2 pl-3.5" style={{ borderColor: 'var(--edge)' }}>
+                {visibleTimeline.map(item => {
+                  const num = numberById.get(item.id) ?? 1
+                  const host = hostOf(item.link)
+                  const thumb = item.kind === 'image' ? item.url : item.link_meta?.image ?? null
+                  const label = item.title?.trim() || item.link_meta?.title?.trim() || (unit ? `${unit} #${num}` : `Piece #${num}`)
+                  const noteCount = nearbyNotesFor(item, space.notes).length
+                  return (
+                    <li key={item.id} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPieceId(item.id)}
+                        className="w-full text-left rounded-xl p-3 flex items-start gap-3 transition-colors hover:bg-[var(--raised-2)]"
+                        style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)' }}
+                      >
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt=""
+                            className="h-14 w-14 rounded-lg object-cover shrink-0 border"
+                            style={{ borderColor: 'var(--edge)' }}
+                          />
+                        ) : (
+                          <span
+                            className="text-[11px] font-mono font-bold px-2 py-1 rounded-lg shrink-0 mt-0.5"
+                            style={{ background: 'var(--raised)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge)' }}
+                          >
+                            #{String(num).padStart(2, '0')}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[14px] font-semibold truncate" style={{ color: 'var(--txt)' }}>
+                              {thumb ? `#${String(num).padStart(2, '0')} · ${label}` : label}
+                            </span>
+                            <span className="text-[11px] shrink-0" style={{ color: 'var(--brand-text-muted)' }}>
+                              {shortDate(item.made_on || item.created_at)}
+                            </span>
+                          </div>
+                          {item.note?.trim() ? (
+                            <p className="text-[13px] leading-snug line-clamp-2" style={{ color: 'var(--brand-text-secondary)' }}>
+                              “{item.note.trim()}”
+                            </p>
+                          ) : (
+                            <p className="text-[12px]" style={{ color: 'var(--brand-text-muted)' }}>
+                              Tap to add what sparked this
+                            </p>
+                          )}
+                          {(host || noteCount > 0) && (
+                            <div className="flex flex-wrap items-center gap-2.5 text-[11px]" style={{ color: 'var(--brand-text-muted)' }}>
+                              {host && (
+                                <span className="inline-flex items-center gap-1">
+                                  <ExternalLink size={11} aria-hidden="true" /> {host}
+                                </span>
+                              )}
+                              {noteCount > 0 && (
+                                <span className="font-mono">
+                                  {noteCount} nearby {noteCount === 1 ? 'thought' : 'thoughts'}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
 
-          {timeline.length > visibleTimeline.length && (
-            <button
-              type="button"
-              onClick={() => setShowAllPieces(true)}
-              className="text-[13px] font-semibold underline underline-offset-4 min-h-[40px]"
-              style={{ color: 'var(--brand-text-secondary)' }}
-            >
-              Show all {timeline.length} pieces
-            </button>
-          )}
-        </section>
-      )}
+            {timeline.length > visibleTimeline.length && (
+              <button
+                type="button"
+                onClick={() => setShowAllPieces(true)}
+                className="text-[13px] font-semibold underline underline-offset-4 min-h-[40px]"
+                style={{ color: 'var(--brand-text-secondary)' }}
+              >
+                Show all {timeline.length} pieces
+              </button>
+            )}
+          </section>
+        )
+      })()}
 
       {/* 3. Notes captured since last update + Related likes & reading */}
       {(sinceLast.length > 0 || fuel.length > 0) && (

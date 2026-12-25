@@ -42,6 +42,7 @@ import { useToast } from '../ui/toast'
 import { InFieldMic } from '../VoiceInput'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import { MakeFirstBitSheet } from '../made/MakeFirstBitSheet'
+import { WalkPlayerOverlay } from './WalkPlayerOverlay'
 
 const BAR_COUNT = 32
 const LOGGED_STORAGE_PREFIX = 'theseus:podcast-logged:'
@@ -182,6 +183,7 @@ export function VennEpisodePlayer({
   const [clipping, setClipping] = useState(false)
   const [clippedTurns, setClippedTurns] = useState<Set<number>>(() => new Set())
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [walkMode, setWalkMode] = useState(false)
 
   const waveformRef = useRef<HTMLDivElement | null>(null)
   const draggingRef = useRef(false)
@@ -777,6 +779,24 @@ export function VennEpisodePlayer({
                   <span>Clip</span>
                 </button>
               </div>
+
+              {/* Row 3: 1-tap Walk Mode launcher */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!playing) toggleEpisode(episode)
+                  setWalkMode(true)
+                }}
+                className="on-pastel w-full min-h-[44px] px-3.5 rounded-xl text-[13px] font-bold flex items-center justify-center gap-2 transition-transform active:scale-[0.99]"
+                style={{
+                  background: 'var(--butter)',
+                  color: '#11152a',
+                  border: '1.5px solid #11152a',
+                }}
+              >
+                <Headphones size={15} aria-hidden />
+                <span>Walk mode · listen &amp; catch thoughts one-handed</span>
+              </button>
             </div>
           ) : (
             <div
@@ -1172,6 +1192,16 @@ export function VennEpisodePlayer({
             </div>
           )}
         </>
+      )}
+      {walkMode && hasAudio && (
+        <WalkPlayerOverlay
+          episode={episode}
+          carryProject={carryProject ? { id: carryProject.id, title: carryProject.title } : null}
+          activeTurn={activeTurnIdx >= 0 ? transcriptTurns[activeTurnIdx] ?? null : null}
+          current={current}
+          totalDur={totalDur}
+          onClose={() => setWalkMode(false)}
+        />
       )}
     </article>
   )

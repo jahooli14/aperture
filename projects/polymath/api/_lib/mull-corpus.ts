@@ -132,7 +132,7 @@ export async function loadCorpus(
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/memories'),
     withRetry(() => supabase.from('fragments').select('id, text, created_at, memory_id, project_id, projects(title, state, status, metadata)')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/fragments'),
-    withRetry(() => supabase.from('projects').select('id, title, description, state, status, created_at, last_active, metadata')
+    withRetry(() => supabase.from('projects').select('id, title, description, state, status, created_at, last_active, last_closeout_text, metadata')
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(CORPUS_LIMIT), trace, 'corpus/projects'),
     withRetry(() => supabase.from('list_items').select('id, content, user_rating, status, created_at, metadata, lists(title, type)')
       .eq('user_id', userId).in('status', ['pending', 'active', 'completed', 'abandoned'])
@@ -216,13 +216,16 @@ export async function loadCorpus(
         : stage
           ? `, stage: ${stage}`
           : ''
+      const closeout = typeof p.last_closeout_text === 'string' && p.last_closeout_text.trim() && !isSensitive(p.last_closeout_text)
+        ? `Where they left off: "${p.last_closeout_text.trim()}"`
+        : ''
       return {
         kind: 'project', id: p.id, captureId: p.id, ref: `P${i + 1}`, projectId: p.id,
         stage,
         // An app-suggested project keeps its title (they took it up) but not
         // the app's own prose: "You keep trying to build complex knowledge
         // systems..." was being quoted back as theirs.
-        title: p.title ?? '', text: [summaryText(p) ?? (isAppSuggested(p) ? '' : p.description ?? ''), partsLine(readParts(p.metadata)), madeSummary(madeByProject.get(p.id) ?? [])].filter(Boolean).join(' '),
+        title: p.title ?? '', text: [dossierText(p), summaryText(p) ?? (isAppSuggested(p) ? '' : p.description ?? ''), closeout, partsLine(readParts(p.metadata)), madeSummary(madeByProject.get(p.id) ?? [])].filter(Boolean).join(' '),
         meta: `${p.status ?? ''}${stageLabel}, started ${readableDate(p.created_at)}, last touched ${readableDate(p.last_active) || 'never'}${isAppSuggested(p) ? ', an idea the app suggested' : ''}`,
       }
     }),
@@ -304,6 +307,22 @@ export function filedProjectId(m: { source_reference?: unknown; triage?: unknown
   if (ref && typeof ref === 'object' && ref.type === 'project' && typeof ref.id === 'string') return ref.id
   const t = m.triage as any
   return t && typeof t.project_id === 'string' && t.project_id ? t.project_id : null
+}
+
+/** How the owner briefed the hosts on what this project really is in their head. */
+export function dossierText(p: { metadata?: unknown }): string | null {
+  const raw = (p.metadata as { dossier?: Record<string, unknown> } | null)?.dossier
+  if (!raw || typeof raw !== 'object') return null
+  const parts: string[] = []
+  const vision = typeof raw.vision === 'string' ? raw.vision.trim() : ''
+  const tension = typeof raw.tension === 'string' ? raw.tension.trim() : ''
+  const anchors = Array.isArray(raw.taste_anchors) ? raw.taste_anchors.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []
+  const anti = Array.isArray(raw.anti_goals) ? raw.anti_goals.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []
+  if (vision && !isSensitive(vision)) parts.push(`Vision: ${vision}`)
+  if (tension && !isSensitive(tension)) parts.push(`Live tension: ${tension}`)
+  if (anchors.length) parts.push(`Taste DNA: ${anchors.join(', ')}`)
+  if (anti.length) parts.push(`Not: ${anti.join(', ')}`)
+  return parts.length ? parts.join(' | ') : null
 }
 
 /** "What it is now" (project-summary.ts), when there is one: what the
