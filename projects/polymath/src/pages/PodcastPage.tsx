@@ -261,19 +261,6 @@ function PodcastStudioInner() {
     ) ?? null
   }, [memories, latestReadyMs])
 
-  const freshNotesSinceLast = useMemo(() => {
-    if (!latestReadyMs) return []
-    return (memories ?? [])
-      .filter(m => {
-        const t = Date.parse(m.created_at) || 0
-        if (t <= latestReadyMs) return false
-        const tags = Array.isArray(m.tags) ? m.tags : []
-        if (tags.includes('podcast-reaction') || tags.includes('podcast-clip')) return false
-        return Boolean(m.title?.trim() || m.body?.trim())
-      })
-      .slice(0, 3)
-  }, [memories, latestReadyMs])
-
   const hasFavourites = (lists ?? []).some(
     l => (l.item_count ?? l.items?.length ?? 0) > 0,
   )
@@ -292,14 +279,11 @@ function PodcastStudioInner() {
 
   return (
     <div className="page-bottom">
-      <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-6">
-        <header className="space-y-2">
+      <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-5">
+        <header>
           <h1 className="font-display text-[28px] sm:text-[32px] font-bold leading-tight" style={{ color: 'var(--txt)' }}>
             Your episodes
           </h1>
-          <p className="text-[15px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
-            Two friends on a walk, colliding your notes with surprising true stories — and picking up wherever you talk back.
-          </p>
         </header>
 
         {!available && (
@@ -307,7 +291,7 @@ function PodcastStudioInner() {
             className="rounded-[14px] p-4 text-[14px]"
             style={{
               background: 'var(--raised)',
-              border: '1.5px solid var(--edge-bold)',
+              border: '1px solid var(--edge-bold)',
               color: 'var(--txt)',
             }}
           >
@@ -315,7 +299,7 @@ function PodcastStudioInner() {
           </div>
         )}
 
-        {/* Studio desk: shows unanswered Talk Back or fresh notes waiting to collide. */}
+        {/* Studio desk: shows unanswered Talk Back when waiting. */}
         {available && (
           <section className="space-y-3">
             {isColdStart && (
@@ -326,57 +310,21 @@ function PodcastStudioInner() {
 
             {!isBusy && pendingTalkBack && (
               <div
-                className="rounded-[14px] p-3.5 space-y-2"
+                className="rounded-[14px] p-4 space-y-1.5"
                 style={{
                   background: 'var(--raised)',
-                  border: '1.5px solid var(--edge-bold)',
-                  boxShadow: 'var(--shadow-offset)',
+                  border: '1px solid var(--edge-bold)',
                 }}
               >
                 <p
                   className="font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
                   style={{ color: 'var(--mut)' }}
                 >
-                  On the desk · Your reply is waiting
+                  Your reply is waiting
                 </p>
                 <p className="text-[14px] leading-snug line-clamp-2" style={{ color: 'var(--txt)' }}>
                   “{pendingTalkBack.body.trim()}”
                 </p>
-                <p className="text-[12.5px]" style={{ color: 'var(--brand-text-secondary)' }}>
-                  Ana & Cal will open the next episode by picking up what you pushed back on.
-                </p>
-              </div>
-            )}
-
-            {!isBusy && !pendingTalkBack && !hasUnlistened && freshNotesSinceLast.length > 0 && (
-              <div
-                className="rounded-[14px] p-3.5 space-y-2"
-                style={{
-                  background: 'var(--raised)',
-                  border: '1px solid var(--edge)',
-                }}
-              >
-                <p
-                  className="font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
-                  style={{ color: 'var(--mut)' }}
-                >
-                  On the desk · {freshNotesSinceLast.length === 1 ? '1 new note' : `${freshNotesSinceLast.length} new notes`} since last time
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {freshNotesSinceLast.map(n => (
-                    <span
-                      key={n.id}
-                      className="px-2.5 py-1 rounded-full text-[12px] font-medium max-w-[220px] truncate"
-                      style={{
-                        background: 'var(--raised-2)',
-                        border: '1px solid var(--edge)',
-                        color: 'var(--txt)',
-                      }}
-                    >
-                      {n.title?.trim() || n.body.trim().slice(0, 40)}
-                    </span>
-                  ))}
-                </div>
               </div>
             )}
 

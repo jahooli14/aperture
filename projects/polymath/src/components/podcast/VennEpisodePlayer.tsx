@@ -765,38 +765,22 @@ export function VennEpisodePlayer({
 
                 <button
                   type="button"
-                  disabled={clipping}
-                  onClick={handleClipCurrentMoment}
-                  aria-label="Clip current moment"
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full text-[12px] font-semibold flex-shrink-0 transition-transform active:scale-95 disabled:opacity-50"
+                  onClick={() => {
+                    if (!playing) toggleEpisode(episode)
+                    setWalkMode(true)
+                  }}
+                  aria-label="Open walk mode"
+                  className="on-pastel inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full text-[12px] font-bold flex-shrink-0 transition-transform active:scale-95"
                   style={{
-                    border: '1.5px solid var(--edge-bold)',
-                    background: 'var(--raised)',
-                    color: 'var(--txt)',
+                    border: '1.5px solid #11152a',
+                    background: 'var(--butter)',
+                    color: '#11152a',
                   }}
                 >
-                  <Bookmark size={13} aria-hidden />
-                  <span>Clip</span>
+                  <Headphones size={13} aria-hidden />
+                  <span>Walk</span>
                 </button>
               </div>
-
-              {/* Row 3: 1-tap Walk Mode launcher */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (!playing) toggleEpisode(episode)
-                  setWalkMode(true)
-                }}
-                className="on-pastel w-full min-h-[44px] px-3.5 rounded-xl text-[13px] font-bold flex items-center justify-center gap-2 transition-transform active:scale-[0.99]"
-                style={{
-                  background: 'var(--butter)',
-                  color: '#11152a',
-                  border: '1.5px solid #11152a',
-                }}
-              >
-                <Headphones size={15} aria-hidden />
-                <span>Walk mode · listen &amp; catch thoughts one-handed</span>
-              </button>
             </div>
           ) : (
             <div
@@ -828,20 +812,14 @@ export function VennEpisodePlayer({
             </div>
           )}
 
-          {/* Quiet expandable Transcript drawer */}
+          {/* Quiet expandable Transcript divider */}
           {transcriptTurns.length > 0 && (
-            <div
-              className="rounded-[12px] overflow-hidden"
-              style={{
-                background: 'var(--raised-2)',
-                border: '1px solid var(--edge)',
-              }}
-            >
+            <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
               <button
                 type="button"
                 onClick={() => setTranscriptOpen(o => !o)}
                 aria-expanded={transcriptOpen}
-                className="w-full min-h-[40px] px-3 py-2 flex items-center justify-between gap-2 text-left transition-colors hover:bg-[var(--raised)]"
+                className="w-full min-h-[40px] py-1 flex items-center justify-between gap-2 text-left transition-opacity hover:opacity-80"
               >
                 <span
                   className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em]"
@@ -856,8 +834,7 @@ export function VennEpisodePlayer({
               </button>
               {transcriptOpen && (
                 <div
-                  className="px-2.5 pb-3 pt-2 max-h-72 overflow-y-auto space-y-1.5 border-t"
-                  style={{ borderColor: 'var(--edge)' }}
+                  className="pt-2 pb-1 max-h-72 overflow-y-auto space-y-1.5"
                 >
                   {transcriptTurns.map((turn, i) => {
                     const who = speakerName(turn)
@@ -872,11 +849,11 @@ export function VennEpisodePlayer({
                         style={
                           isCurrent
                             ? {
-                                background: 'var(--raised)',
-                                border: '1.5px solid var(--edge-bold)',
+                                background: 'var(--raised-2)',
+                                border: '1px solid var(--edge-bold)',
                               }
                             : {
-                                border: '1.5px solid transparent',
+                                border: '1px solid transparent',
                               }
                         }
                       >
@@ -928,16 +905,11 @@ export function VennEpisodePlayer({
             </div>
           )}
 
-          {/* A question to take away, or a step to try, plus Talk back */}
+          {/* A question to take away, plus Talk back */}
           {episode.carry && (
             <div
-              className="rounded-[12px] p-3.5 space-y-2.5"
-              style={{
-                background: 'var(--raised-2)',
-                border: isCompleted && !talkSaved
-                  ? '1.5px solid var(--edge-bold)'
-                  : '1px dashed var(--edge-bold)',
-              }}
+              className="pt-3.5 border-t space-y-2.5"
+              style={{ borderColor: 'var(--edge)' }}
             >
               <p
                 className="font-mono text-[11px] uppercase tracking-[0.12em]"

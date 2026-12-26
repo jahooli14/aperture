@@ -27,12 +27,10 @@ import {
 import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 import { formatRelativeTime, KeepGoingEmpty } from './KeepGoingEmpty'
 import { StandingQuestion } from './StandingQuestion'
-import { useMoveStore, readStoredMove } from '../../stores/useMoveStore'
 import { haptic } from '../../utils/haptics'
 import { projectShape, nextPart } from '../../lib/projectShape'
 import { projectRhythm } from '../../lib/projectRhythm'
 import { mayNag } from '../../lib/projectStage'
-import { noticedFor } from '../../lib/projectBrief'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import { AddMadeSheet } from '../made/AddMadeSheet'
 import { unitOf } from '../made/MadeShelf'
@@ -40,14 +38,6 @@ import { ProjectDossierSheet, type DossierSheetMode, type ProjectDossier } from 
 import { useProjectPastel, projectPhoto } from '../../hooks/useProjectPastel'
 import { useProjectCover } from '../../hooks/useProjectCover'
 import { MediumRisographMotif } from '../ui/MediumRisographMotif'
-import { api } from '../../lib/apiClient'
-
-interface HomeBenchSummary {
-  walkNotes: number
-  fuelCount: number
-}
-
-const benchCache = new Map<string, { at: number; data: HomeBenchSummary }>()
 
 export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandingQuestion?: boolean } = {}) {
   const navigate = useNavigate()
@@ -74,41 +64,6 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   const [addingMade, setAddingMade] = useState(false)
   const [dossierSheet, setDossierSheet] = useState<DossierSheetMode | null>(null)
   const [loadingSample, setLoadingSample] = useState(false)
-  const [bench, setBench] = useState<HomeBenchSummary | null>(null)
-
-  // Quietly load new notes / related likes count (zero LLM cost, 2-min cache).
-  const focusId = focusProject?.id ?? null
-  useEffect(() => {
-    if (!focusId) { setBench(null); return }
-    const hit = benchCache.get(focusId)
-    if (hit && Date.now() - hit.at < 120_000) {
-      setBench(hit.data)
-      return
-    }
-    let live = true
-    api.get(`utilities?resource=studio-bench&project_id=${encodeURIComponent(focusId)}`)
-      .then((res) => {
-        if (!live) return
-        const r = res as { sinceLast?: unknown[]; fuel?: unknown[] } | null
-        const summary: HomeBenchSummary = {
-          walkNotes: Array.isArray(r?.sinceLast) ? r.sinceLast.length : 0,
-          fuelCount: Array.isArray(r?.fuel) ? r.fuel.length : 0,
-        }
-        benchCache.set(focusId, { at: Date.now(), data: summary })
-        setBench(summary)
-      })
-      .catch(() => { if (live) setBench(null) })
-    return () => { live = false }
-  }, [focusId])
-
-  const loadMove = useMoveStore(s => s.loadMove)
-  const askedFor = useRef<string | null>(null)
-  useEffect(() => {
-    if (!focusProject || askedFor.current === focusProject.id) return
-    if (readStoredMove(focusProject.metadata, focusProject.last_closeout_text)) return
-    askedFor.current = focusProject.id
-    void loadMove(focusProject.id)
-  }, [focusProject, loadMove])
 
   // Nothing starred, nothing recently touched. Genuinely brand new (no
   // projects at all) points at capture instead of an empty projects list;
@@ -216,21 +171,8 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
 
   const photoUrl = coverUrl
 
-  // Show the Update "Noticed" line as a quiet footnote on Home when written within the last 3 days.
-  const noticedText = noticedFor(focusProject.metadata, focusProject.last_closeout_text)
-  const noticedAt = (focusProject.metadata as { update_insight?: { at?: unknown } } | null | undefined)?.update_insight?.at
-  const noticedMs = typeof noticedAt === 'string' ? Date.parse(noticedAt) : NaN
-  const freshNoticed =
-    noticedText && !Number.isNaN(noticedMs) && Date.now() - noticedMs <= 3 * 86_400_000
-      ? noticedText
-      : null
-
-  const benchLine = bench && (bench.walkNotes > 0 || bench.fuelCount > 0)
-    ? [
-        bench.walkNotes > 0 ? `${bench.walkNotes} new ${bench.walkNotes === 1 ? 'note' : 'notes'} since your last update` : null,
-        bench.fuelCount > 0 ? `${bench.fuelCount} related from your likes & reading` : null,
-      ].filter(Boolean).join(' · ')
-    : null
+  const rawDossier = (focusProject.metadata as { dossier?: ProjectDossier } | null | undefined)?.dossier ?? null
+  const hostQ = typeof rawDossier?.host_question === 'string' && rawDossier.host_question.trim() ? rawDossier.host_question.trim() : null
 
   return (
     <div className="space-y-5">
@@ -292,49 +234,29 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                   →
                 </span>
               </div>
-              {/* Only fresh work gets a day; "3 weeks ago" read as a nag (Katie, 18 Dec 2026). */}
               {(() => {
                 const when = formatRelativeTime(focusProject.last_active || focusProject.updated_at)
                 return when === 'today' || when === 'yesterday'
-                  ? <p className="font-mono text-[11px] mt-1 mb-3.5 text-[#343a63]">{when}</p>
-                  : <div className="mb-3.5" />
+                  ? <p className="font-mono text-[11px] mt-1 mb-3 text-[#343a63]">{when}</p>
+                  : <div className="mb-3" />
               })()}
 
-              {readout && <div className={freshNoticed || benchLine ? 'mb-2.5' : 'mb-4'}>{readout}</div>}
-              {freshNoticed && (
-                <p
-                  className="text-[12px] leading-snug mb-3 line-clamp-2"
-                  style={{ color: 'var(--mut)' }}
+              {hostQ ? (
+                <button
+                  type="button"
+                  onClick={() => { haptic.light(); setDossierSheet('reply') }}
+                  className="pointer-events-auto w-full text-left rounded-xl p-3.5 mb-4 space-y-1 transition-colors hover:bg-white/85"
+                  style={{ background: 'rgba(255, 255, 255, 0.72)', border: '1px solid #11152a', color: '#11152a' }}
                 >
-                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] font-semibold mr-1.5">Noticed:</span>
-                  {freshNoticed}
-                </p>
-              )}
-              {benchLine && (
-                <p className="text-[12px] font-medium mb-4 text-[#11152a]/80">
-                  {benchLine} →
-                </p>
-              )}
-
-              {(() => {
-                const rawDossier = (focusProject.metadata as { dossier?: ProjectDossier } | null | undefined)?.dossier ?? null
-                const hostQ = typeof rawDossier?.host_question === 'string' && rawDossier.host_question.trim() ? rawDossier.host_question.trim() : null
-                if (!hostQ) return null
-                return (
-                  <button
-                    type="button"
-                    onClick={() => { haptic.light(); setDossierSheet('reply') }}
-                    className="pointer-events-auto w-full text-left rounded-xl p-3 mb-4 space-y-1 transition-colors hover:bg-white/85"
-                    style={{ background: 'rgba(255, 255, 255, 0.72)', border: '1px solid #11152a', color: '#11152a' }}
-                  >
-                    <span className="block text-[11px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
-                      <Headphones size={11} aria-hidden="true" /> Ana &amp; Cal asked
-                    </span>
-                    <span className="block text-[14px] font-medium leading-snug">“{hostQ}”</span>
-                    <span className="block text-[12px] font-bold underline underline-offset-4">Reply in 15s →</span>
-                  </button>
-                )
-              })()}
+                  <span className="block text-[11px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
+                    <Headphones size={11} aria-hidden="true" /> Ana &amp; Cal asked
+                  </span>
+                  <span className="block text-[14px] font-medium leading-snug">“{hostQ}”</span>
+                  <span className="block text-[12px] font-bold underline underline-offset-4">Reply in 15s →</span>
+                </button>
+              ) : readout ? (
+                <div className="mb-4">{readout}</div>
+              ) : null}
 
               <div className="pointer-events-auto flex flex-wrap items-center gap-2">
                 <button

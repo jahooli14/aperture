@@ -438,17 +438,12 @@ export function StudioPanel({
       {(sinceLast.length > 0 || fuel.length > 0) && (
         <section
           aria-label="Notes since your last update"
-          className="rounded-2xl p-4 space-y-3.5"
-          style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
+          className="rounded-2xl p-5 space-y-4"
+          style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}
         >
           {sinceLast.length > 0 && (
-            <div className="space-y-2">
-              <div>
-                <p className="eyebrow">Notes since your last update</p>
-                <p className="text-[12px] mt-0.5" style={{ color: 'var(--brand-text-muted)' }}>
-                  Thoughts you captured since you last worked on this — tap any to open.
-                </p>
-              </div>
+            <div className="space-y-2.5">
+              <p className="eyebrow">Notes since your last update</p>
               <ul className="space-y-2">
                 {sinceLast.slice(0, 3).map(n => (
                   <li key={n.id}>
