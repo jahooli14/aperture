@@ -47,5 +47,32 @@ describe('buildYear', () => {
   it('is empty, not broken, with nothing', () => {
     const y = buildYear([], P, now)
     expect(y.days).toEqual([]); expect(y.projects).toEqual([]); expect(y.busiest_month).toBeNull()
+    expect(y.timeline).toEqual([]); expect(y.tracks).toEqual([]); expect(y.concurrent_weeks).toBe(0)
+  })
+
+  it('attaches real outputs, note glimpses, swimlanes, and concurrent overlaps', () => {
+    const y = buildYear(
+      [
+        { project_id: 'a', at: at('2026-11-20') },
+        { project_id: 'b', at: at('2026-11-22') },
+        { project_id: 'a', at: at('2026-11-24') },
+      ],
+      P,
+      now,
+      0,
+      {
+        outputs: [{ id: 'o1', project_id: 'b', made_on: '2026-11-22', kind: 'link', title: 'Zebra Mix 04', note: 'Warmer breakbeat opener' }],
+        notes: [{ project_id: 'a', at: at('2026-11-24'), text: 'Rewrote chapter four and cut the opening scene.' }],
+      },
+    )
+    expect(y.switches).toBe(2)
+    expect(y.concurrent_weeks).toBe(1)
+    expect(y.recent_projects.map(r => r.project_id)).toEqual(['a', 'b'])
+    expect(y.tracks).toHaveLength(2)
+    const mixRun = y.timeline.find(r => r.project_id === 'b')!
+    expect(mixRun.outputs[0].title).toBe('Zebra Mix 04')
+    expect(mixRun.overlapped_with.map(o => o.project_id)).toEqual(['a'])
+    const latestBookRun = y.timeline.find(r => r.project_id === 'a' && r.from === '2026-11-24')!
+    expect(latestBookRun.glimpse).toContain('Rewrote chapter four')
   })
 })

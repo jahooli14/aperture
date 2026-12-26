@@ -1461,7 +1461,7 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
         .not('project_id', 'is', null),
       supabase
         .from('memories')
-        .select('created_at, tags, triage, source_reference')
+        .select('created_at, tags, triage, source_reference, title, body')
         .eq('user_id', userId)
         .gte('created_at', start.toISOString()),
       // The year keeps finished projects: the work on them still happened.
@@ -1471,7 +1471,7 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
       // Something made on it that day (a painting, a mix), dated by the day made.
       supabase
         .from('project_outputs')
-        .select('project_id, made_on')
+        .select('id, project_id, made_on, kind, title, note, link_meta')
         .eq('user_id', userId)
         .gte('made_on', start.toISOString().slice(0, 10)),
       // A line typed into the box on its page (not a fragment cut from a note).
@@ -1495,7 +1495,36 @@ async function handleExecutionSessions(req: VercelRequest, res: VercelResponse) 
     ]
     if (wantYear) {
       const { buildYear } = await import('./_lib/year-ledger.js')
-      return res.status(200).json({ year: buildYear(traces, (projectsData ?? []) as any, new Date(), tzOffsetMin) })
+      const { isSensitive } = await import('./_lib/sensitive.js')
+      const richOutputs = ((linkData ?? []) as {
+        id?: string; project_id: string; made_on: string | null; kind?: string | null; title?: string | null; note?: string | null; link_meta?: { image?: string | null; title?: string | null } | null
+      }[])
+        .filter(o => o.made_on && o.id)
+        .map(o => ({
+          id: o.id!,
+          project_id: o.project_id,
+          made_on: o.made_on!,
+          kind: o.kind ?? 'piece',
+          title: o.title?.trim() || o.link_meta?.title?.trim() || null,
+          note: o.note && !isSensitive(o.note) ? o.note : null,
+          thumb: o.link_meta?.image ?? null,
+        }))
+      const richNotes = ((notesData ?? []) as {
+        created_at: string; tags: string[] | null; triage: { project_id?: string | null } | null; source_reference: unknown; title?: string | null; body?: string | null
+      }[])
+        .filter(m => !isAppAuthored(m) && typeof m.body === 'string' && m.body.trim().length >= 12 && !isSensitive(m.body))
+        .map(m => ({
+          project_id: explicitProjectId(m.source_reference) ?? m.triage?.project_id ?? '',
+          at: m.created_at,
+          text: m.body!,
+        }))
+        .filter(n => n.project_id)
+      return res.status(200).json({
+        year: buildYear(traces, (projectsData ?? []) as any, new Date(), tzOffsetMin, {
+          outputs: richOutputs,
+          notes: richNotes,
+        }),
+      })
     }
     const rows = aggregateMonthlyMirror(traces, (projectsData ?? []) as any, tzOffsetMin)
     return res.status(200).json({ month: start.toISOString().slice(0, 7), rows })
