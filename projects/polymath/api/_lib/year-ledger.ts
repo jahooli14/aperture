@@ -30,6 +30,14 @@ export interface Comeback {
   gap: number
 }
 
+export interface TimelineRun {
+  project_id: string
+  title: string
+  from: string
+  to: string
+  days: number
+}
+
 export interface YearLedger {
   from: string
   to: string
@@ -38,9 +46,14 @@ export interface YearLedger {
   projects: YearProject[]
   comebacks: Comeback[]
   busiest_month: { month: string; days: number } | null
+  /** Chronological runs across projects (newest first) showing the weave between mediums. */
+  timeline: TimelineRun[]
+  /** How many times you shifted from one project to another across the year. */
+  switches: number
 }
 
 const DAY_MS = 86_400_000
+const RUN_MERGE_GAP_DAYS = 10
 const dayNumber = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / DAY_MS)
 
 /** First day of the window: the local day a year before `today`, plus one. */
@@ -54,6 +67,8 @@ export function buildYear(traces: WorkTrace[], projects: ProjectForMirror[], now
   const titles = new Map(projects.map(p => [p.id, p.title]))
   const byProject = new Map<string, Set<string>>()
   const all = new Set<string>()
+  const touches: { day: string; project_id: string }[] = []
+  const seenTouch = new Set<string>()
   for (const t of traces) {
     const day = t.project_id ? localDay(t.at, tzOffsetMin) : null
     if (!day || day < from || day > to || !titles.has(t.project_id)) continue
@@ -61,6 +76,35 @@ export function buildYear(traces: WorkTrace[], projects: ProjectForMirror[], now
     const set = byProject.get(t.project_id) ?? new Set<string>()
     set.add(day)
     byProject.set(t.project_id, set)
+    const key = `${day}:${t.project_id}`
+    if (!seenTouch.has(key)) {
+      seenTouch.add(key)
+      touches.push({ day, project_id: t.project_id })
+    }
+  }
+
+  // Chronological runs: consecutive touches on the same project within 10 days merge
+  // into one run; moving to a different project starts a new node on the timeline.
+  touches.sort((a, b) => a.day.localeCompare(b.day) || (titles.get(a.project_id) ?? '').localeCompare(titles.get(b.project_id) ?? ''))
+  const runs: TimelineRun[] = []
+  let switches = 0
+  for (const touch of touches) {
+    const prev = runs[runs.length - 1]
+    if (prev && prev.project_id === touch.project_id && dayNumber(touch.day) - dayNumber(prev.to) <= RUN_MERGE_GAP_DAYS) {
+      if (touch.day > prev.to) {
+        prev.to = touch.day
+        prev.days += 1
+      }
+    } else {
+      if (prev && prev.project_id !== touch.project_id) switches += 1
+      runs.push({
+        project_id: touch.project_id,
+        title: titles.get(touch.project_id) ?? '',
+        from: touch.day,
+        to: touch.day,
+        days: 1,
+      })
+    }
   }
 
   const rows: YearProject[] = []
@@ -87,5 +131,7 @@ export function buildYear(traces: WorkTrace[], projects: ProjectForMirror[], now
     projects: rows.sort((a, b) => b.days - a.days || a.title.localeCompare(b.title)),
     comebacks: comebacks.sort((a, b) => b.gap - a.gap).slice(0, 3),
     busiest_month: busiest && busiest.days >= 2 ? busiest : null,
+    timeline: runs.reverse().slice(0, 32),
+    switches,
   }
 }
