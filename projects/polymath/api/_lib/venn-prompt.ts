@@ -200,6 +200,7 @@ ${noProject
    - Doable now in ten minutes with what they have: never "tonight", never "using only the X", and no object, character or detail of your own.
    - Add nothing they didn't say: no material, colour, tool, number or technique of your own ("raw umber", "on beat one"). Use only the nouns in their words and the project.
    - Never tell them to strip out, stop or undo part of something they're making.
+   - Older, parked, or composting projects may feed into the conversation as contrast or memory, NEVER as the closing takeaway or "host_question" — keep the ending squarely on what they are actively making so it never distracts.
    - NEVER default to "write three sentences on a scrap of paper" or repeat any medium/action already used in PAST EPISODES${pastCarries.length ? ` (already used: ${pastCarries.slice(0, 5).map(c => `"${c}"`).join('; ')})` : ''}.`}
 
 DELIVERY RULES:

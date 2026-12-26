@@ -240,18 +240,19 @@ export function buildInsightPrompt(plan: InsightPlan): string {
   const size = insightSize(views.length)
   const [tells, asks] = plan.lead === 'B' ? [HOSTS.B, HOSTS.A] : [HOSTS.A, HOSTS.B]
   const namedThing = plan.anchorTitle
-    ? `Name the actual thing ("${plan.anchorTitle}" or the concrete noun from THEIR THINGS — e.g. "the rewrite", "the willow rail", "the border") and NEVER say "your project" or "your work".`
+    ? `Land the closing question squarely on "${plan.anchorTitle}" (what they are actively working on) — NEVER on a parked, older, or background project mentioned earlier for contrast. Name the actual thing ("${plan.anchorTitle}" or its concrete noun, e.g. "the rewrite", "the mix") and NEVER say "your project" or "your work".`
     : `Name the concrete noun from THEIR THINGS (e.g. "the rewrite", "the willow rail", "the border") and NEVER say "your project" or "your work".`
   const ending = plan.ending === 'question'
     ? `THE ENDING: one question for them to take away, said once by the last host as the final turn, and copied word for word into "carry".
 - ${questionStyle(plan.past.length)}
 - ${namedThing}
+- Older or parked projects may feed into the episode as contrast or memory, NEVER as the final takeaway — do not distract them from what they are actively making.
 - Keep it under 16 words, ONE clean spoken sentence — never a breathless two-part thesis ("Why did X, and what does that make you ask about Y?").
 - It uses their nouns and a real tension in the material. It has NO "or" in it: never "A, or B?", never "X or Y?". It is not yes/no, not advice, not a task, not "what do you think".
 - Bad: "Does the dog belong as a clue or as a weight?" Bad: "What would that cost your project?" Bad: "Why did Murch do X, and what does that ask about your book?" Good: "Which quiet room in The Quiet House is actually carrying the whole book?"
 - Leave "carry_project" as "".`
     : `THE ENDING: one small step of under ten minutes on "${plan.anchorTitle}", said once by the last host as the final turn, and copied word for word into "carry".
-- It may use ONLY what PROJECT STATE says. No chapter, page, scene, track, character or number that is not written there. If the state does not say enough to name a step, end on a question instead (under 16 words, one clause, naming the concrete thing, never "your project") and leave "carry_project" as "".
+- It may use ONLY what PROJECT STATE says. No chapter, page, scene, track, character or number that is not written there. If the state does not say enough to name a step, end on a question instead — squarely on "${plan.anchorTitle}", never on a parked/old project (under 16 words, one clause, naming the concrete thing, never "your project") — and leave "carry_project" as "".
 - It is the next small piece of what their last words say they are doing, seen through this question. Not a new task, not a review or an audit, not "look at" or "think about". One plain sentence starting with a verb, under 22 words, one action. Nothing that takes more than ten minutes.
 - Set "carry_project" to "${plan.anchorTitle}".`
 
