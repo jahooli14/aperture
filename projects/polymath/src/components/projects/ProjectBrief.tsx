@@ -20,7 +20,7 @@
 
 import { isGraveyard } from '../../utils/projectStatus'
 import { useEffect, useState } from 'react'
-import { Flame, Headphones, Leaf, Loader2, Mic, Plus } from 'lucide-react'
+import { Headphones, Loader2, Mic, Plus } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { daysQuiet, isLiveStatus, UP_TO_SPEED_AFTER_DAYS, type UpToSpeed } from '../../lib/projectThemes'
 import { noticedFor, pickWhere, type Dated } from '../../lib/projectBrief'
@@ -29,7 +29,6 @@ import { UpdateBox } from './UpdateBox'
 import { lastUpdateAt } from '../../lib/lastUpdate'
 import { editLastUpdate } from './useUpdateSave'
 import { ProjectDossierSheet, type DossierSheetMode, type ProjectDossier } from './ProjectDossierSheet'
-import { MakeEpisodeLink } from '../podcast/MakeEpisodeLink'
 import type { StudioMode } from './StudioPanel'
 import type { Project } from '../../types'
 
@@ -87,8 +86,6 @@ export function ProjectBrief({
   updates,
   onAddMade,
   unit,
-  studioMode = 'studio',
-  onStudioModeChange,
 }: {
   project: Project
   /** The project's own pastel: used as a subtle accent. */
@@ -99,7 +96,7 @@ export function ProjectBrief({
   onAddMade?: () => void
   oneOff: boolean
   hideMove?: boolean
-  /** Contextual unit for Drop button (e.g. "mix", "sketch", "chapter"). */
+  /** Contextual unit for Add button (e.g. "mix", "sketch", "chapter"). */
   unit?: string | null
   studioMode?: StudioMode
   onStudioModeChange?: (next: StudioMode) => void
@@ -108,7 +105,6 @@ export function ProjectBrief({
   const { data: summary, loading } = useUpToSpeed(project)
 
   const [composerOpen, setComposerOpen] = useState(false)
-  const [savingMode, setSavingMode] = useState(false)
   const [dossierSheet, setDossierSheet] = useState<DossierSheetMode | null>(null)
   const [localDossier, setLocalDossier] = useState<ProjectDossier | null>(() => readClientDossier(project.metadata))
 
@@ -130,80 +126,16 @@ export function ProjectBrief({
   const bare = !where && !loading
   const showComposer = bare || composerOpen
 
-  const switchMode = async (next: StudioMode) => {
-    if (!onStudioModeChange || next === studioMode || savingMode) return
-    setSavingMode(true)
-    onStudioModeChange(next)
-    try {
-      await api.post('utilities?resource=studio-mode', { project_id: project.id, mode: next })
-    } catch {
-      onStudioModeChange(studioMode)
-    } finally {
-      setSavingMode(false)
-    }
-  }
-
   return (
     <section
       aria-label="Studio desk"
-      className="update-focus rounded-2xl p-4 space-y-3.5"
-      style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
+      className="update-focus rounded-2xl p-5 space-y-5"
+      style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}
     >
-      {/* Top bar: Honest Creative Mode switch + 1-tap 5-min walk episode */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {onStudioModeChange ? (
-          <div
-            className="inline-flex rounded-xl p-0.5"
-            style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge)' }}
-            role="tablist"
-            aria-label="Studio mode"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={studioMode === 'studio'}
-              disabled={savingMode}
-              onClick={() => { void switchMode('studio') }}
-              className={`min-h-[34px] px-2.5 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors ${studioMode === 'studio' ? 'on-pastel' : ''}`}
-              style={studioMode === 'studio'
-                ? { background: 'var(--butter)', color: '#11152a', border: '1px solid #11152a' }
-                : { color: 'var(--brand-text-secondary)' }}
-            >
-              <Flame size={12} aria-hidden="true" /> In the Studio
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={studioMode === 'composting'}
-              disabled={savingMode}
-              onClick={() => { void switchMode('composting') }}
-              className={`min-h-[34px] px-2.5 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors ${studioMode === 'composting' ? 'on-pastel' : ''}`}
-              style={studioMode === 'composting'
-                ? { background: 'var(--mint)', color: '#11152a', border: '1px solid #11152a' }
-                : { color: 'var(--brand-text-secondary)' }}
-            >
-              <Leaf size={12} aria-hidden="true" /> Composting
-            </button>
-          </div>
-        ) : <span />}
-
-        <div
-          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl"
-          style={{ background: 'var(--brand-bg)', border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
-        >
-          <Headphones size={13} aria-hidden="true" style={{ color: 'var(--txt)' }} />
-          <MakeEpisodeLink
-            request={{ mode: 'project', project_id: project.id }}
-            label="5-min walk"
-            className="text-[12px] font-semibold transition-opacity hover:opacity-80"
-          />
-        </div>
-      </div>
-
       {/* Hosts' Question Back — waiting after your last walk episode */}
       {localDossier?.host_question && (
         <div
-          className="on-pastel rounded-xl p-3.5 space-y-2"
+          className="on-pastel rounded-xl p-4 space-y-2"
           style={{ background: 'var(--butter)', color: '#11152a', border: '1px solid #11152a' }}
         >
           <p className="text-[11px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
@@ -215,54 +147,32 @@ export function ProjectBrief({
             onClick={() => setDossierSheet('reply')}
             className="text-[13px] font-bold underline underline-offset-4 min-h-[36px]"
           >
-            Reply in 15s (updates your project) →
+            Reply in 15s →
           </button>
         </div>
       )}
 
-      {/* How Theseus sees this — your Creative Compass with 1-tap steer */}
+      {/* How Theseus sees this — calm editorial compass (taste DNA & guardrails live inside Steer) */}
       {localDossier?.vision && (
-        <div className="space-y-2 pb-3 border-b" style={{ borderColor: 'var(--edge)' }}>
+        <div className="space-y-2 pb-4 border-b" style={{ borderColor: 'var(--edge)' }}>
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-mono uppercase tracking-wider" style={muted}>How Theseus sees this</p>
             <button
               type="button"
               onClick={() => setDossierSheet('steer')}
-              className="text-[12px] font-semibold underline underline-offset-2 min-h-[32px]"
-              style={{ color: 'var(--brand-text-secondary)' }}
+              className="text-[12px] font-medium underline underline-offset-2 min-h-[32px]"
+              style={muted}
             >
-              Not quite — steer it
+              Steer
             </button>
           </div>
-          <p className="text-[15px] leading-snug font-medium" style={{ color: 'var(--txt)' }}>
+          <p className="text-[16px] leading-snug font-medium" style={{ color: 'var(--txt)' }}>
             {localDossier.vision}
           </p>
           {localDossier.tension && (
-            <p className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
-              <span className="font-semibold" style={{ color: 'var(--txt)' }}>Live tension:</span> {localDossier.tension}
+            <p className="text-[14px] leading-relaxed" style={{ color: 'var(--brand-text-secondary)' }}>
+              {localDossier.tension}
             </p>
-          )}
-          {(localDossier.taste_anchors.length > 0 || localDossier.anti_goals.length > 0) && (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {localDossier.taste_anchors.map(anchor => (
-                <span
-                  key={`dna-${anchor}`}
-                  className="text-[11px] font-medium px-2 py-0.5 rounded-md"
-                  style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-secondary)', border: '1px solid var(--edge)' }}
-                >
-                  {anchor}
-                </span>
-              ))}
-              {localDossier.anti_goals.map(anti => (
-                <span
-                  key={`anti-${anti}`}
-                  className="text-[11px] font-medium px-2 py-0.5 rounded-md"
-                  style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-muted)', border: '1px dashed var(--edge-bold)' }}
-                >
-                  Not: {anti}
-                </span>
-              ))}
-            </div>
           )}
         </div>
       )}
@@ -274,66 +184,68 @@ export function ProjectBrief({
       )}
 
       {where && (
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           {where.own ? (
             <LastUpdate projectId={project.id} text={where.text} day={dayLabel(where.at)} />
           ) : (
             <>
-              <p className="text-[12px]" style={muted}>Where you left off, from your {summary?.where?.from ?? 'notes'}</p>
-              <p className="text-[15px] leading-snug line-clamp-3" style={{ color: 'var(--brand-text-secondary)' }}>{where.text}</p>
+              <p className="text-[11px] font-mono uppercase tracking-wider" style={muted}>
+                Where you left off
+              </p>
+              <p className="text-[15px] leading-relaxed line-clamp-3" style={{ color: 'var(--brand-text-secondary)' }}>
+                {where.text}
+              </p>
             </>
           )}
           {noticed && <p className="text-[13px] leading-snug pt-1" style={{ color: 'var(--brand-text-primary)' }}>{noticed}</p>}
         </div>
       )}
 
-      {/* Contextual Quick-Add Bar */}
-      <div className="pt-2.5 border-t" style={{ borderColor: 'var(--edge)' }}>
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+      {/* Calm Action Bar */}
+      <div className="pt-1 space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setComposerOpen(o => !o)}
+            aria-expanded={showComposer}
+            className={`min-h-[44px] px-4 rounded-xl text-[13px] font-semibold inline-flex items-center gap-2 transition-colors ${showComposer ? 'on-pastel' : ''}`}
+            style={showComposer
+              ? { background: 'var(--peach)', color: '#11152a', border: '1px solid #11152a' }
+              : { background: 'var(--brand-bg)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
+          >
+            <Mic size={14} aria-hidden="true" />
+            {showComposer && !bare ? 'Close' : 'Log update'}
+          </button>
+
+          {onAddMade && (
             <button
               type="button"
-              onClick={() => setComposerOpen(o => !o)}
-              aria-expanded={showComposer}
-              className={`min-h-[42px] px-3.5 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors ${showComposer ? 'on-pastel' : ''}`}
-              style={showComposer
-                ? { background: 'var(--peach)', color: '#11152a', border: '1px solid #11152a' }
-                : { background: 'var(--brand-bg)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
+              onClick={onAddMade}
+              className="on-pastel min-h-[44px] px-4 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5"
+              style={{ background: 'var(--lilac)', color: '#11152a', border: '1px solid #11152a' }}
             >
-              <Mic size={14} aria-hidden="true" />
-              {showComposer && !bare ? 'Close update' : 'Log update'}
+              <Plus size={14} aria-hidden="true" /> Add {unit ? `a ${unit}` : 'piece'}
             </button>
+          )}
 
-            {onAddMade && (
-              <button
-                type="button"
-                onClick={onAddMade}
-                className="on-pastel min-h-[42px] px-3.5 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5"
-                style={{ background: 'var(--lilac)', color: '#11152a', border: '1px solid #11152a' }}
-              >
-                <Plus size={14} aria-hidden="true" /> Add {unit ? `a ${unit}` : 'piece'}
-              </button>
-            )}
-
-            {!localDossier?.vision && (
-              <button
-                type="button"
-                onClick={() => setDossierSheet('brief')}
-                className="min-h-[42px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5"
-                style={{ background: 'var(--brand-bg)', color: 'var(--brand-text-secondary)', border: '1px solid var(--edge)' }}
-              >
-                <Headphones size={13} aria-hidden="true" />
-                Brief the hosts
-              </button>
-            )}
-          </div>
-
-          {showComposer && (
-            <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
-              <UpdateBox project={project} onAddMade={onAddMade} label={where ? undefined : ROW_ASK} />
-            </div>
+          {!localDossier?.vision && (
+            <button
+              type="button"
+              onClick={() => setDossierSheet('brief')}
+              className="min-h-[44px] px-3 text-[13px] font-medium underline underline-offset-4 inline-flex items-center gap-1.5"
+              style={{ color: 'var(--brand-text-secondary)' }}
+            >
+              <Headphones size={13} aria-hidden="true" />
+              Brief the hosts
+            </button>
           )}
         </div>
+
+        {showComposer && (
+          <div className="pt-3 border-t" style={{ borderColor: 'var(--edge)' }}>
+            <UpdateBox project={project} onAddMade={onAddMade} label={where ? undefined : ROW_ASK} />
+          </div>
+        )}
       </div>
 
       {dossierSheet && (
@@ -349,9 +261,10 @@ export function ProjectBrief({
   )
 }
 
-/** Their last Update, in their words. Tap to fix it in place. */
+/** Their last Update, in their words. Tap to read or edit in place. */
 function LastUpdate({ projectId, text, day }: { projectId: string; text: string; day: string | null }) {
   const [editing, setEditing] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [draft, setDraft] = useState(text)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -376,12 +289,27 @@ function LastUpdate({ projectId, text, day }: { projectId: string; text: string;
   if (!editing) {
     return (
       <>
-        <p className="text-[13px] flex items-center gap-3" style={muted}>
-          <span>Your last update{day ? `, ${day}` : ''}</span>
-          <button onClick={() => setEditing(true)} className="min-h-[40px] underline underline-offset-2">Edit</button>
-        </p>
-        <button onClick={() => setEditing(true)} className="block w-full text-left text-[15px] leading-snug line-clamp-4" style={{ color: 'var(--brand-text-secondary)' }} aria-label="Edit your last update">
-          “{text}”
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] font-mono uppercase tracking-wider" style={muted}>
+            Last update{day ? ` · ${day}` : ''}
+          </p>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="text-[12px] font-medium underline underline-offset-2 min-h-[32px]"
+            style={muted}
+          >
+            Edit
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded(e => !e)}
+          className="block w-full text-left text-[15px] leading-relaxed"
+          style={{ color: 'var(--brand-text-secondary)' }}
+          aria-label={expanded ? 'Collapse last update' : 'Expand last update'}
+        >
+          <span className={expanded ? 'block' : 'line-clamp-3'}>“{text}”</span>
         </button>
       </>
     )

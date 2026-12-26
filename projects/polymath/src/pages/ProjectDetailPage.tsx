@@ -13,7 +13,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { Headphones, Loader2 } from 'lucide-react'
 import { useProjectStore } from '../stores/useProjectStore'
 import { api } from '../lib/apiClient'
 import { ProjectBrief } from '../components/projects/ProjectBrief'
@@ -288,46 +288,88 @@ export function ProjectDetailPage() {
             onCoverChanged={loadProjectDetails}
           />
 
-          {/* Where it is: one pill, opens the choices in place */}
-          <div className="mt-3 space-y-2">
-            {buried ? (
-              <span className="quiet-pill">In the graveyard</span>
-            ) : (
-              <button
-                type="button"
-                className="quiet-pill"
-                aria-expanded={stageOpen}
-                onClick={() => setStageOpen(o => !o)}
-              >
-                {(() => {
-                  // isBuildUpNext, not isUpNext: a project pinned by position
-                  // read "Later" here while the picker said Up next.
-                  const where = stage === 'build' ? (isBuildUpNext(project) ? 'Up next' : 'Later') : stage === 'active' ? 'Working on' : stageLabel
-                  return <span key={where} className="stage-pop inline-block">{where}</span>
-                })()}
-                {project.status !== 'completed' && ` · ${shapeLabel}`} {stageOpen ? '▴' : '▾'}
-              </button>
-            )}
+          {/* Single calm status + walk row; stage & studio mode open cleanly on tap */}
+          <div className="mt-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              {buried ? (
+                <span className="quiet-pill">In the graveyard</span>
+              ) : (
+                <button
+                  type="button"
+                  className="quiet-pill"
+                  aria-expanded={stageOpen}
+                  onClick={() => setStageOpen(o => !o)}
+                >
+                  {(() => {
+                    const where = studioMode === 'composting'
+                      ? 'Composting'
+                      : stage === 'build'
+                        ? (isBuildUpNext(project) ? 'Up next' : 'Later')
+                        : stage === 'active'
+                          ? 'Working on'
+                          : stageLabel
+                    return <span key={where} className="stage-pop inline-block">{where}</span>
+                  })()}
+                  {project.status !== 'completed' && ` · ${shapeLabel}`} {stageOpen ? '▴' : '▾'}
+                </button>
+              )}
+
+              {!buried && project.status !== 'completed' && (
+                <div
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full"
+                  style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
+                >
+                  <Headphones size={13} aria-hidden="true" />
+                  <MakeEpisodeLink
+                    request={{ mode: 'project', project_id: project.id }}
+                    label="5-min walk"
+                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold transition-opacity hover:opacity-80"
+                  />
+                </div>
+              )}
+            </div>
+
             {stageOpen && !buried && (
-              <div className="flex flex-wrap items-center gap-2">
-                <StagePicker project={project} />
-              </div>
-            )}
-            {stageOpen && !buried && project.status !== 'completed' && (
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Shape">
-                {SHAPES.map(sh => (
-                  <button
-                    key={sh.id}
-                    type="button"
-                    className="quiet-pill"
-                    data-on={shape === sh.id ? 'true' : undefined}
-                    aria-pressed={shape === sh.id}
-                    title={sh.hint}
-                    onClick={() => { void useProjectStore.getState().updateProject(project.id, { metadata: { ...project.metadata, ...shapeMetadata(sh.id) } }) }}
-                  >
-                    {sh.label}
-                  </button>
-                ))}
+              <div className="space-y-2.5 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StagePicker project={project} />
+                </div>
+                {project.status !== 'completed' && (
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Studio mode">
+                    {(['studio', 'composting'] as const).map(m => (
+                      <button
+                        key={m}
+                        type="button"
+                        className="quiet-pill"
+                        data-on={studioMode === m ? 'true' : undefined}
+                        aria-pressed={studioMode === m}
+                        onClick={() => {
+                          setStudioMode(m)
+                          void api.post('utilities?resource=studio-mode', { project_id: project.id, mode: m }).catch(() => {})
+                        }}
+                      >
+                        {m === 'studio' ? 'In the Studio' : 'Composting'}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {project.status !== 'completed' && (
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Shape">
+                    {SHAPES.map(sh => (
+                      <button
+                        key={sh.id}
+                        type="button"
+                        className="quiet-pill"
+                        data-on={shape === sh.id ? 'true' : undefined}
+                        aria-pressed={shape === sh.id}
+                        title={sh.hint}
+                        onClick={() => { void useProjectStore.getState().updateProject(project.id, { metadata: { ...project.metadata, ...shapeMetadata(sh.id) } }) }}
+                      >
+                        {sh.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
