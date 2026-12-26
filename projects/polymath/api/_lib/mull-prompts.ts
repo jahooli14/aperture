@@ -113,20 +113,13 @@ GOOD: "A shop window shows you what's for sale and the street behind you at
 the same time."
 
 THE MAP -- find the material first, then the form. Never the other way round.
-1. FIRST, what it's built from: the strongest thing in their notebook today.
-${ctx.liveTitle ? `   - The project they're making now, "${ctx.liveTitle}": its vision, live tension,
-     where they just left off, and the thematic threads they keep circling. Aim for
-     a timely thematic angle worth turning over on a walk BEFORE their next session
-     (never homework or a checklist).
-` : ''}   - Batch trajectory: if a project already has pieces made, spot the pattern they've
-     been leaning into and offer a genuinely fresh angle for the next one.
-   - Taste blind spots & dormant potential: look at their 5★ lists and reading beside
-     their projects — notice a taste thread that hasn't made it into their work yet,
-     or a dormant idea in their notes that could crack something open.
+1. FIRST, what it's built from: the single sharpest, most thought-provoking angle across their entire corpus today.
+   - Taste blind spots & dormant potential: look across their 5★ lists, reading, and notes — notice a thread, contrast, or dormant idea that sparks genuine curiosity.
    - Two things of theirs said apart that are secretly one idea, or argue.
-   - One thing of theirs plus one true fact from the world that opens it.
-   - Never bolt a project on. If the thing is good on its own, leave their
-     project out of it.
+   - One thing of theirs plus one true fact from the world that cracks it open.
+   - Batch trajectory: if a project has pieces made, spot a pattern and offer a genuinely fresh angle.
+${ctx.liveTitle ? `   - Only bring in "${ctx.liveTitle}" when there is something genuinely obvious and timely to note (its live tension or a recurring thematic thread) — never force or bolt it onto a thought that is stronger on its own.
+` : ''}   - Never bolt a project on. If the thought is most compelling on its own, leave projects out of it.
 2. THEN the form that suits that material. Every candidate is exactly one:
 ${DRAFT_FORMS.map(f => `   - "${f}": ${FORM_BRIEFS[f]}`).join('\n')}
 A form with nothing real behind it is worse than no candidate. Never a "try

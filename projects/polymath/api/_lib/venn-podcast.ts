@@ -505,8 +505,8 @@ export async function handleVennPodcast(
     waitUntil(notifyEpisodeReady(supabase, userId, (readyRow as EpisodeRow).title).catch(() => {}))
 
     // Save the hosts' pointed question back onto the target project's Living Dossier
-    // so it greets the user on the Studio Desk after their walk.
-    const hostTargetId = (readyRow as EpisodeRow).project_id ?? projectId ?? recipe.anchor_id ?? corpus.liveId ?? null
+    // only when this episode was actually about that project.
+    const hostTargetId = (readyRow as EpisodeRow).project_id ?? projectId ?? recipe.anchor_id ?? null
     const hostQ = parsed.host_question || (/\?\s*$/.test(parsed.carry) ? parsed.carry : null)
     if (hostTargetId && hostQ) {
       waitUntil((async () => {

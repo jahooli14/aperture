@@ -232,8 +232,10 @@ export function toItem(n: GraphNode): ThreadItem {
   }
 }
 
-/** Minimum semantic closeness before a loose note's ending is anchored to a project. */
-export const MIN_ANCHOR_SIM = 0.35
+/** Minimum semantic closeness before a loose note's ending is anchored to a project.
+ *  High bar (0.58): default episodes stay pure corpus-first thought-provoking topics
+ *  unless the thread is genuinely, obviously about an active project. */
+export const MIN_ANCHOR_SIM = 0.58
 
 /**
  * The active making project closest to the thread, where the closing question
