@@ -162,11 +162,13 @@ describe('pickThread', () => {
 describe('nearestMaking / threadRecipe / usage', () => {
   const pick = { pool: 'recent' as const, trigger: node('t', 'memory', 0, 2), links: [{ node: node('l', 'memory', 20, 100), sim: 0.94 }] }
   const nodes = [pick.trigger, pick.links[0].node, node('book', 'project', 10, 400, { making: true }), node('mix', 'project', 40, 400, { making: true }), node('idea', 'project', 5, 400)]
-  it('finds the nearest project being made, not an idea, and avoids the last one when another is close', () => {
+  it('finds the genuinely nearest active project (never an idea, never swaps to runner-up, and returns null when unrelated)', () => {
     expect(nearestMaking(pick, nodes, [])!.id).toBe('book')
-    expect(nearestMaking(pick, nodes, [{ anchor_id: 'book' }])!.id).toBe('book') // mix is not within 0.05
+    expect(nearestMaking(pick, nodes, [{ anchor_id: 'book' }])!.id).toBe('book')
     const close = [...nodes.filter(n => n.id !== 'mix'), node('mix', 'project', 13, 400, { making: true })]
-    expect(nearestMaking(pick, close, [{ anchor_id: 'book' }])!.id).toBe('mix')
+    expect(nearestMaking(pick, close, [{ anchor_id: 'book' }])!.id).toBe('book')
+    const farOnly = [pick.trigger, pick.links[0].node, node('far', 'project', 120, 400, { making: true })]
+    expect(nearestMaking(pick, farOnly, [])).toBeNull()
   })
   it('makes a thread recipe the checks can read', () => {
     const r = threadRecipe(pick, { question: 'Q?', claims: ['A case.'] }, { id: 'book', title: 'Book', lastSaid: 'did a bit' }, NOW)

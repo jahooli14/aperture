@@ -226,21 +226,28 @@ export function pickThread(
 export function toItem(n: GraphNode): ThreadItem {
   const t = n.at ? Date.parse(n.at) : NaN
   const month = Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : ''
-  return { kind: n.kind, id: n.id, title: n.title, said: n.said, month }
+  return {
+    kind: n.kind, id: n.id, title: n.title, said: n.said, month,
+    ...(n.kind === 'project' && !n.making ? { parked: true } : {}),
+  }
 }
 
+/** Minimum semantic closeness before a loose note's ending is anchored to a project. */
+export const MIN_ANCHOR_SIM = 0.35
+
 /**
- * The making project nearest to the thread, where the takeaway is tried.
- * Not the one the last episode used when another is nearly as close.
+ * The active making project closest to the thread, where the closing question
+ * or takeaway lands. Never swaps to a runner-up just to avoid repeating the
+ * last episode's anchor — variety belongs at the start (pickThread), never by
+ * bait-and-switching the ending.
  */
 export function nearestMaking(
   pick: ThreadPick,
   nodes: GraphNode[],
-  past: PastRecipe[],
+  _past: PastRecipe[],
 ): GraphNode | null {
   // Subject Fidelity: if the episode's own thread already starts on or directly
-  // links an actively-made project, stay on that project at the close — never
-  // bait-and-switch the ending onto a different project just for variety.
+  // links an actively-made project, stay on that project at the close.
   const threadProjects = [pick.trigger, ...pick.links.map(l => l.node)]
     .filter(n => n.kind === 'project' && n.making)
   if (threadProjects.length > 0) return threadProjects[0]
@@ -252,11 +259,8 @@ export function nearestMaking(
     .filter(n => n.kind === 'project' && n.making && n.vec)
     .map(n => ({ n, sim: cos(centre, n.vec!) }))
     .sort((a, b) => b.sim - a.sim)
-  if (!ranked.length) return null
-  const lastId = past[0]?.anchor_id ?? null
-  const top = ranked[0]
-  if (top.n.id !== lastId) return top.n
-  return ranked.find(r => r.n.id !== lastId && r.sim >= top.sim - 0.05)?.n ?? top.n
+  if (!ranked.length || ranked[0].sim < MIN_ANCHOR_SIM) return null
+  return ranked[0].n
 }
 
 /** What the checks treat as their own words: every quote the thread offers. Pure. */

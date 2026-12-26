@@ -46,6 +46,8 @@ export interface ThreadItem {
   /** What they said, or what it is, in whole sentences. */
   said: string
   month: string
+  /** True when kind === 'project' and the project is older/parked/composting (contrast only, never the closing focus). */
+  parked?: boolean
 }
 
 /**

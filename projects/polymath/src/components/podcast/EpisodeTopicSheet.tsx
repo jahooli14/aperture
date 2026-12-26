@@ -35,7 +35,7 @@ export function EpisodeTopicSheet({ open, onOpenChange, projects, notes, onPick 
 
   const pick = (c: TopicChoice) => {
     onOpenChange(false)
-    if (c.kind === 'project') onPick({ mode: 'venn', project_id: c.id })
+    if (c.kind === 'project') onPick({ mode: 'project', project_id: c.id })
     else onPick({ mode: 'custom', prompt: noteTopicPrompt(c.text) })
   }
   const send = () => {

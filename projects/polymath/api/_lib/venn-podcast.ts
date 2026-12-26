@@ -461,11 +461,9 @@ export async function handleVennPodcast(
       threads: parsed.threads,
       outside_lens: parsed.outside_lens,
       carry: parsed.carry,
-      // The project a step is tried on, so Talk back can be an Update on it. A question to
-      // think about belongs to no project.
-      project_id: insightPath && /\?\s*$/.test(parsed.carry)
-        ? null
-        : projectId ?? recipe.anchor_id ?? matchCarryProject(parsed.carry_project, corpus.making),
+      // Keep the episode wired to its active anchor project so Walk Mode's
+      // "Catch a thought" and the Studio Desk's "Ana & Cal asked" stay aligned.
+      project_id: projectId ?? recipe.anchor_id ?? matchCarryProject(parsed.carry_project, corpus.making),
     })
 
     const { audio, contentType, ext, seconds, model, turnStartSeconds } = await speakScript(parsed.turns, deadline - Date.now(), trace)

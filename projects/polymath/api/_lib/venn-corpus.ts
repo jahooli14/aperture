@@ -330,7 +330,7 @@ export async function gatherCorpus(
       outside_lens: e.outside_lens?.trim() || null,
     }))
 
-  const live = rawProjects.find(p => p.state === 'live')
+  const live = rawProjects.find(p => p.is_priority) ?? rawProjects.find(p => p.state === 'live')
   const liveId = live && making.some(m => m.id === live.id) ? live.id : null
 
   const farPool: FarThing[] = []

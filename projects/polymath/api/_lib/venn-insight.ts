@@ -52,7 +52,8 @@ const itemLine = (i: ThreadItem): string => {
   const when = i.month ? ` (${i.month})` : ''
   if (i.kind === 'memory') return `- A note${when}: "${scrubSaid(i.said)}"`
   if (i.kind === 'list_item') return `- On their lists${when}: ${i.title}. ${scrubSaid(i.said)}`
-  return `- A project of theirs: ${i.title}. ${scrubSaid(i.said)}`
+  if (i.parked) return `- An older/parked project of theirs${when} (contrast/memory only — NOT actively being worked on): ${i.title}. ${scrubSaid(i.said)}`
+  return `- A project they are actively working on: ${i.title}. ${scrubSaid(i.said)}`
 }
 
 export function connectionPrompt(items: ThreadItem[]): string {
