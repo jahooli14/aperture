@@ -21,6 +21,40 @@ export interface MakingProject {
   made: string | null
 }
 
+export interface CommitmentProject {
+  id: string
+  is_priority?: boolean | null
+  metadata?: Record<string, unknown> | null
+}
+
+/**
+ * Overarching Commitment Integrity rule:
+ * - A project is actively being made iff its stage is 'active' AND it is not
+ *   in 'composting' mode (composting = gathering quietly, never an active desk target).
+ * - Singular flagship exclusivity: 'big' projects (e.g. a novel, album, film,
+ *   major build) are high-commitment flagships that people don't half-work on
+ *   two at once. When a priority 'big' project is active in the studio, other
+ *   non-priority 'big' projects stay background/ideas rather than competing
+ *   for an episode's closing focus. Ongoing and quick practices can coexist freely.
+ */
+export function isActivelyMakingProject(
+  project: CommitmentProject,
+  allProjects: CommitmentProject[],
+): boolean {
+  const meta = (project.metadata ?? {}) as Record<string, unknown>
+  if (meta.stage !== 'active') return false
+  if (meta.studio_mode === 'composting') return false
+  if (meta.shape === 'big' && !project.is_priority) {
+    const hasPriorityBig = allProjects.some(other => {
+      if (other.id === project.id || !other.is_priority) return false
+      const om = (other.metadata ?? {}) as Record<string, unknown>
+      return om.stage === 'active' && om.studio_mode !== 'composting' && om.shape === 'big'
+    })
+    if (hasPriorityBig) return false
+  }
+  return true
+}
+
 const OWN_MOVE_FROM = ['closeout', 'reshape', 'answer', 'user']
 
 /** Strips the app's "Done when …" tail from a move. */

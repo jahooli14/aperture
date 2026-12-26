@@ -238,13 +238,19 @@ export function nearestMaking(
   nodes: GraphNode[],
   past: PastRecipe[],
 ): GraphNode | null {
+  // Subject Fidelity: if the episode's own thread already starts on or directly
+  // links an actively-made project, stay on that project at the close — never
+  // bait-and-switch the ending onto a different project just for variety.
+  const threadProjects = [pick.trigger, ...pick.links.map(l => l.node)]
+    .filter(n => n.kind === 'project' && n.making)
+  if (threadProjects.length > 0) return threadProjects[0]
+
   const vecs = [pick.trigger, ...pick.links.map(l => l.node)].map(n => n.vec).filter((v): v is number[] => !!v)
   if (!vecs.length) return null
   const centre = vecs[0].map((_, i) => vecs.reduce((s, v) => s + v[i], 0) / vecs.length)
-  const linked = new Set(pick.links.filter(l => l.node.kind === 'project').map(l => nodeKey(l.node)))
   const ranked = nodes
     .filter(n => n.kind === 'project' && n.making && n.vec)
-    .map(n => ({ n, sim: cos(centre, n.vec!) + (linked.has(nodeKey(n)) ? 0.05 : 0) }))
+    .map(n => ({ n, sim: cos(centre, n.vec!) }))
     .sort((a, b) => b.sim - a.sim)
   if (!ranked.length) return null
   const lastId = past[0]?.anchor_id ?? null

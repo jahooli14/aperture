@@ -7,7 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { userSaid } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
-import { lastSaid, madeLine, wholeSaid, type MakingProject } from './venn-carry.js'
+import { isActivelyMakingProject, lastSaid, madeLine, wholeSaid, type MakingProject } from './venn-carry.js'
 import { isAppSuggested } from './mull-corpus.js'
 import { loadPortrait } from './portrait.js'
 import { NOT_THE_WORK, type FarThing, type PastRecipe, type PatternLine } from './venn-recipe.js'
@@ -137,7 +137,7 @@ export async function gatherCorpus(
   const [projectsRes, recentNotesRes, olderNotesRes, tasteRes, readingRes, pastRows, outputsRes, allListRes, portrait] = await Promise.all([
     supabase
       .from('projects')
-      .select('id, title, description, status, state, up_next_position, last_closeout_text, metadata, last_active')
+      .select('id, title, description, status, state, is_priority, up_next_position, last_closeout_text, metadata, last_active')
       .eq('user_id', userId)
       .not('status', 'in', '("abandoned","graveyard","archived")')
       .order('last_active', { ascending: false, nullsFirst: false })
@@ -194,6 +194,7 @@ export async function gatherCorpus(
     description?: string | null
     status?: string
     state?: string
+    is_priority?: boolean | null
     up_next_position?: number | null
     last_closeout_text?: string | null
     metadata?: Record<string, unknown> | null
@@ -233,11 +234,15 @@ export async function gatherCorpus(
   // first four episodes were about the app.
   const ownWork = rawProjects.filter(p => targetIds.has(p.id) || (!NOT_THE_WORK.test(p.title.trim()) && !isAppSuggested(p)))
   const formatted = ownWork.map(formatProj)
-  // Making now first, then the build list: the build list alone had steered
-  // an episode onto a QR code and a stencil while five things were being made.
+  const activeOwnWork = ownWork.filter(p => isActivelyMakingProject(p, ownWork))
+  const activeIdSet = new Set(activeOwnWork.map(p => p.id))
+  // Active In-the-Studio projects first (priority first), then build list only if none active.
   const focusProjects = targetIds.size > 0
     ? formatted.filter(p => targetIds.has(p.id))
-    : [...formatted.filter(p => p.stage === 'active'), ...formatted.filter(p => p.stage === 'build')].slice(0, 6)
+    : [
+        ...formatted.filter(p => activeIdSet.has(p.id)),
+        ...(activeIdSet.size === 0 ? formatted.filter(p => p.stage === 'build') : []),
+      ].slice(0, 6)
 
   const outputs = new Map<string, { n: number; latest: string | null }>()
   for (const o of (outputsRes.data ?? []) as { project_id?: string | null; made_on?: string | null }[]) {
@@ -247,12 +252,14 @@ export async function gatherCorpus(
     if (o.made_on && (!cur.latest || o.made_on > cur.latest)) cur.latest = o.made_on
     outputs.set(o.project_id, cur)
   }
-  // A project they picked for this episode counts as being made, so the
-  // episode is about it even when it sits on the build list or in ideas.
-  const making: MakingProject[] = [
-    ...ownWork.filter(p => targetIds.has(p.id)),
-    ...ownWork.filter(p => !targetIds.has(p.id) && ((p.metadata ?? {}) as Record<string, unknown>).stage === 'active'),
-  ]
+  // When an episode was explicitly requested on specific project(s), lock making
+  // to those targets so the closing takeaway never drifts to another project.
+  // Otherwise, only truly active In-the-Studio projects (respecting Composting
+  // and singular flagship exclusivity) are eligible.
+  const makingSource = targetIds.size > 0
+    ? ownWork.filter(p => targetIds.has(p.id))
+    : activeOwnWork
+  const making: MakingProject[] = makingSource
     .slice(0, 6)
     .map(p => ({
       id: p.id,

@@ -190,11 +190,40 @@ describe('nearestMaking / threadRecipe / usage', () => {
 })
 
 import { aboutTheApp } from './venn-thread.js'
+import { isActivelyMakingProject } from './venn-carry.js'
 describe('aboutTheApp', () => {
   it('keeps notes about the app out and lets the work in', () => {
     expect(aboutTheApp('Aperture large screen UI impressions')).toBe(true)
     expect(aboutTheApp('an accidental double FAB in the productivity app I am making')).toBe(true)
     expect(aboutTheApp('the dog needs to show up earlier in the book')).toBe(false)
     expect(aboutTheApp('I love an app that does one thing')).toBe(false)
+  })
+})
+
+describe('Commitment Integrity & Subject Fidelity', () => {
+  it('excludes composting projects and non-priority big flagships when a priority big flagship is active', () => {
+    const all = [
+      { id: 'main-book', is_priority: true, metadata: { stage: 'active', shape: 'big', studio_mode: 'studio' } },
+      { id: 'other-book', is_priority: false, metadata: { stage: 'active', shape: 'big', studio_mode: 'studio' } },
+      { id: 'mixes', is_priority: false, metadata: { stage: 'active', shape: 'ongoing', studio_mode: 'studio' } },
+      { id: 'compost-art', is_priority: false, metadata: { stage: 'active', shape: 'ongoing', studio_mode: 'composting' } },
+      { id: 'parked-idea', is_priority: false, metadata: { stage: 'idea', shape: 'big' } },
+    ]
+    expect(isActivelyMakingProject(all[0], all)).toBe(true)
+    expect(isActivelyMakingProject(all[1], all)).toBe(false) // singular flagship exclusivity
+    expect(isActivelyMakingProject(all[2], all)).toBe(true)  // ongoing practice coexists with flagship
+    expect(isActivelyMakingProject(all[3], all)).toBe(false) // composting is not actively being made
+    expect(isActivelyMakingProject(all[4], all)).toBe(false) // idea is not actively being made
+  })
+
+  it('never bait-and-switches the closing anchor when the episode thread already directly involves an active project', () => {
+    const main = node('main', 'project', 10, 400, { making: true })
+    const other = node('other', 'project', 11, 400, { making: true })
+    const threadOnMain = {
+      pool: 'recent' as const,
+      trigger: node('n1', 'memory', 10, 2),
+      links: [{ node: main, sim: 0.99 }],
+    }
+    expect(nearestMaking(threadOnMain, [threadOnMain.trigger, main, other], [{ anchor_id: 'main' }])!.id).toBe('main')
   })
 })

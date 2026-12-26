@@ -8,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { userSaid } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
 import { isAppSuggested } from './mull-corpus.js'
-import { wholeSaid } from './venn-carry.js'
+import { isActivelyMakingProject, wholeSaid } from './venn-carry.js'
 import { NOT_THE_WORK, type PastRecipe } from './venn-recipe.js'
 import {
   bumpedUsage, parseVec, usageFromRecipes, type GraphNode, type ThreadPick, type Usage,
@@ -38,7 +38,7 @@ export async function loadGraphNodes(supabase: SupabaseClient, userId: string): 
       .limit(400),
     supabase
       .from('projects')
-      .select('id, title, description, status, metadata, created_at, embedding')
+      .select('id, title, description, status, is_priority, metadata, created_at, embedding')
       .eq('user_id', userId)
       .not('status', 'in', '("abandoned","graveyard","archived")')
       .not('embedding', 'is', null)
@@ -75,16 +75,17 @@ export async function loadGraphNodes(supabase: SupabaseClient, userId: string): 
     })
   }
 
-  for (const p of (projRes.data ?? []) as unknown as {
-    id: string; title: string; description?: string | null; metadata?: Record<string, unknown> | null; created_at?: string; embedding: unknown
-  }[]) {
+  const rawProjs = (projRes.data ?? []) as unknown as {
+    id: string; title: string; description?: string | null; is_priority?: boolean | null; metadata?: Record<string, unknown> | null; created_at?: string; embedding: unknown
+  }[]
+  for (const p of rawProjs) {
     if (NOT_THE_WORK.test(p.title.trim()) || isAppSuggested(p as never)) continue
     const description = clean(p.description ?? '')
     nodes.push({
       kind: 'project', id: p.id, title: p.title.slice(0, 80),
       said: description ? wholeSaid(description, 260) : 'A project of theirs.',
       at: p.created_at ?? null, vec: parseVec(p.embedding),
-      making: ((p.metadata ?? {}) as Record<string, unknown>).stage === 'active',
+      making: isActivelyMakingProject(p, rawProjs),
     })
   }
   return nodes
