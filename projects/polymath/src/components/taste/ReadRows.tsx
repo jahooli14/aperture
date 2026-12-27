@@ -28,6 +28,8 @@ export function ReadRows({ articles, empty }: { articles: Article[]; empty?: str
               src={a.thumbnail_url}
               alt=""
               loading="lazy"
+              decoding="async"
+              onError={e => { e.currentTarget.style.display = 'none' }}
               className="w-16 h-16 rounded-[10px] object-cover flex-shrink-0 border"
               style={{ borderColor: 'var(--edge-bold)' }}
             />

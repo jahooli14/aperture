@@ -34,26 +34,31 @@ export function CoverImg({ src, frame, alt = '', className = '', style, priority
   priority?: boolean
 }) {
   const [whole, setWhole] = useState<{ src: string; bg: string } | null>(null)
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null)
   const showWhole = whole?.src === src
+  const isBroken = brokenSrc === src
   return (
     <div
       className={`relative w-full overflow-hidden ${className}`}
-      style={{ aspectRatio: String(frame), background: showWhole ? whole.bg : undefined, ...style }}
+      style={{ aspectRatio: String(frame), background: showWhole ? whole.bg : COVER_PAPER, ...style }}
     >
-      <img
-        src={src}
-        alt={alt}
-        loading={priority ? 'eager' : 'lazy'}
-        decoding="async"
-        {...(priority ? { fetchpriority: 'high' } : {})}
-        crossOrigin="anonymous"
-        onLoad={e => {
-          const img = e.currentTarget
-          if (fitsFrame(img.naturalWidth, img.naturalHeight, frame)) setWhole(null)
-          else setWhole({ src, bg: edgeColour(img) })
-        }}
-        className={`absolute inset-0 w-full h-full block ${showWhole ? 'object-contain' : 'object-cover'}`}
-      />
+      {!isBroken && (
+        <img
+          src={src}
+          alt={alt}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          {...(priority ? { fetchpriority: 'high' } : {})}
+          crossOrigin="anonymous"
+          onLoad={e => {
+            const img = e.currentTarget
+            if (fitsFrame(img.naturalWidth, img.naturalHeight, frame)) setWhole(null)
+            else setWhole({ src, bg: edgeColour(img) })
+          }}
+          onError={() => setBrokenSrc(src)}
+          className={`absolute inset-0 w-full h-full block ${showWhole ? 'object-contain' : 'object-cover'}`}
+        />
+      )}
     </div>
   )
 }

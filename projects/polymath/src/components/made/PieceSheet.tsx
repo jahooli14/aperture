@@ -246,7 +246,15 @@ export function PieceSheet({
       )}
       {item.kind === 'link' && item.link && (
         <a href={item.link} target="_blank" rel="noreferrer" className="glass-card-subtle flex items-center gap-3 p-3 rounded-xl">
-          {item.link_meta?.image && <img src={item.link_meta.image} alt="" className="h-14 w-14 rounded-lg object-cover flex-shrink-0" />}
+          {item.link_meta?.image && (
+            <img
+              src={item.link_meta.image}
+              alt=""
+              decoding="async"
+              onError={e => { e.currentTarget.style.display = 'none' }}
+              className="h-14 w-14 rounded-lg object-cover flex-shrink-0"
+            />
+          )}
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] truncate" style={{ color: 'var(--brand-text-primary)' }}>{item.link_meta?.title ?? item.link}</span>
             <span className="block text-[13px]" style={{ color: 'var(--brand-text-muted)' }}>

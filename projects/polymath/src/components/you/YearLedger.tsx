@@ -60,16 +60,34 @@ function spanLabel(from: string, to: string): string {
   return `${shortDay(from)} – ${shortDay(to)}`
 }
 
+const YEAR_LEDGER_CACHE_KEY = 'year-ledger:v1'
+
+function readCachedYear(): Year | null {
+  try {
+    const raw = localStorage.getItem(YEAR_LEDGER_CACHE_KEY)
+    return raw ? (JSON.parse(raw) as Year) : null
+  } catch {
+    return null
+  }
+}
+
 export function YearLedger() {
-  const [year, setYear] = useState<Year | null>(null)
+  const [year, setYear] = useState<Year | null>(() => readCachedYear())
   const [failed, setFailed] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const [filterProjectId, setFilterProjectId] = useState<string | null>(null)
+  const [brokenThumbIds, setBrokenThumbIds] = useState<Set<string>>(() => new Set())
 
   useEffect(() => {
     api.get(`utilities?resource=mirror&span=year&tz=${new Date().getTimezoneOffset()}`)
-      .then((d: unknown) => setYear((d as { year?: Year }).year ?? null))
-      .catch(() => setFailed(true))
+      .then((d: unknown) => {
+        const next = (d as { year?: Year }).year ?? null
+        setYear(next)
+        if (next) {
+          try { localStorage.setItem(YEAR_LEDGER_CACHE_KEY, JSON.stringify(next)) } catch { /* ignore */ }
+        }
+      })
+      .catch(() => { if (!year) setFailed(true) })
   }, [])
 
   const range = useMemo(() => {
@@ -270,10 +288,18 @@ export function YearLedger() {
                     <ul className="space-y-1.5">
                       {outputs.map(out => (
                         <li key={out.id} className="flex items-start gap-2.5">
-                          {out.thumb && (
+                          {out.thumb && !brokenThumbIds.has(out.id) && (
                             <img
                               src={out.thumb}
                               alt=""
+                              loading="lazy"
+                              decoding="async"
+                              onError={() => setBrokenThumbIds(prev => {
+                                if (prev.has(out.id)) return prev
+                                const next = new Set(prev)
+                                next.add(out.id)
+                                return next
+                              })}
                               className="h-9 w-9 rounded-md object-cover shrink-0 border mt-0.5"
                               style={{ borderColor: 'var(--edge)' }}
                             />

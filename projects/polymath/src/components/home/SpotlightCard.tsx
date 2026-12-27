@@ -64,6 +64,11 @@ export function SpotlightCard() {
               src={spot.image}
               alt=""
               loading="lazy"
+              decoding="async"
+              onError={e => {
+                const parent = e.currentTarget.parentElement
+                if (parent) parent.style.display = 'none'
+              }}
               className="w-full h-full object-cover"
             />
           </div>

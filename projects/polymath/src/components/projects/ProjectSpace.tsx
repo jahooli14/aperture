@@ -12,7 +12,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Link2, Mic, Plus } from 'lucide-react'
-import { loadSpace } from '../../lib/projectSpace'
+import { loadSpace, readCachedSpace } from '../../lib/projectSpace'
 import { entriesOf, photosOf, shortDate, stageOf, withoutLatestUpdate, type Entry, type SpaceData, type SpaceNote } from '../../lib/projectSpaceOps'
 import { projectShape } from '../../lib/projectShape'
 import { MadeTile } from '../made/MadeTile'
@@ -42,9 +42,10 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpda
   /** The Studio Desk above already hosts Log update + Drop a piece. */
   hideAddControls?: boolean
 }) {
-  const [raw, setData] = useState<SpaceData>(EMPTY)
+  const cachedSpace = readCachedSpace(project.id)
+  const [raw, setData] = useState<SpaceData>(() => cachedSpace ?? EMPTY)
   const data = lastUpdateAbove ? withoutLatestUpdate(raw) : raw
-  const [loaded, setLoaded] = useState(false)
+  const [loaded, setLoaded] = useState(() => !!cachedSpace)
   const [adding, setAdding] = useState<AddMode | null>(null)
   const [files, setFiles] = useState<File[]>([])
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -62,7 +63,8 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpda
 
   useEffect(() => {
     let cancelled = false
-    setData(EMPTY)
+    const hit = readCachedSpace(project.id)
+    setData(hit ?? EMPTY)
     setLoaded(false)
     setEditorBelow(false)
     loadSpace(project.id)
@@ -132,7 +134,14 @@ export function ProjectSpace({ project, addingMade, onAddingMadeChange, lastUpda
             <MadeTile key={p.key} item={p.item} showNumber={data.made.length > 1} onOpen={() => setPieceId(p.item.id)} />
           ) : (
             <button key={p.key} onClick={() => setEditingId(p.note.id)} className="relative aspect-square rounded-xl overflow-hidden" style={{ background: 'var(--glass-surface)' }} aria-label={p.note.text || `Photo from ${shortDate(p.at)}`}>
-              <img src={p.url} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+              <img
+                src={p.url}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onError={e => { e.currentTarget.style.display = 'none' }}
+                className="absolute inset-0 w-full h-full object-cover"
+              />
             </button>
           ))}
         </div>

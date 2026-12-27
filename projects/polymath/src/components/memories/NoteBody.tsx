@@ -59,7 +59,17 @@ export function NoteBody({ memory }: { memory: Memory }) {
         <div className={`mt-4 grid gap-4 ${memory.image_urls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {memory.image_urls.map((url, i) => (
             <div key={i} className="aspect-[4/3] rounded-xl overflow-hidden bg-[var(--raised)]" style={{ border: '1px solid var(--edge)' }}>
-              <img src={url} alt={`Attachment ${i + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+              <img
+                src={url}
+                alt={`Attachment ${i + 1}`}
+                loading="lazy"
+                decoding="async"
+                onError={e => {
+                  const parent = e.currentTarget.parentElement
+                  if (parent) parent.style.display = 'none'
+                }}
+                className="w-full h-full object-cover"
+              />
             </div>
           ))}
         </div>

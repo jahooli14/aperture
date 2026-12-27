@@ -8,23 +8,34 @@ declare let self: ServiceWorkerGlobalScope
 // Clean up old caches
 cleanupOutdatedCaches()
 
-const IMAGE_CACHE_NAME = 'theseus-img-v1'
+const IMAGE_CACHE_NAME = 'theseus-img-v2'
 const IMAGE_CACHE_MAX_ENTRIES = 250
 
+const SUPABASE_STORAGE_IMG = /\/storage\/v1\/object\/(?:sign|public)\//i
+
+/**
+ * Only intercept Supabase Storage images in the SW:
+ * 1. They have rotating `?token=...` query params that break browser HTTP cache,
+ *    so keying canonically by `origin + pathname` gives instant disk hits all week.
+ * 2. Supabase Storage sends CORS headers (`Access-Control-Allow-Origin: *`), so
+ *    fetching with `mode: 'cors'` returns a real 200 response (never opaque).
+ *
+ * Third-party cover-art CDNs (TMDB, Open Library, Wikimedia, SoundCloud, etc.)
+ * are intentionally NOT intercepted here: returning opaque `no-cors` responses
+ * from `event.respondWith` can leave `<img>` tags stuck loading in Chromium/WebKit.
+ * The browser's native HTTP cache handles them directly.
+ */
 function isCacheableImageRequest(request: Request, url: URL): boolean {
   if (request.method !== 'GET') return false
-  if (url.pathname.startsWith('/api/')) return false
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+  if (!SUPABASE_STORAGE_IMG.test(url.pathname)) return false
   if (request.destination === 'image') return true
-  return /\/storage\/v1\/object\/(?:sign|public)\/.*\.(?:png|jpe?g|webp|gif|avif)$/i.test(url.pathname)
+  return /\.(?:png|jpe?g|webp|gif|avif)$/i.test(url.pathname)
 }
 
 /** Strip rotating Supabase ?token=... so the same file stays a cache hit all week. */
 function canonicalImageKey(url: URL): string {
-  if (/\/storage\/v1\/object\/(?:sign|public)\//.test(url.pathname)) {
-    return `${url.origin}${url.pathname}`
-  }
-  return url.href
+  return `${url.origin}${url.pathname}`
 }
 
 async function trimImageCache(cache: Cache): Promise<void> {
@@ -34,9 +45,9 @@ async function trimImageCache(cache: Cache): Promise<void> {
   await Promise.all(keys.slice(0, excess).map(k => cache.delete(k)))
 }
 
-// One-off cleanup of legacy cover cache experiment
+// Cleanup legacy image caches (including v1 which previously cached opaque third-party responses)
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.delete('pm-images-v1'))
+  event.waitUntil(Promise.all([caches.delete('pm-images-v1'), caches.delete('theseus-img-v1')]))
 })
 
 // Allow the app to evict a specific image immediately when a cover or photo is replaced
@@ -76,13 +87,13 @@ try {
 
 // --- Custom Logic (Image Cache, Share Target & Sync) ---
 
-// Fetch event - handle instant image caching, share target, and specific API overrides
+// Fetch event - handle instant Supabase image caching, share target, and specific API overrides
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
 
-  // Instant CacheFirst for images (covers, piece photos, list art), keyed canonically
-  // so Supabase signed-token rotations still hit disk in < 5ms.
+  // Instant CacheFirst for Supabase Storage images (covers, piece photos, note photos),
+  // keyed canonically so signed-token rotations still hit disk in < 5ms.
   if (isCacheableImageRequest(request, url)) {
     const cacheKey = canonicalImageKey(url)
     event.respondWith(
@@ -90,8 +101,8 @@ self.addEventListener('fetch', (event) => {
         const cache = await caches.open(IMAGE_CACHE_NAME)
         const cached = await cache.match(cacheKey)
         if (cached) return cached
-        const response = await fetch(request)
-        if (response && (response.ok || response.type === 'opaque')) {
+        const response = await fetch(url.href, { mode: 'cors', credentials: 'omit' })
+        if (response && response.ok && response.type !== 'opaque') {
           void cache.put(cacheKey, response.clone()).then(() => trimImageCache(cache)).catch(() => {})
         }
         return response

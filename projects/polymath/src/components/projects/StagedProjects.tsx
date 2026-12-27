@@ -130,7 +130,16 @@ function ProjectRow({ project, thumb, line, action }: {
           style={{ background: pastel.bg, border: '1px solid var(--edge)' }}
           aria-hidden="true"
         >
-          {cover && <img src={cover} alt="" loading="lazy" className="w-full h-full object-cover block" />}
+          {cover && (
+            <img
+              src={cover}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onError={e => { e.currentTarget.style.display = 'none' }}
+              className="w-full h-full object-cover block"
+            />
+          )}
         </span>
         <span className="min-w-0">
           <span className="block text-[15px] font-semibold leading-snug line-clamp-1">{project.title}</span>
