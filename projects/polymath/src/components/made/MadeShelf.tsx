@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowUpDown, Check, Image as ImageIcon, Plus } from 'lucide-react'
-import { listOutputs, type ProjectOutput } from '../../lib/projectOutputs'
+import { listOutputs, readCachedOutputs, type ProjectOutput } from '../../lib/projectOutputs'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { setProjectCoverFromOutput, resetProjectCoverToAI } from '../../hooks/useProjectCover'
 import { useProjectStore } from '../../stores/useProjectStore'
@@ -44,8 +44,9 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
   const { addToast } = useToast()
   const updateProject = useProjectStore(s => s.updateProject)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
-  const [rawItems, setRawItems] = useState<ProjectOutput[]>([])
-  const [available, setAvailable] = useState(false)
+  const cachedShelf = readCachedOutputs(project.id)
+  const [rawItems, setRawItems] = useState<ProjectOutput[]>(() => cachedShelf?.items ?? [])
+  const [available, setAvailable] = useState(() => cachedShelf?.available ?? false)
   const [showAll, setShowAll] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [reordering, setReordering] = useState(false)
@@ -71,6 +72,8 @@ export function MadeShelf({ project, adding, onAddingChange }: { project: Projec
 
   useEffect(() => {
     let cancelled = false
+    const hit = readCachedOutputs(project.id)
+    if (hit) { setRawItems(hit.items); setAvailable(hit.available) }
     listOutputs(project.id)
       .then(r => { if (!cancelled) { setRawItems(r.items); setAvailable(r.available) } })
       .catch(() => { /* a failed read shows nothing, not an error card */ })

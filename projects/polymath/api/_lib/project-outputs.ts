@@ -71,15 +71,26 @@ export async function fetchLinkMeta(link: string): Promise<LinkMeta | null> {
   try {
     const oe = oembedUrl(link)
     if (oe) {
-      const r = await fetch(oe, { signal: AbortSignal.timeout(META_TIMEOUT_MS) })
-      if (r.ok) return readOembed(await r.json())
+      try {
+        const r = await fetch(oe, { signal: AbortSignal.timeout(META_TIMEOUT_MS) })
+        if (r.ok) {
+          const parsed = readOembed(await r.json())
+          if (parsed.title || parsed.image) return parsed
+        }
+      } catch {
+        // Fall through to Open Graph HTML fetch
+      }
     }
     const r = await fetch(link, {
       redirect: 'follow', signal: AbortSignal.timeout(META_TIMEOUT_MS),
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Polymath/1.0)', Accept: 'text/html,*/*' },
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
     })
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('html')) return null
-    const meta = readOpenGraph((await r.text()).slice(0, 300_000))
+    const meta = readOpenGraph((await r.text()).slice(0, 300_000), r.url || link)
     // A bot wall's title is not the page's.
     return meta.title && detectBotWallText(meta.title, meta.title) ? { ...meta, title: undefined } : meta
   } catch {

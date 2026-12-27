@@ -24,14 +24,30 @@ export function cleanLink(raw: unknown): string | null {
 export function oembedUrl(link: string): string | null {
   const host = new URL(link).hostname.replace(/^www\./, '')
   const enc = encodeURIComponent(link)
-  if (host === 'soundcloud.com' || host === 'on.soundcloud.com') return `https://soundcloud.com/oembed?format=json&url=${enc}`
-  if (host === 'mixcloud.com') return `https://app.mixcloud.com/oembed/?format=json&url=${enc}`
+  if (host === 'soundcloud.com' || host === 'on.soundcloud.com' || host === 'm.soundcloud.com') return `https://soundcloud.com/oembed?format=json&url=${enc}`
+  if (host === 'mixcloud.com' || host === 'm.mixcloud.com') return `https://app.mixcloud.com/oembed/?format=json&url=${enc}`
   if (host === 'youtube.com' || host === 'youtu.be' || host === 'm.youtube.com') return `https://www.youtube.com/oembed?format=json&url=${enc}`
   if (host === 'vimeo.com') return `https://vimeo.com/api/oembed.json?url=${enc}`
+  if (host === 'open.spotify.com') return `https://open.spotify.com/oembed?url=${enc}`
   return null
 }
 
-const https = (v: unknown) => (typeof v === 'string' && v.startsWith('https://') ? decode(v) : undefined)
+const https = (v: unknown, baseUrl?: string): string | undefined => {
+  if (typeof v !== 'string') return undefined
+  const raw = decode(v.trim())
+  if (!raw) return undefined
+  if (raw.startsWith('https://')) return raw
+  if (raw.startsWith('//')) return `https:${raw}`
+  if (baseUrl && raw.startsWith('/')) {
+    try {
+      const resolved = new URL(raw, baseUrl).toString()
+      return resolved.startsWith('https://') ? resolved : undefined
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
+}
 const text = (v: unknown, max = TITLE_MAX) => (typeof v === 'string' && v.trim() ? decode(v.trim()).slice(0, max) : undefined)
 
 function decode(s: string): string {
@@ -43,16 +59,19 @@ export function readOembed(json: unknown): LinkMeta {
   return { title: text(j.title), image: https(j.thumbnail_url), site: text(j.provider_name, 40) }
 }
 
-/** og:title / og:image / og:site_name from a page's head; <title> as a fallback. */
-export function readOpenGraph(html: string): LinkMeta {
+/** og:title / og:image / twitter:image / og:site_name from a page's head; <title> as a fallback. */
+export function readOpenGraph(html: string, baseUrl?: string): LinkMeta {
   const head = html.slice(0, 200_000)
   const og = (prop: string) => {
     const re = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*>`, 'i')
     const tag = head.match(re)?.[0]
-    return tag?.match(/content=["']([^"']*)["']/i)?.[1]
+    if (!tag) return undefined
+    const m = tag.match(/content="([^"]*)"/i) ?? tag.match(/content='([^']*)'/i)
+    return m?.[1]
   }
-  const title = og('og:title') ?? head.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]
-  return { title: text(title), image: https(og('og:image')), site: text(og('og:site_name'), 40) }
+  const title = og('og:title') ?? og('twitter:title') ?? head.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]
+  const rawImg = og('og:image:secure_url') ?? og('og:image') ?? og('twitter:image') ?? og('twitter:image:src')
+  return { title: text(title), image: https(rawImg, baseUrl), site: text(og('og:site_name'), 40) }
 }
 
 /** YYYY-MM-DD, not in the future, not before 1970. Anything else: today. */

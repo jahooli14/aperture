@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link2, Music } from 'lucide-react'
-import { listOutputs, type ProjectOutput } from '../../lib/projectOutputs'
+import { listOutputs, readCachedOutputs, type ProjectOutput } from '../../lib/projectOutputs'
 import { pieceName } from '../../lib/projectOutputsOps'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { PieceSheet } from '../made/PieceSheet'
@@ -62,8 +62,10 @@ function linkHost(item: ProjectOutput): string {
 export function MadeView({ notes = [] }: { notes?: Memory[] }) {
   const projects = useProjectStore(s => s.allProjects)
   const fetchProjects = useProjectStore(s => s.fetchProjects)
-  const [items, setItems] = useState<ProjectOutput[] | null>(null)
-  const [available, setAvailable] = useState(true)
+  const initialCache = useMemo(() => readCachedOutputs(), [])
+  const [items, setItems] = useState<ProjectOutput[] | null>(() => initialCache?.items ?? null)
+  const [available, setAvailable] = useState(() => initialCache?.available ?? true)
+  const [brokenArtIds, setBrokenArtIds] = useState<Set<string>>(() => new Set())
   const [viewMode, setViewMode] = useState<'sheet' | 'project'>('sheet')
   const [openId, setOpenId] = useState<string | null>(null)
   const open = useMemo(() => (openId && items ? items.find(i => i.id === openId) ?? null : null), [items, openId])
@@ -233,7 +235,7 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
 
       {available && (items?.length ?? 0) > 0 && viewMode === 'sheet' && (
         <div className="space-y-8">
-          {monthGroups.map(([monthKey, { label, list }]) => (
+          {monthGroups.map(([monthKey, { label, list }], groupIdx) => (
             <section key={monthKey} className="space-y-3.5">
               <div className="flex items-center gap-3">
                 <h2
@@ -246,8 +248,10 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
               </div>
 
               <div className="grid grid-cols-2 gap-3.5">
-                {list.map(item => {
-                  const art = item.kind === 'image' ? item.url : item.link_meta?.image
+                {list.map((item, itemIdx) => {
+                  const rawArt = item.kind === 'image' ? item.url : item.link_meta?.image
+                  const art = rawArt && !brokenArtIds.has(item.id) ? rawArt : null
+                  const isEarly = groupIdx === 0 && itemIdx < 6
                   const caption = proofCaption(item)
                   const projectTitle = titleOf(item.project_id)
 
@@ -273,7 +277,21 @@ export function MadeView({ notes = [] }: { notes?: Memory[] }) {
                       >
                         {art ? (
                           <>
-                            <img src={art} alt="" loading="lazy" className="w-full h-full object-cover" />
+                            <img
+                              src={art}
+                              alt=""
+                              loading={isEarly ? 'eager' : 'lazy'}
+                              decoding="async"
+                              onError={() => {
+                                setBrokenArtIds(prev => {
+                                  if (prev.has(item.id)) return prev
+                                  const next = new Set(prev)
+                                  next.add(item.id)
+                                  return next
+                                })
+                              }}
+                              className="w-full h-full object-cover"
+                            />
                             {item.kind === 'link' && (
                               <span
                                 className="absolute top-2 right-2 px-2 py-0.5 rounded-full font-mono text-[11px] font-bold inline-flex items-center gap-1"

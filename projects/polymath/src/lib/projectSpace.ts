@@ -15,14 +15,45 @@ import { useMemoryStore } from '../stores/useMemoryStore'
 import { PHOTO_ONLY_BODY, type SpaceData, type SpaceNote } from './projectSpaceOps'
 import type { Memory } from '../types'
 
+const SPACE_CACHE_KEY = 'project-space:v1'
+const spaceMemCache = new Map<string, SpaceData>()
+
+export function readCachedSpace(projectId: string): SpaceData | null {
+  const hit = spaceMemCache.get(projectId)
+  if (hit) return hit
+  try {
+    const raw = localStorage.getItem(`${SPACE_CACHE_KEY}:${projectId}`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<SpaceData>
+    const entry: SpaceData = {
+      notes: Array.isArray(parsed.notes) ? stableSignedUrlsIn(parsed.notes) : [],
+      made: Array.isArray(parsed.made) ? stableSignedUrlsIn(parsed.made) : [],
+      made_available: !!parsed.made_available,
+    }
+    spaceMemCache.set(projectId, entry)
+    return entry
+  } catch {
+    return null
+  }
+}
+
+function writeCachedSpace(projectId: string, data: SpaceData) {
+  spaceMemCache.set(projectId, data)
+  try {
+    localStorage.setItem(`${SPACE_CACHE_KEY}:${projectId}`, JSON.stringify(data))
+  } catch { /* quota or private window */ }
+}
+
 export async function loadSpace(projectId: string, fresh = false): Promise<SpaceData> {
   // Same URL as last time for the same photo, so the browser's cache answers.
   const r = stableSignedUrlsIn(await api.get(`projects?resource=material&id=${encodeURIComponent(projectId)}${fresh ? `&t=${Date.now()}` : ''}`) as Partial<SpaceData>)
-  return {
+  const data: SpaceData = {
     notes: Array.isArray(r.notes) ? r.notes : [],
     made: Array.isArray(r.made) ? r.made : [],
     made_available: !!r.made_available,
   }
+  writeCachedSpace(projectId, data)
+  return data
 }
 
 /** The link cleaned and its page title, if the page gives one. Never throws. */

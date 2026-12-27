@@ -65,9 +65,39 @@ export async function dateOfFile(file: File): Promise<string | null> {
   return fileDate(file.lastModified)
 }
 
+const OUTPUTS_CACHE_KEY = 'made-outputs:v1'
+const outputsMemCache = new Map<string, { items: ProjectOutput[]; available: boolean }>()
+
+export function readCachedOutputs(projectId?: string): { items: ProjectOutput[]; available: boolean } | null {
+  const key = projectId ?? '__all__'
+  const hit = outputsMemCache.get(key)
+  if (hit) return hit
+  try {
+    const raw = localStorage.getItem(`${OUTPUTS_CACHE_KEY}:${key}`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { items?: ProjectOutput[]; available?: boolean }
+    if (!Array.isArray(parsed?.items)) return null
+    const entry = { items: stableSignedUrlsIn(parsed.items), available: parsed.available !== false }
+    outputsMemCache.set(key, entry)
+    return entry
+  } catch {
+    return null
+  }
+}
+
+function writeCachedOutputs(projectId: string | undefined, entry: { items: ProjectOutput[]; available: boolean }) {
+  const key = projectId ?? '__all__'
+  outputsMemCache.set(key, entry)
+  try {
+    localStorage.setItem(`${OUTPUTS_CACHE_KEY}:${key}`, JSON.stringify(entry))
+  } catch { /* quota or private window */ }
+}
+
 export async function listOutputs(projectId?: string): Promise<{ items: ProjectOutput[]; available: boolean }> {
   const data = stableSignedUrlsIn(await api.get(`utilities?resource=outputs${projectId ? `&project_id=${projectId}` : ''}`))
-  return { items: data?.items ?? [], available: data?.available !== false }
+  const result = { items: data?.items ?? [], available: data?.available !== false }
+  writeCachedOutputs(projectId, result)
+  return result
 }
 
 export async function addFile(projectId: string, file: File, fields: PieceFields = {}): Promise<ProjectOutput> {

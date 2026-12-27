@@ -1,5 +1,6 @@
 /** One piece on a shelf: the photo, the link's artwork, or a plain tile for a recording. */
 
+import { useEffect, useState } from 'react'
 import type React from 'react'
 import { ChevronLeft, ChevronRight, Link2, Music, Star } from 'lucide-react'
 import type { ProjectOutput } from '../../lib/projectOutputs'
@@ -34,7 +35,10 @@ export function MadeTile({
   onDragOver?: (e: React.DragEvent) => void
   onDragEnd?: () => void
 }) {
-  const art = item.kind === 'image' ? item.url : item.link_meta?.image
+  const rawArt = item.kind === 'image' ? item.url : item.link_meta?.image
+  const [imgBroken, setImgBroken] = useState(false)
+  useEffect(() => { setImgBroken(false) }, [rawArt])
+  const art = rawArt && !imgBroken ? rawArt : null
   const name = item.title || (item.kind !== 'image' ? pieceName(item) : '')
 
   const fallbackMedia = item.kind === 'audio' ? (
@@ -82,7 +86,7 @@ export function MadeTile({
         aria-label={`Reorder ${pieceName(item)}`}
       >
         {art ? (
-          <img src={art} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+          <img src={art} alt="" loading="lazy" decoding="async" onError={() => setImgBroken(true)} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
         ) : (
           fallbackMedia
         )}
@@ -134,7 +138,7 @@ export function MadeTile({
       aria-label={pieceName(item)}
     >
       {art ? (
-        <img src={art} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+        <img src={art} alt="" loading="lazy" decoding="async" onError={() => setImgBroken(true)} className="absolute inset-0 w-full h-full object-cover" />
       ) : (
         fallbackMedia
       )}

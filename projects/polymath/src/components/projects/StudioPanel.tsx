@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExternalLink, Flame, LayoutGrid, Leaf, List, Plus } from 'lucide-react'
 import { api } from '../../lib/apiClient'
-import { loadSpace } from '../../lib/projectSpace'
+import { loadSpace, readCachedSpace } from '../../lib/projectSpace'
 import { PHOTO_ONLY_BODY, shortDate, type SpaceData } from '../../lib/projectSpaceOps'
 import type { ProjectOutput } from '../../lib/projectOutputs'
 import type { LedgerData } from '../made/Ledger'
@@ -76,7 +76,7 @@ export function StudioPanel({
   onDropPiece: () => void
   showControls?: boolean
 }) {
-  const [space, setSpace] = useState<SpaceData>({ notes: [], made: [], made_available: false })
+  const [space, setSpace] = useState<SpaceData>(() => readCachedSpace(project.id) ?? { notes: [], made: [], made_available: false })
   const [sinceLast, setSinceLast] = useState<BenchNote[]>([])
   const [fuel, setFuel] = useState<BenchFuel[]>([])
   const [ledger, setLedger] = useState<LedgerData | null>(null)
@@ -84,6 +84,7 @@ export function StudioPanel({
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null)
   const [showAllPieces, setShowAllPieces] = useState(false)
   const [showcaseView, setShowcaseView] = useState<'auto' | 'gallery' | 'timeline'>('auto')
+  const [brokenThumbIds, setBrokenThumbIds] = useState<Set<string>>(() => new Set())
 
   const unit = unitOf(project)
   const selectedPiece: ProjectOutput | null = selectedPieceId
@@ -93,6 +94,8 @@ export function StudioPanel({
   useEffect(() => {
     let live = true
     setShowAllPieces(false)
+    const cached = readCachedSpace(project.id)
+    if (cached) setSpace(cached)
 
     void Promise.all([
       loadSpace(project.id).catch(() => ({ notes: [], made: [], made_available: false })),
@@ -296,7 +299,8 @@ export function StudioPanel({
                 {visibleTimeline.map(item => {
                   const num = numberById.get(item.id) ?? 1
                   const host = hostOf(item.link)
-                  const thumb = item.kind === 'image' ? item.url : item.link_meta?.image ?? null
+                  const rawThumb = item.kind === 'image' ? item.url : item.link_meta?.image ?? null
+                  const thumb = rawThumb && !brokenThumbIds.has(item.id) ? rawThumb : null
                   const label = item.title?.trim() || item.link_meta?.title?.trim() || (unit ? `${unit} #${num}` : `Piece #${num}`)
                   const noteCount = nearbyNotesFor(item, space.notes).length
                   return (
@@ -309,7 +313,13 @@ export function StudioPanel({
                     >
                       <div className="relative w-full aspect-square overflow-hidden" style={{ background: 'var(--raised-2)' }}>
                         {thumb ? (
-                          <img src={thumb} alt={label} className="w-full h-full object-cover" />
+                          <img
+                            src={thumb}
+                            alt={label}
+                            decoding="async"
+                            onError={() => setBrokenThumbIds(prev => new Set(prev).add(item.id))}
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
                           <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center">
                             <span className="font-mono text-[22px] font-bold" style={{ color: 'var(--txt)' }}>
@@ -354,7 +364,8 @@ export function StudioPanel({
                 {visibleTimeline.map(item => {
                   const num = numberById.get(item.id) ?? 1
                   const host = hostOf(item.link)
-                  const thumb = item.kind === 'image' ? item.url : item.link_meta?.image ?? null
+                  const rawThumb = item.kind === 'image' ? item.url : item.link_meta?.image ?? null
+                  const thumb = rawThumb && !brokenThumbIds.has(item.id) ? rawThumb : null
                   const label = item.title?.trim() || item.link_meta?.title?.trim() || (unit ? `${unit} #${num}` : `Piece #${num}`)
                   const noteCount = nearbyNotesFor(item, space.notes).length
                   return (
@@ -369,6 +380,8 @@ export function StudioPanel({
                           <img
                             src={thumb}
                             alt=""
+                            decoding="async"
+                            onError={() => setBrokenThumbIds(prev => new Set(prev).add(item.id))}
                             className="h-14 w-14 rounded-lg object-cover shrink-0 border"
                             style={{ borderColor: 'var(--edge)' }}
                           />
