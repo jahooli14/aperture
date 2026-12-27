@@ -100,7 +100,8 @@ export const useListStore = create<ListStore>()(
                                    newL.id !== oldL.id ||
                                    newL.updated_at !== oldL.updated_at ||
                                    newL.title !== oldL.title ||
-                                   newL.item_count !== oldL.item_count
+                                   newL.item_count !== oldL.item_count ||
+                                   newL.cover_image !== oldL.cover_image
                         })
 
                         if (!hasChanged) {
@@ -363,8 +364,9 @@ export const useListStore = create<ListStore>()(
                     updated_at: new Date().toISOString()
                 }
 
+                const wasUnloaded = !get().itemsByListId[input.list_id]
                 set(state => {
-                    const existing = state.itemsByListId[input.list_id] ?? state.currentListItems
+                    const existing = state.itemsByListId[input.list_id] ?? (state.currentListId === input.list_id ? state.currentListItems : [])
                     const nextItems = [optimisticItem, ...existing]
                     const isCurrent = state.currentListId === input.list_id
                     return {
@@ -468,18 +470,32 @@ export const useListStore = create<ListStore>()(
                     })
                     .catch(() => {})
 
-                // Replace optimistic item with real one
+                // Replace optimistic item with real one (and insert if list refreshed in the meantime)
                 set(state => {
-                    const replace = (items: ListItem[]) =>
-                        items.map(i => i.id === tempId ? realItem : i)
-                    const listItems = state.itemsByListId[input.list_id]
+                    const upsert = (items: ListItem[]) => {
+                        const hasTemp = items.some(i => i.id === tempId)
+                        if (hasTemp) return items.map(i => i.id === tempId ? realItem : i)
+                        if (items.some(i => i.id === realItem.id)) return items.map(i => i.id === realItem.id ? realItem : i)
+                        return [realItem, ...items]
+                    }
+                    const listItems = state.itemsByListId[input.list_id] ?? []
+                    const isCurrent = state.currentListId === input.list_id
                     return {
-                        currentListItems: replace(state.currentListItems),
-                        itemsByListId: listItems
-                            ? { ...state.itemsByListId, [input.list_id]: replace(listItems) }
-                            : state.itemsByListId,
+                        currentListItems: isCurrent ? upsert(state.currentListItems) : state.currentListItems,
+                        itemsByListId: { ...state.itemsByListId, [input.list_id]: upsert(listItems) },
                     }
                 })
+
+                // Hydrate full list if added from outside it, refresh shelf counts,
+                // and pull enriched cover/metadata once background enrichment finishes.
+                if (wasUnloaded) {
+                    void get().fetchListItems(input.list_id)
+                }
+                void get().fetchLists(true)
+                if (realItem?.enrichment_status === 'pending' && typeof window !== 'undefined') {
+                    window.setTimeout(() => { void get().fetchListItems(input.list_id) }, 3000)
+                    window.setTimeout(() => { void get().fetchListItems(input.list_id) }, 7500)
+                }
             },
 
             updateListItemStatus: async (itemId, status) => {

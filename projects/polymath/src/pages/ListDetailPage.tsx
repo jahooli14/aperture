@@ -1473,6 +1473,23 @@ export default function ListDetailPage() {
         }
     }, [id])
 
+    // Auto-refresh while any newly added item is enriching on the server so its
+    // cover art and metadata appear automatically without a manual page reload.
+    const hasPendingEnrichment = useMemo(
+        () => displayItems.some(item => item.enrichment_status === 'pending'),
+        [displayItems],
+    )
+    useEffect(() => {
+        if (!id || !hasPendingEnrichment) return
+        let polls = 0
+        const timer = window.setInterval(() => {
+            polls += 1
+            void fetchListItems(id)
+            if (polls >= 10) window.clearInterval(timer)
+        }, 2500)
+        return () => window.clearInterval(timer)
+    }, [id, hasPendingEnrichment, fetchListItems])
+
     // Fetch Open Library covers for book items that have no image
     useEffect(() => {
         if (!list || list.type !== 'book') return

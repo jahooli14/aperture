@@ -31,8 +31,26 @@ function persistCover(projectId: string, url: string) {
   try { localStorage.setItem(PERSIST_KEY, JSON.stringify({ ...readPersisted(), [projectId]: url })) } catch { /* private window */ }
 }
 
+function evictSwImage(url: string | null | undefined) {
+  if (!url) return
+  try {
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'evict-image', url })
+    }
+    if (typeof caches !== 'undefined') {
+      const u = new URL(url)
+      const key = /\/storage\/v1\/object\/(?:sign|public)\//.test(u.pathname) ? `${u.origin}${u.pathname}` : u.href
+      void caches.open('theseus-img-v1').then(c => c.delete(key)).catch(() => {})
+    }
+  } catch { /* ignore */ }
+}
+
 function storeCover(projectId: string, url: string, changed = false) {
-  if (changed) rememberSignedUrl(url)
+  if (changed) {
+    evictSwImage(coverCache.get(projectId)?.url ?? readPersisted()[projectId])
+    evictSwImage(url)
+    rememberSignedUrl(url)
+  }
   const shown = changed ? url : stableSignedUrl(url)
   coverCache.set(projectId, { url: shown, timestamp: Date.now() })
   persistCover(projectId, shown)
@@ -50,7 +68,12 @@ function getCachedCover(projectId: string): string | null {
   const entry = coverCache.get(projectId)
   if (!entry) {
     const persisted = readPersisted()[projectId]
-    return persisted && signedUrlLive(persisted) ? persisted : null
+    if (persisted && signedUrlLive(persisted)) {
+      // Hydrate in-memory cache so cold starts don't re-POST project-cover for every card.
+      coverCache.set(projectId, { url: persisted, timestamp: Date.now() })
+      return persisted
+    }
+    return null
   }
   if (Date.now() - entry.timestamp >= COVER_CACHE_TTL_MS || !signedUrlLive(entry.url)) {
     coverCache.delete(projectId)

@@ -8,11 +8,46 @@ declare let self: ServiceWorkerGlobalScope
 // Clean up old caches
 cleanupOutdatedCaches()
 
-// One-off cleanup: the May 15 cover-cache experiment created a `pm-images-v1`
-// cache. Delete it now that the handler is gone so it doesn't sit around
-// forever holding any stale opaque entries from clients that had it.
+const IMAGE_CACHE_NAME = 'theseus-img-v1'
+const IMAGE_CACHE_MAX_ENTRIES = 250
+
+function isCacheableImageRequest(request: Request, url: URL): boolean {
+  if (request.method !== 'GET') return false
+  if (url.pathname.startsWith('/api/')) return false
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+  if (request.destination === 'image') return true
+  return /\/storage\/v1\/object\/(?:sign|public)\/.*\.(?:png|jpe?g|webp|gif|avif)$/i.test(url.pathname)
+}
+
+/** Strip rotating Supabase ?token=... so the same file stays a cache hit all week. */
+function canonicalImageKey(url: URL): string {
+  if (/\/storage\/v1\/object\/(?:sign|public)\//.test(url.pathname)) {
+    return `${url.origin}${url.pathname}`
+  }
+  return url.href
+}
+
+async function trimImageCache(cache: Cache): Promise<void> {
+  const keys = await cache.keys()
+  if (keys.length <= IMAGE_CACHE_MAX_ENTRIES) return
+  const excess = keys.length - IMAGE_CACHE_MAX_ENTRIES
+  await Promise.all(keys.slice(0, excess).map(k => cache.delete(k)))
+}
+
+// One-off cleanup of legacy cover cache experiment
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.delete('pm-images-v1'))
+})
+
+// Allow the app to evict a specific image immediately when a cover or photo is replaced
+self.addEventListener('message', (event) => {
+  const data = event.data as { type?: string; url?: string } | null
+  if (data?.type === 'evict-image' && typeof data.url === 'string') {
+    try {
+      const key = canonicalImageKey(new URL(data.url))
+      event.waitUntil(caches.open(IMAGE_CACHE_NAME).then(c => c.delete(key)))
+    } catch { /* ignore invalid URL */ }
+  }
 })
 
 // Precache build assets (JS, CSS, HTML)
@@ -22,7 +57,6 @@ precacheAndRoute(self.__WB_MANIFEST)
 self.skipWaiting()
 clientsClaim()
 
-// Handle Single Page App navigation (serve index.html for non-API routes)
 // Handle Single Page App navigation (serve index.html for non-API routes)
 try {
   // Try to use the precached index.html
@@ -40,12 +74,31 @@ try {
   // The app will function as a standard website (online-only for navigation) which is better than crashing.
 }
 
-// --- Custom Logic (Share Target & Sync) ---
+// --- Custom Logic (Image Cache, Share Target & Sync) ---
 
-// Fetch event - handle share target and specific API overrides
+// Fetch event - handle instant image caching, share target, and specific API overrides
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
+
+  // Instant CacheFirst for images (covers, piece photos, list art), keyed canonically
+  // so Supabase signed-token rotations still hit disk in < 5ms.
+  if (isCacheableImageRequest(request, url)) {
+    const cacheKey = canonicalImageKey(url)
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(IMAGE_CACHE_NAME)
+        const cached = await cache.match(cacheKey)
+        if (cached) return cached
+        const response = await fetch(request)
+        if (response && (response.ok || response.type === 'opaque')) {
+          void cache.put(cacheKey, response.clone()).then(() => trimImageCache(cache)).catch(() => {})
+        }
+        return response
+      })(),
+    )
+    return
+  }
 
   // Log POST requests and share-target for debugging
   if (request.method === 'POST' || url.pathname.includes('share')) {

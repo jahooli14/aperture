@@ -12,8 +12,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { GoogleGenAI } from '@google/genai'
 import { VOICE_BUCKET } from './voice-audio.js'
 
-// A day: the app keeps the cover URL between opens (useProjectCover.ts).
-const SIGNED_URL_TTL_SECONDS = 86_400
+// Seven days: covers stay cached in localStorage and the Service Worker all week.
+const SIGNED_URL_TTL_SECONDS = 604_800
 
 interface ProjectRow {
   id: string

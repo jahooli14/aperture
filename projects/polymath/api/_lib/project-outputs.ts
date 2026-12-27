@@ -22,9 +22,8 @@ import { detectBotWallText } from './bot-wall.js'
 
 export const MADE_BUCKET = 'made'
 const LEGACY_BUCKET = 'thought-images'
-// A day, not an hour: the app reuses a URL until it nearly runs out
-// (src/lib/signedUrlCache.ts), so the browser's cache can answer.
-const SIGNED_FOR_S = 86_400
+// Seven days: photos stay cached in localStorage and the Service Worker all week.
+const SIGNED_FOR_S = 604_800
 const META_TIMEOUT_MS = 5_000
 const COLS = 'id, project_id, path, bucket, kind, title, note, link, link_meta, made_on, created_at'
 
