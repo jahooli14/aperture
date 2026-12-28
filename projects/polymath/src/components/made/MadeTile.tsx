@@ -1,7 +1,6 @@
 /** One piece on a shelf: the photo, the link's artwork, or a plain tile for a recording. */
 
-import { useEffect, useState } from 'react'
-import type React from 'react'
+import { useEffect, useState, type DragEvent } from 'react'
 import { ChevronLeft, ChevronRight, Link2, Music, Star } from 'lucide-react'
 import type { ProjectOutput } from '../../lib/projectOutputs'
 import { pieceName } from '../../lib/projectOutputsOps'
@@ -32,7 +31,7 @@ export function MadeTile({
   onMoveEarlier?: () => void
   onMoveLater?: () => void
   onDragStart?: () => void
-  onDragOver?: (e: React.DragEvent) => void
+  onDragOver?: (e: DragEvent) => void
   onDragEnd?: () => void
 }) {
   const rawArt = item.kind === 'image' ? item.url : item.link_meta?.image

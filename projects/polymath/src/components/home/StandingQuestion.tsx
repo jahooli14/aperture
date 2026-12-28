@@ -15,7 +15,7 @@
 import { ThreadTrail } from './ThreadTrail'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
-import { Mic } from 'lucide-react'
+import { Bookmark, Mic } from 'lucide-react'
 import { VoiceInput } from '../VoiceInput'
 import { freshNoteLabel } from '../../lib/freshNote'
 import { carryFromLine } from '../../lib/carryFrom'
@@ -23,6 +23,7 @@ import { haptic } from '../../utils/haptics'
 import { api } from '../../lib/apiClient'
 import { splitSentences } from '../../lib/takeText'
 import { useProjectStore, useFocusProject } from '../../stores/useProjectStore'
+import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 import { TryItRow } from './TryItRow'
 import { useMemoryStore } from '../../stores/useMemoryStore'
 import { newIdeaInput, projectStage } from '../../lib/projectStage'
@@ -139,7 +140,6 @@ export function StandingQuestion() {
       return false
     }
   })
-  const [moreOpen, setMoreOpen] = useState(false)
   const [foldOpen, setFoldOpen] = useState(false)
   const [tryOpen, setTryOpen] = useState(false)
   const [creatingIdea, setCreatingIdea] = useState(false)
@@ -154,6 +154,15 @@ export function StandingQuestion() {
   const tryOn = keptProject ?? focusProject ?? null
 
   const [shown, setShown] = useState(() => cachedTodayLoaded)
+  useEffect(() => {
+    const titles = (spark?.sources ?? [])
+      .map(s => (typeof s?.title === 'string' ? s.title.trim() : ''))
+      .filter(Boolean)
+    useHomeAnswerStore.getState().setActiveSparkSourceTitles(titles)
+    return () => {
+      useHomeAnswerStore.getState().setActiveSparkSourceTitles([])
+    }
+  }, [spark])
   useEffect(() => {
     if (!loaded && !baking) return
     if (shown) return
@@ -607,33 +616,48 @@ export function StandingQuestion() {
 
 
   return reveal(
-    <div className="riso-ticket on-pastel rounded-[16px] p-4 sm:p-5 border-[1.5px] border-[#11152a]" style={ticketSurfaceStyle}>
+    <div className="riso-ticket on-pastel p-4 sm:p-5" style={ticketSurfaceStyle}>
       {/* 1-line monospace header + truncated project label */}
       <div className="mb-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] leading-snug truncate text-[#343a63]">
               {steps > 1 ? `Thread · step ${steps}` : 'To think about'}
             </p>
-            {carrying && (
-              <span className="shrink-0 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#11152a]/10 text-[#11152a] border border-[#11152a]/20">
-                Carrying
+            {fromYesterday && (
+              <span className="shrink-0 font-mono text-[11px] text-[#343a63]">
+                · yesterday
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {fromYesterday && (
-              <span className="font-mono text-[11px] text-[#343a63]">
-                From yesterday
-              </span>
-            )}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              className="whitespace-nowrap min-h-[32px] px-1.5 py-1 text-[12px] font-medium text-[#343a63] hover:text-[#11152a] transition-colors shrink-0 disabled:opacity-75"
+              aria-pressed={carrying}
+              aria-label={carrying ? 'Stop carrying this thought' : 'Carry this thought on a walk'}
+              title={carrying ? 'Carrying for your walk' : 'Carry for your walk'}
+              onClick={() => {
+                haptic.light()
+                const next = carrying ? null : spark.id
+                setCarrying(next)
+                setCarryingId(next)
+              }}
+              className={`inline-flex items-center gap-1 min-h-[32px] px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors ${
+                carrying
+                  ? 'bg-[#11152a] text-[#f6e3a0] border border-[#11152a]'
+                  : 'bg-white/45 text-[#343a63] border border-[#11152a]/20 hover:text-[#11152a] hover:border-[#11152a]/50'
+              }`}
+            >
+              <Bookmark className="w-3 h-3" fill={carrying ? 'currentColor' : 'none'} aria-hidden="true" />
+              <span>{carrying ? 'Kept' : 'Keep'}</span>
+            </button>
+            <button
+              type="button"
+              className="whitespace-nowrap min-h-[32px] px-1.5 py-1 text-[12px] font-semibold text-[#343a63] hover:text-[#11152a] transition-colors shrink-0 disabled:opacity-75"
               disabled={rerolling || furthering}
               onClick={() => { haptic.light(); void reroll() }}
             >
-              {rerolling ? 'finding another…' : 'something else'}
+              {rerolling ? 'Finding another…' : 'Something else'}
             </button>
           </div>
         </div>
@@ -657,49 +681,43 @@ export function StandingQuestion() {
       {/* The thread so far: numbered steps on one rail, this one last */}
       {steps > 1 ? (
         <ThreadTrail earlier={spark.earlier!}>
-      {/* Literata question text */}
-      <p
-        key={spark.id}
-        className="mull-text text-[17px] leading-[1.5] cursor-pointer text-[#11152a]"
-        style={{ fontFamily: 'var(--brand-font-reading)', fontWeight: 500 }}
-        role="button"
-        tabIndex={0}
-        aria-label="Read it full screen"
-        onClick={() => setFullScreen(true)}
-        onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFullScreen(true) } }}
-      >
-        {splitSentences(spark.text).map((line, i) => (
-          <span key={i} className="mull-line" style={{ animationDelay: `${0.05 + i * 0.12}s` }}>
-            {line}{' '}
-          </span>
-        ))}
-      </p>
-
+          <p
+            key={spark.id}
+            className="mull-text text-[17px] leading-[1.5] cursor-pointer text-[#11152a]"
+            style={{ fontFamily: 'var(--brand-font-reading)', fontWeight: 500 }}
+            role="button"
+            tabIndex={0}
+            aria-label="Read it full screen"
+            onClick={() => setFullScreen(true)}
+            onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFullScreen(true) } }}
+          >
+            {splitSentences(spark.text).map((line, i) => (
+              <span key={i} className="mull-line" style={{ animationDelay: `${0.05 + i * 0.12}s` }}>
+                {line}{' '}
+              </span>
+            ))}
+          </p>
         </ThreadTrail>
       ) : (
-        <>
-      {/* Literata question text */}
-      <p
-        key={spark.id}
-        className="mull-text text-[17px] leading-[1.5] mt-1 cursor-pointer text-[#11152a]"
-        style={{ fontFamily: 'var(--brand-font-reading)', fontWeight: 500 }}
-        role="button"
-        tabIndex={0}
-        aria-label="Read it full screen"
-        onClick={() => setFullScreen(true)}
-        onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFullScreen(true) } }}
-      >
-        {splitSentences(spark.text).map((line, i) => (
-          <span key={i} className="mull-line" style={{ animationDelay: `${0.05 + i * 0.12}s` }}>
-            {line}{' '}
-          </span>
-        ))}
-      </p>
-
-        </>
+        <p
+          key={spark.id}
+          className="mull-text text-[17px] leading-[1.5] mt-1 cursor-pointer text-[#11152a]"
+          style={{ fontFamily: 'var(--brand-font-reading)', fontWeight: 500 }}
+          role="button"
+          tabIndex={0}
+          aria-label="Read it full screen"
+          onClick={() => setFullScreen(true)}
+          onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFullScreen(true) } }}
+        >
+          {splitSentences(spark.text).map((line, i) => (
+            <span key={i} className="mull-line" style={{ animationDelay: `${0.05 + i * 0.12}s` }}>
+              {line}{' '}
+            </span>
+          ))}
+        </p>
       )}
 
-      {/* Why this one: what it was built from (carryFrom.ts) + clickable project chip */}
+      {/* Why this one: what it was built from (carryFrom.ts) */}
       {fromLine && (
         <p className={`mt-2 text-[13px] leading-snug text-[#343a63] ${steps > 1 ? 'pl-[32px]' : ''}`}>{fromLine}</p>
       )}
@@ -718,19 +736,14 @@ export function StandingQuestion() {
         </a>
       )}
 
-      {/* Dashed ticket tear-line */}
-      <div className="my-3.5 border-t-2 border-dashed border-[#11152a]/25" aria-hidden="true" />
+      {/* Perforated Risograph ticket tear-line with semicircular side notches */}
+      <div className="riso-ticket-tear" aria-hidden="true" />
 
-      {/* The episode sits behind "go further" (owner, 8 Dec 2026): once a
-          thread is pulled there's enough to make one from. */}
-
-      {/* One lit action (go further); the rest are quiet links. While a
-          "try it" offer is open, its Do it is the lit one and go further
+      {/* One lit action (Dig into this); the rest are quiet links. While a
+          "try it" offer is open, its Do it is the lit one and Dig into this
           steps back to a link. */}
       {!answering && (
-        <div className="mt-3.5 space-y-3">
-          {/* First: the bridge from thinking to making (gate, 13 Dec 2026:
-              it sat last, under three other buttons). */}
+        <div className="mt-3 space-y-3">
           <TryItRow
             takeId={spark.id}
             take={[...(spark.earlier ?? []).slice(-1), spark.text].join(' ')}
@@ -742,15 +755,15 @@ export function StandingQuestion() {
           {carriedFromEarlier ? (
             <div className="space-y-2">
               <p className="text-[13px] font-medium text-[#1d2243]">
-                You carried this earlier. Did anything show up?
+                You kept this earlier. Did anything show up?
               </p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
                 <button
-                  className={tryOpen ? quietLink : "whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-75"}
+                  className={tryOpen ? quietLink : 'whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-75'}
                   disabled={furthering || rerolling}
                   onClick={() => { setStance(null); setVoiceReplyAutoStart(false); setAnswering(true) }}
                 >
-                  say something
+                  Reply
                 </button>
                 <button
                   type="button"
@@ -761,9 +774,17 @@ export function StandingQuestion() {
                 >
                   <Mic className="h-4 w-4" aria-hidden="true" />
                 </button>
+                <button
+                  type="button"
+                  className={quietLink}
+                  disabled={furthering || rerolling}
+                  onClick={() => { void further() }}
+                >
+                  {furthering ? 'Following the thread…' : 'Dig into this'}
+                </button>
                 <MakeEpisodeLink
                   request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
-                  label="5-min walk on this"
+                  label="Walk episode"
                   className={quietLink}
                 />
                 <button
@@ -777,24 +798,40 @@ export function StandingQuestion() {
                     void reroll()
                   }}
                 >
-                  let it go
+                  Let it go
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <MakeEpisodeLink
-                request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
-                label="Listen as a 5-min walk"
-                className="whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2"
-              />
-              <div className="inline-flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
-                  className={quietLink}
+                  type="button"
+                  className={
+                    tryOpen
+                      ? quietLink
+                      : 'whitespace-nowrap min-h-[42px] px-4 py-2 rounded-xl text-[13px] font-bold bg-[#11152a] text-[#f6e3a0] border-[1.5px] border-[#11152a] shadow-[2px_2px_0_rgba(17,21,42,0.3)] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none inline-flex items-center gap-2 disabled:opacity-75'
+                  }
+                  disabled={furthering || rerolling}
+                  onClick={() => { void further() }}
+                >
+                  {furthering && !tryOpen && (
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '0ms' }} />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '140ms' }} />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#f6e3a0] animate-bounce motion-reduce:animate-none" style={{ animationDelay: '280ms' }} />
+                    </span>
+                  )}
+                  <span>{furthering ? 'Following the thread…' : 'Dig into this'}</span>
+                </button>
+
+                <button
+                  type="button"
                   disabled={furthering || rerolling}
                   onClick={() => { setStance(null); setVoiceReplyAutoStart(false); setAnswering(true) }}
+                  className="whitespace-nowrap min-h-[40px] px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-white/65 text-[#11152a] border-[1.5px] border-[#11152a] transition-colors hover:bg-white/85 disabled:opacity-45"
                 >
-                  reply
+                  Reply
                 </button>
                 <button
                   type="button"
@@ -805,6 +842,25 @@ export function StandingQuestion() {
                 >
                   <Mic className="h-4 w-4" aria-hidden="true" />
                 </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <MakeEpisodeLink
+                  request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
+                  label="Walk episode"
+                  className={quietLink}
+                />
+                {steps > 1 && (
+                  <button
+                    type="button"
+                    aria-expanded={foldOpen}
+                    disabled={furthering || rerolling || folding}
+                    className={quietLink}
+                    onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
+                  >
+                    Add to an idea
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -817,30 +873,6 @@ export function StandingQuestion() {
               <div className="h-1 w-full rounded-full overflow-hidden bg-[#11152a]/12" aria-hidden="true">
                 <div className="h-full w-1/3 rounded-full bg-[#11152a]/45 animate-[pulse_1.2s_ease-in-out_infinite] motion-reduce:animate-none" />
               </div>
-            </div>
-          )}
-
-          {(spark.earlier?.length ?? 0) > 0 && (
-            <div className="flex flex-wrap items-center gap-x-4">
-              <button
-                type="button"
-                aria-expanded={moreOpen}
-                className={quietLink}
-                onClick={() => setMoreOpen(o => !o)}
-              >
-                {moreOpen ? 'close' : 'more…'}
-              </button>
-              {moreOpen && (
-                <button
-                  type="button"
-                  aria-expanded={foldOpen}
-                  disabled={furthering || rerolling || folding}
-                  className={quietLink}
-                  onClick={() => { haptic.light(); setFoldOpen(o => !o); setFoldError(null) }}
-                >
-                  Add to an idea
-                </button>
-              )}
             </div>
           )}
 

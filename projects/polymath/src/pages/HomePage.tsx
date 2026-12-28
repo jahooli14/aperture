@@ -229,11 +229,7 @@ export function HomePage() {
               {isBrewingEpisode ? (
                 <Link
                   to="/podcast"
-                  className="riso-slip p-3.5 pr-5 flex items-center gap-3 transition-transform active:translate-x-[1px] active:translate-y-[1px]"
-                  style={{
-                    border: '1.5px solid var(--edge-bold)',
-                    boxShadow: 'var(--shadow-offset)',
-                  }}
+                  className="riso-tape-strip px-3.5 py-3 flex items-center gap-3 transition-transform active:translate-x-[1px] active:translate-y-[1px]"
                 >
                   <span
                     aria-hidden="true"
@@ -252,7 +248,7 @@ export function HomePage() {
                       className="block font-mono text-[11px] uppercase tracking-[0.12em] leading-snug whitespace-nowrap truncate"
                       style={{ color: 'var(--mut)' }}
                     >
-                      In the booth
+                      Walk episode · In the booth
                     </span>
                     <span
                       className="block text-[15px] font-semibold leading-snug truncate"
@@ -262,20 +258,14 @@ export function HomePage() {
                     </span>
                   </span>
                   <span
-                    className="min-h-[40px] px-1.5 inline-flex items-center text-[12px] font-medium underline underline-offset-2 flex-shrink-0"
-                    style={{ color: 'var(--mut)' }}
+                    className="min-h-[44px] px-2 inline-flex items-center text-[12px] font-semibold underline underline-offset-4 flex-shrink-0"
+                    style={{ color: 'var(--txt)' }}
                   >
                     Studio
                   </span>
                 </Link>
               ) : showWalkAudioSlip && latestUnlistened ? (
-                <div
-                  className="riso-slip p-3.5 pr-5 flex items-center gap-3"
-                  style={{
-                    border: '1.5px solid var(--edge-bold)',
-                    boxShadow: 'var(--shadow-offset)',
-                  }}
-                >
+                <div className="riso-tape-strip px-3.5 py-3 flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => playEpisode(latestUnlistened)}
@@ -296,10 +286,15 @@ export function HomePage() {
                     className="min-w-0 flex-1 text-left"
                   >
                     <span
-                      className="block font-mono text-[11px] uppercase tracking-[0.12em] leading-snug whitespace-nowrap truncate"
+                      className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] leading-snug whitespace-nowrap truncate"
                       style={{ color: 'var(--mut)' }}
                     >
-                      For your walk{walkDurationLabel ? ` · ${walkDurationLabel}` : ''}
+                      <span
+                        aria-hidden="true"
+                        className="inline-block w-1.5 h-1.5 rounded-full flex-shrink-0"
+                        style={{ background: 'var(--peach-ink)' }}
+                      />
+                      <span>Walk episode{walkDurationLabel ? ` · ${walkDurationLabel}` : ''}</span>
                     </span>
                     <span
                       className="block text-[15px] font-semibold leading-snug truncate"
@@ -310,8 +305,8 @@ export function HomePage() {
                   </button>
                   <Link
                     to="/podcast"
-                    className="min-h-[40px] px-1.5 inline-flex items-center text-[12px] font-medium underline underline-offset-2 flex-shrink-0 transition-colors hover:opacity-80"
-                    style={{ color: 'var(--mut)' }}
+                    className="min-h-[44px] px-2 inline-flex items-center text-[12px] font-semibold underline underline-offset-4 flex-shrink-0"
+                    style={{ color: 'var(--txt)' }}
                   >
                     Episodes
                   </Link>
@@ -320,11 +315,7 @@ export function HomePage() {
                 <Link
                   to="/podcast"
                   state={{ make: { mode: 'venn' } }}
-                  className="riso-slip p-3.5 pr-5 flex items-center gap-3 transition-transform active:translate-x-[1px] active:translate-y-[1px]"
-                  style={{
-                    border: '1.5px solid var(--edge-bold)',
-                    boxShadow: 'var(--shadow-offset)',
-                  }}
+                  className="riso-tape-strip px-3.5 py-3 flex items-center gap-3 transition-transform active:translate-x-[1px] active:translate-y-[1px]"
                 >
                   <span
                     aria-hidden="true"
@@ -343,7 +334,7 @@ export function HomePage() {
                       className="block font-mono text-[11px] uppercase tracking-[0.12em] leading-snug whitespace-nowrap truncate"
                       style={{ color: 'var(--mut)' }}
                     >
-                      For your walk · 5 min
+                      Walk episode · 5 min
                     </span>
                     <span
                       className="block text-[15px] font-semibold leading-snug truncate"
@@ -353,8 +344,8 @@ export function HomePage() {
                     </span>
                   </span>
                   <span
-                    className="min-h-[40px] px-1.5 inline-flex items-center text-[12px] font-medium underline underline-offset-2 flex-shrink-0"
-                    style={{ color: 'var(--mut)' }}
+                    className="min-h-[44px] px-2 inline-flex items-center text-[12px] font-semibold underline underline-offset-4 flex-shrink-0"
+                    style={{ color: 'var(--txt)' }}
                   >
                     Start →
                   </span>

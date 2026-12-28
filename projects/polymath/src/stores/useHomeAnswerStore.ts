@@ -27,6 +27,9 @@ interface HomeAnswerState {
   clearOverride: () => void
   /** Point the home card at this project. */
   showOnHome: (id: string) => void
+  /** Note titles already surfaced on StandingQuestion so AttentionSlot won't duplicate them. */
+  activeSparkSourceTitles: string[]
+  setActiveSparkSourceTitles: (titles: string[]) => void
 }
 
 export const useHomeAnswerStore = create<HomeAnswerState>((set) => ({
@@ -34,4 +37,6 @@ export const useHomeAnswerStore = create<HomeAnswerState>((set) => ({
   setOverride: (id) => set({ overrideProjectId: id }),
   clearOverride: () => set({ overrideProjectId: null }),
   showOnHome: (id) => set({ overrideProjectId: id }),
+  activeSparkSourceTitles: [],
+  setActiveSparkSourceTitles: (titles) => set({ activeSparkSourceTitles: titles }),
 }))

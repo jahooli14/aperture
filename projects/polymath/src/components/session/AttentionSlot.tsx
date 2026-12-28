@@ -11,12 +11,14 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { X } from 'lucide-react'
+import { Sparkles, X } from 'lucide-react'
 import { VoiceInput } from '../VoiceInput'
 import { api } from '../../lib/apiClient'
 import { useNoteFinds } from '../../hooks/useNoteFinds'
 import { useJourneyStore } from '../../stores/useJourneyStore'
 import { useProjectStore } from '../../stores/useProjectStore'
+import { useMemoryStore } from '../../stores/useMemoryStore'
+import { useHomeAnswerStore } from '../../stores/useHomeAnswerStore'
 
 interface MirrorRow {
   project_id: string
@@ -115,12 +117,12 @@ function MirrorSlot({ rows, onDismiss }: { rows: MirrorRow[]; onDismiss: () => v
       <div className="flex items-center gap-3">
         <button
           type="button"
-          className="flex-1 min-h-[42px] py-2 px-4 rounded-xl text-[13px] font-bold transition-transform active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
+          className="on-pastel flex-1 min-h-[44px] py-2 px-4 rounded-xl text-[13px] font-bold transition-transform active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50"
           style={{
-            background: 'var(--ink)',
-            color: 'var(--brand-bg)',
-            border: '1.5px solid var(--edge-bold)',
-            boxShadow: 'var(--shadow-offset)',
+            background: 'var(--peach)',
+            color: '#11152a',
+            border: '1.5px solid #11152a',
+            boxShadow: '2px 2px 0 #11152a',
           }}
           disabled={submitting}
           onClick={() => void submitMissing()}
@@ -144,6 +146,8 @@ export function AttentionSlot() {
   const landed = useNoteFinds()
   const onboardingCompletedAt = useJourneyStore(s => s.onboardingCompletedAt)
   const allProjects = useProjectStore(s => s.allProjects)
+  const memories = useMemoryStore(s => s.memories)
+  const activeSparkSourceTitles = useHomeAnswerStore(s => s.activeSparkSourceTitles)
 
   // Estimate how long the user has had history so a brand-new account never
   // sees the monthly mirror ("everything is right where you left it").
@@ -197,29 +201,46 @@ export function AttentionSlot() {
     )
   }
 
-  const landedId = landed[0] ?? null
-  if (landedId && landedId !== dismissedFindId) {
+  // Never show a duplicate slip for a note already displayed on StandingQuestion right above.
+  const activeTitles = new Set(activeSparkSourceTitles.map(t => t.trim().toLowerCase()).filter(Boolean))
+  const landedId = landed.find(id => {
+    if (id === dismissedFindId) return false
+    const note = memories.find(m => m.id === id)
+    const title = note?.title?.trim().toLowerCase()
+    return !(title && activeTitles.has(title))
+  }) ?? null
+
+  if (landedId) {
+    const landedNote = memories.find(m => m.id === landedId) ?? null
+    const noteTitle = landedNote?.title?.trim() || null
     return (
       <div className="mt-5 mb-4">
-        <div className="riso-slip p-4 pr-6 flex items-center justify-between gap-3">
+        <div
+          className="riso-return-slip on-pastel p-4 flex items-start justify-between gap-3"
+          style={{ background: 'var(--mint)' }}
+        >
           <div className="min-w-0">
-            <p className="text-[14px] font-medium leading-snug" style={{ color: 'var(--txt)' }}>
-              Something came back on a note you saved
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#11152a]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Thread ready
+            </span>
+            <p className="text-[14px] font-semibold leading-snug text-[#11152a] mt-1">
+              {noteTitle
+                ? `Something true came back on “${noteTitle}”`
+                : 'Something true came back on a note you saved'}
             </p>
             <Link
               to={`/memories?id=${encodeURIComponent(landedId)}`}
-              className="inline-flex items-center min-h-[36px] mt-1 text-[13px] font-semibold underline underline-offset-2 hover:opacity-80"
-              style={{ color: 'var(--txt)' }}
+              className="inline-flex items-center min-h-[40px] mt-0.5 text-[13px] font-bold underline underline-offset-4 text-[#11152a]"
             >
-              Open note →
+              See what turned up →
             </Link>
           </div>
           <button
             type="button"
             aria-label="Dismiss"
             onClick={() => setDismissedFindId(landedId)}
-            className="shrink-0 h-9 w-9 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity"
-            style={{ color: 'var(--mut)' }}
+            className="shrink-0 min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center text-[#343a63] hover:text-[#11152a] transition-colors"
           >
             <X className="h-4 w-4" />
           </button>

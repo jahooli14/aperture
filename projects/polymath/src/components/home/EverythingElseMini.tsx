@@ -71,7 +71,8 @@ export function EverythingElseMini() {
   }, [cardKey])
 
   if (recent.length === 0 && upNext.length === 0) return null
-  const cardWidth = 'w-[70vw] max-w-[260px]'
+  const totalCards = recent.length + upNext.length
+  const cardWidth = totalCards === 1 ? 'w-full max-w-[340px]' : 'w-[70vw] max-w-[260px]'
 
   return (
     <>

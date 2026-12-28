@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Mail, ArrowRight, Loader2, CheckCircle } from 'lucide-react'
+import { Mail, ArrowRight, ChevronLeft, Loader2, CheckCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuthContext } from '../contexts/AuthContext'
 import { friendlyAuthError } from '../lib/authErrors'
@@ -156,27 +156,33 @@ export function LoginPage() {
   return (
     <div
       data-no-dock
-      className="min-h-[100dvh] flex flex-col items-center justify-center px-5 relative overflow-hidden"
+      className="min-h-[100dvh] flex flex-col items-center justify-center px-5 py-8 relative overflow-hidden"
       style={{ backgroundColor: 'var(--brand-bg)' }}
     >
+      <div className="fixed top-4 left-5 z-10" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+        <Link to="/" className="nav-pill min-h-[38px] px-3.5 text-[13px]" aria-label="Back to Theseus">
+          <ChevronLeft className="h-4 w-4" aria-hidden /> Back
+        </Link>
+      </div>
+
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         className="relative w-full max-w-sm"
       >
-        {/* Brand mark — quiet, not hero */}
-        <div className="mb-10 flex flex-col items-center gap-3 text-center">
+        {/* Brand mark */}
+        <div className="mb-9 flex flex-col items-center gap-2.5 text-center">
           <img
             src="/favicon.svg"
             alt="Theseus"
-            className="w-12 h-12 rounded-xl shadow-sm"
-            style={{ border: '1.5px solid var(--edge-bold)' }}
+            className="w-12 h-12 rounded-2xl"
+            style={{ border: '1.5px solid var(--ink)', boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.22)' }}
           />
           <h1
             className="aperture-header text-xl"
             style={{
-              color: 'rgb(var(--brand-primary-rgb))',
+              color: 'var(--txt)',
               letterSpacing: '-0.02em',
             }}
           >
@@ -230,7 +236,7 @@ export function LoginPage() {
                 className="mb-8 text-[15px] leading-relaxed"
                 style={{ color: 'var(--brand-text-secondary)' }}
               >
-                We sent a six-digit code to <span style={{ color: 'rgb(var(--brand-primary-rgb))', fontStyle: 'normal' }}>{email}</span>.
+                We sent a six-digit code to <span className="font-semibold" style={{ color: 'var(--txt)', fontStyle: 'normal' }}>{email}</span>.
               </p>
               <form onSubmit={handleVerifyOTP} className="flex flex-col gap-4">
                 <input
@@ -297,23 +303,23 @@ export function LoginPage() {
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             >
               <h2
-                className="mb-3"
+                className="mb-2.5"
                 style={{
                   fontFamily: 'var(--brand-font-display)',
-                  fontWeight: 500,
-                  fontSize: '2.25rem',
+                  fontWeight: 600,
+                  fontSize: '2.05rem',
                   letterSpacing: '-0.022em',
                   color: 'var(--brand-text-primary)',
-                  lineHeight: 1.05,
+                  lineHeight: 1.08,
                 }}
               >
-                Welcome.
+                Start or pick up your thread.
               </h2>
               <p
-                className="mb-9 text-[15px] leading-relaxed"
+                className="mb-8 text-[15px] leading-relaxed"
                 style={{ color: 'var(--brand-text-secondary)' }}
               >
-                We will email you a six-digit sign-in code.
+                Enter your email for a six-digit code — works for new and existing accounts, no password needed.
               </p>
 
               {/* Email OTP — primary path */}
@@ -352,7 +358,7 @@ export function LoginPage() {
                   style={ready(!!email.trim())}
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
-                    <>Send sign-in code <ArrowRight className="h-4 w-4" /></>
+                    <>Continue with email code <ArrowRight className="h-4 w-4" /></>
                   )}
                 </button>
               </form>

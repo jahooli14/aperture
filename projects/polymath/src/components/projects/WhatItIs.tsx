@@ -190,13 +190,17 @@ export function WhatItIs({ project, only, lines = 3 }: {
     )
   }
 
+  if (only === 'timeline' && !hasTimeline) return null
+
+  const needsExpand = text.length > (lines === 2 ? 85 : 140)
+
   return (
-    <div className="mb-2">
+    <div className={only === 'timeline' ? '' : 'mb-2'}>
       {only !== 'timeline' && text ? (
         <button
           type="button"
           onClick={() => {
-            if (text.length > 170) {
+            if (needsExpand) {
               setOpen(v => !v)
             } else {
               setDraft(text)
@@ -204,7 +208,7 @@ export function WhatItIs({ project, only, lines = 3 }: {
             }
           }}
           className="text-left w-full block"
-          aria-expanded={text.length > 170 ? open : undefined}
+          aria-expanded={needsExpand ? open : undefined}
         >
           <p
             className={`text-[15px] leading-relaxed ${open ? '' : lines === 2 ? 'line-clamp-2' : 'line-clamp-3'}`}
@@ -214,7 +218,7 @@ export function WhatItIs({ project, only, lines = 3 }: {
           </p>
           {!open && (
             <span className="inline-block mt-1 text-[12px] font-semibold" style={{ color: 'var(--brand-text-muted)' }}>
-              {text.length > 170 ? 'Read all of it →' : 'Change it →'}
+              {needsExpand ? 'Read all of it →' : 'Change it →'}
             </span>
           )}
         </button>

@@ -92,19 +92,74 @@ export function NoteThread({ memoryId, autoStart = false, createdAt, onStepsChan
   const last = shown[shown.length - 1]
 
   return (
-    <section className="mb-8 pt-6 border-t" style={{ borderColor: 'var(--edge)' }} aria-live="polite">
-      <p className="text-[13px] font-semibold mb-4" style={{ color: 'var(--brand-text-secondary)' }}>Something true to go with it</p>
+    <section
+      className="mb-7 rounded-[16px] p-4 sm:p-5"
+      style={{
+        background: 'var(--raised)',
+        border: '1.5px solid var(--edge-bold)',
+        boxShadow: 'var(--shadow-offset)',
+      }}
+      aria-live="polite"
+    >
+      <div className="flex items-center justify-between gap-2 mb-3.5">
+        <p
+          className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] whitespace-nowrap"
+          style={{ color: 'var(--mut)' }}
+        >
+          What came back
+        </p>
+        {shown.length > 0 && (
+          <span
+            className="on-pastel font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0"
+            style={{
+              background: 'var(--butter)',
+              color: '#11152a',
+              border: '1px solid #11152a',
+            }}
+          >
+            {shown.length} {shown.length === 1 ? 'find' : 'finds'}
+          </span>
+        )}
+      </div>
+
       {shown.length > 0 && (
-        <ol className="space-y-3 mb-3">
+        <ol className="space-y-4 mb-4">
           {shown.map((s, i) => {
             const link = linkOf(s)
+            const isLast = i === shown.length - 1
             return (
-              <li key={s.id} className="flex gap-3">
-                <span className="text-[13px] font-semibold pt-0.5 shrink-0" style={{ color: 'var(--brand-text-muted)' }}>{i + 1}</span>
-                <div className="min-w-0">
-                  <p className="text-[15px] font-medium" style={{ color: 'var(--brand-text-primary)' }}>{s.text}</p>
+              <li key={s.id} className="relative flex gap-3">
+                <div className="flex flex-col items-center shrink-0">
+                  <span
+                    className="on-pastel w-6 h-6 rounded-full flex items-center justify-center font-mono text-[11px] font-bold"
+                    style={{
+                      background: isLast ? '#11152a' : 'var(--butter)',
+                      color: isLast ? '#f7f3ea' : '#11152a',
+                      border: '1.5px solid #11152a',
+                    }}
+                  >
+                    {i + 1}
+                  </span>
+                  {!isLast && (
+                    <span
+                      aria-hidden="true"
+                      className="w-[1.5px] flex-1 mt-1"
+                      style={{ background: 'var(--edge-bold)' }}
+                    />
+                  )}
+                </div>
+                <div className="min-w-0 pb-0.5">
+                  <p className="text-[15px] leading-[1.5] font-medium" style={{ color: 'var(--txt)' }}>
+                    {s.text}
+                  </p>
                   {link && (
-                    <a href={link.url} target="_blank" rel="noreferrer" className="text-[13px] underline underline-offset-2 break-words" style={{ color: 'var(--brand-text-secondary)' }}>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center mt-1 text-[13px] font-semibold underline underline-offset-2 break-words"
+                      style={{ color: 'var(--brand-text-secondary)' }}
+                    >
                       read: {link.title || 'the source'} ↗
                     </a>
                   )}
@@ -114,17 +169,22 @@ export function NoteThread({ memoryId, autoStart = false, createdAt, onStepsChan
           })}
         </ol>
       )}
+
       {busy ? (
         <p className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>
           <Loader2 size={13} className="animate-spin" /> Checking something true. You can leave: a dot on Notes says when it lands.
         </p>
       ) : (
-        <>
-          <button type="button" onClick={() => void pull(last)} className="neon-button px-5 py-3 rounded-xl text-[15px] font-semibold">
-            {shown.length ? 'Dig into this' : 'Find something true'}
+        <div className="space-y-2.5">
+          <button
+            type="button"
+            onClick={() => void pull(last)}
+            className="neon-button px-5 min-h-[44px] rounded-xl text-[14px] font-bold"
+          >
+            {shown.length ? 'Dig into this →' : 'Find something true'}
           </button>
           {shown.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-0.5">
               <MakeEpisodeLink
                 request={{ mode: 'custom', prompt: shown.map(s => s.text).join('\n') }}
                 label="Make an episode"
@@ -133,8 +193,8 @@ export function NoteThread({ memoryId, autoStart = false, createdAt, onStepsChan
                 <button
                   type="button"
                   onClick={onFoldIntoIdea}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 text-[13px] font-semibold underline underline-offset-2 hover:opacity-80"
-                  style={{ color: 'var(--brand-text-primary)' }}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 text-[13px] font-semibold underline underline-offset-4"
+                  style={{ color: 'var(--txt)' }}
                 >
                   <Lightbulb size={14} aria-hidden />
                   Turn into an idea
@@ -142,7 +202,7 @@ export function NoteThread({ memoryId, autoStart = false, createdAt, onStepsChan
               )}
             </div>
           )}
-        </>
+        </div>
       )}
       {miss && <p className="mt-2 text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{miss}</p>}
     </section>

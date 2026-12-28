@@ -60,6 +60,106 @@ const TYPE_WORD: Record<string, string> = {
   film: 'Film', book: 'Book', music: 'Record', place: 'Place', game: 'Game', tech: 'Tech', event: 'Event', quote: 'Phrase',
 }
 
+function ShelfRisographArt({ type, title }: { type?: string; title?: string }) {
+  const kind = (type || '').toLowerCase()
+  const label = (title || '').toLowerCase()
+  const resolved =
+    kind === 'film' || /\b(film|movie|cinema|tv|show)\b/.test(label) ? 'film' :
+    kind === 'book' || /\b(book|read|novel|essay)\b/.test(label) ? 'book' :
+    kind === 'music' || /\b(music|album|record|vinyl|song)\b/.test(label) ? 'music' :
+    kind === 'place' || /\b(place|city|walk|travel|cafe|bar)\b/.test(label) ? 'place' :
+    kind === 'quote' || /\b(quote|line|phrase|word)\b/.test(label) ? 'quote' :
+    'index'
+
+  return (
+    <svg
+      viewBox="0 0 240 135"
+      className="w-full h-full block"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <rect width="240" height="135" fill="#f7f3ea" />
+      <pattern id={`dots-${resolved}-${title || 'x'}`} width="12" height="12" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="0.9" fill="#11152a" fillOpacity="0.14" />
+      </pattern>
+      <rect width="240" height="135" fill={`url(#dots-${resolved}-${title || 'x'})`} />
+
+      {resolved === 'film' && (
+        <g transform="translate(36 22)">
+          <rect x="6" y="6" width="168" height="90" rx="6" fill="#f3b6a0" />
+          <rect x="0" y="0" width="168" height="90" rx="6" fill="#fffdf8" stroke="#11152a" strokeWidth="2.2" />
+          <line x1="22" y1="0" x2="22" y2="90" stroke="#11152a" strokeWidth="1.8" />
+          <line x1="146" y1="0" x2="146" y2="90" stroke="#11152a" strokeWidth="1.8" />
+          {[10, 29, 48, 67].map(y => (
+            <g key={y}>
+              <rect x="6" y={y} width="10" height="11" rx="2" fill="#11152a" />
+              <rect x="152" y={y} width="10" height="11" rx="2" fill="#11152a" />
+            </g>
+          ))}
+          <circle cx="84" cy="45" r="21" fill="#f7dc79" stroke="#11152a" strokeWidth="2" />
+          <polygon points="79,36 95,45 79,54" fill="#11152a" />
+        </g>
+      )}
+
+      {resolved === 'book' && (
+        <g transform="translate(42 24)">
+          <path d="M8 14 C36 6, 62 8, 82 18 L82 90 C62 80, 36 78, 8 86 Z" fill="#b4dfca" />
+          <path d="M156 14 C128 6, 102 8, 82 18 L82 90 C102 80, 128 78, 156 86 Z" fill="#f7dc79" />
+          <path d="M4 10 C32 2, 58 4, 78 14 L78 86 C58 76, 32 74, 4 82 Z" fill="#fffdf8" stroke="#11152a" strokeWidth="2.2" strokeLinejoin="round" />
+          <path d="M152 10 C124 2, 98 4, 78 14 L78 86 C98 76, 124 74, 152 82 Z" fill="#fffdf8" stroke="#11152a" strokeWidth="2.2" strokeLinejoin="round" />
+          <line x1="20" y1="30" x2="62" y2="33" stroke="#11152a" strokeWidth="2" strokeLinecap="round" />
+          <line x1="20" y1="45" x2="60" y2="48" stroke="#11152a" strokeWidth="2" strokeLinecap="round" />
+          <line x1="20" y1="60" x2="50" y2="62" stroke="#11152a" strokeWidth="2" strokeLinecap="round" />
+          <line x1="94" y1="33" x2="136" y2="30" stroke="#11152a" strokeWidth="2" strokeLinecap="round" />
+          <line x1="94" y1="48" x2="130" y2="45" stroke="#11152a" strokeWidth="2" strokeLinecap="round" />
+          <path d="M114 9 L126 9 L126 42 L120 36 L114 42 Z" fill="#f3b6a0" stroke="#11152a" strokeWidth="1.8" strokeLinejoin="round" />
+        </g>
+      )}
+
+      {resolved === 'music' && (
+        <g transform="translate(55 12)">
+          <circle cx="70" cy="58" r="46" fill="#d8c8f5" />
+          <circle cx="64" cy="54" r="46" fill="#11152a" />
+          <circle cx="64" cy="54" r="36" fill="none" stroke="#f7f3ea" strokeWidth="1.2" strokeDasharray="18 6" />
+          <circle cx="64" cy="54" r="26" fill="none" stroke="#f7f3ea" strokeWidth="1.2" strokeDasharray="12 8" />
+          <circle cx="64" cy="54" r="16" fill="#f7dc79" stroke="#11152a" strokeWidth="1.8" />
+          <circle cx="64" cy="54" r="4" fill="#11152a" />
+        </g>
+      )}
+
+      {resolved === 'place' && (
+        <g transform="translate(46 18)">
+          <circle cx="78" cy="52" r="40" fill="#bad8f5" />
+          <circle cx="72" cy="48" r="40" fill="#fffdf8" stroke="#11152a" strokeWidth="2.2" />
+          <polygon points="72,18 81,48 72,78 63,48" fill="#f3b6a0" stroke="#11152a" strokeWidth="1.8" strokeLinejoin="round" />
+          <polygon points="72,18 81,48 72,48" fill="#11152a" />
+          <circle cx="72" cy="48" r="4.5" fill="#fffdf8" stroke="#11152a" strokeWidth="1.8" />
+        </g>
+      )}
+
+      {resolved === 'quote' && (
+        <g transform="translate(56 28)">
+          <text x="8" y="68" fontFamily="Georgia, serif" fontSize="92" fontWeight="700" fill="#f7dc79">“</text>
+          <text x="2" y="64" fontFamily="Georgia, serif" fontSize="92" fontWeight="700" fill="#11152a">“</text>
+          <line x1="62" y1="34" x2="128" y2="34" stroke="#11152a" strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="62" y1="50" x2="114" y2="50" stroke="#11152a" strokeWidth="2.4" strokeLinecap="round" />
+        </g>
+      )}
+
+      {resolved === 'index' && (
+        <g transform="translate(48 24)">
+          <rect x="12" y="12" width="136" height="74" rx="8" fill="#d8c8f5" stroke="#11152a" strokeWidth="1.8" />
+          <rect x="6" y="6" width="136" height="74" rx="8" fill="#f7dc79" stroke="#11152a" strokeWidth="1.8" />
+          <rect x="0" y="0" width="136" height="74" rx="8" fill="#fffdf8" stroke="#11152a" strokeWidth="2.2" />
+          <line x1="16" y1="24" x2="96" y2="24" stroke="#11152a" strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="16" y1="40" x2="114" y2="40" stroke="#11152a" strokeWidth="2" strokeLinecap="round" />
+          <line x1="16" y1="54" x2="78" y2="54" stroke="#11152a" strokeWidth="2" strokeLinecap="round" />
+        </g>
+      )}
+    </svg>
+  )
+}
+
 function ShelfCover({ list, early }: { list: List; early: boolean }) {
   const [imgFailed, setImgFailed] = useState(false)
   const primaryBroken = !list.cover_image || imgFailed
@@ -88,15 +188,14 @@ function ShelfCover({ list, early }: { list: List; early: boolean }) {
 
   return (
     <div
-      className="w-full aspect-[16/9] border-b flex items-center justify-center relative overflow-hidden"
+      className="w-full aspect-[16/9] border-b relative overflow-hidden"
       style={{
         background: '#f7f3ea',
-        borderColor: 'rgba(17, 21, 42, 0.18)',
-        color: '#11152a',
+        borderColor: 'rgba(17, 21, 42, 0.22)',
       }}
       aria-hidden="true"
     >
-      <ListIcon type={list.type} title={list.title} className="w-8 h-8 opacity-45" />
+      <ShelfRisographArt type={list.type} title={list.title} />
     </div>
   )
 }

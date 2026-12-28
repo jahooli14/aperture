@@ -39,18 +39,19 @@ const OVERLAYS = {
   'ov-film-item': { url: '/lists/l1', go: async p => { await p.getByText('La haine').first().click(); await p.waitForTimeout(900) } },
   'ov-tv-item': { url: '/lists/l1', go: async p => { await p.getByText('The Pitt').first().click(); await p.waitForTimeout(900) } },
   'ov-book-item': { url: '/lists/l2', go: async p => { await p.getByText('The last house on needless street').first().click(); await p.waitForTimeout(900) } },
-  'ov-thread': { url: '/', go: async p => { await p.getByRole('button', { name: /^go further/i }).first().click(); await p.waitForTimeout(1200) } },
-  'ov-thread-open': { url: '/', go: async p => { await p.getByRole('button', { name: /^go further/i }).first().click(); await p.waitForTimeout(1200); await p.getByRole('button', { name: /more step/i }).first().click(); await p.waitForTimeout(400) } },
+  'ov-thread': { url: '/', go: async p => { await p.getByRole('button', { name: /^(dig into this|go further)/i }).first().click(); await p.waitForTimeout(1200) } },
+  'ov-thread-open': { url: '/', go: async p => { await p.getByRole('button', { name: /^(dig into this|go further)/i }).first().click(); await p.waitForTimeout(1200); await p.getByRole('button', { name: /more step/i }).first().click(); await p.waitForTimeout(400) } },
   'ov-tryit': { url: '/', go: async p => { await p.getByRole('button', { name: /^try it on/i }).first().click(); await p.waitForTimeout(900) } },
-  'ov-stuck': { url: '/projects/p-book', go: async p => { await p.click('text=Hit a problem?'); await p.locator('textarea[id^=update-]').first().fill('The landlord scene keeps dragging, it goes on for six pages.'); await p.click('text=Get a fix'); await p.waitForTimeout(1500) } },
+  'ov-stuck': { url: '/projects/p-book', go: async p => { await p.click('text=Stuck? Get help'); await p.locator('textarea[id^=update-]').first().fill('The landlord scene keeps dragging, it goes on for six pages.'); await p.click('text=Get a fix'); await p.waitForTimeout(1500) } },
   'ov-first-make': { url: '/onboarding?preview=1', go: async p => { await p.getByRole('button', { name: /start from my thoughts/i }).click(); await p.waitForTimeout(300); await p.locator('textarea').first().fill('My nan kept every bus ticket she ever had'); await p.click('text=Keep it'); await p.waitForTimeout(500); await p.getByRole('button', { name: /^Next$/ }).click(); await p.waitForTimeout(1200) } },
-  'ov-note-thread': { url: '/memories?id=m1', go: async p => { await p.waitForTimeout(1200); const t = p.getByText('Where it goes').first(); if (await t.count()) await t.scrollIntoViewIfNeeded(); await p.waitForTimeout(400) } },
+  'ov-note-thread': { url: '/memories?id=m1', go: async p => { await p.waitForTimeout(1200); const t = p.getByText('What came back').first(); if (await t.count()) await t.scrollIntoViewIfNeeded(); await p.waitForTimeout(400) } },
   'ov-notes-dot': { url: '/', go: async p => { await p.waitForTimeout(800) } },
   'ov-saturday': { url: '/onboarding?preview=1', go: async p => { await p.getByRole('button', { name: /start from my thoughts/i }).click(); await p.waitForTimeout(300); await p.locator('textarea').first().fill('My nan kept every bus ticket she ever had'); await p.getByRole('button', { name: /^Next$/ }).click(); await p.waitForTimeout(1200); await p.locator('text=A wall of bus tickets').click(); await p.waitForTimeout(800) } },
   'ov-toast': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: 'Saved', description: 'Kept on Going Analogue.', variant: 'success', duration: 0 })); await p.waitForTimeout(600) } },
   'ov-toast-error': { url: '/', go: async p => { await p.evaluate(() => window.__shotToast && window.__shotToast({ title: "Couldn't save that", description: 'Try again in a moment.', variant: 'destructive', duration: 0 })); await p.waitForTimeout(600) } },
 }
 const PAGES = {
+  unauth: '/',
   home: '/', projects: '/projects', 'project-big': '/projects/p-book', 'project-quick': '/projects/p-toy',
   'project-keep': '/projects/p-mixes', 'project-idea': '/projects/p-house', 'project-idea-plain': '/projects/p-sleeves', 'project-done': '/projects/p-zine', thoughts: '/memories', 'notes-made': '/memories?tab=made', 'notes-year': '/memories?tab=year', reading: '/reading', lists: '/lists', 'list-films': '/lists/l1', 'list-books': '/lists/l2',
   settings: '/settings', podcast: '/podcast', search: '/search', you: '/you', 'capture-menu': '/', 'taste-find': '/lists',
@@ -107,7 +108,7 @@ async function main() {
     const failed = []
     for (const [name, url] of Object.entries(PAGES)) {
       if (only.length && !only.includes(name)) continue
-      const page = await (name.startsWith('login') ? anonCtx : ctx).newPage()
+      const page = await (name === 'unauth' || name.startsWith('login') ? anonCtx : ctx).newPage()
       page.on('pageerror', e => failed.push(`${name}: ${e.message}`)); page.on('console', async m => { if (m.type() !== 'error') return; const parts = await Promise.all(m.args().map(a => a.jsonValue().catch(() => ''))); let i = 1; const text = String(parts[0] ?? m.text()).replace(/%s/g, () => String(parts[i++] ?? '')); failed.push(`${name} console: ${text.slice(0, 200)}`) })
       await page.goto(BASE + url, { waitUntil: 'networkidle' }).catch(() => {})
       await page.waitForTimeout(3400)

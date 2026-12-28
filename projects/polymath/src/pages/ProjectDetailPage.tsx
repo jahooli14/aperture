@@ -202,6 +202,7 @@ export function ProjectDetailPage() {
   // big project = what it is now + things to tick off; keep at = threads.
   const shape = projectShape(project)
   const shapeLabel = SHAPES.find(s => s.id === shape)?.label ?? 'One-off'
+  const shortShapeLabel = shape === 'ongoing' ? 'Keep at' : shapeLabel
   const hasIdeaSummary = Boolean(
     (project.metadata as { summary?: { text?: unknown } } | null | undefined)?.summary?.text,
   )
@@ -254,7 +255,6 @@ export function ProjectDetailPage() {
         <ProjectEnd project={project} />
       </div>
       {space && <div><p className="eyebrow mb-2">Notes, photos and links</p>{space}</div>}
-      <WhatItIs project={project} only="timeline" />
       {sparkedByMemories.length > 0 && (
         <div className="space-y-2">
           <p className="eyebrow">Sparked by</p>
@@ -290,13 +290,13 @@ export function ProjectDetailPage() {
 
           {/* Single calm status + walk row; stage & studio mode open cleanly on tap */}
           <div className="mt-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               {buried ? (
-                <span className="quiet-pill">In the graveyard</span>
+                <span className="quiet-pill whitespace-nowrap">In the graveyard</span>
               ) : (
                 <button
                   type="button"
-                  className="quiet-pill"
+                  className="quiet-pill whitespace-nowrap"
                   aria-expanded={stageOpen}
                   onClick={() => setStageOpen(o => !o)}
                 >
@@ -310,31 +310,33 @@ export function ProjectDetailPage() {
                           : stageLabel
                     return <span key={where} className="stage-pop inline-block">{where}</span>
                   })()}
-                  {project.status !== 'completed' && ` · ${shapeLabel}`} {stageOpen ? '▴' : '▾'}
+                  {project.status !== 'completed' && ` · ${shortShapeLabel}`} {stageOpen ? '▴' : '▾'}
                 </button>
               )}
 
               {!buried && project.status !== 'completed' && (
                 <div
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full"
-                  style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full whitespace-nowrap shrink-0"
+                  style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)', color: 'var(--txt)' }}
                 >
-                  <Headphones size={13} aria-hidden="true" />
+                  <Headphones size={13} aria-hidden="true" className="shrink-0" />
                   <MakeEpisodeLink
                     request={{ mode: 'project', project_id: project.id }}
-                    label="5-min walk"
-                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold transition-opacity hover:opacity-80"
+                    label="Walk episode"
+                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap"
                   />
                 </div>
               )}
             </div>
+
+            {!buried && <WhatItIs project={project} only="timeline" />}
 
             {stageOpen && !buried && (
               <div className="space-y-2.5 pt-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <StagePicker project={project} />
                 </div>
-                {project.status !== 'completed' && (
+                {project.status !== 'completed' && !isIdea && (
                   <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Studio mode">
                     {(['studio', 'composting'] as const).map(m => (
                       <button
@@ -409,7 +411,7 @@ export function ProjectDetailPage() {
                 />
               ) : null}
 
-              {project.status !== 'completed' && (
+              {!isIdea && project.status !== 'completed' && (
                 <StudioPanel
                   project={project}
                   mode={studioMode}
@@ -461,14 +463,8 @@ export function ProjectDetailPage() {
                         boxShadow: 'var(--shadow-offset-pressed)',
                       }}
                     >
-                      {promotingStage === 'build' ? 'Moving…' : 'Move to build list'}
+                      {promotingStage === 'build' ? 'Saving…' : 'Save for later'}
                     </button>
-                  </div>
-                  <div className="pt-1 [&_button]:!text-[var(--brand-text-secondary)] [&_button]:hover:!text-[var(--brand-text-primary)]">
-                    <MakeEpisodeLink
-                      request={{ mode: 'project', project_id: project.id }}
-                      label="Talk it through on a walk"
-                    />
                   </div>
                 </div>
               )}
@@ -533,10 +529,10 @@ export function ProjectDetailPage() {
         </section>
 
         {isActive ? (
-          <FoldCard title="More" hint="to tick off, notes, photos">{more}</FoldCard>
+          <FoldCard title="More" hint={shape === 'big' ? 'Parts, notes, photos' : 'Notes, photos, links'}>{more}</FoldCard>
         ) : (
           <>
-            {space && <FoldCard title="Notes, photos and links">{space}</FoldCard>}
+            {space && <FoldCard title="Notes, photos and links" defaultOpen={isIdea}>{space}</FoldCard>}
             {sparkedByMemories.length > 0 && (
               <div className="rounded-2xl px-4 pb-1" style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}>
                 <ProjectDetailsFold

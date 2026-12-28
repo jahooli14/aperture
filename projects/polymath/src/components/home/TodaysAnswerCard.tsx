@@ -31,6 +31,9 @@ import { haptic } from '../../utils/haptics'
 import { projectShape, nextPart } from '../../lib/projectShape'
 import { projectRhythm } from '../../lib/projectRhythm'
 import { mayNag } from '../../lib/projectStage'
+import { noticedFor } from '../../lib/projectBrief'
+import { showsAsOwn, type StoredMoveLike } from '../../lib/ownMove'
+import { splitDoneWhen } from '../../lib/moveText'
 import { UpdateSheet } from '../projects/UpdateSheet'
 import { AddMadeSheet } from '../made/AddMadeSheet'
 import { unitOf } from '../made/MadeShelf'
@@ -138,6 +141,15 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
   const shape = projectShape(focusProject)
   // A big project's next row to tick ("Chapter 2"), never a count.
   const upNext = !isComposting && shape === 'big' ? nextPart(focusProject.metadata) : null
+  const rawMove = (focusProject.metadata as { next_move?: StoredMoveLike } | null | undefined)?.next_move ?? null
+  const ownMove = !isComposting && rawMove && typeof rawMove.text === 'string' && showsAsOwn(rawMove, focusProject.last_closeout_text)
+    ? splitDoneWhen(rawMove.text).move
+    : null
+  const nextCue = ownMove || upNext
+  const noticed = noticedFor(focusProject.metadata, focusProject.last_closeout_text)
+  const showNextChip = Boolean(
+    reEntry && nextCue && !reEntry.toLowerCase().includes(nextCue.toLowerCase()),
+  )
 
   const lastTouched = focusProject.last_active || focusProject.updated_at || null
   const dormancyDays = lastTouched
@@ -161,11 +173,24 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
     <>
       <p className={label} style={muted}>where you left off</p>
       <p className="type-lead line-clamp-3">“{reEntry}”</p>
+      {noticed && (
+        <p className="text-[13px] leading-snug mt-2 text-[#343a63]">
+          {noticed}
+        </p>
+      )}
+      {showNextChip && nextCue && (
+        <div className="mt-2.5">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/65 border border-[#11152a]/35 text-[12px] font-semibold text-[#11152a]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#343a63]">Up next</span>
+            <span>{nextCue}</span>
+          </span>
+        </div>
+      )}
     </>
-  ) : upNext ? (
+  ) : nextCue ? (
     <>
       <p className={label} style={muted}>up next</p>
-      <p className="type-lead">{upNext}</p>
+      <p className="type-lead">{nextCue}</p>
     </>
   ) : null
 
@@ -274,16 +299,6 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Add {unit ? `a ${unit}` : 'piece'}
                 </button>
-                {!((focusProject.metadata as { dossier?: ProjectDossier } | null | undefined)?.dossier?.vision) && (
-                  <button
-                    type="button"
-                    onClick={() => { haptic.light(); setDossierSheet('brief') }}
-                    className="flex-shrink-0 px-3 min-h-[44px] rounded-[12px] font-medium text-[13px] flex items-center gap-1.5 text-[#11152a]/80 hover:text-[#11152a]"
-                  >
-                    <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
-                    Brief the hosts
-                  </button>
-                )}
               </div>
             </div>
           </div>

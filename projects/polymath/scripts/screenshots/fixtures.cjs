@@ -5,6 +5,7 @@
  * for the wrong reason.
  */
 function yearFixture() {
+  const iso = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
   const days = []
   for (let i = 0; i < 365; i++) {
     const r = Math.sin(i * 12.9898) * 43758.5453; const f = r - Math.floor(r)
@@ -12,14 +13,55 @@ function yearFixture() {
     if (f < busy) days.push(new Date(Date.now() - (364 - i) * 86400000).toISOString().slice(0, 10))
   }
   return {
-    from: new Date(Date.now() - 364 * 86400000).toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10), days,
+    from: iso(364), to: iso(0), days,
     projects: [
-      { project_id: 'p-book', title: 'Going Analogue', days: 58, first: '', last: '' },
-      { project_id: 'p-mixes', title: 'DJ mixes', days: 21, first: '', last: '' },
-      { project_id: 'p-toy', title: "Oscar's wooden duck", days: 6, first: '', last: '' },
+      { project_id: 'p-book', title: 'Going Analogue', days: 58, first: iso(200), last: iso(3) },
+      { project_id: 'p-mixes', title: 'DJ mixes', days: 21, first: iso(240), last: iso(5) },
+      { project_id: 'p-toy', title: "Oscar's wooden duck", days: 6, first: iso(60), last: iso(10) },
     ],
-    comebacks: [{ project_id: 'p-book', title: 'Going Analogue', day: '2026-10-03', gap: 52 }],
+    comebacks: [{ project_id: 'p-book', title: 'Going Analogue', day: iso(70), gap: 52 }],
     busiest_month: { month: '2026-05', days: 17 },
+    concurrent_weeks: 9,
+    recent_projects: [
+      { project_id: 'p-book', title: 'Going Analogue', last: iso(3) },
+      { project_id: 'p-mixes', title: 'DJ mixes', last: iso(5) },
+    ],
+    tracks: [
+      {
+        project_id: 'p-book', title: 'Going Analogue', days: 58,
+        spans: [
+          { from: iso(200), to: iso(150), days: 22 },
+          { from: iso(70), to: iso(3), days: 36 },
+        ],
+      },
+      {
+        project_id: 'p-mixes', title: 'DJ mixes', days: 21,
+        spans: [
+          { from: iso(240), to: iso(180), days: 10 },
+          { from: iso(45), to: iso(5), days: 11 },
+        ],
+      },
+      {
+        project_id: 'p-toy', title: "Oscar's wooden duck", days: 6,
+        spans: [{ from: iso(60), to: iso(10), days: 6 }],
+      },
+    ],
+    timeline: [
+      {
+        project_id: 'p-book', title: 'Going Analogue', from: iso(14), to: iso(3), days: 7,
+        glimpse: 'Finished chapter 1, 19 pages done out of 123. Chapter 2 next.',
+        overlapped_with: [{ project_id: 'p-mixes', title: 'DJ mixes' }],
+      },
+      {
+        project_id: 'p-mixes', title: 'DJ mixes', from: iso(35), to: iso(5), days: 5,
+        outputs: [{ id: 'o7', title: 'Mix 4, Nov 26', note: 'Slowed the transitions down between vinyl cuts.', kind: 'image' }],
+        overlapped_with: [{ project_id: 'p-book', title: 'Going Analogue' }],
+      },
+      {
+        project_id: 'p-toy', title: "Oscar's wooden duck", from: iso(60), to: iso(10), days: 6,
+        outputs: [{ id: 'o3', title: 'First cut', note: 'Blocked out the body from offcut ash.', kind: 'image' }],
+      },
+    ],
   }
 }
 
@@ -38,7 +80,14 @@ const projects = [
       stage: 'active', shape: 'big', tags: ['writing'],
       themes: [{ text: 'Every chapter in the new voice', at: daysAgo(3) }, { text: 'Keep the town small', at: daysAgo(3) }],
       parts: [{ id: 'c1', label: 'Chapter 1', done: true }, { id: 'c2', label: 'Chapter 2', done: false }, { id: 'c3', label: 'Chapter 3', done: false }],
-      summary: 'He leaves the city for a town with no signal. The twist is that he is the unnamed man.',
+      summary: {
+        text: 'He leaves the city for a town with no signal, and the twist is that he is the unnamed man the locals already whisper about.',
+        by: 'notes',
+        planks: [
+          { at: '2026-10-12', shift: 'Shrank the setting to one coastal street with three shops.', from: 'from a walk note' },
+          { at: '2026-11-28', shift: 'Made the narrator the unnamed man instead of a newcomer.', from: 'from chapter 1 rewrite' },
+        ],
+      },
       update_insight: { text: '8 more pages this time, and the book got 12 pages shorter.', at: daysAgo(3), for: 'Finished chapter 1, 19 pages done out of 123. Chapter 2 next.' },
     },
     last_closeout_text: 'Finished chapter 1, 19 pages done out of 123. Chapter 2 next.',

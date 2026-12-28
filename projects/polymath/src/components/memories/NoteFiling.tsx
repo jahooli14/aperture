@@ -21,11 +21,13 @@ export function NoteFiling({
   onClose,
   onTurnIntoIdea,
   turningIntoIdea,
+  hideTurnIntoIdea = false,
 }: {
   memory: Memory
   onClose: () => void
   onTurnIntoIdea?: () => Promise<void> | void
   turningIntoIdea?: boolean
+  hideTurnIntoIdea?: boolean
 }) {
   const navigate = useNavigate()
   const { addToast } = useToast()
@@ -121,11 +123,19 @@ export function NoteFiling({
             On {filedProject.title} ↗
           </button>
         )}
-        <button type="button" disabled={turning} onClick={() => { void turnIntoIdea() }} className={`${link} disabled:opacity-60`} style={{ color: 'var(--brand-text-secondary)' }}>
-          {turning ? 'Creating idea…' : 'Turn into an idea'}
-        </button>
-        <button type="button" aria-expanded={pickerOpen} onClick={togglePicker} className={link} style={{ color: 'var(--brand-text-secondary)' }}>
-          {filedProject ? 'Move project' : 'Add to project'}
+        {!hideTurnIntoIdea && (
+          <button type="button" disabled={turning} onClick={() => { void turnIntoIdea() }} className={`${link} disabled:opacity-60`} style={{ color: 'var(--brand-text-secondary)' }}>
+            {turning ? 'Creating idea…' : 'Turn into an idea'}
+          </button>
+        )}
+        <button
+          type="button"
+          aria-expanded={pickerOpen}
+          onClick={togglePicker}
+          className={`${link} font-semibold underline underline-offset-4`}
+          style={{ color: 'var(--txt)' }}
+        >
+          {filedProject ? 'Move project' : '+ Add to project'}
         </button>
       </div>
       {pickerOpen && (

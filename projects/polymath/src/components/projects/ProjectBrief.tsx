@@ -20,15 +20,20 @@
 
 import { isGraveyard } from '../../utils/projectStatus'
 import { useEffect, useState } from 'react'
-import { Headphones, Loader2, Mic, Plus } from 'lucide-react'
+import { Check, Headphones, Loader2, Plus } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { daysQuiet, isLiveStatus, UP_TO_SPEED_AFTER_DAYS, type UpToSpeed } from '../../lib/projectThemes'
 import { noticedFor, pickWhere, type Dated } from '../../lib/projectBrief'
+import { showsAsOwn, type StoredMoveLike } from '../../lib/ownMove'
+import { splitDoneWhen } from '../../lib/moveText'
+import { projectShape, readParts } from '../../lib/projectShape'
 import { ROW_ASK } from '../../lib/rowLine'
 import { UpdateBox } from './UpdateBox'
 import { lastUpdateAt } from '../../lib/lastUpdate'
 import { editLastUpdate } from './useUpdateSave'
 import { ProjectDossierSheet, type DossierSheetMode, type ProjectDossier } from './ProjectDossierSheet'
+import { useProjectStore } from '../../stores/useProjectStore'
+import { haptic } from '../../utils/haptics'
 import type { StudioMode } from './StudioPanel'
 import type { Project } from '../../types'
 
@@ -85,6 +90,7 @@ export function ProjectBrief({
   project,
   updates,
   onAddMade,
+  hideMove = false,
   unit,
 }: {
   project: Project
@@ -104,14 +110,16 @@ export function ProjectBrief({
   const live = project.status !== 'completed' && !isGraveyard(project.status)
   const { data: summary, loading } = useUpToSpeed(project)
 
-  const [composerOpen, setComposerOpen] = useState(false)
   const [dossierSheet, setDossierSheet] = useState<DossierSheetMode | null>(null)
   const [localDossier, setLocalDossier] = useState<ProjectDossier | null>(() => readClientDossier(project.metadata))
+  const [tickedPartIds, setTickedPartIds] = useState<Set<string>>(() => new Set())
+  const [tickingPartId, setTickingPartId] = useState<string | null>(null)
 
   useEffect(() => {
-    setComposerOpen(false)
     setDossierSheet(null)
     setLocalDossier(readClientDossier(project.metadata))
+    setTickedPartIds(new Set())
+    setTickingPartId(null)
   }, [project.id, project.metadata])
 
   if (!live) return null
@@ -123,20 +131,54 @@ export function ProjectBrief({
   })
   const noticed = where?.own ? noticedFor(project.metadata, project.last_closeout_text) : null
 
-  const bare = !where && !loading
-  const showComposer = bare || composerOpen
+  const rawMove = (project.metadata as { next_move?: StoredMoveLike } | null | undefined)?.next_move ?? null
+  const ownMove = !hideMove && rawMove && typeof rawMove.text === 'string' && showsAsOwn(rawMove, project.last_closeout_text)
+    ? splitDoneWhen(rawMove.text)
+    : null
+  const parts = readParts(project.metadata)
+  const nextPartItem = !hideMove && !ownMove && projectShape(project) === 'big'
+    ? parts.find(p => !p.done && !tickedPartIds.has(p.id)) ?? null
+    : null
+
+  const tickNextPart = async (part: { id: string; label: string }) => {
+    if (tickingPartId) return
+    haptic.light()
+    setTickingPartId(part.id)
+    setTickedPartIds(prev => new Set(prev).add(part.id))
+    try {
+      await api.post('utilities?resource=project-parts', {
+        project_id: project.id,
+        action: 'tick',
+        id: part.id,
+        done: true,
+      }, { timeout: 20_000 })
+      void useProjectStore.getState().fetchProjects()
+    } catch {
+      setTickedPartIds(prev => {
+        const next = new Set(prev)
+        next.delete(part.id)
+        return next
+      })
+    } finally {
+      setTickingPartId(null)
+    }
+  }
 
   return (
     <section
       aria-label="Studio desk"
-      className="update-focus rounded-2xl p-5 space-y-5"
-      style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}
+      className="update-focus rounded-2xl p-5 space-y-4"
+      style={{
+        background: 'var(--raised)',
+        border: '1.5px solid var(--edge-bold)',
+        boxShadow: 'var(--shadow-offset)',
+      }}
     >
       {/* Hosts' Question Back — waiting after your last walk episode */}
       {localDossier?.host_question && (
         <div
           className="on-pastel rounded-xl p-4 space-y-2"
-          style={{ background: 'var(--butter)', color: '#11152a', border: '1px solid #11152a' }}
+          style={{ background: 'var(--butter)', color: '#11152a', border: '1.5px solid #11152a' }}
         >
           <p className="text-[11px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
             <Headphones size={12} aria-hidden="true" /> Ana &amp; Cal asked
@@ -201,52 +243,74 @@ export function ProjectBrief({
         </div>
       )}
 
-      {/* Calm Action Bar */}
-      <div className="pt-1 space-y-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setComposerOpen(o => !o)}
-            aria-expanded={showComposer}
-            className={`min-h-[44px] px-4 rounded-xl text-[13px] font-semibold inline-flex items-center gap-2 transition-colors ${showComposer ? 'on-pastel' : ''}`}
-            style={showComposer
-              ? { background: 'var(--peach)', color: '#11152a', border: '1px solid #11152a' }
-              : { background: 'var(--brand-bg)', color: 'var(--brand-text-primary)', border: '1px solid var(--edge-bold)' }}
-          >
-            <Mic size={14} aria-hidden="true" />
-            {showComposer && !bare ? 'Close' : 'Log update'}
-          </button>
-
-          {onAddMade && (
-            <button
-              type="button"
-              onClick={onAddMade}
-              className="on-pastel min-h-[44px] px-4 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5"
-              style={{ background: 'var(--lilac)', color: '#11152a', border: '1px solid #11152a' }}
-            >
-              <Plus size={14} aria-hidden="true" /> Add {unit ? `a ${unit}` : 'piece'}
-            </button>
-          )}
-
-          {!localDossier?.vision && (
-            <button
-              type="button"
-              onClick={() => setDossierSheet('brief')}
-              className="min-h-[44px] px-3 text-[13px] font-medium underline underline-offset-4 inline-flex items-center gap-1.5"
-              style={{ color: 'var(--brand-text-secondary)' }}
-            >
-              <Headphones size={13} aria-hidden="true" />
-              Brief the hosts
-            </button>
+      {/* Up next — only their own-words move, or the next part on their list */}
+      {ownMove ? (
+        <div
+          className="rounded-xl px-3.5 py-2.5 space-y-0.5"
+          style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }}
+        >
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em]" style={muted}>Up next</p>
+          <p className="text-[15px] font-semibold leading-snug" style={{ color: 'var(--txt)' }}>{ownMove.move}</p>
+          {ownMove.doneWhen && (
+            <p className="text-[13px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>{ownMove.doneWhen}</p>
           )}
         </div>
-
-        {showComposer && (
-          <div className="pt-3 border-t" style={{ borderColor: 'var(--edge)' }}>
-            <UpdateBox project={project} onAddMade={onAddMade} label={where ? undefined : ROW_ASK} />
+      ) : nextPartItem ? (
+        <div
+          className="rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
+          style={{ background: 'var(--raised-2)', border: '1px solid var(--edge)' }}
+        >
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em]" style={muted}>Up next</p>
+            <p className="text-[15px] font-semibold leading-snug truncate" style={{ color: 'var(--txt)' }}>
+              {nextPartItem.label}
+            </p>
           </div>
-        )}
+          <button
+            type="button"
+            disabled={tickingPartId === nextPartItem.id}
+            onClick={() => { void tickNextPart(nextPartItem) }}
+            className="shrink-0 min-h-[38px] px-3 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+            style={{
+              background: 'var(--raised)',
+              color: 'var(--txt)',
+              border: '1.5px solid var(--edge-bold)',
+            }}
+          >
+            <Check size={13} aria-hidden="true" />
+            Tick off
+          </button>
+        </div>
+      ) : null}
+
+      {/* Always-ready Update composer — one sit-down box with zero extra click */}
+      <div className={where || ownMove || nextPartItem ? 'pt-3 border-t' : ''} style={{ borderColor: 'var(--edge)' }}>
+        <UpdateBox project={project} onAddMade={onAddMade} label={where ? undefined : ROW_ASK} />
       </div>
+
+      {/* Secondary studio footer — separated from the update box so it never reads as its submit button */}
+      {onAddMade && (
+        <div
+          className="pt-3 border-t border-dashed flex items-center justify-between gap-3"
+          style={{ borderColor: 'var(--edge)' }}
+        >
+          <span className="text-[12px]" style={muted}>
+            {unit ? `Finished a ${unit}?` : 'Finished something to keep?'}
+          </span>
+          <button
+            type="button"
+            onClick={onAddMade}
+            className="min-h-[40px] px-3.5 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors hover:bg-[var(--raised-2)] shrink-0"
+            style={{
+              background: 'var(--brand-bg)',
+              color: 'var(--txt)',
+              border: '1.5px solid var(--edge-bold)',
+            }}
+          >
+            <Plus size={14} aria-hidden="true" /> Add {unit ? `a ${unit}` : 'piece'}
+          </button>
+        </div>
+      )}
 
       {dossierSheet && (
         <ProjectDossierSheet
@@ -291,12 +355,13 @@ function LastUpdate({ projectId, text, day }: { projectId: string; text: string;
       <>
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-mono uppercase tracking-wider" style={muted}>
-            Last update{day ? ` · ${day}` : ''}
+            Your last update{day ? `, ${day}` : ''}
           </p>
           <button
             type="button"
+            aria-label="Edit your last update"
             onClick={() => setEditing(true)}
-            className="text-[12px] font-medium underline underline-offset-2 min-h-[32px]"
+            className="text-[12px] font-semibold underline underline-offset-2 min-h-[32px]"
             style={muted}
           >
             Edit

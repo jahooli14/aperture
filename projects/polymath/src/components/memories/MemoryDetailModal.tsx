@@ -210,7 +210,13 @@ export const MemoryDetailModal: React.FC<MemoryDetailModalProps> = ({ memory, is
               )}
 
               <NoteConnected bridges={bridges} memoryId={memory.id} onOpen={openNote} />
-              <NoteFiling memory={memory} onClose={onClose} onTurnIntoIdea={handleTurnIntoIdea} turningIntoIdea={turningIntoIdea} />
+              <NoteFiling
+                memory={memory}
+                onClose={onClose}
+                onTurnIntoIdea={handleTurnIntoIdea}
+                turningIntoIdea={turningIntoIdea}
+                hideTurnIntoIdea={wantsFind && threadSteps.length > 0}
+              />
 
               <p className="text-[13px] pt-3" style={{ color: 'var(--brand-text-muted)' }}>
                 {format(new Date(memory.created_at), 'd MMM yyyy, HH:mm')}

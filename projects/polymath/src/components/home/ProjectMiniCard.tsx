@@ -117,7 +117,7 @@ export function ProjectMiniCard({
 
         {/* Their words, or the one quiet ask. Tap = Update, without leaving Home. */}
         {/* A project away a while shows no line: any wording read as "you didn't". */}
-        {line && line.text !== ROW_AWAY && onUpdate && !blocked && (
+        {line && line.text !== ROW_AWAY && onUpdate && !blocked ? (
           <button
             type="button"
             onClick={() => { haptic.light(); onUpdate() }}
@@ -126,7 +126,21 @@ export function ProjectMiniCard({
           >
             {line.text}
           </button>
-        )}
+        ) : !move && !blocked ? (() => {
+          const cycle = (project.metadata as { cycle?: { unit?: string; done?: number } } | null | undefined)?.cycle
+          const cycleText = cycle && typeof cycle.done === 'number' && cycle.done > 0 && typeof cycle.unit === 'string'
+            ? `${cycle.done} ${cycle.done === 1 ? cycle.unit : /(s|x|z|ch|sh)$/i.test(cycle.unit) ? `${cycle.unit}es` : `${cycle.unit}s`} made`
+            : null
+          const fallback = cycleText || project.description?.trim() || null
+          return fallback ? (
+            <p
+              className="text-[13px] leading-snug line-clamp-2 mt-0.5"
+              style={{ color: isGhost ? 'var(--brand-text-secondary)' : '#343a63' }}
+            >
+              {fallback}
+            </p>
+          ) : null
+        })() : null}
 
         {/* Bottom row: the promote arrow, right. */}
         <div className="mt-auto flex items-center justify-end gap-2 pt-2">

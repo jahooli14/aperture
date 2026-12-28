@@ -280,10 +280,13 @@ function PodcastStudioInner() {
   return (
     <div className="page-bottom">
       <div className="max-w-2xl mx-auto px-[18px] pt-3 space-y-5">
-        <header>
+        <header className="space-y-1">
           <h1 className="font-display text-[28px] sm:text-[32px] font-bold leading-tight" style={{ color: 'var(--txt)' }}>
             Your episodes
           </h1>
+          <p className="text-[14px] leading-snug" style={{ color: 'var(--brand-text-secondary)' }}>
+            Two hosts debate one real choice in your work through two makers who handled it differently.
+          </p>
         </header>
 
         {!available && (

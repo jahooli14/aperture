@@ -71,6 +71,14 @@ function readCachedYear(): Year | null {
   }
 }
 
+function axisDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return shortDay(iso)
+  const mon = d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })
+  const yr = String(d.getUTCFullYear()).slice(-2)
+  return `${mon} ’${yr}`
+}
+
 export function YearLedger() {
   const [year, setYear] = useState<Year | null>(() => readCachedYear())
   const [failed, setFailed] = useState(false)
@@ -94,13 +102,42 @@ export function YearLedger() {
     if (!year || !year.days.length) return null
     const start = toDayNum(year.days[0])
     const end = Math.max(toDayNum(year.to), start + 14)
-    return { start, end, total: Math.max(1, end - start), firstLabel: shortDay(year.days[0]), endLabel: shortDay(year.to) }
+    return { start, end, total: Math.max(1, end - start), firstLabel: axisDate(year.days[0]), endLabel: axisDate(year.to) }
   }, [year])
 
   if (failed || !year) return null
 
-  const runs = year.timeline ?? []
-  const tracks = (year.tracks ?? []).slice(0, 5)
+  const fallbackRuns: TimelineRun[] = (year.timeline && year.timeline.length > 0)
+    ? year.timeline
+    : year.days.length > 0
+      ? year.projects
+          .map(p => ({
+            project_id: p.project_id,
+            title: p.title,
+            from: p.first || year.days[0],
+            to: p.last || year.days[year.days.length - 1],
+            days: p.days,
+          }))
+          .sort((a, b) => b.to.localeCompare(a.to))
+      : []
+
+  const fallbackTracks: SwimlaneTrack[] = (year.tracks && year.tracks.length > 0)
+    ? year.tracks
+    : year.days.length > 0
+      ? year.projects.map(p => ({
+          project_id: p.project_id,
+          title: p.title,
+          days: p.days,
+          spans: [{
+            from: p.first || year.days[0],
+            to: p.last || year.days[year.days.length - 1],
+            days: p.days,
+          }],
+        }))
+      : []
+
+  const runs = fallbackRuns
+  const tracks = fallbackTracks.slice(0, 5)
   const projectCount = year.projects.length
   const concurrentWeeks = year.concurrent_weeks ?? 0
   const recent = year.recent_projects ?? []
@@ -125,8 +162,11 @@ export function YearLedger() {
             <p className="eyebrow">Creative timeline</p>
             <p className="type-lead">
               {projectCount > 1 && concurrentWeeks > 0
-                ? `${projectCount} projects woven across ${concurrentWeeks} concurrent ${concurrentWeeks === 1 ? 'week' : 'weeks'}.`
+                ? `${projectCount} projects woven across ${concurrentWeeks} overlapping ${concurrentWeeks === 1 ? 'week' : 'weeks'}.`
                 : `${year.days.length} ${year.days.length === 1 ? 'day' : 'days'} making things across ${projectCount} ${projectCount === 1 ? 'project' : 'projects'}.`}
+            </p>
+            <p className="text-[14px]" style={{ color: 'var(--brand-text-secondary)' }}>
+              The days you made or worked on something, this past year.
             </p>
           </div>
 
@@ -134,12 +174,17 @@ export function YearLedger() {
           {recent.length >= 2 ? (
             <div
               className="on-pastel rounded-2xl p-4 space-y-2.5"
-              style={{ background: 'var(--butter)', color: '#11152a', border: '1px solid #11152a' }}
+              style={{
+                background: 'var(--butter)',
+                color: '#11152a',
+                border: '1.5px solid #11152a',
+                boxShadow: '3px 3px 0 #11152a',
+              }}
             >
               <p className="text-[11px] font-mono font-bold uppercase tracking-wider">
                 Running side by side lately
               </p>
-              <p className="text-[15px] font-medium leading-snug">
+              <p className="text-[15px] font-semibold leading-snug">
                 {recent[0].title} × {recent[1].title}
               </p>
               <div className="inline-flex items-center gap-1.5">
@@ -150,15 +195,15 @@ export function YearLedger() {
                     project_ids: [recent[0].project_id, recent[1].project_id],
                     prompt: `Collide "${recent[0].title}" and "${recent[1].title}" — both have been active side by side lately. What unexpected creative angle jumps across from one medium to the other?`,
                   }}
-                  label="5-min walk colliding these two →"
-                  className="text-[13px] font-bold underline underline-offset-4 hover:opacity-80"
+                  label="Make a walk episode from these two →"
+                  className="text-[13px] font-bold underline underline-offset-4"
                 />
               </div>
             </div>
           ) : recent.length === 1 && secondMediumSuggestion ? (
             <div
               className="rounded-2xl p-4 space-y-1.5"
-              style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}
+              style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
             >
               <p className="text-[11px] font-mono uppercase tracking-wider" style={{ color: 'var(--brand-text-muted)' }}>
                 Cross-pollination nudge
@@ -181,7 +226,11 @@ export function YearLedger() {
           {range && tracks.length > 0 && (
             <div
               className="rounded-2xl p-4 space-y-2.5"
-              style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}
+              style={{
+                background: 'var(--raised)',
+                border: '1.5px solid var(--edge-bold)',
+                boxShadow: 'var(--shadow-offset)',
+              }}
             >
               <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider" style={{ color: 'var(--brand-text-muted)' }}>
                 <span>{range.firstLabel}</span>
@@ -211,12 +260,11 @@ export function YearLedger() {
                       type="button"
                       onClick={() => setFilterProjectId(prev => prev === track.project_id ? null : track.project_id)}
                       aria-pressed={isSelected}
-                      className="w-full text-left flex items-center gap-3 group transition-opacity"
-                      style={{ opacity: dimmed ? 0.42 : 1 }}
+                      className="w-full text-left flex items-center gap-3 group"
                     >
                       <span
-                        className="w-28 sm:w-36 shrink-0 text-[12px] font-medium truncate group-hover:underline underline-offset-2"
-                        style={{ color: isSelected ? 'var(--txt)' : 'var(--brand-text-secondary)' }}
+                        className="w-32 sm:w-40 shrink-0 text-[12px] font-medium truncate group-hover:underline underline-offset-2"
+                        style={{ color: isSelected ? 'var(--txt)' : dimmed ? 'var(--mut)' : 'var(--brand-text-secondary)' }}
                       >
                         {track.title}
                       </span>
@@ -235,7 +283,7 @@ export function YearLedger() {
                               style={{
                                 left: `${Math.min(97, Math.max(0, leftPct))}%`,
                                 width: `${Math.min(100 - Math.max(0, leftPct), widthPct)}%`,
-                                background: pastel.bg,
+                                background: dimmed ? 'var(--edge)' : pastel.bg,
                                 border: '1px solid rgba(17, 21, 42, 0.32)',
                               }}
                             />
@@ -337,7 +385,7 @@ export function YearLedger() {
                           project_ids: [run.project_id, overlaps[0].project_id],
                           prompt: `Collide "${run.title}" and "${overlaps[0].title}" — these two overlapped in the same week. What creative thread connects them?`,
                         }}
-                        label="Collide in a walk"
+                        label="Make a walk episode"
                         className="text-[12px] font-semibold underline underline-offset-2 hover:opacity-80"
                       />
                     </div>
