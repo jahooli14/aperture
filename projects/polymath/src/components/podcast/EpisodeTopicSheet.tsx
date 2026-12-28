@@ -34,21 +34,29 @@ export function EpisodeTopicSheet({ open, onOpenChange, projects, notes, onPick 
   const [selectedLength, setSelectedLength] = useState<VennLength>('quick')
   const choices = useMemo(() => topicChoices(projects, notes, query), [projects, notes, query])
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setQuery('')
+      setSelectedLength('quick')
+    }
+    onOpenChange(nextOpen)
+  }
+
   const pick = (c: TopicChoice) => {
-    onOpenChange(false)
+    handleOpenChange(false)
     if (c.kind === 'project') onPick({ mode: 'project', length: selectedLength, project_id: c.id })
     else onPick({ mode: 'custom', length: selectedLength, prompt: noteTopicPrompt(c.text) })
   }
   const send = () => {
     const words = text.trim()
     if (!words) return
-    onOpenChange(false)
+    handleOpenChange(false)
     setText('')
     onPick({ mode: 'custom', length: selectedLength, prompt: words.slice(0, 300) })
   }
 
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange}>
+    <BottomSheet open={open} onOpenChange={handleOpenChange}>
       <BottomSheetContent>
         <BottomSheetHeader>
           <BottomSheetTitle>What should it be about?</BottomSheetTitle>

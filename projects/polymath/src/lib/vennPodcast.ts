@@ -36,8 +36,6 @@ export interface VennEpisode {
   prompt: string | null
   seconds: number | null
   url: string | null
-  preview_url?: string | null
-  preview_seconds?: number | null
   sources?: EpisodeSource[]
   audio_expired: boolean
   error: string | null

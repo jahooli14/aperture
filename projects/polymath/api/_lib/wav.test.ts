@@ -44,15 +44,13 @@ describe('wav.ts studio PCM mastering', () => {
     expect(Math.abs(faded.readInt16LE(faded.length - 2))).toBe(0)
   })
 
-  it('produces byte-identical prefix between 1-chunk streaming preview and full multi-chunk master', () => {
-    const c0 = makeTonePcm(0.6, 5000, 200)
-    const c1 = makeTonePcm(0.8, 4500, 310)
-    const preview = masterEpisodePcm([c0], { withIntro: true, withOutro: false })
-    const full = masterEpisodePcm([c0, c1], { withIntro: true, withOutro: true })
+  it('masters multi-chunk episodes with intro, outro, clean seam offsets, and RMS loudness matching', () => {
+    const quiet = makeTonePcm(0.6, 2500, 200)
+    const loud = makeTonePcm(0.8, 12000, 310)
+    const full = masterEpisodePcm([quiet, loud], { withIntro: true, withOutro: true })
 
-    expect(preview.chunkOffsetsSec[0]).toBe(full.chunkOffsetsSec[0])
-    expect(preview.chunkDurationsSec[0]).toBe(full.chunkDurationsSec[0])
-    expect(full.pcm.subarray(0, preview.pcm.length).equals(preview.pcm)).toBe(true)
+    expect(full.chunkOffsetsSec[0]).toBeCloseTo(1.18, 1)
     expect(full.chunkOffsetsSec[1]).toBeGreaterThan(full.chunkOffsetsSec[0] + full.chunkDurationsSec[0])
+    expect(pcmSeconds(full.pcm)).toBeGreaterThan(full.chunkOffsetsSec[1] + full.chunkDurationsSec[1] + 1.2)
   })
 })

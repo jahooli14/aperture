@@ -65,6 +65,7 @@ function PodcastStudioInner() {
   const [available, setAvailable] = useState(() => initialCache?.available ?? true)
   const length: VennLength = 'quick'
   const [submitting, setSubmitting] = useState(false)
+  const [submittingLength, setSubmittingLength] = useState<VennLength>('quick')
   const [topicOpen, setTopicOpen] = useState(false)
 
   const loadEpisodes = useCallback(async (silent = false) => {
@@ -88,7 +89,9 @@ function PodcastStudioInner() {
     if (!allProjects?.length) void fetchProjects()
     if (!memories?.length) void fetchMemories()
     if (!lists?.length) void fetchLists()
-  }, [loadEpisodes, fetchProjects, fetchMemories, fetchLists, allProjects?.length, memories?.length, lists?.length])
+    // Run once on mount; stores keep themselves updated.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadEpisodes])
 
   const makingEpisode = useMemo(() => episodes.find(e => e.status === 'making') ?? null, [episodes])
   const prevMakingIdRef = useRef<string | null>(null)
@@ -142,6 +145,7 @@ function PodcastStudioInner() {
     }
     const targetLength = lengthOverride ?? length
 
+    setSubmittingLength(targetLength)
     setSubmitting(true)
     // Start a quick poll 1.5s in so the BrewingStage appears immediately while the POST runs
     const kickstart = window.setTimeout(() => { void loadEpisodes(true) }, 1500)
@@ -176,12 +180,21 @@ function PodcastStudioInner() {
       }
     } catch (err) {
       window.clearTimeout(kickstart)
-      // If the user locked their phone mid-request, the server may still be brewing it!
-      void loadEpisodes(true)
-      addToast({
-        title: 'Still brewing in the background',
-        description: err instanceof Error ? 'Check back in a minute — it will appear here once ready.' : 'Check back in a minute.',
-      })
+      const status = (err as { response?: { status?: number } } | null)?.response?.status
+      if (status && status >= 400 && status < 600) {
+        addToast({
+          title: "Couldn't start episode",
+          description: status === 401 ? 'Please sign in again and retry.' : 'The server hit an error — try again in a moment.',
+          variant: 'destructive',
+        })
+      } else {
+        // Network drop / phone locked mid-request: the server may still be brewing it.
+        void loadEpisodes(true)
+        addToast({
+          title: 'Still brewing in the background',
+          description: 'Check back in a minute — it will appear here once ready.',
+        })
+      }
     } finally {
       setSubmitting(false)
     }
@@ -225,13 +238,18 @@ function PodcastStudioInner() {
     try {
       await deleteVennEpisode(id)
     } catch {
+      addToast({
+        title: "Couldn't delete episode",
+        description: 'Check your connection and try again.',
+        variant: 'destructive',
+      })
       void loadEpisodes(true)
     }
   }
 
   const handleRetryFailed = async (ep: VennEpisode) => {
     if (submitting || makingEpisode) return
-    void handleDelete(ep.id)
+    await handleDelete(ep.id)
     await handleCreate(
       {
         mode: ep.mode,
@@ -243,6 +261,8 @@ function PodcastStudioInner() {
   }
 
   const latestUnlistened = usePodcastPlayerStore(s => s.latestUnlistened)
+  const completedIds = usePodcastPlayerStore(s => s.completedIds)
+  const listenedIds = usePodcastPlayerStore(s => s.listenedIds)
 
   const readyOrFailed = episodes.filter(e => e.status !== 'making')
   const latestReady = useMemo(
@@ -256,6 +276,7 @@ function PodcastStudioInner() {
     return (memories ?? []).find(m =>
       Array.isArray(m.tags) &&
       m.tags.includes('podcast-reaction') &&
+      !m.tags.includes('walk-note') &&
       (Date.parse(m.created_at) || 0) > latestReadyMs &&
       Boolean(m.body?.trim()),
     ) ?? null
@@ -401,7 +422,7 @@ function PodcastStudioInner() {
               makingEpisode ?? {
                 id: 'pending',
                 mode: 'venn',
-                length,
+                length: submittingLength,
                 status: 'making',
                 stage: 'gathering',
                 title: null,
@@ -506,6 +527,17 @@ function PodcastStudioInner() {
                       defaultExpanded={focusedEpisodeId ? ep.id === focusedEpisodeId : idx === 0}
                       focused={focusedEpisodeId === ep.id}
                       isLatest={latestReady?.id === ep.id}
+                      nextUnlistened={
+                        readyOrFailed.find(
+                          other =>
+                            other.id !== ep.id &&
+                            other.status === 'ready' &&
+                            Boolean(other.url) &&
+                            !other.audio_expired &&
+                            !completedIds.includes(other.id) &&
+                            !listenedIds.includes(other.id),
+                        ) ?? null
+                      }
                       onFollowUp={() => { void handleCreate() }}
                       busyMaking={isBusy}
                     />

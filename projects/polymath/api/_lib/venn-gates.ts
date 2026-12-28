@@ -47,13 +47,20 @@ function digits(text: string): string {
  */
 export function readsBack(script: ParsedVennScript, theirWords: string[], run = 8): string | null {
   const grams = new Set<string>()
+  const theirTokens = new Set<string>()
   for (const t of theirWords) {
     const w = bare(t).split(' ').filter(Boolean)
+    for (const tok of w) if (tok.length > 2) theirTokens.add(tok)
     for (let i = 0; i + run <= w.length; i++) grams.add(w.slice(i, i + run).join(' '))
   }
   for (const turn of script.turns) {
     for (const m of turn.line.matchAll(/[“"]([^”"]{12,})[”"]/g)) {
-      if (bare(m[1]).split(' ').length >= 5) return turn.line.trim()
+      const qWords = bare(m[1]).split(' ').filter(Boolean)
+      if (qWords.length >= 5) {
+        const content = qWords.filter(w => w.length > 2)
+        const hits = content.filter(w => theirTokens.has(w)).length
+        if (content.length > 0 && hits / content.length >= 0.6) return turn.line.trim()
+      }
     }
     const w = bare(turn.line).split(' ').filter(Boolean)
     for (let i = 0; i + run <= w.length; i++) if (grams.has(w.slice(i, i + run).join(' '))) return turn.line.trim()
@@ -390,9 +397,14 @@ Reply with JSON only:
 {"carry": "just the clean closing question (under 16 words)", "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]}`
 }
 
-export const liveInsightDraftDeps = (maxTokens: number, skipPunchUp = false): InsightDraftDeps => ({
-  draft: (prompt, timeoutMs) =>
-    generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens, timeoutMs }),
+export const liveInsightDraftDeps = (maxTokens: number): InsightDraftDeps => ({
+  draft: async (prompt, timeoutMs) => {
+    try {
+      return await generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens, timeoutMs })
+    } catch {
+      return generateText(prompt, { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: Math.min(6144, maxTokens), timeoutMs: Math.min(25_000, timeoutMs) })
+    }
+  },
   judge: async (script, src, timeoutMs) => {
     try {
       return parseJudge(await generateText(judgePrompt(script, src), { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 900, timeoutMs }))
@@ -401,21 +413,9 @@ export const liveInsightDraftDeps = (maxTokens: number, skipPunchUp = false): In
     }
   },
   check: checkFactSafely,
-  ...(skipPunchUp
-    ? {}
-    : {
-        punchUp: async (prompt: string, timeoutMs: number) => {
-          const tokens = Math.min(6144, Math.max(4096, maxTokens))
-          try {
-            return await generateText(prompt, { model: MODELS.QUALITY, responseFormat: 'json', thinkingLevel: 'low', maxTokens: tokens, timeoutMs })
-          } catch {
-            return generateText(prompt, { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: Math.min(4096, tokens), timeoutMs: Math.min(12_000, timeoutMs) })
-          }
-        },
-      }),
 })
 
-const LEAVE_FOR_AUDIO_MS = 35_000
+const DEFAULT_LEAVE_FOR_AUDIO_MS = 45_000
 /** A redraft only with room for a whole new draft and the read after it. */
 const REDRAFT_ROOM_MS = 70_000
 const MAX_DRAFTS = 2
@@ -432,6 +432,8 @@ export interface InsightDraftOpts {
   /** Outside cases checked on the web already; a draft that copies one needn't be checked again. */
   known: string[]
   sources: JudgeSources
+  /** Minimum ms reserved for TTS + upload (scales higher for deep episodes). */
+  leaveForAudioMs?: number
   /** Seconds taken by each step, for the trace. */
   lap?: (label: string) => void
 }
@@ -442,10 +444,11 @@ async function maybePunchUp(
   deps: InsightDraftDeps,
 ): Promise<ParsedVennScript> {
   if (!deps.punchUp) return script
+  const leaveMs = opts.leaveForAudioMs ?? DEFAULT_LEAVE_FOR_AUDIO_MS
   const left = opts.deadline - Date.now()
-  if (left < LEAVE_FOR_AUDIO_MS + 18_000) return script
+  if (left < leaveMs + 18_000) return script
   try {
-    const raw = await deps.punchUp(punchUpPrompt(script), Math.min(28_000, left - LEAVE_FOR_AUDIO_MS))
+    const raw = await deps.punchUp(punchUpPrompt(script), Math.min(28_000, left - leaveMs))
     opts.lap?.('punchup')
     const stripped = raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '').trim()
     const parsed = parseModelJson(stripped) as { carry?: unknown; host_question?: unknown; turns?: unknown } | null
@@ -490,6 +493,7 @@ export async function draftInsightScript(
   deps: InsightDraftDeps,
 ): Promise<ParsedVennScript> {
   const { deadline, trace } = opts
+  const leaveMs = opts.leaveForAudioMs ?? DEFAULT_LEAVE_FOR_AUDIO_MS
   // Every fix asked for so far rides on each redraft, so a fix for one thing doesn't undo another.
   const notes: string[] = []
   const addNote = (n: string) => { if (!notes.includes(n)) notes.push(n); if (notes.length > 3) notes.shift() }
@@ -499,8 +503,18 @@ export async function draftInsightScript(
 
   for (let draftNo = 1; draftNo <= MAX_DRAFTS; draftNo++) {
     const left = deadline - Date.now()
-    if (left < 45_000) break
-    const raw = await deps.draft(prompt + notes.join(''), Math.min(45_000, left - LEAVE_FOR_AUDIO_MS))
+    if (left < leaveMs + 10_000) break
+    let raw: string
+    try {
+      raw = await deps.draft(prompt + notes.join(''), Math.min(45_000, left - leaveMs))
+    } catch (err) {
+      trace.push(`draft${draftNo} failed: ${err instanceof Error ? err.message.slice(0, 60) : String(err)}`)
+      if (bestFactuallyClean) {
+        trace.push('shipping previous factually-clean draft (draft error)')
+        return finish(await maybePunchUp(bestFactuallyClean, opts, deps))
+      }
+      throw err
+    }
     opts.lap?.(`draft${draftNo}`)
     const script = parseVennJson(raw, opts.maxTurns)
     if (!script) {
@@ -509,7 +523,7 @@ export async function draftInsightScript(
       if (unreadable >= 2) break
       continue
     }
-    const room = deadline - Date.now() > REDRAFT_ROOM_MS && draftNo < MAX_DRAFTS
+    const room = deadline - Date.now() > Math.max(REDRAFT_ROOM_MS, leaveMs + 25_000) && draftNo < MAX_DRAFTS
 
     const problem = scriptProblem(script, { theirWords: opts.theirWords, allowed: opts.allowed })
     if (problem) {
@@ -531,7 +545,7 @@ export async function draftInsightScript(
     // Any outside claim that isn't one of the checked cases gets checked now.
     const toCheck = script.outside_facts.filter(f => !isChecked(f, opts.known))
     if (toCheck.length) {
-      const budget = Math.min(20_000, deadline - Date.now() - LEAVE_FOR_AUDIO_MS)
+      const budget = Math.min(20_000, Math.max(5_000, deadline - Date.now() - leaveMs))
       const checks = await Promise.all(toCheck.map(f => deps.check(f, budget)))
       opts.lap?.('factcheck')
       toCheck.forEach((f, i) => trace.push(`fact ${checks[i].verdict}: ${f.slice(0, 80)}`))
@@ -542,11 +556,15 @@ export async function draftInsightScript(
           addNote(`\n\nYOUR LAST DRAFT'S OUTSIDE FACT WAS NOT CONFIRMED: "${toCheck[bad].slice(0, 160)}". Use only the OUTSIDE VIEWS above, copied exactly, and no other fact about the world. Same rules as above.`)
           continue
         }
+        if (bestFactuallyClean) {
+          trace.push('shipping previous factually-clean draft (factcheck fallback)')
+          return finish(await maybePunchUp(bestFactuallyClean, opts, deps))
+        }
         throw new Error("Couldn't check the outside facts in time — try again in a moment.")
       }
     }
 
-    const verdict = await deps.judge(script, opts.sources, Math.min(15_000, Math.max(5_000, deadline - Date.now() - LEAVE_FOR_AUDIO_MS)))
+    const verdict = await deps.judge(script, opts.sources, Math.min(15_000, Math.max(5_000, deadline - Date.now() - leaveMs)))
     opts.lap?.('judge')
     if (!verdict) {
       trace.push('judge could not run: shipping on the code checks')

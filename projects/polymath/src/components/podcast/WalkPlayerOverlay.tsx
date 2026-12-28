@@ -101,33 +101,38 @@ export function WalkPlayerOverlay({
   const progress = displayTotalDur > 0 ? Math.min(100, (displayCurrent / displayTotalDur) * 100) : 0
 
   const wasPlayingBeforeMicRef = useRef(false)
+  const bannerTimerRef = useRef<number | null>(null)
   const [savingNote, setSavingNote] = useState(false)
   const [clipping, setClipping] = useState(false)
   const [savedBanner, setSavedBanner] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [savedCount, setSavedCount] = useState(0)
   const [advanceCancelled, setAdvanceCancelled] = useState(false)
+
+  const showBanner = (msg: string, ms = 3000) => {
+    if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current)
+    setSaveError(null)
+    setSavedBanner(msg)
+    bannerTimerRef.current = window.setTimeout(() => {
+      setSavedBanner(null)
+      bannerTimerRef.current = null
+    }, ms)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     setAdvanceCancelled(false)
   }, [displayEpisode.id])
 
-  // Continuous walk queue: auto-advance after 5s when another unlistened episode is ready
-  const shouldAutoAdvance =
-    !advanceCancelled &&
-    Boolean(nextUnlistened && nextUnlistened.id !== displayEpisode.id) &&
-    justFinishedEpisodeId === displayEpisode.id
-
-  useEffect(() => {
-    if (!shouldAutoAdvance || !nextUnlistened) return
-    const timer = window.setTimeout(() => {
-      playEpisode(nextUnlistened)
-    }, 5000)
-    return () => window.clearTimeout(timer)
-  }, [shouldAutoAdvance, nextUnlistened, playEpisode])
-
   const handleSilentClip = async () => {
     if (clipping) return
     setClipping(true)
+    setSaveError(null)
     haptic.light()
     try {
       const epTitle = displayEpisode.title ?? 'Venn episode'
@@ -148,8 +153,9 @@ export function WalkPlayerOverlay({
         window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: displayCarryProject.id } }))
       }
       setSavedCount(c => c + 1)
-      setSavedBanner('Clipped line')
-      window.setTimeout(() => setSavedBanner(null), 2800)
+      showBanner('Clipped line', 2800)
+    } catch {
+      setSaveError("Couldn't save clip — check connection and try again.")
     } finally {
       setClipping(false)
     }
@@ -174,6 +180,7 @@ export function WalkPlayerOverlay({
         return
       }
       setSavingNote(true)
+      setSaveError(null)
       try {
         const stamp = formatDuration(displayCurrent)
         await useMemoryStore.getState().createMemory({
@@ -195,7 +202,7 @@ export function WalkPlayerOverlay({
               },
           tags: [
             'walk-note',
-            'podcast-reaction',
+            `podcast-ep:${displayEpisode.id}`,
             ...displayEpisode.threads
               .slice(0, 3)
               .map(t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28)),
@@ -206,17 +213,36 @@ export function WalkPlayerOverlay({
         }
         haptic.light()
         setSavedCount(c => c + 1)
-        setSavedBanner(displayCarryProject ? `Saved to ${displayCarryProject.title}` : 'Saved to your notes')
-        window.setTimeout(() => setSavedBanner(null), 3500)
+        showBanner(displayCarryProject ? `Saved to ${displayCarryProject.title}` : 'Saved to your notes', 3500)
+      } catch {
+        setSaveError("Couldn't save that note — check your connection and try again.")
       } finally {
         setSavingNote(false)
         resumeIfNeeded()
       }
     },
     onError: () => {
-      // Keep paused if they want to retry; user can tap Play or Try again.
+      wasPlayingBeforeMicRef.current = false
     },
   })
+
+  // Continuous walk queue: auto-advance after 5s when another unlistened episode is ready
+  // (paused while recording or saving a voice note).
+  const shouldAutoAdvance =
+    !advanceCancelled &&
+    !voice.isRecording &&
+    !voice.isProcessing &&
+    !savingNote &&
+    Boolean(nextUnlistened && nextUnlistened.id !== displayEpisode.id) &&
+    justFinishedEpisodeId === displayEpisode.id
+
+  useEffect(() => {
+    if (!shouldAutoAdvance || !nextUnlistened) return
+    const timer = window.setTimeout(() => {
+      playEpisode(nextUnlistened)
+    }, 5000)
+    return () => window.clearTimeout(timer)
+  }, [shouldAutoAdvance, nextUnlistened, playEpisode])
 
   // Lock body scroll while Walk Mode is open; Escape closes.
   useEffect(() => {
@@ -439,6 +465,11 @@ export function WalkPlayerOverlay({
 
         {/* 1-thumb Catch a Thought mic dock */}
         <div className="space-y-2">
+          {saveError && (
+            <p className="text-[13px] font-medium px-1" style={{ color: 'rgb(var(--color-error-rgb))' }}>
+              {saveError}
+            </p>
+          )}
           {voice.error && (
             <div className="flex items-center justify-between gap-2 text-[13px] px-1" style={{ color: 'var(--brand-text-secondary)' }}>
               <span>{voice.error}</span>

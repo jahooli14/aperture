@@ -128,6 +128,7 @@ export function VennEpisodePlayer({
   defaultExpanded = false,
   focused = false,
   isLatest = false,
+  nextUnlistened,
   onFollowUp,
   busyMaking = false,
 }: {
@@ -136,6 +137,7 @@ export function VennEpisodePlayer({
   defaultExpanded?: boolean
   focused?: boolean
   isLatest?: boolean
+  nextUnlistened?: VennEpisode | null
   onFollowUp?: () => void
   busyMaking?: boolean
 }) {
@@ -217,6 +219,7 @@ export function VennEpisodePlayer({
     const epCreatedMs = Date.parse(episode.created_at) || 0
     return (memories ?? []).find(m => {
       if (!Array.isArray(m.tags) || !m.tags.includes('podcast-reaction')) return false
+      if (m.tags.includes(`podcast-ep:${episode.id}`)) return true
       if (m.source_reference?.type === 'episode' && m.source_reference?.id === episode.id) return true
       if (m.title === expectedTitle && (Date.parse(m.created_at) || 0) >= epCreatedMs) return true
       return false
@@ -462,10 +465,21 @@ export function VennEpisodePlayer({
     }
   }
 
-  // Keep the active transcript line gently scrolled into view while listening.
+  // Keep the active transcript line gently scrolled inside the transcript drawer (never hijacking page scroll).
   useEffect(() => {
     if (!transcriptOpen || activeTurnIdx < 0) return
-    activeTurnElRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    const el = activeTurnElRef.current
+    const container = el?.parentElement
+    if (!el || !container) return
+    const elTop = el.offsetTop
+    const elBottom = elTop + el.offsetHeight
+    const viewTop = container.scrollTop
+    const viewBottom = viewTop + container.clientHeight
+    if (elTop < viewTop) {
+      container.scrollTo({ top: Math.max(0, elTop - 8), behavior: 'smooth' })
+    } else if (elBottom > viewBottom) {
+      container.scrollTo({ top: elBottom - container.clientHeight + 8, behavior: 'smooth' })
+    }
   }, [transcriptOpen, activeTurnIdx])
 
   const handleSaveTalkBack = async () => {
@@ -491,6 +505,7 @@ export function VennEpisodePlayer({
             },
         tags: [
           'podcast-reaction',
+          `podcast-ep:${episode.id}`,
           ...episode.threads
             .slice(0, 3)
             .map(t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28)),
@@ -503,6 +518,12 @@ export function VennEpisodePlayer({
       setLocalTalkReply(trimmed)
       setTalkOpen(false)
       setTalkAutoStart(false)
+    } catch {
+      addToast({
+        title: "Couldn't save your reply",
+        description: 'Check your connection and try again.',
+        variant: 'destructive',
+      })
     } finally {
       setSavingTalk(false)
     }
@@ -1248,7 +1269,13 @@ export function VennEpisodePlayer({
           activeTurn={activeTurnIdx >= 0 ? transcriptTurns[activeTurnIdx] ?? null : null}
           current={current}
           totalDur={totalDur}
-          nextUnlistened={latestUnlistened && latestUnlistened.id !== episode.id ? latestUnlistened : null}
+          nextUnlistened={
+            nextUnlistened !== undefined
+              ? nextUnlistened
+              : latestUnlistened && latestUnlistened.id !== episode.id
+                ? latestUnlistened
+                : null
+          }
           onClose={() => setWalkMode(false)}
         />
       )}

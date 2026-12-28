@@ -137,12 +137,7 @@ async function signed(supabase: SupabaseClient, path: string | null): Promise<st
 async function toView(supabase: SupabaseClient, row: EpisodeRow) {
   const stale = row.status === 'making' && Date.now() - Date.parse(row.updated_at) > MAKING_STALE_MS
   const status: VennStatus = stale ? 'failed' : row.status
-  const rawObj = (row.script && typeof row.script === 'object' ? row.script : {}) as Record<string, unknown>
-  const previewPath = status === 'making' && typeof rawObj.preview_path === 'string' ? rawObj.preview_path : null
-  const [url, previewUrl] = await Promise.all([
-    status === 'ready' && row.audio_path ? signed(supabase, row.audio_path) : Promise.resolve(null),
-    previewPath ? signed(supabase, previewPath) : Promise.resolve(null),
-  ])
+  const url = status === 'ready' && row.audio_path ? await signed(supabase, row.audio_path) : null
   return {
     id: row.id,
     mode: row.mode,
@@ -160,8 +155,6 @@ async function toView(supabase: SupabaseClient, row: EpisodeRow) {
     script: formatScript(row.script),
     sources: extractSources(row.script),
     url,
-    preview_url: previewUrl,
-    preview_seconds: typeof rawObj.preview_seconds === 'number' ? rawObj.preview_seconds : null,
     audio_expired: status === 'ready' && !row.audio_path,
     error: status === 'failed' ? (stale ? 'Timed out while brewing — tap to try again.' : row.error) : null,
     created_at: row.created_at,
@@ -205,7 +198,7 @@ async function notifyEpisodeReady(supabase: SupabaseClient, userId: string, titl
 }
 
 async function pruneOldAudio(supabase: SupabaseClient, userId: string) {
-  const [{ data }, { data: clipMems }, { data: recentFinished }] = await Promise.all([
+  const [{ data }, { data: clipMems }] = await Promise.all([
     supabase
       .from('venn_episodes')
       .select('id, audio_path, script')
@@ -219,14 +212,8 @@ async function pruneOldAudio(supabase: SupabaseClient, userId: string) {
       .select('source_reference, tags')
       .eq('user_id', userId)
       .contains('tags', ['podcast-clip'])
-      .limit(200),
-    supabase
-      .from('venn_episodes')
-      .select('id, updated_at')
-      .eq('user_id', userId)
-      .in('status', ['ready', 'failed'])
-      .order('updated_at', { ascending: false })
-      .limit(20),
+      .order('created_at', { ascending: false })
+      .limit(500),
   ])
 
   const clippedEpisodeIds = new Set<string>()
@@ -253,24 +240,15 @@ async function pruneOldAudio(supabase: SupabaseClient, userId: string) {
 
   if (old.length) {
     const paths = old.map(o => o.audio_path).filter((p): p is string => !!p)
-    if (paths.length) await supabase.storage.from(VOICE_BUCKET).remove(paths)
+    if (paths.length) {
+      const { error: rmErr } = await supabase.storage.from(VOICE_BUCKET).remove(paths)
+      if (rmErr) return
+    }
     await supabase
       .from('venn_episodes')
       .update({ audio_path: null })
       .eq('user_id', userId)
       .in('id', old.map(o => o.id))
-  }
-
-  // Clean up stale preview files for episodes finished >10 min ago
-  const cutoff = Date.now() - 10 * 60_000
-  const stalePreviewPaths: string[] = []
-  for (const ep of (recentFinished ?? []) as { id: string; updated_at: string }[]) {
-    if (Date.parse(ep.updated_at) < cutoff) {
-      stalePreviewPaths.push(`${userId}/venn/${ep.id}.preview.mp3`, `${userId}/venn/${ep.id}.preview.wav`)
-    }
-  }
-  if (stalePreviewPaths.length) {
-    await supabase.storage.from(VOICE_BUCKET).remove(stalePreviewPaths).catch(() => {})
   }
 }
 
@@ -321,12 +299,9 @@ export async function handleVennPodcast(
       .eq('id', rawId)
       .maybeSingle()
     const path = (data as { audio_path?: string | null } | null)?.audio_path
-    const toRemove = [
-      ...(path ? [path] : []),
-      `${userId}/venn/${rawId}.preview.mp3`,
-      `${userId}/venn/${rawId}.preview.wav`,
-    ]
-    await supabase.storage.from(VOICE_BUCKET).remove(toRemove).catch(() => {})
+    if (path) {
+      await supabase.storage.from(VOICE_BUCKET).remove([path]).catch(() => {})
+    }
     const { error } = await supabase.from('venn_episodes').delete().eq('user_id', userId).eq('id', rawId)
     if (error) return res.status(500).json({ error: error.message })
     return res.status(200).json({ deleted: true })
@@ -488,9 +463,10 @@ export async function handleVennPodcast(
         allowed,
         known: told,
         lap,
+        leaveForAudioMs: length === 'deep' ? 85_000 : 45_000,
         sources: { things: sourceThings, state: plan.state, outside: told },
       },
-      liveInsightDraftDeps(maxTokens, length === 'quick'),
+      liveInsightDraftDeps(maxTokens),
     )
 
     const resolvedProjectId = projectId ?? recipe.anchor_id ?? matchCarryProject(parsed.carry_project, corpus.making)
@@ -509,26 +485,8 @@ export async function handleVennPodcast(
 
     const { audio, contentType, ext, seconds, model, turnStartSeconds } = await speakScript(
       parsed.turns,
-      deadline - Date.now(),
+      Math.max(25_000, deadline - Date.now() - 25_000),
       trace,
-      {
-        onFirstChunk: async (preview) => {
-          const previewPath = `${userId}/venn/${episodeId}.preview.${preview.ext}`
-          const { error: prevUpErr } = await supabase.storage
-            .from(VOICE_BUCKET)
-            .upload(previewPath, preview.audio, { contentType: preview.contentType, upsert: true })
-          if (prevUpErr) return
-          await updateRow({
-            stage: 'streaming',
-            script: {
-              turns: parsed.turns,
-              sources,
-              preview_path: previewPath,
-              preview_seconds: Math.round(preview.seconds),
-            },
-          })
-        },
-      },
     )
 
     lap('voice')
@@ -606,11 +564,12 @@ export async function handleVennPodcast(
     }
 
     trace.push(timingsLine())
-    // Best effort: the recipe column keeps how long each step took.
-    await updateRow({ recipe: { ...recipe, timings } }).then(() => {}, () => {})
-    // Only a finished episode uses up its material (podcast_uses; a missing table is fine).
-    if (pick) await recordUse(supabase, userId, usage, pick).catch(() => {})
-    await pruneOldAudio(supabase, userId).catch(() => {})
+    // Run post-ready housekeeping in background so the client gets the ready episode immediately.
+    waitUntil(Promise.allSettled([
+      updateRow({ recipe: { ...recipe, timings } }),
+      ...(pick ? [recordUse(supabase, userId, usage, pick)] : []),
+      pruneOldAudio(supabase, userId),
+    ]))
     return res.status(200).json({ available: true, episode: await toView(supabase, readyRow as EpisodeRow), trace })
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)

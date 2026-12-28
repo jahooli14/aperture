@@ -491,16 +491,7 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
     if (state.episode) {
       const fresh = episodes.find((e) => e.id === state.episode!.id)
       if (fresh) {
-        if (fresh.status === 'making' && state.episode.status === 'making') {
-          nextActive = {
-            ...state.episode,
-            ...fresh,
-            url: state.episode.url ?? fresh.preview_url ?? null,
-            seconds: fresh.preview_seconds ?? state.episode.seconds,
-          }
-        } else {
-          nextActive = { ...state.episode, ...fresh }
-        }
+        nextActive = { ...state.episode, ...fresh }
       }
     } else if (state.persistedEpisodeId) {
       // Rehydrate paused active episode across reloads when a resume position > 5s exists
@@ -634,17 +625,6 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   _onAudioEnded: () => {
     const state = get()
     const epId = state.episode?.id
-    // If a Chunk-0 preview ends while the full episode is still mastering, hold position at the
-    // preview boundary (never mark completed or reset to 0) so handoff to `ready` continues seamlessly.
-    if (state.episode?.status === 'making') {
-      const holdAt = state.duration || state.episode.preview_seconds || state.currentTime
-      set({
-        isPlaying: false,
-        currentTime: holdAt,
-        persistedTime: holdAt,
-      })
-      return
-    }
     const nextPositions = epId ? setPosition(state.positions, epId, 0) : state.positions
     const nextCompleted =
       epId && !state.completedIds.includes(epId)
@@ -680,9 +660,8 @@ export const usePodcastPlayerStore = create<PodcastPlayerState>((set, get) => ({
   _onAudioTimeUpdate: (time) => {
     const state = get()
     const epId = state.episode?.id
-    const isMakingPreview = state.episode?.status === 'making'
     const totalDur = state.duration || state.episode?.seconds || 0
-    const crossedThreshold = Boolean(!isMakingPreview && epId && totalDur > 0 && time / totalDur >= COMPLETED_THRESHOLD)
+    const crossedThreshold = Boolean(epId && totalDur > 0 && time / totalDur >= COMPLETED_THRESHOLD)
 
     const nextCompleted =
       crossedThreshold && epId && !state.completedIds.includes(epId)

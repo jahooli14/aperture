@@ -54,7 +54,6 @@ export function GlobalPodcastPlayer() {
   const refreshedAtRef = useRef(0)
   const lastHandledPlayReqRef = useRef<number>(0)
   const resumeAfterRefreshRef = useRef<{ time: number; shouldPlay: boolean } | null>(null)
-  const isPreviewSrcRef = useRef(false)
   const [makingId, setMakingId] = useState<string | null>(() => getActiveMakingId())
   const notifiedFinishedRef = useRef<Set<string>>(new Set())
 
@@ -167,12 +166,10 @@ export function GlobalPodcastPlayer() {
     }
   }, [])
 
-  // Resolve cached blob URL or signed URL whenever the active episode changes,
-  // and seamlessly hand off from a streaming Chunk-0 preview to the final master.
+  // Resolve cached blob URL or signed URL whenever the active episode changes.
   useEffect(() => {
     if (!episode) {
       setSrc(null)
-      isPreviewSrcRef.current = false
       refreshedForIdRef.current = null
       return
     }
@@ -182,43 +179,6 @@ export function GlobalPodcastPlayer() {
     if (refreshedForIdRef.current !== episode.id) {
       refreshedForIdRef.current = null
     }
-
-    // Fast-start preview mode while the episode is still brewing: never cache partial preview permanently.
-    if (episode.status === 'making') {
-      const previewUrl = episode.preview_url ?? episode.url ?? null
-      const alreadyLoadedPreview = isPreviewSrcRef.current && Boolean(audioRef.current?.src)
-      isPreviewSrcRef.current = Boolean(previewUrl)
-      if (!alreadyLoadedPreview) {
-        setSrc(previewUrl)
-      }
-      return () => {
-        active = false
-      }
-    }
-
-    // Seamless handoff when the active preview finishes mastering into the full episode.
-    if (isPreviewSrcRef.current && episode.status === 'ready' && episode.url) {
-      const el = audioRef.current
-      const resumeTime =
-        el && Number.isFinite(el.currentTime) && el.currentTime > 0
-          ? el.currentTime
-          : usePodcastPlayerStore.getState().currentTime
-      const wasPlaying =
-        Boolean(el && !el.paused) ||
-        usePodcastPlayerStore.getState().isPlaying ||
-        resumeTime > 0
-      isPreviewSrcRef.current = false
-      resumeAfterRefreshRef.current = { time: resumeTime, shouldPlay: wasPlaying }
-      setSrc(episode.url)
-      void cacheVennAudio(episode.id, episode.url).then(saved => {
-        if (saved) URL.revokeObjectURL(saved)
-      })
-      return () => {
-        active = false
-      }
-    }
-
-    isPreviewSrcRef.current = false
 
     ;(async () => {
       const cached = await readCachedVennAudio(episode.id)
@@ -257,9 +217,9 @@ export function GlobalPodcastPlayer() {
       active = false
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-    // Only a new episode, status transition (making -> ready), or first url reloads the audio.
+    // Only a new episode or its first url reloads the audio.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [episode?.id, episode?.status, Boolean(episode?.url), Boolean(episode?.preview_url)])
+  }, [episode?.id, Boolean(episode?.url)])
 
   // Sync playbackRate onto the <audio> element.
   useEffect(() => {
@@ -285,7 +245,7 @@ export function GlobalPodcastPlayer() {
 
     try {
       const res = await getVennEpisode(activeEp.id)
-      const freshUrl = res.episode?.url ?? (activeEp.status === 'making' ? res.episode?.preview_url : null)
+      const freshUrl = res.episode?.url
       if (!freshUrl) return
       resumeAfterRefreshRef.current = { time: resumeTime, shouldPlay: true }
       usePodcastPlayerStore.getState().updateEpisodeUrl(activeEp.id, freshUrl)
@@ -490,7 +450,7 @@ export function GlobalPodcastPlayer() {
                   type="button"
                   onClick={() => {
                     clearJustFinished()
-                    navigate('/podcast?talk=1')
+                    navigate(`/podcast?episode=${encodeURIComponent(episode.id)}&talk=1`)
                   }}
                   className="on-pastel min-h-[40px] px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-bold flex-shrink-0 transition-transform active:scale-95"
                   style={{
@@ -570,7 +530,7 @@ export function GlobalPodcastPlayer() {
                   type="button"
                   onClick={() => skipBy(15)}
                   aria-label="Skip forward 15 seconds"
-                  className="min-w-[40px] min-h-[40px] rounded-lg flex flex-col items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
+                  className="hidden sm:flex min-w-[40px] min-h-[40px] rounded-lg flex-col items-center justify-center flex-shrink-0 transition-colors hover:bg-[var(--raised-2)]"
                   style={{ color: 'var(--txt)' }}
                 >
                   <RotateCw size={14} aria-hidden />
@@ -583,7 +543,7 @@ export function GlobalPodcastPlayer() {
                   type="button"
                   onClick={() => {
                     pause()
-                    navigate('/podcast?talk=1')
+                    navigate(`/podcast?episode=${encodeURIComponent(episode.id)}&talk=1`)
                   }}
                   aria-label="Talk back to this episode"
                   className="on-pastel min-w-[40px] min-h-[40px] w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-transform active:scale-95"

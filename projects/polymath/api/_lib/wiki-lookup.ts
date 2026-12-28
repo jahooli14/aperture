@@ -188,6 +188,19 @@ export async function lookupResearchPage(wikiTitle: string, fallbackQuery = ''):
         const fallback = fallbackQuery.trim().slice(0, 140)
         if (!primary && !fallback) return null
 
+        const pickBest = (query: string, list: WikiPage[]): WikiPage | null => {
+            const valid = list.filter(p => p.extract.trim().length >= 80 && !/disambiguation/i.test(p.description))
+            if (!valid.length) return null
+            if (!query) return valid[0]
+            let best: WikiPage = valid[0]
+            let bestScore = -1
+            valid.forEach((p, i) => {
+                const s = scoreCandidate(query, p, 'generic') - i * 0.05
+                if (s > bestScore) { best = p; bestScore = s }
+            })
+            return best
+        }
+
         let titles = primary ? await search(primary, 4, RESEARCH_TIMEOUT_MS) : []
         if (!titles.length && fallback) {
             titles = await search(fallback, 4, RESEARCH_TIMEOUT_MS)
@@ -195,24 +208,23 @@ export async function lookupResearchPage(wikiTitle: string, fallbackQuery = ''):
         if (!titles.length) return null
 
         let pages = await details(titles.slice(0, 4), RESEARCH_TIMEOUT_MS)
-        let page = pages.find(p => p.extract.trim().length >= 80 && !/disambiguation/i.test(p.description)) ?? null
+        let page = pickBest(primary || fallback, pages)
         if (!page && fallback && fallback !== primary) {
             const fbTitles = await search(fallback, 4, RESEARCH_TIMEOUT_MS)
             if (fbTitles.length) {
                 pages = await details(fbTitles.slice(0, 4), RESEARCH_TIMEOUT_MS)
-                page = pages.find(p => p.extract.trim().length >= 80 && !/disambiguation/i.test(p.description)) ?? null
+                page = pickBest(fallback, pages)
             }
         }
         if (!page) return null
 
-        if (page.extract.length < 400) {
-            const rawBody = await fullText(page.title, RESEARCH_TIMEOUT_MS)
-            const cleaned = rawBody
-                .replace(/\n==\s*(?:References|See also|External links|Further reading|Notes)\s*==[\s\S]*$/i, '')
-                .trim()
-            if (cleaned.length > page.extract.length) {
-                page = { ...page, extract: cleaned.slice(0, 2400) }
-            }
+        // Always pull body sections when available (craft anecdotes almost always live past the lead bio).
+        const rawBody = await fullText(page.title, RESEARCH_TIMEOUT_MS)
+        const cleaned = rawBody
+            .replace(/\n==\s*(?:References|See also|External links|Further reading|Notes)\s*==[\s\S]*$/i, '')
+            .trim()
+        if (cleaned.length > page.extract.length) {
+            page = { ...page, extract: cleaned.slice(0, 3200) }
         }
         return page
     } catch {

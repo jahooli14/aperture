@@ -381,6 +381,12 @@ export async function buildEpisodePlan(
         lastSaid: selectedProjects[0].lastCloseout,
         made: selectedProjects[0].pieces?.length ? `${selectedProjects[0].pieces.length} made` : null,
       }
+      const dossierText = formatDossierForPrompt(selectedProjects[0].dossier ?? null)
+      const piecesBlock = selectedProjects[0].pieces?.length
+        ? `RECENT PIECES MADE:\n${selectedProjects[0].pieces.map(x => `- ${x}`).join('\n')}`
+        : ''
+      dossierBlock = [dossierText, piecesBlock].filter(Boolean).join('\n\n') || null
+      touchstones = selectedProjects[0].dossier?.taste_anchors?.slice(0, 3) ?? []
     }
 
     if (customPrompt) {
@@ -397,7 +403,7 @@ export async function buildEpisodePlan(
         anchor = nearest ? corpus.making.find(m => m.id === nearest.id) ?? null : null
       }
     }
-    if (!things.length && corpus.recentNotes[0]) {
+    if (!things.length && !customPrompt && corpus.recentNotes[0]) {
       things.push({
         kind: 'memory',
         id: 'custom-fallback-0',

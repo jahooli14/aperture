@@ -80,7 +80,7 @@ export async function handleCreateShareLink(
   }
 
   const table = kind === 'episode' ? 'venn_episodes' : 'project_outputs'
-  const selectCols = kind === 'episode' ? 'id, script' : 'id'
+  const selectCols = kind === 'episode' ? 'id, status, script' : 'id'
   const { data, error } = await supabase
     .from(table)
     .select(selectCols)
@@ -92,13 +92,19 @@ export async function handleCreateShareLink(
   if (!data) return res.status(404).json({ error: 'Not found' })
 
   if (kind === 'episode') {
-    const existingScript = (data as { script?: unknown }).script
-    const baseScript = existingScript && typeof existingScript === 'object' ? (existingScript as Record<string, unknown>) : {}
-    await supabase
+    const ep = data as { status?: string; script?: unknown }
+    if (ep.status !== 'ready') {
+      return res.status(409).json({ error: 'Episode is not ready to share yet' })
+    }
+    const baseScript = ep.script && typeof ep.script === 'object' ? (ep.script as Record<string, unknown>) : {}
+    const { error: shareMarkErr } = await supabase
       .from('venn_episodes')
       .update({ script: { ...baseScript, shared_at: new Date().toISOString() } })
       .eq('id', id)
       .eq('user_id', userId)
+    if (shareMarkErr) {
+      return res.status(500).json({ error: 'Could not prepare share link' })
+    }
   }
 
   const token = createShareToken(kind, id)

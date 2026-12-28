@@ -55,6 +55,7 @@ export function pcmFromAudio(bytes: Buffer, mime?: string): { pcm: Buffer; sampl
       const size = bytes.readUInt32LE(off + 4)
       const body = off + 8
       if (id === 'fmt ') {
+        if (body + 16 > bytes.length) throw new Error('truncated WAV fmt chunk')
         const format = bytes.readUInt16LE(body)
         const channels = bytes.readUInt16LE(body + 2)
         sampleRate = bytes.readUInt32LE(body + 4)
@@ -84,9 +85,12 @@ export function pcmSeconds(pcm: Buffer, sampleRate = TTS_SAMPLE_RATE): number {
  */
 export function pcmToMp3(pcm: Buffer, sampleRate = TTS_SAMPLE_RATE, kbps = 64): Buffer {
   const sampleCount = Math.floor(pcm.length / 2)
-  const samples = new Int16Array(sampleCount)
-  for (let i = 0; i < sampleCount; i++) {
-    samples[i] = pcm.readInt16LE(i * 2)
+  let samples: Int16Array
+  if (pcm.byteOffset % 2 === 0) {
+    samples = new Int16Array(pcm.buffer, pcm.byteOffset, sampleCount)
+  } else {
+    samples = new Int16Array(sampleCount)
+    for (let i = 0; i < sampleCount; i++) samples[i] = pcm.readInt16LE(i * 2)
   }
 
   const encoder = new Mp3Encoder(1, sampleRate, kbps)
@@ -224,17 +228,42 @@ export interface MasterEpisodeOptions {
   withIntro?: boolean
   withOutro?: boolean
   seamPauseMs?: number
-  crossfadeMs?: number
-  roomToneAmp?: number
+  /** Target per-chunk RMS level (0..1 full scale). Defaults to 0.125 (~ -18 dBFS). */
+  targetRms?: number
+}
+
+/** Match a mono 16-bit PCM chunk to a target RMS with gentle soft limiting so adjacent TTS chunks don't jump in volume. */
+function normalizeChunkLoudnessPcm(pcm: Buffer, targetRms = 0.125): Buffer {
+  const count = Math.floor(pcm.length / 2)
+  if (count === 0) return pcm
+  let sumSq = 0
+  let peak = 0
+  for (let i = 0; i < count; i++) {
+    const s = pcm.readInt16LE(i * 2) / 32768
+    sumSq += s * s
+    const a = Math.abs(s)
+    if (a > peak) peak = a
+  }
+  const rms = Math.sqrt(sumSq / count)
+  if (rms < 0.005 || peak === 0) return pcm
+  // Clamp gain so quiet pauses don't get boosted into noise, and keep peaks below 0.94 FS.
+  const gain = Math.min(2.0, Math.max(0.55, Math.min(targetRms / rms, 0.94 / peak)))
+  if (Math.abs(gain - 1) < 0.04) return pcm
+  const out = Buffer.allocUnsafe(count * 2)
+  for (let i = 0; i < count; i++) {
+    const scaled = pcm.readInt16LE(i * 2) * gain
+    // Soft knee above 0.90 FS to prevent harsh clipping
+    const limited = Math.abs(scaled) > 29490 ? Math.sign(scaled) * (29490 + Math.tanh((Math.abs(scaled) - 29490) / 3277) * 3277) : scaled
+    out.writeInt16LE(clamp16(limited), i * 2)
+  }
+  return out
 }
 
 /**
  * Studio-master parallel mono 16-bit PCM speech chunks:
- * - trims dead air & applies 12ms cosine edge fades per chunk
+ * - trims dead air (40ms lead / 90ms tail), matches per-chunk RMS loudness, and applies 12ms cosine edge fades
  * - optionally prepends intro motif and appends outro motif
- * - joins speech chunks with a natural breath pause and cosine crossfade
- * - mixes a deterministic low-passed warm room-tone bed (fixed PRNG seed so
- *   preview Chunk 0 and final master are time-identical over 0..preview_seconds).
+ * - joins speech chunks with a crisp 80ms breath pause directly into the output buffer
  * Pure.
  */
 export function masterEpisodePcm(
@@ -243,82 +272,43 @@ export function masterEpisodePcm(
 ): { pcm: Buffer; chunkOffsetsSec: number[]; chunkDurationsSec: number[] } {
   const sampleRate = opts.sampleRate ?? TTS_SAMPLE_RATE
   const withIntro = opts.withIntro !== false
-  const withOutro = opts.withOutro === true
-  const seamPauseMs = opts.seamPauseMs ?? 120
-  const crossfadeMs = opts.crossfadeMs ?? 20
-  const roomToneAmp = opts.roomToneAmp ?? 55
+  const withOutro = opts.withOutro !== false
+  const seamPauseMs = opts.seamPauseMs ?? 80
+  const targetRms = opts.targetRms ?? 0.125
 
-  const cleaned = rawChunks.map(c => applyCosineEdgeFadePcm(trimEdgeSilencePcm(c, sampleRate), 12, sampleRate))
+  const cleaned = rawChunks.map(c =>
+    applyCosineEdgeFadePcm(
+      normalizeChunkLoudnessPcm(trimEdgeSilencePcm(c, sampleRate, 140, 40, 90), targetRms),
+      12,
+      sampleRate,
+    ),
+  )
   const introBuf = withIntro ? synthesizeStudioMotifPcm('intro', sampleRate) : Buffer.alloc(0)
   const outroBuf = withOutro ? synthesizeStudioMotifPcm('outro', sampleRate) : Buffer.alloc(0)
 
   const seamGapSamples = Math.max(0, Math.round((seamPauseMs / 1000) * sampleRate))
-  const xfadeSamples = Math.max(0, Math.round((crossfadeMs / 1000) * sampleRate))
   const introSamples = Math.floor(introBuf.length / 2)
   const outroSamples = Math.floor(outroBuf.length / 2)
 
-  // Compute exact sample layout
   const chunkStartSamples: number[] = []
   const chunkLenSamples: number[] = []
   let cursor = introSamples
   for (let i = 0; i < cleaned.length; i++) {
     const len = Math.floor(cleaned[i].length / 2)
-    if (i > 0) {
-      cursor += seamGapSamples
-    }
+    if (i > 0) cursor += seamGapSamples
     chunkStartSamples.push(cursor)
     chunkLenSamples.push(len)
     cursor += len
   }
   const totalSamples = cursor + outroSamples
-  const mix = new Int32Array(totalSamples)
-
-  // Copy intro
-  for (let i = 0; i < introSamples; i++) {
-    mix[i] += introBuf.readInt16LE(i * 2)
-  }
-
-  // Copy chunks with gentle overlap crossfade at seam edges when gap === 0, or smooth breath gap
-  for (let c = 0; c < cleaned.length; c++) {
-    const buf = cleaned[c]
-    const start = chunkStartSamples[c]
-    const len = chunkLenSamples[c]
-    const effXfade = seamGapSamples === 0 && c > 0 ? Math.min(xfadeSamples, len, chunkLenSamples[c - 1]) : 0
-    const writeStart = start - effXfade
-    for (let i = 0; i < len; i++) {
-      let s = buf.readInt16LE(i * 2)
-      if (effXfade > 0 && i < effXfade) {
-        const g = 0.5 * (1 - Math.cos((Math.PI * i) / effXfade))
-        s = Math.round(s * g)
-      }
-      const pos = writeStart + i
-      if (pos >= 0 && pos < totalSamples) mix[pos] += s
-    }
-  }
-
-  // Copy outro
-  const outroStart = cursor
-  for (let i = 0; i < outroSamples; i++) {
-    mix[outroStart + i] += outroBuf.readInt16LE(i * 2)
-  }
-
-  // Deterministic low-passed warm room-tone bed (fixed LCG seed => identical prefix for streaming handoff)
   const out = Buffer.alloc(totalSamples * 2)
-  let seed = 0x9e3779b9
-  let lp = 0
-  const nextUnit = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 0xffffffff - 0.5
+
+  if (introSamples > 0) introBuf.copy(out, 0, 0, introSamples * 2)
+  for (let c = 0; c < cleaned.length; c++) {
+    const len = chunkLenSamples[c]
+    if (len > 0) cleaned[c].copy(out, chunkStartSamples[c] * 2, 0, len * 2)
   }
-  for (let i = 0; i < totalSamples; i++) {
-    let tone = 0
-    if (roomToneAmp > 0) {
-      const tpdf = nextUnit() + nextUnit() // triangular [-1, 1]
-      lp = 0.92 * lp + 0.08 * tpdf
-      tone = lp * roomToneAmp
-    }
-    out.writeInt16LE(clamp16(mix[i] + tone), i * 2)
-  }
+  if (outroSamples > 0) outroBuf.copy(out, cursor * 2, 0, outroSamples * 2)
 
   return {
     pcm: out,

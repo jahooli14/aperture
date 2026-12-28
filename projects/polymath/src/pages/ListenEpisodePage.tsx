@@ -131,10 +131,18 @@ export function ListenEpisodePage() {
     }
   }
 
+  const pendingSeekRef = useRef<number | null>(null)
+
   const seekTo = (sec: number) => {
     const el = audioRef.current
     if (!el || !totalDur) return
     const clamped = Math.max(0, Math.min(totalDur, sec))
+    if (el.readyState < 1) {
+      pendingSeekRef.current = clamped
+      setCurrentTime(clamped)
+      return
+    }
+    pendingSeekRef.current = null
     el.currentTime = clamped
     setCurrentTime(clamped)
   }
@@ -306,8 +314,17 @@ export function ListenEpisodePage() {
                 onEnded={() => setPlaying(false)}
                 onTimeUpdate={e => setCurrentTime(e.currentTarget.currentTime)}
                 onLoadedMetadata={e => {
-                  if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
-                    setDuration(e.currentTarget.duration)
+                  const el = e.currentTarget
+                  if (Number.isFinite(el.duration) && el.duration > 0) {
+                    setDuration(el.duration)
+                  }
+                  if (pendingSeekRef.current !== null) {
+                    const target = Number.isFinite(el.duration) && el.duration > 0
+                      ? Math.min(pendingSeekRef.current, el.duration)
+                      : pendingSeekRef.current
+                    el.currentTime = target
+                    setCurrentTime(target)
+                    pendingSeekRef.current = null
                   }
                 }}
                 onError={() => {

@@ -17,8 +17,12 @@ describe('readsBack', () => {
     expect(readsBack(script(['You said the bit referencing the dog in the first two chapters needs work.']), [note])).not.toBeNull()
     expect(readsBack(script(['You said "the dog needs to show up earlier, really hard" back then.']), [note])).not.toBeNull()
   })
-  it('lets a paraphrase and a short fragment through', () => {
-    expect(readsBack(script(['You want the dog to show up sooner in the book.', 'You called it "really hard".']), [note])).toBeNull()
+  it('lets a paraphrase, a short fragment, and unrelated quoted titles through', () => {
+    expect(readsBack(script([
+      'You want the dog to show up sooner in the book.',
+      'You called it "really hard".',
+      'He wrote "The Architecture of Community Spaces" in 1962.',
+    ]), [note])).toBeNull()
   })
 })
 

@@ -7,11 +7,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { userSaid } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
-import { isActivelyMakingProject, lastSaid, madeLine, wholeSaid, type MakingProject } from './venn-carry.js'
+import { isActivelyMakingProject, lastSaid, madeLine, type MakingProject } from './venn-carry.js'
 import { isAppSuggested } from './mull-corpus.js'
-import { loadPortrait } from './portrait.js'
 import { NOT_THE_WORK, type FarThing, type PastRecipe, type PatternLine } from './venn-recipe.js'
 import { readDossier, type ProjectDossier } from './studio-routes.js'
+import { aboutTheApp } from './venn-thread.js'
 
 /** Captures shown per pattern, spread over time, and how much of each. */
 export const PATTERN_CAPTURES = 6
@@ -141,9 +141,9 @@ export async function gatherCorpus(
   projectIds: string[],
 ): Promise<CorpusBundle> {
   const twoWeeksAgo = new Date(Date.now() - 14 * 86_400_000).toISOString()
-  const sixMonthsAgo = Date.now() - 183 * 86_400_000
+  const targetIdList = [...new Set([...(projectId ? [projectId] : []), ...projectIds])]
 
-  const [projectsRes, recentNotesRes, olderNotesRes, tasteRes, readingRes, pastRows, outputsRes, allListRes, portrait] = await Promise.all([
+  const [projectsRes, explicitProjectsRes, recentNotesRes, olderNotesRes, tasteRes, readingRes, pastRows, outputsRes] = await Promise.all([
     supabase
       .from('projects')
       .select('id, title, description, status, state, is_priority, up_next_position, last_closeout_text, metadata, last_active')
@@ -151,6 +151,13 @@ export async function gatherCorpus(
       .not('status', 'in', '("abandoned","graveyard","archived")')
       .order('last_active', { ascending: false, nullsFirst: false })
       .limit(24),
+    targetIdList.length > 0
+      ? supabase
+          .from('projects')
+          .select('id, title, description, status, state, is_priority, up_next_position, last_closeout_text, metadata, last_active')
+          .eq('user_id', userId)
+          .in('id', targetIdList)
+      : Promise.resolve({ data: [] as unknown[] }),
     supabase
       .from('memories')
       .select('title, body, tags, created_at')
@@ -188,16 +195,9 @@ export async function gatherCorpus(
       .eq('user_id', userId)
       .order('made_on', { ascending: true, nullsFirst: false })
       .limit(500),
-    // Everything on their lists, rated or not: a to-read is a signal too.
-    supabase
-      .from('list_items')
-      .select('content, user_rating, lists(title, type)')
-      .eq('user_id', userId)
-      .limit(200),
-    loadPortrait(supabase, userId),
   ])
 
-  const rawProjects = (projectsRes.data ?? []) as {
+  type RawProj = {
     id: string
     title: string
     description?: string | null
@@ -207,7 +207,11 @@ export async function gatherCorpus(
     up_next_position?: number | null
     last_closeout_text?: string | null
     metadata?: Record<string, unknown> | null
-  }[]
+  }
+  const mergedProjects = new Map<string, RawProj>()
+  for (const p of (projectsRes.data ?? []) as RawProj[]) mergedProjects.set(p.id, p)
+  for (const p of (explicitProjectsRes.data ?? []) as RawProj[]) mergedProjects.set(p.id, p)
+  const rawProjects = [...mergedProjects.values()]
   const titles = new Map(rawProjects.map(p => [p.id, p.title]))
 
   const piecesByProject = new Map<string, string[]>()
@@ -286,7 +290,7 @@ export async function gatherCorpus(
 
   const cleanNotes = (rows: unknown[]) =>
     userSaid(rows as { title: string; body: string; tags: string[] | null; created_at?: string }[])
-      .filter(n => n.body && n.body.trim().length > 20 && !isSensitive(n.body))
+      .filter(n => n.body && n.body.trim().length > 20 && !isSensitive(n.body) && !aboutTheApp(`${n.title ?? ''} ${n.body}`))
       .map(n => ({
         title: (n.title || 'Note').slice(0, 80),
         body: n.body.slice(0, 500),
@@ -343,56 +347,8 @@ export async function gatherCorpus(
   const liveId = live && making.some(m => m.id === live.id) ? live.id : null
 
   const farPool: FarThing[] = []
-  for (const l of portrait?.lines ?? []) {
-    // A line resting on the app itself ("designing apps to capture thoughts") is the old rut.
-    const aboutTheApp = (l.rows ?? []).some(r => r.kind === 'project' && NOT_THE_WORK.test((r.title ?? '').trim()))
-    if (l.name?.trim() && !aboutTheApp) farPool.push({ kind: 'line', text: l.name.trim().slice(0, 160) })
-  }
-  // What they keep coming back to: the picture's lines, each with the real
-  // captures behind it. Only a line that touches something being made can anchor an episode.
-  const makingIds = new Set(making.map(m => m.id))
-  const monthOf = (iso?: string) => {
-    const t = iso ? Date.parse(iso) : NaN
-    return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : ''
-  }
   const patterns: PatternLine[] = []
-  // What they actually said in the captures a line rests on, so the episode can
-  // find the connection in their words rather than in the app's titles.
-  const patternLines = (portrait?.lines ?? []).filter(l => l.name?.trim() && !(l.rows ?? []).some(r => r.kind === 'project' && NOT_THE_WORK.test((r.title ?? '').trim())))
-  const spread = (rows: { id: string; title: string; at?: string }[]) => {
-    const dated = rows.filter(r => r.at && Date.parse(r.at)).sort((a, b) => Date.parse(a.at!) - Date.parse(b.at!))
-    if (dated.length <= PATTERN_CAPTURES) return dated
-    return Array.from({ length: PATTERN_CAPTURES }, (_, i) => dated[Math.round((i * (dated.length - 1)) / (PATTERN_CAPTURES - 1))])
-  }
-  const picked = new Map<string, { id: string; title: string; at?: string }[]>()
-  for (const l of patternLines) picked.set(l.name, spread((l.rows ?? []).filter(r => r.kind === 'memory' && (r.title ?? '').trim())))
-  const ids = [...new Set([...picked.values()].flat().map(r => r.id))]
-  const said = new Map<string, string>()
-  if (ids.length) {
-    const { data } = await supabase.from('memories').select('id, body').eq('user_id', userId).in('id', ids)
-    for (const m of (data ?? []) as { id: string; body: string | null }[]) if (m.body?.trim()) said.set(m.id, wholeSaid(m.body.replace(/\s+/g, ' '), PATTERN_SAID_CHARS))
-  }
-  for (const l of patternLines) {
-    const rows = l.rows ?? []
-    const evidence = (picked.get(l.name) ?? [])
-      .filter(r => said.has(r.id))
-      .map(r => `${monthOf(r.at)}: "${said.get(r.id)}"`)
-    const project_ids = rows.filter(r => r.kind === 'project' && makingIds.has(r.id)).map(r => r.id)
-    patterns.push({ name: l.name.trim().slice(0, 160), evidence, project_ids })
-  }
   const books: string[] = []
-  for (const t of (allListRes.data ?? []) as { content?: string; user_rating?: number | null; lists?: { title?: string; type?: string } | null }[]) {
-    const content = typeof t.content === 'string' ? t.content.trim() : ''
-    if (!content) continue
-    const listTitle = t.lists?.title ?? 'a list'
-    const rated = typeof t.user_rating === 'number' && t.user_rating > 0 ? `, ${t.user_rating}★` : ''
-    farPool.push({ kind: 'list', text: `${content} (on their "${listTitle}" list${rated})` })
-    if (t.lists?.type === 'book' || /book/i.test(listTitle)) books.push(`${content} (on their "${listTitle}" list${rated})`)
-  }
-  for (const n of allOlder) {
-    const at = Date.parse(n.created_at)
-    if (Number.isFinite(at) && at >= sixMonthsAgo) farPool.push({ kind: 'note', text: `"${n.title}": ${n.body.slice(0, 240)}` })
-  }
 
   const pastRecipes: PastRecipe[] = pastRows.map(e => {
     const r = (e.recipe ?? null) as PastRecipe | null
