@@ -87,3 +87,42 @@ describe('parseBatchFactCheck', () => {
     expect(parseBatchFactCheck('not json', 2)).toBeNull()
   })
 })
+
+describe('Wikipedia grounding in findOutsideMaterial', () => {
+  it('grounds claims against fetched Wikipedia extracts and returns verified sources', async () => {
+    const trace: string[] = []
+    const answer = JSON.stringify({
+      question: 'When does removing a barrier solve the problem?',
+      finds: [
+        { field: 'medicine', stance: 'remove the source', wiki_title: '1854 Broad Street cholera outbreak', claim: case2 },
+        { field: 'aviation', stance: 'test early', wiki_title: 'Franz Reichelt', claim: case1 },
+      ],
+    })
+    const out = await findOutsideMaterial(items, [], Date.now() + 200_000, trace, {
+      ask: async () => answer,
+      check: async () => ({ verdict: 'true' }),
+      lookupWiki: async (title) => title.includes('Broad Street')
+        ? {
+            title: '1854 Broad Street cholera outbreak',
+            extract: 'In 1854 John Snow mapped cholera deaths around Broad Street in Soho, London, tracing the cluster to a public water pump whose handle was then removed by the parish board.',
+            url: 'https://en.wikipedia.org/wiki/1854_Broad_Street_cholera_outbreak',
+          }
+        : null,
+      distillWiki: async () => JSON.stringify({
+        results: [{
+          index: 1,
+          usable: true,
+          claim: 'In 1854 John Snow mapped cholera deaths around Broad Street in Soho, London, tracing the cluster to a public water pump whose handle the parish board then removed.',
+        }],
+      }),
+      checkBatch: async (claims) => claims.map(() => ({ verdict: 'true', why: 'known' })),
+    })
+    expect(out.claims).toHaveLength(2)
+    expect(out.sources).toEqual([{
+      title: '1854 Broad Street cholera outbreak',
+      url: 'https://en.wikipedia.org/wiki/1854_Broad_Street_cholera_outbreak',
+      stance: 'remove the source',
+    }])
+    expect(trace.some(t => t.startsWith('wiki ok:'))).toBe(true)
+  })
+})

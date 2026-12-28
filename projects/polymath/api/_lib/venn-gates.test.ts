@@ -261,4 +261,35 @@ describe('table-read punch-up pass', () => {
     expect(out2.turns[2].line).toBe(baseLines[2])
     expect(o2.trace.some(t => t.startsWith('punchup skipped'))).toBe(true)
   })
+
+  it('allows mid-sentence proper nouns in scriptProblem and preserves host_question through punch-up', async () => {
+    const ctx = { theirWords: ['the mix'], allowed: ['the mix'] }
+    expect(scriptProblem(script(['A clockmaker in Geneva put it on SoundCloud.']), ctx)).toBeNull()
+
+    const withQ = JSON.stringify({
+      title: 'T',
+      summary: 'S',
+      threads: ['a'],
+      outside_lens: 'Two views.',
+      outside_facts: [],
+      carry: 'Why would a reader forgive a late clue?',
+      carry_project: '',
+      host_question: 'Which chapter still feels too guarded?',
+      turns: baseLines.map((line, i) => ({ who: i % 2 ? 'B' : 'A', line })),
+    })
+    const polishedNoQ = JSON.stringify({
+      carry: 'What breaks if the clue lands late?',
+      turns: baseLines.map((line, i) => ({
+        who: i % 2 ? 'B' : 'A',
+        line: i === 0 ? 'So the dog shows up right at the start.' : i === 11 ? 'What breaks if the clue lands late?' : line,
+      })),
+    })
+    const out = await draftInsightScript('p', opts(), {
+      draft: async () => withQ,
+      judge: async () => clean,
+      check: async () => ({ verdict: 'true' }),
+      punchUp: async () => polishedNoQ,
+    })
+    expect(out.host_question).toBe('Which chapter still feels too guarded?')
+  })
 })

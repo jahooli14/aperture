@@ -8,8 +8,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { userSaid } from './corpus-provenance.js'
 import { isSensitive } from './sensitive.js'
 import { isAppSuggested } from './mull-corpus.js'
-import { isActivelyMakingProject, wholeSaid } from './venn-carry.js'
+import { isActivelyMakingProject, lastSaid, wholeSaid } from './venn-carry.js'
 import { NOT_THE_WORK, type PastRecipe } from './venn-recipe.js'
+import { readDossier } from './studio-routes.js'
 import {
   bumpedUsage, parseVec, usageFromRecipes, type GraphNode, type ThreadPick, type Usage,
 } from './venn-graph.js'
@@ -20,9 +21,9 @@ export const aboutTheApp = (text: string): boolean =>
   /\b(aperture|theseus|polymath)\b|\b(?:my|the|this|our) (?:productivity )?app\b|\bfloating action button\b|\bFAB\b/i.test(text)
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-/** Their notes, list items and projects as graph nodes. Anything that fails to load is just absent. */
+/** Their notes, list items, good reading highlights and projects as graph nodes. Anything that fails to load is just absent. */
 export async function loadGraphNodes(supabase: SupabaseClient, userId: string): Promise<GraphNode[]> {
-  const [memRes, itemRes, projRes] = await Promise.all([
+  const [memRes, itemRes, projRes, readingRes, outputsRes] = await Promise.all([
     supabase
       .from('memories')
       .select('id, title, body, tags, created_at, audiopen_id, embedding')
@@ -38,11 +39,25 @@ export async function loadGraphNodes(supabase: SupabaseClient, userId: string): 
       .limit(400),
     supabase
       .from('projects')
-      .select('id, title, description, status, is_priority, metadata, created_at, embedding')
+      .select('id, title, description, status, is_priority, last_closeout_text, metadata, created_at, embedding')
       .eq('user_id', userId)
       .not('status', 'in', '("abandoned","graveyard","archived")')
       .not('embedding', 'is', null)
       .limit(80),
+    supabase
+      .from('reading_queue')
+      .select('id, title, excerpt, content, resonance_at, created_at, embedding')
+      .eq('user_id', userId)
+      .eq('resonance', 'good')
+      .not('embedding', 'is', null)
+      .order('resonance_at', { ascending: false })
+      .limit(80),
+    supabase
+      .from('project_outputs')
+      .select('project_id, title, note, made_on')
+      .eq('user_id', userId)
+      .order('made_on', { ascending: false, nullsFirst: false })
+      .limit(200),
   ])
 
   const nodes: GraphNode[] = []
@@ -75,15 +90,59 @@ export async function loadGraphNodes(supabase: SupabaseClient, userId: string): 
     })
   }
 
+  for (const r of (readingRes.data ?? []) as unknown as {
+    id: string; title?: string | null; excerpt?: string | null; content?: string | null
+    resonance_at?: string | null; created_at?: string | null; embedding: unknown
+  }[]) {
+    const title = clean(r.title ?? '')
+    const rawText = clean(r.excerpt || r.content || title)
+    if (!title || rawText.length < 20 || isSensitive(rawText) || isSensitive(title) || aboutTheApp(`${title} ${rawText}`)) continue
+    nodes.push({
+      kind: 'reading',
+      id: r.id,
+      title: title.slice(0, 80),
+      said: wholeSaid(rawText, SAID_CHARS),
+      at: r.resonance_at ?? r.created_at ?? null,
+      vec: parseVec(r.embedding),
+    })
+  }
+
+  const piecesByProject = new Map<string, string[]>()
+  for (const o of (outputsRes.data ?? []) as { project_id?: string | null; title?: string | null; note?: string | null }[]) {
+    if (!o.project_id) continue
+    const label = [clean(o.title ?? ''), clean(o.note ?? '').slice(0, 90)].filter(Boolean).join(' — ')
+    if (!label) continue
+    const list = piecesByProject.get(o.project_id) ?? []
+    if (list.length < 2) list.push(label)
+    piecesByProject.set(o.project_id, list)
+  }
+
   const rawProjs = (projRes.data ?? []) as unknown as {
-    id: string; title: string; description?: string | null; is_priority?: boolean | null; metadata?: Record<string, unknown> | null; created_at?: string; embedding: unknown
+    id: string; title: string; description?: string | null; is_priority?: boolean | null
+    last_closeout_text?: string | null; metadata?: Record<string, unknown> | null; created_at?: string; embedding: unknown
   }[]
   for (const p of rawProjs) {
     if (NOT_THE_WORK.test(p.title.trim()) || isAppSuggested(p as never)) continue
     const description = clean(p.description ?? '')
+    const latestUpdate = lastSaid(p.last_closeout_text, p.metadata)
+    const dossier = readDossier(p.metadata)
+    const latestPieces = piecesByProject.get(p.id) ?? []
+    const planks = Array.isArray((p.metadata?.summary as { planks?: unknown } | undefined)?.planks)
+      ? ((p.metadata?.summary as { planks?: { shift?: string; text?: string }[] }).planks ?? [])
+      : []
+    const lastPlankObj = planks[planks.length - 1]
+    const latestPlank = clean(lastPlankObj?.shift ?? lastPlankObj?.text ?? '')
+    const parts = [
+      description,
+      latestUpdate ? `Latest update: ${latestUpdate}` : '',
+      dossier?.tension ? `Live tension: ${clean(dossier.tension)}` : '',
+      dossier?.taste_anchors?.length ? `Touchstones: ${dossier.taste_anchors.slice(0, 3).join(', ')}` : '',
+      latestPieces.length ? `Recent pieces: ${latestPieces.join('; ')}` : '',
+      latestPlank ? `Recent shift: ${latestPlank}` : '',
+    ].filter(Boolean)
     nodes.push({
       kind: 'project', id: p.id, title: p.title.slice(0, 80),
-      said: description ? wholeSaid(description, 260) : 'A project of theirs.',
+      said: parts.length ? wholeSaid(parts.join(' '), 420) : 'A project of theirs.',
       at: p.created_at ?? null, vec: parseVec(p.embedding),
       making: isActivelyMakingProject(p, rawProjs),
     })
@@ -109,5 +168,9 @@ export async function loadUsage(supabase: SupabaseClient, userId: string, past: 
 export async function recordUse(supabase: SupabaseClient, userId: string, usage: Usage, pick: ThreadPick, at = new Date().toISOString()): Promise<void> {
   const used = [pick.trigger, ...pick.links.map(l => l.node)].map(n => ({ kind: n.kind, id: n.id }))
   const rows = bumpedUsage(usage, used, at).map(r => ({ user_id: userId, kind: r.kind, item_id: r.id, uses: r.uses, last_used_at: r.last_used_at }))
-  await supabase.from('podcast_uses').upsert(rows, { onConflict: 'user_id,kind,item_id' })
+  const { error } = await supabase.from('podcast_uses').upsert(rows, { onConflict: 'user_id,kind,item_id' })
+  if (error?.code === '23514') {
+    const legacy = rows.filter(r => r.kind !== 'reading')
+    if (legacy.length) await supabase.from('podcast_uses').upsert(legacy, { onConflict: 'user_id,kind,item_id' })
+  }
 }

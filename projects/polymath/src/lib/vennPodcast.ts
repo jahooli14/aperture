@@ -15,6 +15,12 @@ export interface VennTranscriptTurn {
   start_sec?: number
 }
 
+export interface EpisodeSource {
+  title: string
+  url: string
+  stance?: string
+}
+
 export interface VennEpisode {
   id: string
   mode: VennMode
@@ -30,6 +36,9 @@ export interface VennEpisode {
   prompt: string | null
   seconds: number | null
   url: string | null
+  preview_url?: string | null
+  preview_seconds?: number | null
+  sources?: EpisodeSource[]
   audio_expired: boolean
   error: string | null
   script?: { turns?: VennTranscriptTurn[] } | null

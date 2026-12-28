@@ -207,8 +207,6 @@ export function scriptProblem(
   if (generic) return { kind: 'generic_ending', line: generic }
   const echo = echoFiller(script)
   if (echo) return { kind: 'echo', line: echo }
-  const name = strayName(script, ctx.allowed)
-  if (name) return { kind: 'name', line: name }
   return null
 }
 
@@ -403,10 +401,11 @@ export const liveInsightDraftDeps = (maxTokens: number): InsightDraftDeps => ({
   },
   check: checkFactSafely,
   punchUp: async (prompt, timeoutMs) => {
+    const tokens = Math.min(6144, Math.max(4096, maxTokens))
     try {
-      return await generateText(prompt, { model: MODELS.QUALITY, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 4096, timeoutMs })
+      return await generateText(prompt, { model: MODELS.QUALITY, responseFormat: 'json', thinkingLevel: 'low', maxTokens: tokens, timeoutMs })
     } catch {
-      return generateText(prompt, { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: 3500, timeoutMs: Math.min(12_000, timeoutMs) })
+      return generateText(prompt, { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: Math.min(4096, tokens), timeoutMs: Math.min(12_000, timeoutMs) })
     }
   },
 })
@@ -443,7 +442,7 @@ async function maybePunchUp(
     const raw = await deps.punchUp(punchUpPrompt(script), Math.min(28_000, left - LEAVE_FOR_AUDIO_MS))
     opts.lap?.('punchup')
     const stripped = raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '').trim()
-    const parsed = parseModelJson(stripped) as { carry?: unknown; turns?: unknown } | null
+    const parsed = parseModelJson(stripped) as { carry?: unknown; host_question?: unknown; turns?: unknown } | null
     if (!parsed || !Array.isArray(parsed.turns)) return script
     const merged = parseVennJson(
       JSON.stringify({
@@ -455,6 +454,9 @@ async function maybePunchUp(
         outside_facts: script.outside_facts,
         carry: typeof parsed.carry === 'string' && parsed.carry.trim() ? parsed.carry.trim() : script.carry,
         carry_project: script.carry_project,
+        host_question: typeof parsed.host_question === 'string' && parsed.host_question.trim()
+          ? parsed.host_question.trim()
+          : script.host_question,
         turns: parsed.turns,
       }),
       opts.maxTurns,

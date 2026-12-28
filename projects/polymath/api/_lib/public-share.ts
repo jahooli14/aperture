@@ -10,10 +10,55 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createShareToken, verifyShareToken, type ShareKind } from './share-token.js'
 import { VOICE_BUCKET } from './voice-audio.js'
 import { MADE_BUCKET } from './project-outputs.js'
+import { HOSTS, type Who } from './walk-script.js'
+import type { EpisodeSource } from './venn-recipe.js'
 
 const LEGACY_BUCKET = 'thought-images'
 const SIGNED_FOR_S = 3600
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function formatPublicScript(raw: unknown): { turns: { who: Who; speaker: string; line: string; start_sec?: number }[] } | null {
+  if (!raw || typeof raw !== 'object') return null
+  const rawTurns = (raw as { turns?: unknown }).turns
+  if (!Array.isArray(rawTurns)) return null
+  const turns: { who: Who; speaker: string; line: string; start_sec?: number }[] = []
+  for (const item of rawTurns) {
+    if (!item || typeof item !== 'object') continue
+    const t = item as { who?: unknown; speaker?: unknown; line?: unknown; text?: unknown; start_sec?: unknown }
+    const rawWho = String(t.who ?? t.speaker ?? '').trim().toUpperCase()
+    const who: Who | null =
+      rawWho === 'A' || rawWho === HOSTS.A.toUpperCase()
+        ? 'A'
+        : rawWho === 'B' || rawWho === HOSTS.B.toUpperCase()
+          ? 'B'
+          : null
+    const line = typeof (t.line ?? t.text) === 'string' ? String(t.line ?? t.text).trim() : ''
+    if (!who || !line) continue
+    const startSec = typeof t.start_sec === 'number' && Number.isFinite(t.start_sec) && t.start_sec >= 0 ? t.start_sec : undefined
+    turns.push(startSec !== undefined ? { who, speaker: HOSTS[who], line, start_sec: startSec } : { who, speaker: HOSTS[who], line })
+  }
+  return turns.length > 0 ? { turns } : null
+}
+
+function extractPublicSources(raw: unknown): EpisodeSource[] {
+  if (!raw || typeof raw !== 'object') return []
+  const list = (raw as { sources?: unknown }).sources
+  if (!Array.isArray(list)) return []
+  const out: EpisodeSource[] = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const o = item as { title?: unknown; url?: unknown; stance?: unknown }
+    const title = typeof o.title === 'string' ? o.title.trim().slice(0, 120) : ''
+    const url = typeof o.url === 'string' ? o.url.trim() : ''
+    if (!title || !url) continue
+    try {
+      if (new URL(url).protocol !== 'https:') continue
+    } catch { continue }
+    const stance = typeof o.stance === 'string' && o.stance.trim() ? o.stance.trim().slice(0, 80) : undefined
+    out.push(stance ? { title, url, stance } : { title, url })
+  }
+  return out
+}
 
 export async function handleCreateShareLink(
   req: VercelRequest,
@@ -35,15 +80,26 @@ export async function handleCreateShareLink(
   }
 
   const table = kind === 'episode' ? 'venn_episodes' : 'project_outputs'
+  const selectCols = kind === 'episode' ? 'id, script' : 'id'
   const { data, error } = await supabase
     .from(table)
-    .select('id')
+    .select(selectCols)
     .eq('id', id)
     .eq('user_id', userId)
     .maybeSingle()
 
   if (error) return res.status(500).json({ error: error.message })
   if (!data) return res.status(404).json({ error: 'Not found' })
+
+  if (kind === 'episode') {
+    const existingScript = (data as { script?: unknown }).script
+    const baseScript = existingScript && typeof existingScript === 'object' ? (existingScript as Record<string, unknown>) : {}
+    await supabase
+      .from('venn_episodes')
+      .update({ script: { ...baseScript, shared_at: new Date().toISOString() } })
+      .eq('id', id)
+      .eq('user_id', userId)
+  }
 
   const token = createShareToken(kind, id)
   const path = kind === 'episode' ? `/listen/${token}` : `/piece/${token}`
@@ -65,7 +121,7 @@ export async function handlePublicEpisode(
 
   const { data, error } = await supabase
     .from('venn_episodes')
-    .select('id, status, title, summary, threads, outside_lens, carry, audio_path, seconds, created_at')
+    .select('id, status, title, summary, threads, outside_lens, carry, audio_path, seconds, script, created_at')
     .eq('id', id)
     .maybeSingle()
 
@@ -94,6 +150,8 @@ export async function handlePublicEpisode(
       outside_lens: data.outside_lens ?? null,
       carry: data.carry ?? null,
       seconds: typeof data.seconds === 'number' ? data.seconds : null,
+      script: formatPublicScript(data.script),
+      sources: extractPublicSources(data.script),
       created_at: data.created_at,
       url,
       audio_expired: !data.audio_path,

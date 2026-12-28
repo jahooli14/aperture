@@ -15,10 +15,10 @@ import {
   BottomSheetTitle,
 } from '../ui/bottom-sheet'
 import type { Memory, Project } from '../../types'
-import type { VennMode } from '../../lib/vennPodcast'
+import type { VennLength, VennMode } from '../../lib/vennPodcast'
 import { topicChoices, noteTopicPrompt, type TopicChoice } from '../../lib/episodeTopic'
 
-export interface TopicRequest { mode: VennMode; project_id?: string | null; prompt?: string | null }
+export interface TopicRequest { mode: VennMode; length?: VennLength; project_id?: string | null; prompt?: string | null }
 
 interface Props {
   open: boolean
@@ -31,19 +31,20 @@ interface Props {
 export function EpisodeTopicSheet({ open, onOpenChange, projects, notes, onPick }: Props) {
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
+  const [selectedLength, setSelectedLength] = useState<VennLength>('quick')
   const choices = useMemo(() => topicChoices(projects, notes, query), [projects, notes, query])
 
   const pick = (c: TopicChoice) => {
     onOpenChange(false)
-    if (c.kind === 'project') onPick({ mode: 'project', project_id: c.id })
-    else onPick({ mode: 'custom', prompt: noteTopicPrompt(c.text) })
+    if (c.kind === 'project') onPick({ mode: 'project', length: selectedLength, project_id: c.id })
+    else onPick({ mode: 'custom', length: selectedLength, prompt: noteTopicPrompt(c.text) })
   }
   const send = () => {
     const words = text.trim()
     if (!words) return
     onOpenChange(false)
     setText('')
-    onPick({ mode: 'custom', prompt: words.slice(0, 300) })
+    onPick({ mode: 'custom', length: selectedLength, prompt: words.slice(0, 300) })
   }
 
   return (
@@ -54,6 +55,61 @@ export function EpisodeTopicSheet({ open, onOpenChange, projects, notes, onPick 
         </BottomSheetHeader>
 
         <div className="space-y-6 pb-2">
+          {/* Tucked length selector */}
+          <div className="space-y-2.5">
+            <div
+              role="radiogroup"
+              aria-label="Episode length"
+              className="inline-flex rounded-full p-1 gap-1"
+              style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)' }}
+            >
+              {([
+                { value: 'quick', label: 'Quick · 3–4 min' },
+                { value: 'deep', label: 'Deep · ~8 min' },
+              ] as const).map(opt => {
+                const active = selectedLength === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setSelectedLength(opt.value)}
+                    className="min-h-[38px] px-3.5 rounded-full text-[13px] font-semibold transition-colors"
+                    style={
+                      active
+                        ? { background: 'var(--txt)', color: 'var(--brand-bg)' }
+                        : { color: 'var(--brand-text-secondary)' }
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            {selectedLength === 'deep' && !text.trim() && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false)
+                    onPick({ mode: 'venn', length: 'deep' })
+                  }}
+                  className="on-pastel inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-full text-[13px] font-bold transition-transform active:scale-95"
+                  style={{
+                    background: 'var(--peach)',
+                    color: 'var(--ink)',
+                    border: '1.5px solid var(--ink)',
+                    boxShadow: 'var(--shadow-offset)',
+                  }}
+                >
+                  Make an 8-minute surprise episode →
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className="space-y-3">
             <textarea
               value={text}

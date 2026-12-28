@@ -334,7 +334,7 @@ export function HomePage() {
                       className="block font-mono text-[11px] uppercase tracking-[0.12em] leading-snug whitespace-nowrap truncate"
                       style={{ color: 'var(--mut)' }}
                     >
-                      Walk episode · 5 min
+                      Walk episode · 3–4 min
                     </span>
                     <span
                       className="block text-[15px] font-semibold leading-snug truncate"

@@ -14,10 +14,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { RefreshCw } from 'lucide-react'
+import { Pause, Play, RefreshCw } from 'lucide-react'
 import { formatDuration, type VennEpisode } from '../../lib/vennPodcast'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useMemoryStore } from '../../stores/useMemoryStore'
+import { usePodcastPlayerStore } from '../../stores/usePodcastPlayerStore'
 
 type ActKey = 'desk' | 'booth' | 'tape'
 
@@ -28,7 +29,7 @@ const ACTS: { key: ActKey; label: string }[] = [
 ]
 
 function actForStage(stage: string | null | undefined): ActKey {
-  if (stage === 'recording') return 'booth'
+  if (stage === 'recording' || stage === 'streaming') return 'booth'
   if (stage === 'uploading') return 'tape'
   return 'desk'
 }
@@ -38,6 +39,10 @@ function targetProgress(stage: string | null | undefined, stageElapsedS: number,
   const easeOut = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 2.2)
   if (stage === 'uploading') {
     return 93 + 6 * easeOut(stageElapsedS / 4)
+  }
+  if (stage === 'streaming') {
+    const streamExpected = isDeep ? 42 : 24
+    return 75 + 17 * easeOut(stageElapsedS / streamExpected)
   }
   if (stage === 'recording') {
     const recExpected = isDeep ? 60 : 36
@@ -611,16 +616,24 @@ export function BrewingStage({
         </AnimatePresence>
       </div>
 
-      {/* Reveal episode title, threads & outside lens as soon as the script lands */}
+      {/* Reveal episode title, summary, threads, outside lens & fast-start preview play as soon as ready */}
       {episode.title && (
         <motion.div
           initial={reduced ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="space-y-1.5 pt-0.5"
+          className="space-y-2 pt-0.5"
         >
           <h3 className="font-display text-[19px] font-bold leading-snug" style={{ color: 'var(--txt)' }}>
             {episode.title}
           </h3>
+          {episode.summary && (
+            <p className="text-[13.5px] leading-snug line-clamp-2" style={{ color: 'var(--brand-text-secondary)' }}>
+              {episode.summary}
+            </p>
+          )}
+          {episode.preview_url && (
+            <PreviewPlayButton episode={episode} />
+          )}
           {episode.threads.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {episode.threads.map((t, i) => (
@@ -704,5 +717,45 @@ export function BrewingStage({
         )}
       </div>
     </div>
+  )
+}
+
+function PreviewPlayButton({ episode }: { episode: VennEpisode }) {
+  const activeEpisode = usePodcastPlayerStore(s => s.episode)
+  const isPlaying = usePodcastPlayerStore(s => s.isPlaying)
+  const toggleEpisode = usePodcastPlayerStore(s => s.toggleEpisode)
+  const playingPreview = activeEpisode?.id === episode.id && isPlaying
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (!episode.preview_url) return
+        toggleEpisode({
+          ...episode,
+          url: episode.preview_url,
+          seconds: episode.preview_seconds ?? 22,
+        })
+      }}
+      className="on-pastel w-full min-h-[46px] px-4 rounded-full text-[14px] font-bold flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+      style={{
+        background: 'var(--peach)',
+        color: 'var(--ink)',
+        border: '1.5px solid var(--ink)',
+        boxShadow: 'var(--shadow-offset)',
+      }}
+    >
+      {playingPreview ? (
+        <>
+          <Pause size={16} fill="currentColor" />
+          <span>Playing opening · finishing tape…</span>
+        </>
+      ) : (
+        <>
+          <Play size={16} fill="currentColor" className="ml-0.5" />
+          <span>Start listening now (finishing tape…)</span>
+        </>
+      )}
+    </button>
   )
 }

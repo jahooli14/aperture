@@ -18,20 +18,20 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { waitUntil } from '@vercel/functions'
 import webpush from 'web-push'
-import { bookTitle, draftCheckedScript, type ParsedVennScript } from './venn-script.js'
-import { orderViews, keepFor, pickLead, pickShape, settleShape } from './venn-shape.js'
-import { buildInsightPrompt, endingFor, liveInsightDeps, pickConnectedThread, stateBlock, type InsightPlan } from './venn-insight.js'
+import { type ParsedVennScript } from './venn-script.js'
+import { orderViews } from './venn-shape.js'
+import { buildInsightPrompt } from './venn-insight.js'
 import { draftInsightScript, liveInsightDraftDeps } from './venn-gates.js'
+import { buildEpisodePlan } from './venn-plan.js'
 import { speakScript } from './walk-tts.js'
 import { HOSTS, type Who } from './walk-script.js'
 import { VOICE_BUCKET } from './voice-audio.js'
 import { gatherCorpus, type VennMode } from './venn-corpus.js'
-import { buildVennPrompt, type VennLength } from './venn-prompt.js'
-import { matchCarryProject, type MakingProject } from './venn-carry.js'
-import { pickRecipe, varietyReport, type Recipe } from './venn-recipe.js'
-import { nearestMaking, pickThread, threadCaptures, threadRecipe, toItem, type ThreadPick, type Usage } from './venn-graph.js'
+import { type VennLength } from './venn-prompt.js'
+import { matchCarryProject } from './venn-carry.js'
+import { varietyReport, type EpisodeSource } from './venn-recipe.js'
+import { type GraphNode, type Usage } from './venn-graph.js'
 import { loadGraphNodes, loadUsage, recordUse } from './venn-thread.js'
-import { findOutsideMaterial } from './venn-research.js'
 
 export type { VennMode, VennLength }
 export type VennStatus = 'making' | 'ready' | 'failed'
@@ -104,6 +104,26 @@ function formatScript(raw: unknown): EpisodeScriptView | null {
   return turns.length > 0 ? { turns } : null
 }
 
+function extractSources(raw: unknown): EpisodeSource[] {
+  if (!raw || typeof raw !== 'object') return []
+  const list = (raw as { sources?: unknown }).sources
+  if (!Array.isArray(list)) return []
+  const out: EpisodeSource[] = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const o = item as { title?: unknown; url?: unknown; stance?: unknown }
+    const title = typeof o.title === 'string' ? o.title.trim().slice(0, 120) : ''
+    const url = typeof o.url === 'string' ? o.url.trim() : ''
+    if (!title || !url) continue
+    try {
+      if (new URL(url).protocol !== 'https:') continue
+    } catch { continue }
+    const stance = typeof o.stance === 'string' && o.stance.trim() ? o.stance.trim().slice(0, 80) : undefined
+    out.push(stance ? { title, url, stance } : { title, url })
+  }
+  return out
+}
+
 function notSetUp(error: { code?: string } | null | undefined): boolean {
   return ['42P01', 'PGRST205', '42703', 'PGRST204'].includes(error?.code ?? '')
 }
@@ -117,7 +137,12 @@ async function signed(supabase: SupabaseClient, path: string | null): Promise<st
 async function toView(supabase: SupabaseClient, row: EpisodeRow) {
   const stale = row.status === 'making' && Date.now() - Date.parse(row.updated_at) > MAKING_STALE_MS
   const status: VennStatus = stale ? 'failed' : row.status
-  const url = status === 'ready' && row.audio_path ? await signed(supabase, row.audio_path) : null
+  const rawObj = (row.script && typeof row.script === 'object' ? row.script : {}) as Record<string, unknown>
+  const previewPath = status === 'making' && typeof rawObj.preview_path === 'string' ? rawObj.preview_path : null
+  const [url, previewUrl] = await Promise.all([
+    status === 'ready' && row.audio_path ? signed(supabase, row.audio_path) : Promise.resolve(null),
+    previewPath ? signed(supabase, previewPath) : Promise.resolve(null),
+  ])
   return {
     id: row.id,
     mode: row.mode,
@@ -133,7 +158,10 @@ async function toView(supabase: SupabaseClient, row: EpisodeRow) {
     prompt: row.prompt,
     seconds: row.seconds,
     script: formatScript(row.script),
+    sources: extractSources(row.script),
     url,
+    preview_url: previewUrl,
+    preview_seconds: typeof rawObj.preview_seconds === 'number' ? rawObj.preview_seconds : null,
     audio_expired: status === 'ready' && !row.audio_path,
     error: status === 'failed' ? (stale ? 'Timed out while brewing — tap to try again.' : row.error) : null,
     created_at: row.created_at,
@@ -177,24 +205,64 @@ async function notifyEpisodeReady(supabase: SupabaseClient, userId: string, titl
 }
 
 async function pruneOldAudio(supabase: SupabaseClient, userId: string) {
-  const { data } = await supabase
-    .from('venn_episodes')
-    .select('id, audio_path')
-    .eq('user_id', userId)
-    .eq('status', 'ready')
-    .not('audio_path', 'is', null)
-    .order('created_at', { ascending: false })
-    .range(KEEP_AUDIO_EPISODES, KEEP_AUDIO_EPISODES + 50)
+  const [{ data }, { data: clipMems }, { data: recentFinished }] = await Promise.all([
+    supabase
+      .from('venn_episodes')
+      .select('id, audio_path, script')
+      .eq('user_id', userId)
+      .eq('status', 'ready')
+      .not('audio_path', 'is', null)
+      .order('created_at', { ascending: false })
+      .range(KEEP_AUDIO_EPISODES, KEEP_AUDIO_EPISODES + 50),
+    supabase
+      .from('memories')
+      .select('source_reference')
+      .eq('user_id', userId)
+      .contains('tags', ['podcast-clip'])
+      .limit(200),
+    supabase
+      .from('venn_episodes')
+      .select('id, updated_at')
+      .eq('user_id', userId)
+      .in('status', ['ready', 'failed'])
+      .order('updated_at', { ascending: false })
+      .limit(20),
+  ])
 
-  const old = (data ?? []) as { id: string; audio_path: string | null }[]
-  if (!old.length) return
-  const paths = old.map(o => o.audio_path).filter((p): p is string => !!p)
-  if (paths.length) await supabase.storage.from(VOICE_BUCKET).remove(paths)
-  await supabase
-    .from('venn_episodes')
-    .update({ audio_path: null })
-    .eq('user_id', userId)
-    .in('id', old.map(o => o.id))
+  const clippedEpisodeIds = new Set<string>()
+  for (const m of (clipMems ?? []) as { source_reference?: { id?: string } | null }[]) {
+    const refId = m.source_reference?.id
+    if (typeof refId === 'string' && refId) clippedEpisodeIds.add(refId)
+  }
+
+  const old = ((data ?? []) as { id: string; audio_path: string | null; script?: unknown }[]).filter(row => {
+    const scriptObj = row.script && typeof row.script === 'object' ? (row.script as { shared_at?: unknown }) : {}
+    if (scriptObj.shared_at) return false
+    if (clippedEpisodeIds.has(row.id)) return false
+    return true
+  })
+
+  if (old.length) {
+    const paths = old.map(o => o.audio_path).filter((p): p is string => !!p)
+    if (paths.length) await supabase.storage.from(VOICE_BUCKET).remove(paths)
+    await supabase
+      .from('venn_episodes')
+      .update({ audio_path: null })
+      .eq('user_id', userId)
+      .in('id', old.map(o => o.id))
+  }
+
+  // Clean up stale preview files for episodes finished >10 min ago
+  const cutoff = Date.now() - 10 * 60_000
+  const stalePreviewPaths: string[] = []
+  for (const ep of (recentFinished ?? []) as { id: string; updated_at: string }[]) {
+    if (Date.parse(ep.updated_at) < cutoff) {
+      stalePreviewPaths.push(`${userId}/venn/${ep.id}.preview.mp3`, `${userId}/venn/${ep.id}.preview.wav`)
+    }
+  }
+  if (stalePreviewPaths.length) {
+    await supabase.storage.from(VOICE_BUCKET).remove(stalePreviewPaths).catch(() => {})
+  }
 }
 
 export async function handleVennPodcast(
@@ -244,7 +312,12 @@ export async function handleVennPodcast(
       .eq('id', rawId)
       .maybeSingle()
     const path = (data as { audio_path?: string | null } | null)?.audio_path
-    if (path) await supabase.storage.from(VOICE_BUCKET).remove([path]).catch(() => {})
+    const toRemove = [
+      ...(path ? [path] : []),
+      `${userId}/venn/${rawId}.preview.mp3`,
+      `${userId}/venn/${rawId}.preview.wav`,
+    ]
+    await supabase.storage.from(VOICE_BUCKET).remove(toRemove).catch(() => {})
     const { error } = await supabase.from('venn_episodes').delete().eq('user_id', userId).eq('id', rawId)
     if (error) return res.status(500).json({ error: error.message })
     return res.status(200).json({ deleted: true })
@@ -329,131 +402,79 @@ export async function handleVennPodcast(
       .eq('id', episodeId)
 
   try {
-    const corpus = await gatherCorpus(supabase, userId, mode, projectId, projectIds)
+    const [corpus, nodes] = await Promise.all([
+      gatherCorpus(supabase, userId, mode, projectId, projectIds),
+      loadGraphNodes(supabase, userId).catch(() => [] as GraphNode[]),
+    ])
+    const usage: Usage = await loadUsage(supabase, userId, corpus.pastRecipes).catch(() => new Map())
     lap('gather')
-    trace.push(`corpus: ${corpus.focusProjects.length} focus, ${corpus.recentNotes.length} recent notes, ${corpus.olderNotes.length} older, ${corpus.taste.length} taste`)
+    trace.push(`corpus: ${corpus.focusProjects.length} focus, ${corpus.recentNotes.length} recent notes, ${corpus.olderNotes.length} older, ${corpus.taste.length} taste, ${nodes.length} graph nodes`)
 
-    // The default episode: one insight from a trigger note and what it really
-    // connects to, set against two outside views that disagree (venn-insight.ts).
-    // Asked-for episodes (a project, a note, their own words) and a brand-new
-    // user with too little to connect use the older recipe below.
-    let recipe: Recipe | null = null
-    let pick: ThreadPick | null = null
-    let usage: Usage = new Map()
-    let anchor: MakingProject | null = null
-    let insightPath = false
-    if (mode === 'venn' && !projectId && !customPrompt && projectIds.length === 0) {
-      try {
-        const nodes = await loadGraphNodes(supabase, userId)
-        usage = await loadUsage(supabase, userId, corpus.pastRecipes)
-        lap('graph')
-        trace.push(`graph: ${nodes.length} things`)
-        const found = await pickConnectedThread(nodes, usage, corpus.pastRecipes, trace, liveInsightDeps)
-        lap('connection')
-        if (found) {
-          pick = found.pick
-          const items = [toItem(pick.trigger), ...pick.links.map(l => toItem(l.node))]
-          trace.push(`thread: ${pick.pool} trigger "${pick.trigger.title.slice(0, 40)}" links ${pick.links.map(l => `${l.node.kind}:${l.node.title.slice(0, 30)} ${l.sim.toFixed(2)}`).join(', ')}`)
-          // How this one is laid out is picked in code, away from the last two, before the search
-          // (a 'fan' keeps three views); it settles on what the web check actually passed.
-          const pastShapes = corpus.pastRecipes.map(r => ({ shape: r.thread?.shape ?? null, lead: r.thread?.lead ?? null }))
-          const planned = pickShape(pastShapes, 3)
-          const outside = await findOutsideMaterial(items, corpus.pastEpisodes.map(e => e.outside_lens).filter((l): l is string => !!l), deadline, trace, undefined, found.connection.question, keepFor(planned))
-          lap('research')
-          const shape = settleShape(planned, outside.claims.length, pastShapes)
-          const lead = pickLead(pastShapes)
-          trace.push(`shape: ${shape} (planned ${planned}, ${outside.claims.length} views), ${lead === 'A' ? 'A' : 'B'} tells it`)
-          const nearest = nearestMaking(pick, nodes, corpus.pastRecipes)
-          anchor = nearest ? corpus.making.find(m => m.id === nearest.id) ?? null : null
-          recipe = threadRecipe(pick, { ...outside, shared: found.connection.shared, shape, lead }, anchor)
-          insightPath = true
-        } else {
-          // Never leave the user empty-handed when they explicitly asked for an episode:
-          // fall through to pickRecipe below (active project, books, taste, far pool).
-          trace.push('graph: no connected thread passed — falling back to pickRecipe')
-        }
-      } catch (e) {
-        pick = null
-        trace.push(`graph failed: ${e instanceof Error ? e.message.slice(0, 80) : String(e)}`)
-      }
-    }
-    // Otherwise code picks the project, its problem, a far thing and a far field (venn-recipe.ts).
-    if (!recipe) {
-      recipe = pickRecipe({
-        making: corpus.making,
-        liveId: corpus.liveId,
-        forcedAnchorId: projectId,
-        farPool: corpus.farPool,
-        books: corpus.books,
-        patterns: corpus.patterns,
-        past: corpus.pastRecipes,
-      })
-    }
-    trace.push(`recipe: ${recipe.format}${recipe.thread ? ` (${recipe.thread.pool}: ${1 + recipe.thread.links.length} things, ${recipe.thread.outside.length} outside)` : recipe.pattern ? ` (“${recipe.pattern.name.slice(0, 50)}” · ${recipe.pattern.evidence.length} captures)` : ''} on ${recipe.anchor_title ?? 'no project'} | field ${recipe.field ?? 'none'} | far ${recipe.far ? `${recipe.far.kind}: ${recipe.far.text.slice(0, 60)}` : 'none'}${corpus.lastTry ? ' | opens on the last try' : ''}`)
+    const { plan, recipe, pick, anchor, sources } = await buildEpisodePlan({
+      mode,
+      length,
+      projectId,
+      projectIds,
+      customPrompt,
+      corpus,
+      nodes,
+      usage,
+      deadline,
+      trace,
+      lap,
+    })
+
+    trace.push(`recipe: ${recipe.format}${recipe.thread ? ` (${recipe.thread.pool}: ${1 + recipe.thread.links.length} things, ${recipe.thread.outside.length} outside, ${sources.length} sources)` : ''} on ${recipe.anchor_title ?? 'no project'}${corpus.lastTry ? ' | opens on the last try' : ''}`)
     trace.push(varietyReport([recipe, ...corpus.pastRecipes]).line)
     // The recipe column comes with 20261213_venn_recipe.sql; without it, carry on.
     const { error: recipeErr } = await updateRow({ stage: 'writing', recipe })
     if (recipeErr) await updateRow({ stage: 'writing' })
 
-    let parsed: ParsedVennScript
-    if (insightPath && recipe.thread) {
-      const th = recipe.thread
-      const things = [th.trigger, ...th.links]
-      const state = stateBlock(anchor)
-      // A step needs their own last words on the project to rest on; a description alone makes homework.
-      const ending = endingFor(corpus.pastEpisodes.map(e => e.carry), !!state && !!anchor?.lastSaid)
-      const talkBack = corpus.pendingTalkBack ?? null
-      const plan: InsightPlan = {
-        things,
-        question: th.question ?? '',
-        shared: th.shared ?? null,
-        outside: th.outside.map((claim, i) => ({ claim, stance: th.stances?.[i] ?? '' })),
-        // The project only enters when the ending is a step on it; otherwise it was shoehorned in.
-        state: ending === 'step' ? state : null,
-        anchorTitle: anchor?.title ?? null,
-        ending,
-        shape: th.shape ?? 'versus',
-        lead: th.lead ?? 'A',
-        past: corpus.pastEpisodes.map(e => ({ title: e.title, summary: e.summary })),
-        talkBack,
-      }
-      // Only raw notes are protected from being read back verbatim; a short Talk Back reply can be referenced cleanly.
-      const theirWords = [...things.filter(t => t.kind === 'memory').map(t => t.said), anchor?.lastSaid ?? ''].filter(Boolean)
-      const allowed = [...theirWords, talkBack?.said ?? '', ...things.map(t => t.said), ...things.map(t => t.title), plan.state ?? '', anchor?.description ?? '', talkBack?.episodeTitle ?? '', talkBack?.carry ?? '', ...th.outside]
-      // Only the views this shape actually tells are sources (a one-case episode leaves the other out).
-      const told = orderViews(plan.shape, th.outside)
-      trace.push(`ending: ${ending}${state ? '' : ' (no project state)'}${talkBack ? ' | picks up Talk Back' : ''}`)
-      const sourceThings = [
-        ...things.map(t => `${t.title}. ${t.said}${t.month ? ` (${t.month})` : ''}`),
-        ...(talkBack ? [`Their Talk Back reply after "${talkBack.episodeTitle}": ${talkBack.said}`] : []),
-      ]
-      parsed = await draftInsightScript(
-        buildInsightPrompt(plan),
-        {
-          maxTurns: 40, deadline, trace, theirWords, allowed, known: told, lap,
-          sources: { things: sourceThings, state: plan.state, outside: told },
-        },
-        liveInsightDraftDeps(8192),
-      )
-    } else {
-      const prompt = buildVennPrompt(mode, length, corpus, customPrompt, recipe)
-      const maxTurns = length === 'deep' ? 74 : 44
-      parsed = await draftCheckedScript(prompt, {
-        maxTurns,
-        maxTokens: length === 'deep' ? 8192 : 4096,
-        deadline,
-        hasTaste: corpus.taste.length > 0,
-        trace,
-        past: corpus.pastEpisodes.map(e => ({ title: e.title, summary: e.summary })),
-        book: recipe.format === 'book' && recipe.far ? bookTitle(recipe.far.text) : null,
-        captures: recipe.thread ? threadCaptures(recipe.thread) : recipe.pattern?.evidence,
-        // The outside cases were checked when they were found; the script may copy them.
-        known: recipe.thread?.outside,
-        minWords: recipe.thread ? (recipe.thread.outside.length ? 500 : 300) : undefined,
-      })
-      lap('draft')
-    }
+    const things = plan.things
+    const talkBack = plan.talkBack ?? null
+    // Only raw notes are protected from being read back verbatim; a short Talk Back reply can be referenced cleanly.
+    const theirWords = [...things.filter(t => t.kind === 'memory').map(t => t.said), anchor?.lastSaid ?? ''].filter(Boolean)
+    const outsideClaims = plan.outside.map(o => o.claim)
+    const allowed = [
+      ...theirWords,
+      talkBack?.said ?? '',
+      ...things.map(t => t.said),
+      ...things.map(t => t.title),
+      plan.state ?? '',
+      plan.dossierBlock ?? '',
+      plan.customPrompt ?? '',
+      anchor?.description ?? '',
+      talkBack?.episodeTitle ?? '',
+      talkBack?.carry ?? '',
+      ...outsideClaims,
+    ]
+    const told = orderViews(plan.shape, outsideClaims)
+    trace.push(`ending: ${plan.ending}${plan.state ? '' : ' (no project state)'}${talkBack ? ' | picks up Talk Back' : ''}`)
+    const sourceThings = [
+      ...things.map(t => `${t.title}. ${t.said}${t.month ? ` (${t.month})` : ''}`),
+      ...(plan.dossierBlock ? [plan.dossierBlock] : []),
+      ...(plan.customPrompt ? [`Listener requested topic: ${plan.customPrompt}`] : []),
+      ...(talkBack ? [`Their Talk Back reply after "${talkBack.episodeTitle}": ${talkBack.said}`] : []),
+    ]
 
+    const maxTurns = length === 'deep' ? 54 : 40
+    const maxTokens = length === 'deep' ? 8192 : 6144
+    const parsed: ParsedVennScript = await draftInsightScript(
+      buildInsightPrompt(plan),
+      {
+        maxTurns,
+        deadline,
+        trace,
+        theirWords,
+        allowed,
+        known: told,
+        lap,
+        sources: { things: sourceThings, state: plan.state, outside: told },
+      },
+      liveInsightDraftDeps(maxTokens),
+    )
+
+    const resolvedProjectId = projectId ?? recipe.anchor_id ?? matchCarryProject(parsed.carry_project, corpus.making)
     await updateRow({
       stage: 'recording',
       title: parsed.title,
@@ -461,12 +482,35 @@ export async function handleVennPodcast(
       threads: parsed.threads,
       outside_lens: parsed.outside_lens,
       carry: parsed.carry,
+      script: { turns: parsed.turns, sources },
       // Keep the episode wired to its active anchor project so Walk Mode's
       // "Catch a thought" and the Studio Desk's "Ana & Cal asked" stay aligned.
-      project_id: projectId ?? recipe.anchor_id ?? matchCarryProject(parsed.carry_project, corpus.making),
+      project_id: resolvedProjectId,
     })
 
-    const { audio, contentType, ext, seconds, model, turnStartSeconds } = await speakScript(parsed.turns, deadline - Date.now(), trace)
+    const { audio, contentType, ext, seconds, model, turnStartSeconds } = await speakScript(
+      parsed.turns,
+      deadline - Date.now(),
+      trace,
+      {
+        onFirstChunk: async (preview) => {
+          const previewPath = `${userId}/venn/${episodeId}.preview.${preview.ext}`
+          const { error: prevUpErr } = await supabase.storage
+            .from(VOICE_BUCKET)
+            .upload(previewPath, preview.audio, { contentType: preview.contentType, upsert: true })
+          if (prevUpErr) return
+          await updateRow({
+            stage: 'streaming',
+            script: {
+              turns: parsed.turns,
+              sources,
+              preview_path: previewPath,
+              preview_seconds: Math.round(preview.seconds),
+            },
+          })
+        },
+      },
+    )
 
     lap('voice')
     const timedTurns = parsed.turns.map((turn, idx) => {
@@ -491,7 +535,7 @@ export async function handleVennPodcast(
         stage: null,
         audio_path: path,
         seconds: Math.round(seconds),
-        script: { turns: timedTurns, model },
+        script: { turns: timedTurns, model, sources },
         error: null,
         updated_at: new Date().toISOString(),
       })

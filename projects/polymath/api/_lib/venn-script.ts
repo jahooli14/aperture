@@ -74,14 +74,18 @@ export function parseVennJson(rawText: string, maxTurns: number): ParsedVennScri
           : null
     const line = typeof (o.line ?? o.text) === 'string' ? cleanLine(String(o.line ?? o.text)) : ''
     if (!who || !line) continue
-    const clipped = WORDS(line) > 75 ? line.split(/\s+/).slice(0, 75).join(' ') : line
+    const clipped = WORDS(line) > 110 ? cutAtWord(line, 680) : line
     rawTurns.push({ who, line: clipped })
   }
 
-  // Repair consecutive same-speaker turns so voices always alternate cleanly
+  // Merge consecutive same-speaker turns when short enough; otherwise flip so voices alternate cleanly
   const turns: WalkTurn[] = []
   for (const t of rawTurns) {
     const prev = turns[turns.length - 1]
+    if (prev && prev.who === t.who && WORDS(prev.line) + WORDS(t.line) <= 110) {
+      prev.line = `${prev.line} ${t.line}`
+      continue
+    }
     const who: Who = prev && prev.who === t.who ? (prev.who === 'A' ? 'B' : 'A') : t.who
     turns.push({ who, line: t.line })
   }

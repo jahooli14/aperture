@@ -118,7 +118,7 @@ function PodcastStudioInner() {
     if (!makingEpisode && !submitting) return
     const poll = window.setInterval(() => {
       void loadEpisodes(true)
-    }, 4000)
+    }, 2500)
     const onVis = () => {
       if (document.visibilityState === 'visible') void loadEpisodes(true)
     }
@@ -389,7 +389,7 @@ function PodcastStudioInner() {
               onOpenChange={setTopicOpen}
               projects={allProjects ?? []}
               notes={memories ?? []}
-              onPick={req => { void handleCreate({ mode: req.mode, project_id: req.project_id ?? null, prompt: req.prompt ?? null }) }}
+              onPick={req => { void handleCreate({ mode: req.mode, project_id: req.project_id ?? null, prompt: req.prompt ?? null }, req.length) }}
             />
           </section>
         )}

@@ -229,3 +229,28 @@ describe('Commitment Integrity & Subject Fidelity', () => {
     expect(nearestMaking(threadOnMain, [threadOnMain.trigger, main, other], [{ anchor_id: 'main' }])!.id).toBe('main')
   })
 })
+
+describe('mid-age pool (days 8-60) & reading nodes', () => {
+  it('captures day 8-60 notes and good reading articles in the mid pool and rotates recent -> mid -> old', () => {
+    const nodes = [
+      node('recentNote', 'memory', 0, 2),
+      node('midNote', 'memory', 90, 25),
+      node('midRead', 'reading', 95, 30),
+      node('oldNote', 'memory', 180, 90),
+      node('rLink', 'memory', 25, 100),
+      node('mLink', 'list_item', 115, 100),
+      node('oLink', 'memory', 155, 100),
+    ]
+    const { recent, mid, old } = triggerPools(nodes, new Map(), NOW)
+    expect(recent.map(n => n.id)).toEqual(['recentNote'])
+    expect(mid.map(n => n.id).sort()).toEqual(['midNote', 'midRead'])
+    expect(old.map(n => n.id)).toEqual(['oldNote', 'rLink', 'mLink', 'oLink'])
+
+    const first = pickThread(nodes, new Map(), [], NOW, () => 0.5)!
+    expect(first.pool).toBe('recent')
+    const second = pickThread(nodes, new Map(), [{ thread: { pool: 'recent' } }], NOW, () => 0.5)!
+    expect(second.pool).toBe('mid')
+    const third = pickThread(nodes, new Map(), [{ thread: { pool: 'mid' } }], NOW, () => 0.5)!
+    expect(third.pool).toBe('old')
+  })
+})

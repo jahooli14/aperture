@@ -6,8 +6,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Compass, Headphones, Pause, Play, RotateCcw, RotateCw } from 'lucide-react'
-import { formatDuration } from '../lib/vennPodcast'
+import { ChevronDown, ChevronUp, Compass, FileText, Headphones, Pause, Play, RotateCcw, RotateCw } from 'lucide-react'
+import { formatDuration, type EpisodeSource, type VennTranscriptTurn } from '../lib/vennPodcast'
 
 interface PublicEpisode {
   id: string
@@ -17,6 +17,8 @@ interface PublicEpisode {
   outside_lens: string | null
   carry: string | null
   seconds: number | null
+  script?: { turns?: VennTranscriptTurn[] } | null
+  sources?: EpisodeSource[]
   created_at: string
   url: string | null
   audio_expired: boolean
@@ -448,20 +450,53 @@ export function ListenEpisodePage() {
               </div>
             )}
 
-            {/* Outside lens */}
+            {/* Outside lens & verified sources */}
             {episode.outside_lens && (
-              <div
-                className="flex items-start gap-2.5 text-[14px] leading-snug"
-                style={{ color: 'var(--brand-text-secondary)' }}
-              >
-                <Compass size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
-                <span>
-                  <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
-                    Outside views:
-                  </strong>{' '}
-                  {episode.outside_lens}
-                </span>
+              <div className="space-y-2">
+                <div
+                  className="flex items-start gap-2.5 text-[14px] leading-snug"
+                  style={{ color: 'var(--brand-text-secondary)' }}
+                >
+                  <Compass size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
+                  <span>
+                    <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
+                      Outside views:
+                    </strong>{' '}
+                    {episode.outside_lens}
+                  </span>
+                </div>
+                {episode.sources && episode.sources.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pl-6">
+                    {episode.sources.map((src, idx) => (
+                      <a
+                        key={`${src.url}-${idx}`}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-full text-[11.5px] font-medium underline underline-offset-2 hover:opacity-80"
+                        style={{
+                          background: 'var(--raised-2)',
+                          border: '1px solid var(--edge-bold)',
+                          color: 'var(--txt)',
+                        }}
+                      >
+                        ↗ {src.title}
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
+            )}
+
+            {/* Collapsible interactive transcript */}
+            {episode.script?.turns && episode.script.turns.length > 0 && (
+              <PublicTranscriptDrawer
+                turns={episode.script.turns}
+                totalDur={totalDur}
+                currentTime={currentTime}
+                hasAudio={hasAudio}
+                onSeek={seekTo}
+              />
             )}
 
             {/* Takeaway card */}
@@ -486,6 +521,105 @@ export function ListenEpisodePage() {
           </article>
         )}
       </div>
+    </div>
+  )
+}
+
+function PublicTranscriptDrawer({
+  turns,
+  totalDur,
+  currentTime,
+  hasAudio,
+  onSeek,
+}: {
+  turns: VennTranscriptTurn[]
+  totalDur: number
+  currentTime: number
+  hasAudio: boolean
+  onSeek: (sec: number) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const starts = useMemo(() => {
+    const hasExplicit = turns.some(t => typeof t.start_sec === 'number' && Number.isFinite(t.start_sec) && t.start_sec >= 0)
+    if (hasExplicit) {
+      let last = 0
+      return turns.map(t => {
+        if (typeof t.start_sec === 'number' && Number.isFinite(t.start_sec) && t.start_sec >= 0) {
+          last = t.start_sec
+          return t.start_sec
+        }
+        return last
+      })
+    }
+    const weights = turns.map(t => Math.max(1, t.line.trim().split(/\s+/).filter(Boolean).length))
+    const totalW = weights.reduce((a, b) => a + b, 0)
+    let acc = 0
+    return weights.map(w => {
+      const s = totalDur > 0 && totalW > 0 ? (acc / totalW) * totalDur : 0
+      acc += w
+      return s
+    })
+  }, [turns, totalDur])
+
+  const activeIdx = useMemo(() => {
+    if (currentTime <= 0) return -1
+    let idx = 0
+    for (let i = 0; i < starts.length; i++) {
+      if (starts[i] <= currentTime + 0.25) idx = i
+      else break
+    }
+    return idx
+  }, [starts, currentTime])
+
+  return (
+    <div className="pt-2 border-t" style={{ borderColor: 'var(--edge)' }}>
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        className="w-full min-h-[40px] py-1 flex items-center justify-between gap-2 text-left transition-opacity hover:opacity-80"
+      >
+        <span
+          className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em]"
+          style={{ color: 'var(--mut)' }}
+        >
+          <FileText size={13} aria-hidden />
+          Transcript · {turns.length} lines
+        </span>
+        <span style={{ color: 'var(--mut)' }}>
+          {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </span>
+      </button>
+      {open && (
+        <div className="pt-2 pb-1 max-h-72 overflow-y-auto space-y-1.5">
+          {turns.map((turn, i) => {
+            const start = starts[i] ?? 0
+            const isCurrent = i === activeIdx
+            return (
+              <button
+                key={i}
+                type="button"
+                disabled={!hasAudio}
+                onClick={() => { if (hasAudio) onSeek(start) }}
+                className="w-full text-left rounded-[9px] px-2.5 py-2 text-[13px] leading-relaxed disabled:cursor-default transition-colors"
+                style={
+                  isCurrent
+                    ? { background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }
+                    : { border: '1px solid transparent' }
+                }
+              >
+                <span
+                  className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] mr-2"
+                  style={{ color: isCurrent ? 'var(--txt)' : 'var(--mut)' }}
+                >
+                  {turn.speaker?.trim() || turn.who?.trim() || 'Host'}
+                </span>
+                <span style={{ color: 'var(--txt)' }}>{turn.line}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

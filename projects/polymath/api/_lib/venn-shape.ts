@@ -78,7 +78,7 @@ export function orderViews<T>(shape: Shape, views: T[]): T[] {
 /** The part of the prompt that says how this episode runs. `who` names the host telling the views. Pure. */
 export function runBlock(shape: Shape, whoTells: string, whoAsks: string): string {
   const hang = `Never open with "In <month> you noted", never open with a dateline ("London, 1962. Person X..."), never list all their things one after another at the start, and use a month at most once in the whole episode.`
-  const collide = `STAY ON ONE SPINE (no tonal whiplash): connect the case directly to their main dilemma and go deep on the actual craft mechanics. You do NOT have to mention every item in THEIR THINGS — skip any secondary note if jumping to it would derail the image you already built. Never sort their things into two neat boxes, never end in a string of 12-word fortune-cookie aphorisms, and NEVER do a closing recap.`
+  const collide = `STAY ON ONE SPINE (no tonal whiplash): connect the case directly to the bridge between THEIR THINGS (when 2–3 personal items are listed, surface the surprising link between them as the spine of the episode rather than dropping the second item) and go deep on the actual craft mechanics. Never sort their things into two neat boxes, never end in a string of 12-word fortune-cookie aphorisms, and NEVER do a closing recap.`
   const who = `${whoTells} tells each case casually in a flowing spoken run (35–65 words when a story needs room to land — never chopped into stiff single-sentence fact bullets). ${whoAsks} NEVER echoes or nods at what ${whoTells} just said; instead ${whoAsks} pushes back on the premise, challenges whether the case actually applies to their real material, or flips the angle.`
   switch (shape) {
     case 'pull_first':

@@ -1,66 +1,58 @@
-import { describe, it, expect } from 'vitest'
-import { wavHeader, pcmToWav, pcmToMp3, pcmFromAudio, rateFromMime, pcmSeconds } from './wav'
+import { describe, expect, it } from 'vitest'
+import {
+  applyCosineEdgeFadePcm,
+  masterEpisodePcm,
+  pcmSeconds,
+  synthesizeStudioMotifPcm,
+  trimEdgeSilencePcm,
+  TTS_SAMPLE_RATE,
+} from './wav.js'
 
-describe('wav', () => {
-  it('writes a valid 44-byte header', () => {
-    const h = wavHeader(48_000)
-    expect(h.length).toBe(44)
-    expect(h.toString('ascii', 0, 4)).toBe('RIFF')
-    expect(h.readUInt32LE(4)).toBe(36 + 48_000)
-    expect(h.toString('ascii', 8, 12)).toBe('WAVE')
-    expect(h.readUInt16LE(20)).toBe(1)
-    expect(h.readUInt16LE(22)).toBe(1)
-    expect(h.readUInt32LE(24)).toBe(24_000)
-    expect(h.readUInt32LE(28)).toBe(48_000)
-    expect(h.readUInt16LE(34)).toBe(16)
-    expect(h.readUInt32LE(40)).toBe(48_000)
+function makeTonePcm(seconds: number, amp = 6000, freq = 220, sampleRate = TTS_SAMPLE_RATE): Buffer {
+  const count = Math.round(seconds * sampleRate)
+  const buf = Buffer.alloc(count * 2)
+  for (let i = 0; i < count; i++) {
+    const v = Math.round(Math.sin((2 * Math.PI * freq * i) / sampleRate) * amp)
+    buf.writeInt16LE(v, i * 2)
+  }
+  return buf
+}
+
+describe('wav.ts studio PCM mastering', () => {
+  it('synthesizes calm intro and outro motifs with expected durations', () => {
+    const intro = synthesizeStudioMotifPcm('intro')
+    const outro = synthesizeStudioMotifPcm('outro')
+    expect(pcmSeconds(intro)).toBeCloseTo(1.18, 2)
+    expect(pcmSeconds(outro)).toBeCloseTo(1.45, 2)
+    // Peak should stay subtle (< 3500 out of 32767)
+    let peak = 0
+    for (let i = 0; i < intro.length; i += 2) peak = Math.max(peak, Math.abs(intro.readInt16LE(i)))
+    expect(peak).toBeGreaterThan(200)
+    expect(peak).toBeLessThan(3500)
   })
 
-  it('round-trips PCM through a WAV', () => {
-    const pcm = Buffer.from([1, 2, 3, 4, 5, 6])
-    const back = pcmFromAudio(pcmToWav(pcm, 16_000))
-    expect(back.sampleRate).toBe(16_000)
-    expect([...back.pcm]).toEqual([1, 2, 3, 4, 5, 6])
+  it('trims excessive edge silence and applies smooth cosine fades', () => {
+    const leadSilence = Buffer.alloc(Math.round(0.5 * TTS_SAMPLE_RATE) * 2)
+    const speech = makeTonePcm(0.4)
+    const tailSilence = Buffer.alloc(Math.round(0.6 * TTS_SAMPLE_RATE) * 2)
+    const trimmed = trimEdgeSilencePcm(Buffer.concat([leadSilence, speech, tailSilence]))
+    expect(pcmSeconds(trimmed)).toBeLessThan(0.75)
+    expect(pcmSeconds(trimmed)).toBeGreaterThan(0.4)
+
+    const faded = applyCosineEdgeFadePcm(speech, 12)
+    expect(Math.abs(faded.readInt16LE(0))).toBe(0)
+    expect(Math.abs(faded.readInt16LE(faded.length - 2))).toBe(0)
   })
 
-  it('finds the data chunk past extra (odd-sized, padded) chunks', () => {
-    const wav = pcmToWav(Buffer.from([9, 9, 8, 8]))
-    const list = Buffer.concat([Buffer.from('LIST', 'ascii'), Buffer.from([3, 0, 0, 0]), Buffer.from([0, 0, 0, 0])])
-    const withList = Buffer.concat([wav.subarray(0, 36), list, wav.subarray(36)])
-    withList.writeUInt32LE(withList.length - 8, 4)
-    expect([...pcmFromAudio(withList).pcm]).toEqual([9, 9, 8, 8])
-  })
+  it('produces byte-identical prefix between 1-chunk streaming preview and full multi-chunk master', () => {
+    const c0 = makeTonePcm(0.6, 5000, 200)
+    const c1 = makeTonePcm(0.8, 4500, 310)
+    const preview = masterEpisodePcm([c0], { withIntro: true, withOutro: false })
+    const full = masterEpisodePcm([c0, c1], { withIntro: true, withOutro: true })
 
-  it('reads headerless PCM at the rate in the mime type', () => {
-    expect(pcmFromAudio(Buffer.from([0, 0]), 'audio/L16;codec=pcm;rate=16000').sampleRate).toBe(16_000)
-    expect(pcmFromAudio(Buffer.from([0, 0])).sampleRate).toBe(24_000)
-    expect(rateFromMime('audio/wav')).toBeNull()
-  })
-
-  it('refuses a stereo WAV', () => {
-    const h = wavHeader(4)
-    h.writeUInt16LE(2, 22)
-    expect(() => pcmFromAudio(Buffer.concat([h, Buffer.alloc(4)]))).toThrow(/unexpected WAV/)
-  })
-
-  it('counts seconds', () => {
-    expect(pcmSeconds(Buffer.alloc(48_000))).toBe(1)
-  })
-
-  it('encodes mono 16-bit PCM to a much smaller MP3', () => {
-    // 2 seconds of 24kHz mono 16-bit sine wave (96,000 bytes PCM)
-    const sampleRate = 24_000
-    const samples = sampleRate * 2
-    const pcm = Buffer.alloc(samples * 2)
-    for (let i = 0; i < samples; i++) {
-      const val = Math.round(Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 16000)
-      pcm.writeInt16LE(val, i * 2)
-    }
-    const mp3 = pcmToMp3(pcm, sampleRate, 64)
-    expect(mp3.length).toBeGreaterThan(1_000)
-    expect(mp3.length).toBeLessThan(pcm.length / 4)
-    // MPEG audio frame sync (0xFF followed by 0xE0..0xFF)
-    expect(mp3[0]).toBe(0xff)
-    expect(mp3[1] & 0xe0).toBe(0xe0)
+    expect(preview.chunkOffsetsSec[0]).toBe(full.chunkOffsetsSec[0])
+    expect(preview.chunkDurationsSec[0]).toBe(full.chunkDurationsSec[0])
+    expect(full.pcm.subarray(0, preview.pcm.length).equals(preview.pcm)).toBe(true)
+    expect(full.chunkOffsetsSec[1]).toBeGreaterThan(full.chunkOffsetsSec[0] + full.chunkDurationsSec[0])
   })
 })

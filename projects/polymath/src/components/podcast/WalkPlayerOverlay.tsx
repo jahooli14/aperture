@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, Loader2, Mic, Pause, Play, RotateCcw, RotateCw, Square, X } from 'lucide-react'
+import { Bookmark, Check, Loader2, Mic, Pause, Play, RotateCcw, RotateCw, Square, X } from 'lucide-react'
 import { formatDuration, type VennEpisode, type VennTranscriptTurn } from '../../lib/vennPodcast'
 import { usePodcastPlayerStore } from '../../stores/usePodcastPlayerStore'
 import { useMemoryStore } from '../../stores/useMemoryStore'
@@ -28,6 +28,7 @@ export function WalkPlayerOverlay({
   activeTurn,
   current,
   totalDur,
+  nextUnlistened,
   onClose,
 }: {
   episode: VennEpisode
@@ -35,12 +36,15 @@ export function WalkPlayerOverlay({
   activeTurn: TimedTurn | null
   current: number
   totalDur: number
+  nextUnlistened?: VennEpisode | null
   onClose: () => void
 }) {
   const activeEpisode = usePodcastPlayerStore(s => s.episode)
   const storeIsPlaying = usePodcastPlayerStore(s => s.isPlaying)
   const playbackRate = usePodcastPlayerStore(s => s.playbackRate)
+  const justFinishedEpisodeId = usePodcastPlayerStore(s => s.justFinishedEpisodeId)
   const toggleEpisode = usePodcastPlayerStore(s => s.toggleEpisode)
+  const playEpisode = usePodcastPlayerStore(s => s.playEpisode)
   const pause = usePodcastPlayerStore(s => s.pause)
   const seekTo = usePodcastPlayerStore(s => s.seekTo)
   const skipBy = usePodcastPlayerStore(s => s.skipBy)
@@ -52,8 +56,54 @@ export function WalkPlayerOverlay({
 
   const wasPlayingBeforeMicRef = useRef(false)
   const [savingNote, setSavingNote] = useState(false)
+  const [clipping, setClipping] = useState(false)
   const [savedBanner, setSavedBanner] = useState<string | null>(null)
   const [savedCount, setSavedCount] = useState(0)
+  const [advanceCancelled, setAdvanceCancelled] = useState(false)
+
+  // Continuous walk queue: auto-advance after 5s when another unlistened episode is ready
+  const shouldAutoAdvance =
+    !advanceCancelled &&
+    Boolean(nextUnlistened && nextUnlistened.id !== episode.id) &&
+    justFinishedEpisodeId === episode.id
+
+  useEffect(() => {
+    if (!shouldAutoAdvance || !nextUnlistened) return
+    const timer = window.setTimeout(() => {
+      playEpisode(nextUnlistened)
+    }, 5000)
+    return () => window.clearTimeout(timer)
+  }, [shouldAutoAdvance, nextUnlistened, playEpisode])
+
+  const handleSilentClip = async () => {
+    if (clipping) return
+    setClipping(true)
+    haptic.light()
+    try {
+      const epTitle = episode.title ?? 'Venn episode'
+      const stamp = formatDuration(current)
+      const body = activeTurn
+        ? `“${activeTurn.line}” — ${speakerName(activeTurn)} (${stamp})`
+        : `Clip from “${epTitle}” at ${stamp}`
+      await useMemoryStore.getState().createMemory({
+        title: `Clip from “${epTitle}” (${stamp})`,
+        body,
+        memory_type: 'quick-note',
+        source_reference: carryProject
+          ? { type: 'project', id: carryProject.id, title: epTitle.slice(0, 500) }
+          : { type: 'episode', id: episode.id, title: epTitle.slice(0, 500) },
+        tags: ['podcast-clip'],
+      })
+      if (carryProject) {
+        window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: carryProject.id } }))
+      }
+      setSavedCount(c => c + 1)
+      setSavedBanner('Clipped line')
+      window.setTimeout(() => setSavedBanner(null), 2800)
+    } finally {
+      setClipping(false)
+    }
+  }
 
   const resumeIfNeeded = () => {
     if (wasPlayingBeforeMicRef.current) {
@@ -194,7 +244,29 @@ export function WalkPlayerOverlay({
           {episode.title ?? 'Walk episode'}
         </h2>
 
-        {savedBanner ? (
+        {shouldAutoAdvance && nextUnlistened ? (
+          <div
+            className="w-full rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-left"
+            style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)' }}
+          >
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
+                Playing next in 5s
+              </p>
+              <p className="text-[14px] font-semibold truncate" style={{ color: 'var(--txt)' }}>
+                {nextUnlistened.title ?? 'Next episode'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAdvanceCancelled(true)}
+              className="min-h-[38px] px-3 rounded-full text-[12px] font-semibold flex-shrink-0"
+              style={{ border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
+            >
+              Cancel
+            </button>
+          </div>
+        ) : savedBanner ? (
           <div
             className="on-pastel inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[14px] font-bold"
             style={{ background: 'var(--mint)', color: '#11152a', border: '1.5px solid #11152a' }}
@@ -302,7 +374,17 @@ export function WalkPlayerOverlay({
             </button>
           </div>
 
-          <span className="min-w-[56px]" aria-hidden="true" />
+          <button
+            type="button"
+            disabled={clipping}
+            onClick={() => { void handleSilentClip() }}
+            aria-label="Bookmark current line"
+            className="min-h-[48px] min-w-[56px] px-3 rounded-full inline-flex items-center justify-center gap-1 font-mono text-[12px] font-semibold transition-transform active:scale-95 disabled:opacity-50"
+            style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)', color: 'var(--txt)' }}
+          >
+            <Bookmark size={14} aria-hidden />
+            <span>Clip</span>
+          </button>
         </div>
 
         {/* 1-thumb Catch a Thought mic dock */}

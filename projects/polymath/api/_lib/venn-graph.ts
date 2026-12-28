@@ -18,10 +18,10 @@
  * 0.94; among those, the ones that are related but not more of the same win.
  */
 
-import type { Recipe, ThreadItem, ThreadPlan, PastRecipe } from './venn-recipe.js'
+import type { EpisodeSource, Recipe, ThreadItem, ThreadPlan, PastRecipe } from './venn-recipe.js'
 import type { Shape, Lead } from './venn-shape.js'
 
-export type NodeKind = 'memory' | 'list_item' | 'project'
+export type NodeKind = 'memory' | 'list_item' | 'project' | 'reading'
 
 export interface GraphNode {
   kind: NodeKind
@@ -45,6 +45,7 @@ export type Usage = Map<string, UseRecord>
 
 export const RECENT_DAYS = 7
 export const OLD_DAYS = 60
+export const MID_COOLDOWN_DAYS = 30
 /** A note or list item used in an episode this recently isn't linked again. */
 export const RELINK_DAYS = 30
 export const LINK_FLOOR = 0.6
@@ -82,11 +83,14 @@ function usedWithin(usage: Usage, n: GraphNode, days: number, now: number): bool
 }
 
 /**
- * Who can start an episode. A note or list item with a vector: from this
- * week and never used, or older than 60 days and not used in the last 60.
+ * Who can start an episode. A note, reading highlight, or list item with a vector:
+ * - recent: <= 7 days old and never used
+ * - mid: 8–60 days old and not used in the last 30 days (closes the old dead zone)
+ * - old: > 60 days old and not used in the last 60 days
  */
-export function triggerPools(nodes: GraphNode[], usage: Usage, now: number): { recent: GraphNode[]; old: GraphNode[] } {
+export function triggerPools(nodes: GraphNode[], usage: Usage, now: number): { recent: GraphNode[]; mid: GraphNode[]; old: GraphNode[] } {
   const recent: GraphNode[] = []
+  const mid: GraphNode[] = []
   const old: GraphNode[] = []
   for (const n of nodes) {
     if (n.kind === 'project' || n.update || !n.vec || !n.at) continue
@@ -95,11 +99,13 @@ export function triggerPools(nodes: GraphNode[], usage: Usage, now: number): { r
     const u = usage.get(nodeKey(n))
     if (age <= RECENT_DAYS) {
       if (!u || u.uses === 0) recent.push(n)
-    } else if (age > OLD_DAYS && !usedWithin(usage, n, OLD_DAYS, now)) {
+    } else if (age <= OLD_DAYS) {
+      if (!usedWithin(usage, n, MID_COOLDOWN_DAYS, now)) mid.push(n)
+    } else if (!usedWithin(usage, n, OLD_DAYS, now)) {
       old.push(n)
     }
   }
-  return { recent, old }
+  return { recent, mid, old }
 }
 
 /** Least used first, then longest unused, then a random pick among the rest. */
@@ -126,7 +132,7 @@ export const SWEET_SIM = 0.72
 export function interest(sim: number): number {
   return sim <= SWEET_SIM ? sim : SWEET_SIM - (sim - SWEET_SIM) * 0.6
 }
-/** A different kind of thing than the trigger (a list item or project beside a note). */
+/** A different kind of thing than the trigger (a list item, reading, or project beside a note). */
 const KIND_BONUS = 0.04
 /** How hard a second link is pushed away from the first. */
 const SPREAD = 0.5
@@ -142,7 +148,7 @@ export function linksFor(trigger: GraphNode, nodes: GraphNode[], usage: Usage, n
   const pool: Link[] = []
   for (const n of nodes) {
     if (!n.vec || nodeKey(n) === nodeKey(trigger)) continue
-    // A note or list item an episode used lately isn't pulled in again; a project can come up often.
+    // A note, reading, or list item an episode used lately isn't pulled in again; a project can come up often.
     if (n.kind !== 'project' && usedWithin(usage, n, RELINK_DAYS, now)) continue
     const sim = cos(trigger.vec, n.vec)
     if (sim >= LINK_FLOOR && sim < LINK_CEIL) pool.push({ node: n, sim })
@@ -166,12 +172,12 @@ export function linksFor(trigger: GraphNode, nodes: GraphNode[], usage: Usage, n
   return out
 }
 
-export interface ThreadPick { pool: 'recent' | 'old'; trigger: GraphNode; links: Link[] }
+export interface ThreadPick { pool: 'recent' | 'mid' | 'old'; trigger: GraphNode; links: Link[] }
 
 /**
- * The trigger and what it links to. Alternates a note from this week with an
- * old one nothing has used (the owner listens about twice a week); whichever
- * pool is empty, or has nothing that links to anything, gives way to the other.
+ * The trigger and what it links to. Rotates across recent (<=7d), mid (8–60d),
+ * and old (>60d) pools so no creative momentum falls into a dead zone; whichever
+ * pool is empty, or has nothing that links to anything, gives way to the next.
  */
 export function pickThread(
   nodes: GraphNode[],
@@ -184,7 +190,12 @@ export function pickThread(
 ): ThreadPick | null {
   const pools = triggerPools(nodes, usage, now)
   const lastPool = past.find(p => p.thread?.pool)?.thread?.pool
-  const order: ('recent' | 'old')[] = lastPool === 'recent' ? ['old', 'recent'] : ['recent', 'old']
+  const order: ('recent' | 'mid' | 'old')[] =
+    lastPool === 'recent'
+      ? ['mid', 'old', 'recent']
+      : lastPool === 'mid'
+        ? ['old', 'recent', 'mid']
+        : ['recent', 'mid', 'old']
   for (const pool of order) {
     for (const trigger of rankTriggers(pools[pool], usage, rand).slice(0, 25)) {
       if (exclude.has(nodeKey(trigger))) continue
@@ -213,7 +224,8 @@ export function pickThread(
       const partner = unusedLists[0] ?? unusedNotes.find(n => n !== trigger) ?? null
       if (partner) {
         const age = trigger.at ? (now - Date.parse(trigger.at)) / DAY : 0
-        const pool: 'recent' | 'old' = Number.isFinite(age) && age > RECENT_DAYS ? 'old' : 'recent'
+        const pool: 'recent' | 'mid' | 'old' =
+          Number.isFinite(age) && age > OLD_DAYS ? 'old' : Number.isFinite(age) && age > RECENT_DAYS ? 'mid' : 'recent'
         const sim = trigger.vec && partner.vec ? cos(trigger.vec, partner.vec) : 0
         return { pool, trigger, links: [{ node: partner, sim }] }
       }
@@ -273,7 +285,7 @@ export function threadCaptures(t: ThreadPlan): string[] {
 /** The thread as a recipe (venn-recipe.ts). `making` is where the takeaway lands. */
 export function threadRecipe(
   pick: ThreadPick,
-  outside: { question: string | null; claims: string[]; stances?: string[]; shared?: string | null; shape?: Shape; lead?: Lead },
+  outside: { question: string | null; claims: string[]; stances?: string[]; sources?: EpisodeSource[]; shared?: string | null; shape?: Shape; lead?: Lead },
   anchor: { id: string; title: string; lastSaid: string | null } | null,
   now: number = Date.now(),
 ): Recipe {
@@ -291,6 +303,7 @@ export function threadRecipe(
       question: outside.question,
       outside: outside.claims,
       stances: outside.stances ?? [],
+      ...(outside.sources?.length ? { sources: outside.sources } : {}),
       shared: outside.shared ?? null,
       shape: outside.shape,
       lead: outside.lead,

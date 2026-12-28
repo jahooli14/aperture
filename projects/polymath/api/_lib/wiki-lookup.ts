@@ -98,10 +98,10 @@ export function leftoverWords(typed: string, pageTitle: string): string[] {
     return words(typed).filter(w => !inTitle.has(w))
 }
 
-async function getJson(url: string): Promise<any | null> {
+async function getJson(url: string, timeoutMs = TIMEOUT_MS): Promise<any | null> {
     for (let attempt = 0; attempt < 2; attempt++) {
         const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+        const timer = setTimeout(() => controller.abort(), timeoutMs)
         try {
             const res = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': UA, 'Api-User-Agent': UA, Accept: 'application/json' } })
             if (res.status === 429 && attempt === 0) { await new Promise(r => setTimeout(r, 800)); continue }
@@ -118,17 +118,17 @@ async function getJson(url: string): Promise<any | null> {
 
 const API = 'https://en.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*'
 
-async function search(q: string, limit = 5): Promise<string[]> {
-    const data = await getJson(`${API}&action=query&list=search&srprop=&srlimit=${limit}&srsearch=${encodeURIComponent(q)}`)
+async function search(q: string, limit = 5, timeoutMs = TIMEOUT_MS): Promise<string[]> {
+    const data = await getJson(`${API}&action=query&list=search&srprop=&srlimit=${limit}&srsearch=${encodeURIComponent(q)}`, timeoutMs)
     return (data?.query?.search || []).map((r: any) => r.title as string)
 }
 
-async function details(titles: string[]): Promise<WikiPage[]> {
+async function details(titles: string[], timeoutMs = TIMEOUT_MS): Promise<WikiPage[]> {
     if (!titles.length) return []
     const url = `${API}&action=query&redirects=1&prop=extracts|pageimages|pageprops|description|info`
         + `&inprop=url&exintro=1&explaintext=1&piprop=original|thumbnail&pithumbsize=500&pilicense=any&ppprop=wikibase_item|disambiguation`
         + `&titles=${encodeURIComponent(titles.join('|'))}`
-    const data = await getJson(url)
+    const data = await getJson(url, timeoutMs)
     const pages: any[] = data?.query?.pages || []
     const byTitle = new Map(pages.map(p => [p.title, p]))
     // Keep search order; follow redirects to their target title.
@@ -170,9 +170,54 @@ export async function findPage(typed: string, kind: ItemKind): Promise<WikiPage 
 }
 
 /** The page's full plain text, with "== Heading ==" lines kept. */
-export async function fullText(title: string): Promise<string> {
-    const data = await getJson(`${API}&action=query&prop=extracts&explaintext=1&exsectionformat=wiki&redirects=1&titles=${encodeURIComponent(title)}`)
+export async function fullText(title: string, timeoutMs = TIMEOUT_MS): Promise<string> {
+    const data = await getJson(`${API}&action=query&prop=extracts&explaintext=1&exsectionformat=wiki&redirects=1&titles=${encodeURIComponent(title)}`, timeoutMs)
     return data?.query?.pages?.[0]?.extract || ''
+}
+
+const RESEARCH_TIMEOUT_MS = 4500
+
+/**
+ * Look up a Wikipedia article for podcast outside-case grounding (£0.00).
+ * Returns a clean extract (pulling body sections when the intro is short) and URL,
+ * or null on any lookup failure or disambiguation miss.
+ */
+export async function lookupResearchPage(wikiTitle: string, fallbackQuery = ''): Promise<WikiPage | null> {
+    try {
+        const primary = wikiTitle.trim().slice(0, 140)
+        const fallback = fallbackQuery.trim().slice(0, 140)
+        if (!primary && !fallback) return null
+
+        let titles = primary ? await search(primary, 4, RESEARCH_TIMEOUT_MS) : []
+        if (!titles.length && fallback) {
+            titles = await search(fallback, 4, RESEARCH_TIMEOUT_MS)
+        }
+        if (!titles.length) return null
+
+        let pages = await details(titles.slice(0, 4), RESEARCH_TIMEOUT_MS)
+        let page = pages.find(p => p.extract.trim().length >= 80 && !/disambiguation/i.test(p.description)) ?? null
+        if (!page && fallback && fallback !== primary) {
+            const fbTitles = await search(fallback, 4, RESEARCH_TIMEOUT_MS)
+            if (fbTitles.length) {
+                pages = await details(fbTitles.slice(0, 4), RESEARCH_TIMEOUT_MS)
+                page = pages.find(p => p.extract.trim().length >= 80 && !/disambiguation/i.test(p.description)) ?? null
+            }
+        }
+        if (!page) return null
+
+        if (page.extract.length < 400) {
+            const rawBody = await fullText(page.title, RESEARCH_TIMEOUT_MS)
+            const cleaned = rawBody
+                .replace(/\n==\s*(?:References|See also|External links|Further reading|Notes)\s*==[\s\S]*$/i, '')
+                .trim()
+            if (cleaned.length > page.extract.length) {
+                page = { ...page, extract: cleaned.slice(0, 2400) }
+            }
+        }
+        return page
+    } catch {
+        return null
+    }
 }
 
 /** Wikidata claims for one item, plus English labels for the items they point at. */

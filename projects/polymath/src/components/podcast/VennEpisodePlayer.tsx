@@ -152,6 +152,7 @@ export function VennEpisodePlayer({
   const positions = usePodcastPlayerStore(s => s.positions)
   const listenedIds = usePodcastPlayerStore(s => s.listenedIds)
   const completedIds = usePodcastPlayerStore(s => s.completedIds)
+  const latestUnlistened = usePodcastPlayerStore(s => s.latestUnlistened)
   const toggleEpisode = usePodcastPlayerStore(s => s.toggleEpisode)
   const seekTo = usePodcastPlayerStore(s => s.seekTo)
   const skipBy = usePodcastPlayerStore(s => s.skipBy)
@@ -182,8 +183,24 @@ export function VennEpisodePlayer({
   const [takeawayLogged, setTakeawayLogged] = useState(() => readLoggedFlag(episode.id))
   const [clipping, setClipping] = useState(false)
   const [clippedTurns, setClippedTurns] = useState<Set<number>>(() => new Set())
+  const [savedSources, setSavedSources] = useState<Set<string>>(() => new Set())
+  const [savingSourceUrl, setSavingSourceUrl] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [walkMode, setWalkMode] = useState(false)
+
+  const handleSaveSourceToReading = async (url: string, title: string) => {
+    if (savingSourceUrl || savedSources.has(url)) return
+    setSavingSourceUrl(url)
+    try {
+      await api.post('reading', { url, title })
+      setSavedSources(prev => new Set(prev).add(url))
+      addToast({ title: 'Saved to Taste → Reading', description: title, variant: 'success' })
+    } catch {
+      addToast({ title: "Couldn't save article", description: 'Try again in a moment.', variant: 'destructive' })
+    } finally {
+      setSavingSourceUrl(null)
+    }
+  }
 
   const waveformRef = useRef<HTMLDivElement | null>(null)
   const draggingRef = useRef(false)
@@ -796,19 +813,61 @@ export function VennEpisodePlayer({
             </div>
           )}
 
-          {/* Outside lens */}
+          {/* Outside lens & verified sources */}
           {episode.outside_lens && (
-            <div
-              className="flex items-start gap-2 text-[13px] leading-snug"
-              style={{ color: 'var(--brand-text-secondary)' }}
-            >
-              <Compass size={14} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
-              <span>
-                <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
-                  Outside views:
-                </strong>{' '}
-                {episode.outside_lens}
-              </span>
+            <div className="space-y-2">
+              <div
+                className="flex items-start gap-2 text-[13px] leading-snug"
+                style={{ color: 'var(--brand-text-secondary)' }}
+              >
+                <Compass size={14} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
+                <span>
+                  <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
+                    Outside views:
+                  </strong>{' '}
+                  {episode.outside_lens}
+                </span>
+              </div>
+              {episode.sources && episode.sources.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pl-5">
+                  {episode.sources.map((src, idx) => {
+                    const isSaved = savedSources.has(src.url)
+                    return (
+                      <span
+                        key={`${src.url}-${idx}`}
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px]"
+                        style={{
+                          background: 'var(--raised-2)',
+                          border: '1px solid var(--edge-bold)',
+                          color: 'var(--txt)',
+                        }}
+                      >
+                        <a
+                          href={src.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium underline underline-offset-2 hover:opacity-80"
+                          style={{ color: 'var(--txt)' }}
+                        >
+                          ↗ {src.title}
+                        </a>
+                        <button
+                          type="button"
+                          disabled={isSaved || savingSourceUrl === src.url}
+                          onClick={() => { void handleSaveSourceToReading(src.url, src.title) }}
+                          className="ml-1 pl-1.5 border-l text-[11px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-60"
+                          style={{
+                            borderColor: 'var(--edge-bold)',
+                            color: isSaved ? 'rgb(var(--color-success-rgb))' : 'var(--mut)',
+                          }}
+                        >
+                          {isSaved ? 'Saved' : '+ Reading'}
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -916,7 +975,21 @@ export function VennEpisodePlayer({
                 style={{ color: 'var(--mut)' }}
               >
                 {isQuestion ? (
-                  isCompleted && !talkSaved ? 'Finished listening · Your turn' : 'To think about'
+                  <>
+                    {isCompleted && !talkSaved ? 'Finished listening · Your turn' : 'To think about'}
+                    {carryProject && (
+                      <>
+                        {' · on '}
+                        <Link
+                          to={`/projects/${carryProject.id}`}
+                          className="underline underline-offset-2 font-semibold"
+                          style={{ color: 'var(--txt)' }}
+                        >
+                          {carryProject.title}
+                        </Link>
+                      </>
+                    )}
+                  </>
                 ) : carryProject ? (
                   <>
                     Try it on{' '}
@@ -995,7 +1068,7 @@ export function VennEpisodePlayer({
               )}
 
               <div className="pt-0.5 flex flex-wrap items-center gap-2">
-                {carryProject && !takeawayLogged && !isQuestion && (
+                {carryProject && !takeawayLogged && (
                   <button
                     type="button"
                     onClick={() => setUpdateOpen(true)}
@@ -1006,7 +1079,8 @@ export function VennEpisodePlayer({
                       color: 'var(--txt)',
                     }}
                   >
-                    <PenLine size={13} /> Tried it? Say how it went
+                    <PenLine size={13} />{' '}
+                    {isQuestion ? `Update ${carryProject.title}` : 'Tried it? Say how it went'}
                   </button>
                 )}
 
@@ -1172,6 +1246,7 @@ export function VennEpisodePlayer({
           activeTurn={activeTurnIdx >= 0 ? transcriptTurns[activeTurnIdx] ?? null : null}
           current={current}
           totalDur={totalDur}
+          nextUnlistened={latestUnlistened && latestUnlistened.id !== episode.id ? latestUnlistened : null}
           onClose={() => setWalkMode(false)}
         />
       )}

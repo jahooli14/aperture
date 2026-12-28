@@ -38,9 +38,17 @@ export interface FarThing { kind: FarKind; text: string }
  *  Making now projects among them. */
 export interface PatternLine { name: string; evidence: string[]; project_ids: string[] }
 
-/** One thing an episode is built from: a note, a list item or a project, in their words. */
+export type ThreadItemKind = 'memory' | 'list_item' | 'project' | 'reading'
+
+export interface EpisodeSource {
+  title: string
+  url: string
+  stance?: string
+}
+
+/** One thing an episode is built from: a note, a list item, a reading highlight or a project, in their words. */
 export interface ThreadItem {
-  kind: 'memory' | 'list_item' | 'project'
+  kind: ThreadItemKind
   id: string
   title: string
   /** What they said, or what it is, in whole sentences. */
@@ -56,7 +64,7 @@ export interface ThreadItem {
  * nobody sees the links.
  */
 export interface ThreadPlan {
-  pool: 'recent' | 'old'
+  pool: 'recent' | 'mid' | 'old'
   trigger: ThreadItem
   links: ThreadItem[]
   /** The app's guess at the one question they share; the draft may sharpen it. */
@@ -65,6 +73,8 @@ export interface ThreadPlan {
   outside: string[]
   /** How each outside case answers the question, in a few words (same order). */
   stances?: string[]
+  /** Verified source pages behind the outside cases. */
+  sources?: EpisodeSource[]
   /** What the things plainly share, one sentence (the connection check). */
   shared?: string | null
   /** How the episode is laid out and which host tells the views (venn-shape.ts). */
@@ -99,7 +109,7 @@ export interface PastRecipe {
   field?: string | null
   format?: EpisodeFormat | null
   pattern?: { name: string } | null
-  thread?: { pool?: 'recent' | 'old'; at?: string; shape?: Shape; lead?: Lead; trigger?: { kind: string; id: string }; links?: { kind: string; id: string }[] } | null
+  thread?: { pool?: 'recent' | 'mid' | 'old'; at?: string; shape?: Shape; lead?: Lead; stances?: string[]; trigger?: { kind: string; id: string }; links?: { kind: string; id: string }[] } | null
 }
 
 /**

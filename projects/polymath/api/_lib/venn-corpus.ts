@@ -50,8 +50,10 @@ export interface CorpusBundle {
   pastRecipes: PastRecipe[]
   /** The last takeaway and what they said after trying it, if they did. */
   lastTry: { carry: string; project: string; said: string } | null
-  /** Unanswered Talk Back reaction to the latest episode, if they replied. */
-  pendingTalkBack?: { episodeTitle: string; carry: string | null; said: string } | null
+  /** Unanswered Talk Back reaction(s) to the latest episode, if they replied. */
+  pendingTalkBack?: { episodeTitle: string; carry: string | null; said: string; count?: number } | null
+  /** Compact show memory from the newest 4 ready episodes for host continuity. */
+  showMemory?: { title: string; anchorTitle: string | null; carry: string | null; stances: string[] }[]
 }
 
 interface PastRow {
@@ -101,7 +103,7 @@ async function loadLastTry(
   return { carry: last.carry, project: titles.get(last.project_id) ?? 'their project', said: said.slice(0, 300) }
 }
 
-/** Unanswered Talk Back reaction saved after the most recent ready episode. */
+/** Unanswered Talk Back reaction(s) saved after the most recent ready episode. */
 async function loadPendingTalkBack(
   supabase: SupabaseClient, userId: string, past: PastRow[],
 ): Promise<NonNullable<CorpusBundle['pendingTalkBack']> | null> {
@@ -113,14 +115,21 @@ async function loadPendingTalkBack(
     .eq('user_id', userId)
     .contains('tags', ['podcast-reaction'])
     .gt('created_at', latest.created_at)
-    .order('created_at', { ascending: false })
-    .limit(1)
-  const said = ((data ?? []) as { body?: string | null }[])[0]?.body?.trim()
-  if (!said || said.length < 8 || isSensitive(said)) return null
+    .order('created_at', { ascending: true })
+    .limit(5)
+  const valid = ((data ?? []) as { body?: string | null }[])
+    .map(r => (r.body ?? '').trim())
+    .filter(b => b.length >= 8 && !isSensitive(b))
+    .slice(0, 4)
+  if (!valid.length) return null
+  const said = valid.length === 1
+    ? valid[0].slice(0, 360)
+    : valid.map((b, i) => `(${i + 1}) ${b.slice(0, 180)}`).join(' ')
   return {
     episodeTitle: latest.title?.trim() || 'your last episode',
     carry: latest.carry?.trim() || null,
-    said: said.slice(0, 320),
+    said,
+    count: valid.length,
   }
 }
 
@@ -391,10 +400,25 @@ export async function gatherCorpus(
     const id = e.project_id ?? null
     return { anchor_id: id, anchor_title: id ? titles.get(id) ?? null : null, field: null, far: null, format: 'question' }
   })
+  const showMemory = pastRows.slice(0, 4).map(e => {
+    const r = (e.recipe ?? null) as PastRecipe | null
+    const id = e.project_id ?? r?.anchor_id ?? null
+    const anchorTitle = r?.anchor_title ?? (id ? titles.get(id) ?? null : null)
+    const stances = Array.isArray(r?.thread?.stances)
+      ? r!.thread!.stances!.filter((s): s is string => typeof s === 'string' && !!s.trim()).slice(0, 3)
+      : []
+    return {
+      title: e.title?.trim() || 'Untitled',
+      anchorTitle,
+      carry: e.carry?.trim() || null,
+      stances,
+    }
+  })
+
   const [lastTry, pendingTalkBack] = await Promise.all([
     loadLastTry(supabase, userId, pastRows, titles).catch(() => null),
     loadPendingTalkBack(supabase, userId, pastRows).catch(() => null),
   ])
 
-  return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes, making, liveId, farPool, books, patterns, pastRecipes, lastTry, pendingTalkBack }
+  return { focusProjects, otherProjects, recentNotes, olderNotes, taste, reading, pastEpisodes, making, liveId, farPool, books, patterns, pastRecipes, lastTry, pendingTalkBack, showMemory }
 }

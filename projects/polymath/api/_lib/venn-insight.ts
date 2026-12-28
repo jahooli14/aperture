@@ -23,7 +23,7 @@ import { parseModelJson } from './schemas.js'
 import { PLAIN_ENGLISH_RULES } from './plain-english.js'
 import { HOSTS } from './walk-script.js'
 import { nodeKey, pickThread, toItem, type GraphNode, type ThreadPick, type Usage } from './venn-graph.js'
-import type { PastRecipe, ThreadItem } from './venn-recipe.js'
+import type { EpisodeSource, PastRecipe, ThreadItem } from './venn-recipe.js'
 import type { MakingProject } from './venn-carry.js'
 import { orderViews, runBlock, summaryHint, lensHint, type Shape, type Lead } from './venn-shape.js'
 
@@ -52,6 +52,7 @@ const itemLine = (i: ThreadItem): string => {
   const when = i.month ? ` (${i.month})` : ''
   if (i.kind === 'memory') return `- A note${when}: "${scrubSaid(i.said)}"`
   if (i.kind === 'list_item') return `- On their lists${when}: ${i.title}. ${scrubSaid(i.said)}`
+  if (i.kind === 'reading') return `- An article they saved and rated good${when}: ${i.title}. ${scrubSaid(i.said)}`
   if (i.parked) return `- An older/parked project of theirs${when} (contrast/memory only — NOT actively being worked on): ${i.title}. ${scrubSaid(i.said)}`
   return `- A project they are actively working on: ${i.title}. ${scrubSaid(i.said)}`
 }
@@ -113,14 +114,16 @@ const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length
  * 2026: "the notes are three scraps and the episode is mostly about them"). Pure.
  */
 export function hasSubstance(pick: ThreadPick): boolean {
-  const notes = [pick.trigger, ...pick.links.map(l => l.node)].filter(n => n.kind === 'memory')
+  const notes = [pick.trigger, ...pick.links.map(l => l.node)].filter(n => n.kind === 'memory' || n.kind === 'reading')
   const words = notes.reduce((n, x) => n + wordCount(x.said), 0)
-  return pick.trigger.kind === 'memory' ? wordCount(pick.trigger.said) >= 15 && words >= 30 : words >= 30
+  return pick.trigger.kind === 'memory' || pick.trigger.kind === 'reading'
+    ? wordCount(pick.trigger.said) >= 15 && words >= 30
+    : words >= 30
 }
 
 /** How many starting notes are looked at, all at once, before giving up. */
 export const CONNECTION_TRIES = 4
-/** Single round: cuts pair-matching calls by 75% (falls back to pickRecipe if none match). */
+/** Single round: cuts pair-matching calls by 75% (falls back to unified planner if none match). */
 export const CONNECTION_ROUNDS = 1
 
 /**
@@ -215,11 +218,31 @@ export interface InsightPlan {
   /** Titles and questions of past episodes, so this asks a new one. */
   past: { title: string; summary: string | null }[]
   /** If the listener talked back to a recent episode, pick up their thread. */
-  talkBack?: { episodeTitle: string; carry: string | null; said: string } | null
+  talkBack?: { episodeTitle: string; carry: string | null; said: string; count?: number } | null
+  /** Episode length ('quick' ~3-4m default, 'deep' ~7-8m). */
+  length?: 'quick' | 'deep'
+  /** Episode mode for subtle framing differences. */
+  mode?: 'venn' | 'project' | 'weekly' | 'custom'
+  /** Explicit subject requested by the listener in custom mode. */
+  customPrompt?: string | null
+  /** Formatted Living Dossier + recent pieces block for project deep-dives. */
+  dossierBlock?: string | null
+  /** Compact show memory of the last few episodes for natural callbacks. */
+  showMemory?: { title: string; anchorTitle: string | null; carry: string | null; stances: string[] }[]
+  /** What happened when they tried last episode's step on a project. */
+  lastTry?: { carry: string; project: string; said: string } | null
+  /** Verified Wikipedia source pages backing the outside views. */
+  sources?: EpisodeSource[]
 }
 
 /** Words and turns: as long as the material, never longer. Pure. */
-export function insightSize(outside: number): { words: number; turns: string; minutes: string } {
+export function insightSize(outside: number, length: 'quick' | 'deep' = 'quick'): { words: number; turns: string; minutes: string } {
+  if (length === 'deep') {
+    if (outside >= 3) return { words: 1050, turns: '32 to 44 turns', minutes: 'about eight minutes' }
+    if (outside === 2) return { words: 920, turns: '28 to 38 turns', minutes: 'about seven minutes' }
+    if (outside === 1) return { words: 720, turns: '22 to 32 turns', minutes: 'about five and a half minutes' }
+    return { words: 520, turns: '18 to 24 turns', minutes: 'about four minutes' }
+  }
   if (outside >= 3) return { words: 540, turns: '16 to 24 turns', minutes: 'about three and a half minutes' }
   if (outside >= 2) return { words: 460, turns: '14 to 20 turns', minutes: 'about three minutes' }
   if (outside === 1) return { words: 350, turns: '12 to 16 turns', minutes: 'about two minutes' }
@@ -238,7 +261,7 @@ ${outside.map((o, i) => `${i + 1}. [${o.stance || `view ${i + 1}`}] ${o.claim}`)
 
 export function buildInsightPrompt(plan: InsightPlan): string {
   const views = orderViews(plan.shape, plan.outside)
-  const size = insightSize(views.length)
+  const size = insightSize(views.length, plan.length ?? 'quick')
   const [tells, asks] = plan.lead === 'B' ? [HOSTS.B, HOSTS.A] : [HOSTS.A, HOSTS.B]
   const namedThing = plan.anchorTitle
     ? `Land the closing question squarely on "${plan.anchorTitle}" (what they are actively working on) — NEVER on a parked, older, or background project mentioned earlier for contrast. Name the actual thing ("${plan.anchorTitle}" or its concrete noun, e.g. "the rewrite", "the mix") and NEVER say "your project" or "your work".`
@@ -261,21 +284,37 @@ export function buildInsightPrompt(plan: InsightPlan): string {
     ? `PAST EPISODES (ask a different question from every one of these):\n${plan.past.slice(0, 8).map(e => `- "${e.title}"${e.summary ? `: ${e.summary}` : ''}`).join('\n')}\n\n`
     : ''
 
+  const showMemoryBlock = plan.showMemory?.length
+    ? `RECENT SHOW MEMORY (callbacks allowed in 1 light clause if genuinely relevant, never repeat past takeaways):\n${plan.showMemory.slice(0, 4).map(m => `- "${m.title}"${m.anchorTitle ? ` (${m.anchorTitle})` : ''}${m.stances.length ? ` | stances: ${m.stances.join(' vs ')}` : ''}${m.carry ? ` | ended on: "${m.carry}"` : ''}`).join('\n')}\n\n`
+    : ''
+
   const talkBackBlock = plan.talkBack
     ? `CONTINUITY FROM LAST TIME (they replied to a recent episode — pick up the thread):
-- After "${plan.talkBack.episodeTitle}"${plan.talkBack.carry ? ` (which ended on: "${plan.talkBack.carry}")` : ''}, they talked back: "${scrubSaid(plan.talkBack.said)}"
+- After "${plan.talkBack.episodeTitle}"${plan.talkBack.carry ? ` (which ended on: "${plan.talkBack.carry}")` : ''}, they talked back${plan.talkBack.count && plan.talkBack.count > 1 ? ` (${plan.talkBack.count} thoughts caught on the walk)` : ''}: "${scrubSaid(plan.talkBack.said)}"
 - Open with a casual 1–2 turn nod to what they pushed back on — like two friends picking up a conversation from yesterday's walk — before letting today's thread take over. Never flatter them for replying; engage with the actual point they raised.\n\n`
     : ''
 
-  // With 1+ outside cases, keep THEIR THINGS focused on the primary trigger (+ project)
-  // so the episode stays on one sharp spine instead of shoehorning a tangential second note.
-  const focusedThings = views.length >= 1
-    ? plan.things.filter((t, i) => i === 0 || t.kind === 'project')
-    : plan.things
+  const lastTryBlock = plan.lastTry
+    ? `WHAT HAPPENED WHEN THEY TRIED LAST EPISODE'S STEP:
+- Last time asked them to try "${plan.lastTry.carry}" on ${plan.lastTry.project}. Afterwards they updated: "${scrubSaid(plan.lastTry.said)}"
+- Acknowledge how it actually went in 1 casual beat if it connects, without praise or verdict.\n\n`
+    : ''
+
+  const customBlock = plan.customPrompt
+    ? `SUBJECT REQUESTED BY LISTENER (stay squarely on this — it is why they pressed play):\n"${plan.customPrompt}"\n\n`
+    : ''
+
+  const dossierSection = plan.dossierBlock
+    ? `STUDIO DOSSIER & RECENT PIECES (creative compass for this deep-dive):\n${plan.dossierBlock}\n\n`
+    : ''
+
+  // Preserve 2–3 connected personal items so the Venn collision across their own
+  // notes, reading, taste, and projects stays alive alongside the outside views.
+  const focusedThings = plan.things.slice(0, 3)
 
   return `Write a sharp, gripping two-voice audio episode: ${HOSTS.A} and ${HOSTS.B}, two smart friends on a walk who love a surprising true story. It gives one person an insight about something they are making, and tests it against real people who handled the same question differently, so it never just agrees with them.
 
-${talkBackBlock}THEIR THINGS (what they said or saved). This is all you know about them:
+${talkBackBlock}${lastTryBlock}${customBlock}THEIR THINGS (what they said or saved). This is all you know about them:
 ${focusedThings.map(itemLine).join('\n')}
 - Weave their things in CASUALLY as a friend who knows their work would ("that's the exact snag you hit in chapter two", "like those cedar tables you saw with the chisel marks under the apron"). NEVER recite dates or read a dossier ("In December, you noticed...", "Back in October, you caught..."). Never read it out: no quotation marks, no run of their words.
 - Their words are rough speech. Say the sense, never "like", "yeah" or "I guess" from them.
@@ -283,10 +322,10 @@ ${focusedThings.map(itemLine).join('\n')}
 
 THE QUESTION these raise together (a question any maker has met): ${plan.question}
 ${plan.shared ? `WHAT THEY PLAINLY SHARE: ${plan.shared}\n` : ''}
-${plan.state ? `PROJECT STATE (the only things you may say about where they are with it):\n${plan.state}\n- Say nothing about the project beyond this: not what is in it, not which part is next or done, not how far along, not who is in it. If this does not say it, it is not said.\n` : `PROJECT STATE: none. Say nothing about how far along anything is.\n`}
+${dossierSection}${plan.state ? `PROJECT STATE (the only things you may say about where they are with it):\n${plan.state}\n- Say nothing about the project beyond this: not what is in it, not which part is next or done, not how far along, not who is in it. If this does not say it, it is not said.\n` : `PROJECT STATE: none. Say nothing about how far along anything is.\n`}
 ${outsideBlock(views, plan.shape)}
 
-${past}${runBlock(plan.shape, tells, asks)}
+${past}${showMemoryBlock}${runBlock(plan.shape, tells, asks)}
 
 THE TURN (the insight that makes them stop walking): do not just lay the views beside their notes and summarize them. Name the ONE non-obvious mechanism, hidden cost, or inversion that only shows up when their specific things collide with these views — something they could NOT get by rereading their own notes. Say it cleanly once in a line or two, then go straight to the ending with ZERO recap.
 
