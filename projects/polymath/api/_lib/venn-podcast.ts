@@ -432,6 +432,12 @@ export async function handleVennPodcast(
 
     const things = plan.things
     const talkBack = plan.talkBack ?? null
+    const showMemoryLines = (plan.showMemory ?? []).map(
+      m => `Past episode "${m.title}"${m.anchorTitle ? ` (${m.anchorTitle})` : ''}${m.carry ? ` ended on "${m.carry}"` : ''}`,
+    )
+    const lastTryLine = plan.lastTry
+      ? `Last episode's step on ${plan.lastTry.project}: "${plan.lastTry.carry}" → they replied: "${plan.lastTry.said}"`
+      : ''
     // Only raw notes are protected from being read back verbatim; a short Talk Back reply can be referenced cleanly.
     const theirWords = [...things.filter(t => t.kind === 'memory').map(t => t.said), anchor?.lastSaid ?? ''].filter(Boolean)
     const outsideClaims = plan.outside.map(o => o.claim)
@@ -443,6 +449,8 @@ export async function handleVennPodcast(
       plan.state ?? '',
       plan.dossierBlock ?? '',
       plan.customPrompt ?? '',
+      lastTryLine,
+      ...showMemoryLines,
       anchor?.description ?? '',
       talkBack?.episodeTitle ?? '',
       talkBack?.carry ?? '',
@@ -454,6 +462,8 @@ export async function handleVennPodcast(
       ...things.map(t => `${t.title}. ${t.said}${t.month ? ` (${t.month})` : ''}`),
       ...(plan.dossierBlock ? [plan.dossierBlock] : []),
       ...(plan.customPrompt ? [`Listener requested topic: ${plan.customPrompt}`] : []),
+      ...(lastTryLine ? [lastTryLine] : []),
+      ...showMemoryLines,
       ...(talkBack ? [`Their Talk Back reply after "${talkBack.episodeTitle}": ${talkBack.said}`] : []),
     ]
 
@@ -471,7 +481,7 @@ export async function handleVennPodcast(
         lap,
         sources: { things: sourceThings, state: plan.state, outside: told },
       },
-      liveInsightDraftDeps(maxTokens),
+      liveInsightDraftDeps(maxTokens, length === 'quick'),
     )
 
     const resolvedProjectId = projectId ?? recipe.anchor_id ?? matchCarryProject(parsed.carry_project, corpus.making)

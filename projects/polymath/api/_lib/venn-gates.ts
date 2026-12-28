@@ -389,7 +389,7 @@ Reply with JSON only:
 {"carry": "just the clean closing question (under 16 words)", "turns": [{"who": "A", "line": "..."}, {"who": "B", "line": "..."}]}`
 }
 
-export const liveInsightDraftDeps = (maxTokens: number): InsightDraftDeps => ({
+export const liveInsightDraftDeps = (maxTokens: number, skipPunchUp = false): InsightDraftDeps => ({
   draft: (prompt, timeoutMs) =>
     generateText(prompt, { model: MODELS.FLASH, responseFormat: 'json', thinkingLevel: 'low', maxTokens, timeoutMs }),
   judge: async (script, src, timeoutMs) => {
@@ -400,20 +400,25 @@ export const liveInsightDraftDeps = (maxTokens: number): InsightDraftDeps => ({
     }
   },
   check: checkFactSafely,
-  punchUp: async (prompt, timeoutMs) => {
-    const tokens = Math.min(6144, Math.max(4096, maxTokens))
-    try {
-      return await generateText(prompt, { model: MODELS.QUALITY, responseFormat: 'json', thinkingLevel: 'low', maxTokens: tokens, timeoutMs })
-    } catch {
-      return generateText(prompt, { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: Math.min(4096, tokens), timeoutMs: Math.min(12_000, timeoutMs) })
-    }
-  },
+  ...(skipPunchUp
+    ? {}
+    : {
+        punchUp: async (prompt: string, timeoutMs: number) => {
+          const tokens = Math.min(6144, Math.max(4096, maxTokens))
+          try {
+            return await generateText(prompt, { model: MODELS.QUALITY, responseFormat: 'json', thinkingLevel: 'low', maxTokens: tokens, timeoutMs })
+          } catch {
+            return generateText(prompt, { model: MODELS.DEFAULT_CHAT, responseFormat: 'json', thinkingLevel: 'low', maxTokens: Math.min(4096, tokens), timeoutMs: Math.min(12_000, timeoutMs) })
+          }
+        },
+      }),
 })
 
 const LEAVE_FOR_AUDIO_MS = 35_000
 /** A redraft only with room for a whole new draft and the read after it. */
 const REDRAFT_ROOM_MS = 70_000
-const MAX_DRAFTS = 4
+const MAX_DRAFTS = 2
+const SOFT_PROBLEMS = new Set<Problem['kind']>(['echo', 'either_or', 'generic_ending', 'mind', 'name'])
 
 export interface InsightDraftOpts {
   maxTurns: number
@@ -475,9 +480,8 @@ async function maybePunchUp(
 }
 
 /**
- * Drafts until a script passes every check, or runs out of tries. A script
- * that fails the judge twice is never recorded: no episode is better than one
- * that makes them trust the rest less.
+ * Drafts until a script passes every check, or ships the best factually-clean
+ * draft after 1 targeted redraft. Never ships an unsupported/fabricated fact.
  */
 export async function draftInsightScript(
   prompt: string,
@@ -489,8 +493,9 @@ export async function draftInsightScript(
   const notes: string[] = []
   const addNote = (n: string) => { if (!notes.includes(n)) notes.push(n); if (notes.length > 3) notes.shift() }
   let unreadable = 0
-  let softUsed = false
   let lastWhy = ''
+  let bestFactuallyClean: ParsedVennScript | null = null
+
   for (let draftNo = 1; draftNo <= MAX_DRAFTS; draftNo++) {
     const left = deadline - Date.now()
     if (left < 45_000) break
@@ -509,11 +514,15 @@ export async function draftInsightScript(
     if (problem) {
       trace.push(`${problem.kind}: ${problem.line.slice(0, 90)}${room ? ' → redrafting' : ''}`)
       lastWhy = problem.kind
-      // A name from general knowledge may be fine: one redraft for it, then the read decides.
-      if (problem.kind === 'name') {
-        if (room && !softUsed) { softUsed = true; addNote(problemNote(problem)); continue }
+      if (SOFT_PROBLEMS.has(problem.kind)) {
+        if (room) { addNote(problemNote(problem)); continue }
+        // On final draft, let soft style nits proceed to fact-check & judge instead of throwing away the episode.
       } else {
         if (room) { addNote(problemNote(problem)); continue }
+        if (bestFactuallyClean) {
+          trace.push('shipping previous factually-clean draft')
+          return finish(await maybePunchUp(bestFactuallyClean, opts, deps))
+        }
         throw new Error("Couldn't make one that holds up — try again in a moment.")
       }
     }
@@ -547,12 +556,23 @@ export async function draftInsightScript(
       trace.push(`  line ${l.line}: "${(script.turns[l.line - 1]?.line ?? '').slice(0, 90)}"${l.why ? ` (${l.why})` : ''}`)
     }
     if (judgeShips(verdict)) return finish(await maybePunchUp(script, opts, deps))
+
+    const factuallyClean = verdict.unsupported.length === 0 && verdict.contradicts.length === 0
+    if (factuallyClean) bestFactuallyClean = script
     lastWhy = 'judge'
     if (room) {
       addNote(judgeNote(verdict, script))
       continue
     }
+    if (bestFactuallyClean) {
+      trace.push('shipping factually-clean draft (style-only judge notes)')
+      return finish(await maybePunchUp(bestFactuallyClean, opts, deps))
+    }
     throw new Error("Couldn't make one that holds up — try again in a moment.")
+  }
+  if (bestFactuallyClean) {
+    trace.push('shipping factually-clean draft (budget reached)')
+    return finish(await maybePunchUp(bestFactuallyClean, opts, deps))
   }
   throw new Error(
     lastWhy === 'fact'

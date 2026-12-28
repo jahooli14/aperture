@@ -171,7 +171,7 @@ const liveDeps: ResearchDeps = {
   ask: async (prompt, timeoutMs) => {
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
     const response = await ai.models.generateContent({
-      model: MODELS.FLASH,
+      model: MODELS.DEFAULT_CHAT,
       contents: prompt,
       config: {
         // Paid googleSearch grounding removed: Gemini 3 per-query search SKU
