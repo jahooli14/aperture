@@ -37,8 +37,14 @@ describe('ownComparison', () => {
   it('lets craft words through that the stock phrase list would have caught', () => {
     expect(ownComparison(script(['Is the tone of the opening lines what builds the book, or is polishing sentences first the better order?']))).toBeNull()
   })
-  it('lets plain talk through', () => {
-    expect(ownComparison(script(['Chekhov said a gun in act one has to go off. Another writer did the opposite.', 'What would the dog do if it came in late?']))).toBeNull()
+  it('lets plain talk through, including normal spoken "sounds like a / looks like a"', () => {
+    expect(ownComparison(script([
+      'Chekhov said a gun in act one has to go off. Another writer did the opposite.',
+      'What would the dog do if it came in late?',
+      'That sounds like a faster way to break it.',
+      'On paper it looks like a trap.',
+    ]))).toBeNull()
+    expect(ownComparison(script(['That sounds like someone polishing the brass before the roof is on.']))).not.toBeNull()
   })
 })
 

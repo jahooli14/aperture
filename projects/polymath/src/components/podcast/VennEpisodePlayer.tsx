@@ -374,7 +374,7 @@ export function VennEpisodePlayer({
               id: episode.id,
               title: epTitle.slice(0, 500),
             },
-        tags: ['podcast-clip'],
+        tags: ['podcast-clip', `podcast-ep:${episode.id}`],
       })
 
       if (carryProject) {
@@ -814,22 +814,24 @@ export function VennEpisodePlayer({
           )}
 
           {/* Outside lens & verified sources */}
-          {episode.outside_lens && (
+          {(episode.outside_lens || (episode.sources && episode.sources.length > 0)) && (
             <div className="space-y-2">
-              <div
-                className="flex items-start gap-2 text-[13px] leading-snug"
-                style={{ color: 'var(--brand-text-secondary)' }}
-              >
-                <Compass size={14} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
-                <span>
-                  <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
-                    Outside views:
-                  </strong>{' '}
-                  {episode.outside_lens}
-                </span>
-              </div>
+              {episode.outside_lens && (
+                <div
+                  className="flex items-start gap-2 text-[13px] leading-snug"
+                  style={{ color: 'var(--brand-text-secondary)' }}
+                >
+                  <Compass size={14} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
+                  <span>
+                    <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
+                      Outside views:
+                    </strong>{' '}
+                    {episode.outside_lens}
+                  </span>
+                </div>
+              )}
               {episode.sources && episode.sources.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pl-5">
+                <div className={`flex flex-wrap items-center gap-1.5 ${episode.outside_lens ? 'pl-5' : ''}`}>
                   {episode.sources.map((src, idx) => {
                     const isSaved = savedSources.has(src.url)
                     return (

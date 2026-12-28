@@ -186,8 +186,11 @@ export function GlobalPodcastPlayer() {
     // Fast-start preview mode while the episode is still brewing: never cache partial preview permanently.
     if (episode.status === 'making') {
       const previewUrl = episode.preview_url ?? episode.url ?? null
+      const alreadyLoadedPreview = isPreviewSrcRef.current && Boolean(audioRef.current?.src)
       isPreviewSrcRef.current = Boolean(previewUrl)
-      setSrc(previewUrl)
+      if (!alreadyLoadedPreview) {
+        setSrc(previewUrl)
+      }
       return () => {
         active = false
       }
@@ -282,7 +285,7 @@ export function GlobalPodcastPlayer() {
 
     try {
       const res = await getVennEpisode(activeEp.id)
-      const freshUrl = res.episode?.url
+      const freshUrl = res.episode?.url ?? (activeEp.status === 'making' ? res.episode?.preview_url : null)
       if (!freshUrl) return
       resumeAfterRefreshRef.current = { time: resumeTime, shouldPlay: true }
       usePodcastPlayerStore.getState().updateEpisodeUrl(activeEp.id, freshUrl)

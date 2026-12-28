@@ -336,7 +336,7 @@ HOW REAL SPOKEN RADIO SOUNDS (vs. AI essay-ping-pong — follow this cadence):
 - ${asks} IS THE SKEPTIC IN THE ROOM — NEVER A YES-MAN. After ${tells} tells a case, ${asks} NEVER nods, summarizes, or echoes it ("Exactly.", "He just cut the building in half.", "He cut right into the flaw."). Instead, ${asks} pushes back on the premise — pointing out why that case might be a trap, an extreme stunt, or fail on the listener's actual material. That real pushback is what makes it a conversation instead of a lecture.
 - Match this spoken texture (unrelated example — notice how ${HOSTS.B} actually pushes back instead of nodding):
   ${HOSTS.A}: "So back in '24, a clockmaker in Geneva gets sick of mainsprings snapping in the winter. Everyone else is forging thicker steel. He does the weird thing — drills tiny holes right through the thickest part of the plate so the metal has room to flex."
-  ${HOSTS.B}: "Okay, neat trick — except drilling holes in a clock plate just sounds like a faster way to break it. Why didn't it?"
+  ${HOSTS.B}: "Okay, neat trick — except drilling holes in a clock plate seems like the fastest way to break it. Why didn't it?"
   ${HOSTS.A}: "Because the solid plate wasn't stronger, it was just trapping the stress in one corner. The Swiss plates with holes outlasted the solid ones by thirty years."
   ${HOSTS.B}: "Hold on, though — that only works if the stress actually moves through the whole plate. If it's stuck at a single joint..."
 - Let the teller take a 35–65 word spoken run when telling a story, interrupted by crisp 8–22 word skeptical pushbacks or pivots — NEVER neat 25-word ping-pong essays back and forth.

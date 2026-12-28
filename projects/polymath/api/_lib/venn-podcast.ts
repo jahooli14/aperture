@@ -216,7 +216,7 @@ async function pruneOldAudio(supabase: SupabaseClient, userId: string) {
       .range(KEEP_AUDIO_EPISODES, KEEP_AUDIO_EPISODES + 50),
     supabase
       .from('memories')
-      .select('source_reference')
+      .select('source_reference, tags')
       .eq('user_id', userId)
       .contains('tags', ['podcast-clip'])
       .limit(200),
@@ -230,9 +230,18 @@ async function pruneOldAudio(supabase: SupabaseClient, userId: string) {
   ])
 
   const clippedEpisodeIds = new Set<string>()
-  for (const m of (clipMems ?? []) as { source_reference?: { id?: string } | null }[]) {
-    const refId = m.source_reference?.id
-    if (typeof refId === 'string' && refId) clippedEpisodeIds.add(refId)
+  for (const m of (clipMems ?? []) as { source_reference?: { type?: string; id?: string; episode_id?: string } | null; tags?: string[] | null }[]) {
+    if (typeof m.source_reference?.episode_id === 'string' && m.source_reference.episode_id) {
+      clippedEpisodeIds.add(m.source_reference.episode_id)
+    }
+    if (m.source_reference?.type !== 'project' && typeof m.source_reference?.id === 'string' && m.source_reference.id) {
+      clippedEpisodeIds.add(m.source_reference.id)
+    }
+    for (const tag of m.tags ?? []) {
+      if (tag.startsWith('podcast-ep:') && tag.length > 11) {
+        clippedEpisodeIds.add(tag.slice(11))
+      }
+    }
   }
 
   const old = ((data ?? []) as { id: string; audio_path: string | null; script?: unknown }[]).filter(row => {

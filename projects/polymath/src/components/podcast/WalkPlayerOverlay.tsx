@@ -8,11 +8,12 @@
  *   tap again to transcribe, save straight to the project/notes, and auto-resume.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bookmark, Check, Loader2, Mic, Pause, Play, RotateCcw, RotateCw, Square, X } from 'lucide-react'
 import { formatDuration, type VennEpisode, type VennTranscriptTurn } from '../../lib/vennPodcast'
 import { usePodcastPlayerStore } from '../../stores/usePodcastPlayerStore'
 import { useMemoryStore } from '../../stores/useMemoryStore'
+import { useProjectStore } from '../../stores/useProjectStore'
 import { useMediaRecorderVoice } from '../../hooks/useMediaRecorderVoice'
 import { haptic } from '../../utils/haptics'
 
@@ -20,6 +21,30 @@ type TimedTurn = VennTranscriptTurn & { start_sec?: number }
 
 function speakerName(turn: TimedTurn): string {
   return turn.speaker?.trim() || turn.who?.trim() || 'Host'
+}
+
+function findActiveTurn(turns: TimedTurn[], currentSec: number, totalDur: number): TimedTurn | null {
+  if (!turns.length || currentSec < 0) return null
+  const hasRealStarts = turns.some(t => typeof t.start_sec === 'number' && Number.isFinite(t.start_sec))
+  let starts: number[]
+  if (hasRealStarts) {
+    starts = turns.map((t, i) => (typeof t.start_sec === 'number' ? t.start_sec : i * 5))
+  } else {
+    const weights = turns.map(t => Math.max(1, t.line.trim().split(/\s+/).filter(Boolean).length))
+    const sum = weights.reduce((a, b) => a + b, 0) || 1
+    let acc = 0
+    starts = weights.map(w => {
+      const s = (acc / sum) * totalDur
+      acc += w
+      return s
+    })
+  }
+  let idx = 0
+  for (let i = 0; i < starts.length; i++) {
+    if (starts[i] <= currentSec + 0.25) idx = i
+    else break
+  }
+  return turns[idx] ?? null
 }
 
 export function WalkPlayerOverlay({
@@ -41,6 +66,8 @@ export function WalkPlayerOverlay({
 }) {
   const activeEpisode = usePodcastPlayerStore(s => s.episode)
   const storeIsPlaying = usePodcastPlayerStore(s => s.isPlaying)
+  const storeCurrentTime = usePodcastPlayerStore(s => s.currentTime)
+  const storeDuration = usePodcastPlayerStore(s => s.duration)
   const playbackRate = usePodcastPlayerStore(s => s.playbackRate)
   const justFinishedEpisodeId = usePodcastPlayerStore(s => s.justFinishedEpisodeId)
   const toggleEpisode = usePodcastPlayerStore(s => s.toggleEpisode)
@@ -49,10 +76,29 @@ export function WalkPlayerOverlay({
   const seekTo = usePodcastPlayerStore(s => s.seekTo)
   const skipBy = usePodcastPlayerStore(s => s.skipBy)
   const cyclePlaybackRate = usePodcastPlayerStore(s => s.cyclePlaybackRate)
+  const allProjects = useProjectStore(s => s.allProjects)
 
-  const isActive = activeEpisode?.id === episode.id
+  // If Walk Mode auto-advances to the next unlistened episode, follow the active store episode
+  // instead of staying stuck displaying the previous episode's title/transcript/timer.
+  const switchedEpisode = Boolean(activeEpisode && activeEpisode.id !== episode.id)
+  const displayEpisode = switchedEpisode && activeEpisode ? activeEpisode : episode
+  const displayCarryProject = useMemo(() => {
+    if (!switchedEpisode) return carryProject
+    if (!displayEpisode.project_id) return null
+    const found = (allProjects ?? []).find(p => p.id === displayEpisode.project_id)
+    return found ? { id: found.id, title: found.title } : null
+  }, [switchedEpisode, carryProject, displayEpisode.project_id, allProjects])
+
+  const isActive = activeEpisode?.id === displayEpisode.id
   const playing = isActive && storeIsPlaying
-  const progress = totalDur > 0 ? Math.min(100, (current / totalDur) * 100) : 0
+  const displayCurrent = switchedEpisode ? storeCurrentTime : current
+  const displayTotalDur = switchedEpisode ? (storeDuration || displayEpisode.seconds || 0) : totalDur
+  const displayActiveTurn = useMemo(() => {
+    if (!switchedEpisode) return activeTurn
+    const turns = (displayEpisode.script?.turns ?? []) as TimedTurn[]
+    return findActiveTurn(turns, displayCurrent, displayTotalDur)
+  }, [switchedEpisode, activeTurn, displayEpisode.script?.turns, displayCurrent, displayTotalDur])
+  const progress = displayTotalDur > 0 ? Math.min(100, (displayCurrent / displayTotalDur) * 100) : 0
 
   const wasPlayingBeforeMicRef = useRef(false)
   const [savingNote, setSavingNote] = useState(false)
@@ -61,11 +107,15 @@ export function WalkPlayerOverlay({
   const [savedCount, setSavedCount] = useState(0)
   const [advanceCancelled, setAdvanceCancelled] = useState(false)
 
+  useEffect(() => {
+    setAdvanceCancelled(false)
+  }, [displayEpisode.id])
+
   // Continuous walk queue: auto-advance after 5s when another unlistened episode is ready
   const shouldAutoAdvance =
     !advanceCancelled &&
-    Boolean(nextUnlistened && nextUnlistened.id !== episode.id) &&
-    justFinishedEpisodeId === episode.id
+    Boolean(nextUnlistened && nextUnlistened.id !== displayEpisode.id) &&
+    justFinishedEpisodeId === displayEpisode.id
 
   useEffect(() => {
     if (!shouldAutoAdvance || !nextUnlistened) return
@@ -80,22 +130,22 @@ export function WalkPlayerOverlay({
     setClipping(true)
     haptic.light()
     try {
-      const epTitle = episode.title ?? 'Venn episode'
-      const stamp = formatDuration(current)
-      const body = activeTurn
-        ? `“${activeTurn.line}” — ${speakerName(activeTurn)} (${stamp})`
+      const epTitle = displayEpisode.title ?? 'Venn episode'
+      const stamp = formatDuration(displayCurrent)
+      const body = displayActiveTurn
+        ? `“${displayActiveTurn.line}” — ${speakerName(displayActiveTurn)} (${stamp})`
         : `Clip from “${epTitle}” at ${stamp}`
       await useMemoryStore.getState().createMemory({
         title: `Clip from “${epTitle}” (${stamp})`,
         body,
         memory_type: 'quick-note',
-        source_reference: carryProject
-          ? { type: 'project', id: carryProject.id, title: epTitle.slice(0, 500) }
-          : { type: 'episode', id: episode.id, title: epTitle.slice(0, 500) },
-        tags: ['podcast-clip'],
+        source_reference: displayCarryProject
+          ? { type: 'project', id: displayCarryProject.id, title: epTitle.slice(0, 500) }
+          : { type: 'episode', id: displayEpisode.id, title: epTitle.slice(0, 500) },
+        tags: ['podcast-clip', `podcast-ep:${displayEpisode.id}`],
       })
-      if (carryProject) {
-        window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: carryProject.id } }))
+      if (displayCarryProject) {
+        window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: displayCarryProject.id } }))
       }
       setSavedCount(c => c + 1)
       setSavedBanner('Clipped line')
@@ -110,7 +160,7 @@ export function WalkPlayerOverlay({
       wasPlayingBeforeMicRef.current = false
       const st = usePodcastPlayerStore.getState()
       if (!st.isPlaying) {
-        st.toggleEpisode(episode)
+        st.toggleEpisode(displayEpisode)
       }
     }
   }
@@ -125,38 +175,38 @@ export function WalkPlayerOverlay({
       }
       setSavingNote(true)
       try {
-        const stamp = formatDuration(current)
+        const stamp = formatDuration(displayCurrent)
         await useMemoryStore.getState().createMemory({
-          title: carryProject
-            ? `Walk note on ${carryProject.title}`
-            : `Walk note from "${episode.title ?? 'Venn episode'}" (${stamp})`,
+          title: displayCarryProject
+            ? `Walk note on ${displayCarryProject.title}`
+            : `Walk note from "${displayEpisode.title ?? 'Venn episode'}" (${stamp})`,
           body: cleaned,
           memory_type: 'quick-note',
-          source_reference: carryProject
+          source_reference: displayCarryProject
             ? {
                 type: 'project',
-                id: carryProject.id,
-                title: (episode.title ?? carryProject.title).slice(0, 500),
+                id: displayCarryProject.id,
+                title: (displayEpisode.title ?? displayCarryProject.title).slice(0, 500),
               }
             : {
                 type: 'episode',
-                id: episode.id,
-                title: (episode.title ?? 'Venn episode').slice(0, 500),
+                id: displayEpisode.id,
+                title: (displayEpisode.title ?? 'Venn episode').slice(0, 500),
               },
           tags: [
             'walk-note',
             'podcast-reaction',
-            ...episode.threads
+            ...displayEpisode.threads
               .slice(0, 3)
               .map(t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28)),
           ],
         })
-        if (carryProject) {
-          window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: carryProject.id } }))
+        if (displayCarryProject) {
+          window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: displayCarryProject.id } }))
         }
         haptic.light()
         setSavedCount(c => c + 1)
-        setSavedBanner(carryProject ? `Saved to ${carryProject.title}` : 'Saved to your notes')
+        setSavedBanner(displayCarryProject ? `Saved to ${displayCarryProject.title}` : 'Saved to your notes')
         window.setTimeout(() => setSavedBanner(null), 3500)
       } finally {
         setSavingNote(false)
@@ -231,17 +281,17 @@ export function WalkPlayerOverlay({
 
       {/* Center calm visual & live spoken caption */}
       <div className="flex-1 flex flex-col items-center justify-center text-center max-w-lg w-full mx-auto py-6 space-y-5 min-h-0">
-        {carryProject && (
+        {displayCarryProject && (
           <span
             className="px-3 py-1 rounded-full text-[12px] font-semibold"
             style={{ background: 'var(--raised)', border: '1px solid var(--edge-bold)', color: 'var(--brand-text-secondary)' }}
           >
-            {carryProject.title}
+            {displayCarryProject.title}
           </span>
         )}
 
         <h2 className="font-display text-[26px] sm:text-[30px] font-bold leading-tight tracking-tight">
-          {episode.title ?? 'Walk episode'}
+          {displayEpisode.title ?? 'Walk episode'}
         </h2>
 
         {shouldAutoAdvance && nextUnlistened ? (
@@ -273,21 +323,21 @@ export function WalkPlayerOverlay({
           >
             <Check size={16} strokeWidth={2.5} /> {savedBanner}
           </div>
-        ) : activeTurn ? (
+        ) : displayActiveTurn ? (
           <div
             className="w-full rounded-2xl p-4 text-left space-y-1.5"
             style={{ background: 'var(--raised)', border: '1px solid var(--edge)' }}
           >
             <p className="font-mono text-[11px] uppercase tracking-[0.12em]" style={{ color: 'var(--mut)' }}>
-              {speakerName(activeTurn)}
+              {speakerName(displayActiveTurn)}
             </p>
             <p className="text-[16px] leading-relaxed line-clamp-4" style={{ color: 'var(--txt)' }}>
-              {activeTurn.line}
+              {displayActiveTurn.line}
             </p>
           </div>
-        ) : episode.summary ? (
+        ) : displayEpisode.summary ? (
           <p className="text-[15px] leading-relaxed max-w-md" style={{ color: 'var(--brand-text-secondary)' }}>
-            {episode.summary}
+            {displayEpisode.summary}
           </p>
         ) : null}
       </div>
@@ -298,13 +348,13 @@ export function WalkPlayerOverlay({
         <div className="space-y-1.5">
           <div
             role="progressbar"
-            aria-valuenow={Math.round(current)}
-            aria-valuemax={Math.round(totalDur)}
+            aria-valuenow={Math.round(displayCurrent)}
+            aria-valuemax={Math.round(displayTotalDur)}
             onClick={e => {
-              if (!totalDur) return
+              if (!displayTotalDur) return
               const rect = e.currentTarget.getBoundingClientRect()
               const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-              seekTo(ratio * totalDur, episode)
+              seekTo(ratio * displayTotalDur, displayEpisode)
             }}
             className="h-3 w-full rounded-full overflow-hidden cursor-pointer"
             style={{ background: 'var(--raised-2)', border: '1px solid var(--edge-bold)' }}
@@ -315,8 +365,8 @@ export function WalkPlayerOverlay({
             />
           </div>
           <div className="flex items-center justify-between font-mono text-[12px] tabular-nums" style={{ color: 'var(--mut)' }}>
-            <span>{formatDuration(current)}</span>
-            <span>{formatDuration(totalDur)}</span>
+            <span>{formatDuration(displayCurrent)}</span>
+            <span>{formatDuration(displayTotalDur)}</span>
           </div>
         </div>
 
@@ -335,7 +385,7 @@ export function WalkPlayerOverlay({
           <div className="flex items-center gap-4">
             <button
               type="button"
-              onClick={() => skipBy(-15, episode)}
+              onClick={() => skipBy(-15, displayEpisode)}
               aria-label="Skip back 15 seconds"
               className="w-14 h-14 rounded-full flex flex-col items-center justify-center transition-colors hover:bg-[var(--raised)]"
               style={{ border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
@@ -348,7 +398,7 @@ export function WalkPlayerOverlay({
               type="button"
               onClick={() => {
                 haptic.light()
-                toggleEpisode(episode)
+                toggleEpisode(displayEpisode)
               }}
               aria-label={playing ? 'Pause episode' : 'Play episode'}
               className="on-pastel w-[72px] h-[72px] rounded-full flex items-center justify-center transition-transform active:scale-95"
@@ -364,7 +414,7 @@ export function WalkPlayerOverlay({
 
             <button
               type="button"
-              onClick={() => skipBy(15, episode)}
+              onClick={() => skipBy(15, displayEpisode)}
               aria-label="Skip forward 15 seconds"
               className="w-14 h-14 rounded-full flex flex-col items-center justify-center transition-colors hover:bg-[var(--raised)]"
               style={{ border: '1px solid var(--edge-bold)', color: 'var(--txt)' }}
@@ -431,7 +481,7 @@ export function WalkPlayerOverlay({
             ) : (
               <>
                 <Mic size={20} />
-                <span>Catch a thought{carryProject ? ` for ${carryProject.title}` : ''}</span>
+                <span>Catch a thought{displayCarryProject ? ` for ${displayCarryProject.title}` : ''}</span>
               </>
             )}
           </button>

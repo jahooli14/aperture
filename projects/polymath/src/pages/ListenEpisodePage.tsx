@@ -451,22 +451,24 @@ export function ListenEpisodePage() {
             )}
 
             {/* Outside lens & verified sources */}
-            {episode.outside_lens && (
+            {(episode.outside_lens || (episode.sources && episode.sources.length > 0)) && (
               <div className="space-y-2">
-                <div
-                  className="flex items-start gap-2.5 text-[14px] leading-snug"
-                  style={{ color: 'var(--brand-text-secondary)' }}
-                >
-                  <Compass size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
-                  <span>
-                    <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
-                      Outside views:
-                    </strong>{' '}
-                    {episode.outside_lens}
-                  </span>
-                </div>
+                {episode.outside_lens && (
+                  <div
+                    className="flex items-start gap-2.5 text-[14px] leading-snug"
+                    style={{ color: 'var(--brand-text-secondary)' }}
+                  >
+                    <Compass size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--mut)' }} />
+                    <span>
+                      <strong className="font-semibold" style={{ color: 'var(--txt)' }}>
+                        Outside views:
+                      </strong>{' '}
+                      {episode.outside_lens}
+                    </span>
+                  </div>
+                )}
                 {episode.sources && episode.sources.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pl-6">
+                  <div className={`flex flex-wrap gap-1.5 ${episode.outside_lens ? 'pl-6' : ''}`}>
                     {episode.sources.map((src, idx) => (
                       <a
                         key={`${src.url}-${idx}`}
