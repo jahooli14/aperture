@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useState } from 'react'
+import { Loader2 } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 
 const MAX = 1200
@@ -72,9 +73,9 @@ export function TakeBriefRow() {
           <button
             onClick={() => save(draft)}
             disabled={!loaded || busy || !dirty}
-            className="solid-button !min-h-[40px] !text-[14px]"
+            className="solid-button !min-h-[40px] !text-[14px] inline-flex items-center gap-1.5"
           >
-            {busy ? 'Saving…' : 'Save'}
+            {busy ? <><Loader2 size={14} className="animate-spin" aria-hidden /> Saving…</> : 'Save'}
           </button>
         </div>
       </div>

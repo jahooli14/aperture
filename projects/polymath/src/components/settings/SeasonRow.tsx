@@ -270,10 +270,10 @@ export function SeasonRow() {
               <button
                 onClick={() => { void save() }}
                 disabled={saving}
-                className="px-4 py-2 text-[13px] font-semibold rounded-lg"
+                className="px-4 py-2 text-[13px] font-semibold rounded-lg inline-flex items-center gap-1.5 disabled:opacity-50"
                 style={{ background: 'rgba(var(--brand-primary-rgb),0.16)', color: 'rgb(var(--brand-primary-rgb))' }}
               >
-                {saving ? 'Saving…' : 'Save'}
+                {saving ? <><Loader2 size={13} className="animate-spin" aria-hidden /> Saving…</> : 'Save'}
               </button>
             </div>
           </div>

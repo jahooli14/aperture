@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
+import { Loader2, LogOut } from 'lucide-react'
 import { api } from '../lib/apiClient'
 import { supabase } from '../lib/supabase'
 import { useThemeStore } from '../stores/useThemeStore'
@@ -359,9 +359,9 @@ export function SettingsPage() {
                     <button
                       onClick={handleSaveBrief}
                       disabled={!briefLoaded || briefSaving || !briefDirty}
-                      className="solid-button min-h-[44px] !text-[14px]"
+                      className="solid-button min-h-[44px] !text-[14px] inline-flex items-center gap-1.5"
                     >
-                      {briefSaving ? 'Saving…' : 'Save'}
+                      {briefSaving ? <><Loader2 size={14} className="animate-spin" aria-hidden /> Saving…</> : 'Save'}
                     </button>
                   </div>
                 </div>

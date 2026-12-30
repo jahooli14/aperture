@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useEffect } from 'react'
-import { Edit } from 'lucide-react'
+import { Edit, Loader2 } from 'lucide-react'
 import { Button } from '../ui/button'
 import {
   BottomSheet,
@@ -159,9 +159,9 @@ export function EditArticleDialog({ article, open, onOpenChange }: EditArticleDi
               type="submit"
               disabled={loading || !formData.title.trim()}
               variant="tinted"
-              className="w-full touch-manipulation"
+              className="w-full touch-manipulation inline-flex items-center justify-center gap-2"
             >
-              {loading ? 'Saving…' : 'Save changes'}
+              {loading ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Saving…</> : 'Save changes'}
             </Button>
           </BottomSheetFooter>
         </form>

@@ -18,6 +18,7 @@ import {
   Download,
   FileText,
   Headphones,
+  Loader2,
   Mic,
   Pause,
   PenLine,
@@ -878,13 +879,13 @@ export function VennEpisodePlayer({
                           type="button"
                           disabled={isSaved || savingSourceUrl === src.url}
                           onClick={() => { void handleSaveSourceToReading(src.url, src.title) }}
-                          className="ml-1 pl-1.5 border-l text-[11px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-60"
+                          className="ml-1 pl-1.5 border-l inline-flex items-center gap-1 text-[11px] font-semibold transition-opacity hover:opacity-80 disabled:opacity-60"
                           style={{
                             borderColor: 'var(--edge-bold)',
                             color: isSaved ? 'rgb(var(--color-success-rgb))' : 'var(--mut)',
                           }}
                         >
-                          {isSaved ? 'Saved' : '+ Reading'}
+                          {isSaved ? 'Saved' : savingSourceUrl === src.url ? <><Loader2 size={10} className="animate-spin" aria-hidden /> Saving…</> : '+ Reading'}
                         </button>
                       </span>
                     )
@@ -971,6 +972,10 @@ export function VennEpisodePlayer({
                             {isClipped ? (
                               <>
                                 <Check size={12} aria-hidden /> Saved
+                              </>
+                            ) : clipping ? (
+                              <>
+                                <Loader2 size={11} className="animate-spin" aria-hidden /> Saving…
                               </>
                             ) : (
                               <>
@@ -1247,13 +1252,13 @@ export function VennEpisodePlayer({
                       onClick={() => {
                         void handleSaveTalkBack()
                       }}
-                      className="min-h-[40px] px-4 py-2 rounded-full text-[12px] font-semibold disabled:opacity-40 transition-transform active:scale-95"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full text-[12px] font-semibold disabled:opacity-40 transition-transform active:scale-95"
                       style={{
                         background: 'var(--txt)',
                         color: 'var(--brand-bg)',
                       }}
                     >
-                      {savingTalk ? 'Saving…' : 'Save reaction'}
+                      {savingTalk ? <><Loader2 size={13} className="animate-spin" aria-hidden /> Saving…</> : 'Save reaction'}
                     </button>
                   </div>
                 </div>

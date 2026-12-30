@@ -26,7 +26,7 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
     const location = useLocation()
     const navigate = useNavigate()
     const { lists, fetchLists, addListItem } = useListStore()
-    const { addToast } = useToast()
+    const { addToast, updateToast } = useToast()
     const [selectedListId, setSelectedListId] = useState<string | null>(null)
     const [content, setContent] = useState('')
     const [searchQuery, setSearchQuery] = useState('')
@@ -69,23 +69,27 @@ export function AddItemToListDialog({ isOpen, onOpenChange }: AddItemToListDialo
         const trimmed = content.trim()
         const alreadyOnTarget = routeListId === targetId
 
-        // Optimistic add is applied synchronously by the store; surface a clear
-        // toast naming the shelf (and handle any server failure honestly).
+        // Optimistic add is applied synchronously by the store; surface a live
+        // saving spinner that morphs into Added/Failed when the server responds.
         setIsSubmitting(true)
+        const savingToastId = addToast({
+            title: `Adding to ${targetTitle}…`,
+            loading: true,
+        })
         void addListItem({
             list_id: targetId,
             content: trimmed,
             status: 'pending'
         })
             .then(() => {
-                addToast({
+                updateToast(savingToastId, {
                     title: `Added to ${targetTitle}`,
                     variant: 'success',
                     action: alreadyOnTarget ? undefined : { label: 'Open', onClick: () => navigate(`/lists/${targetId}`) },
                 })
             })
             .catch(() => {
-                addToast({
+                updateToast(savingToastId, {
                     title: `Couldn't add to ${targetTitle}`,
                     description: 'Try again in a moment.',
                     variant: 'destructive',

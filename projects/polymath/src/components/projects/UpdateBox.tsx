@@ -57,9 +57,9 @@ export function UpdateBox({ project, label, onAddMade }: {
         <InFieldMic onTranscript={t => setText(c => (c ? `${c} ${t}` : t))} maxDuration={120} />
       </div>
       {problem && <StuckHelp projectId={project.id} problem={problem} waiting={saving} onClose={() => setProblem(null)} />}
-      {saving && !text.trim() && !problem && (
+      {saving && !problem && (
         <p className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--brand-text-secondary)' }} aria-live="polite">
-          <Loader2 size={13} className="animate-spin" /> Saved. Reading it against what you said before…
+          <Loader2 size={13} className="animate-spin" /> Saving your update…
         </p>
       )}
       {text.trim() && (

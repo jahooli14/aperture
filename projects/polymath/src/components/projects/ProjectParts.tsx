@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Loader2 } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { haptic } from '../../utils/haptics'
 import { useProjectStore } from '../../stores/useProjectStore'
@@ -72,7 +72,7 @@ export function ProjectParts({ project }: { project: { id: string; metadata?: un
         </div>
         <textarea id="parts-draft" value={draft} onChange={e => setDraft(e.target.value)} rows={8} className="field w-full px-3 py-2 text-[15px] resize-none" placeholder={'Chapter 1\nChapter 2\nFinal pass'} />
         <div className="flex items-center gap-3">
-          <button className="neon-button px-3 py-1.5 text-[13px] font-medium disabled:opacity-50" disabled={saving || !draft.trim()} onClick={() => { void save() }}>{saving ? 'Saving…' : 'Save'}</button>
+          <button className="neon-button px-3 py-1.5 text-[13px] font-medium inline-flex items-center gap-1.5 disabled:opacity-50" disabled={saving || !draft.trim()} onClick={() => { void save() }}>{saving ? <><Loader2 size={13} className="animate-spin" aria-hidden /> Saving…</> : 'Save'}</button>
           <button className="text-[13px] min-h-[40px]" style={{ color: 'rgb(var(--brand-primary-rgb))' }} onClick={() => setEditing(false)}>cancel</button>
         </div>
         {note && <p className="text-[13px]" style={{ color: 'var(--brand-text-secondary)' }}>{note}</p>}

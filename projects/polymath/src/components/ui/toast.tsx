@@ -1,5 +1,5 @@
 import * as React from "react"
-import { X } from "lucide-react"
+import { Loader2, X } from "lucide-react"
 import { cn } from "../../lib/utils"
 
 export interface Toast {
@@ -7,6 +7,8 @@ export interface Toast {
   title?: string
   description?: string
   variant?: "default" | "destructive" | "success"
+  /** Renders a live spinner and keeps the toast visible until updated or dismissed. */
+  loading?: boolean
   duration?: number
   action?: {
     label: string
@@ -16,7 +18,8 @@ export interface Toast {
 
 interface ToastContextValue {
   toasts: Toast[]
-  addToast: (toast: Omit<Toast, "id">) => void
+  addToast: (toast: Omit<Toast, "id">) => string
+  updateToast: (id: string, toast: Omit<Toast, "id">) => void
   removeToast: (id: string) => void
 }
 
@@ -25,20 +28,28 @@ const ToastContext = React.createContext<ToastContextValue | undefined>(undefine
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<Toast[]>([])
   const [removingIds, setRemovingIds] = React.useState<Set<string>>(new Set())
-  const timersRef = React.useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
+  const timersRef = React.useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
+  const fadeTimersRef = React.useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
 
   React.useEffect(() => () => {
     timersRef.current.forEach(t => clearTimeout(t))
     timersRef.current.clear()
+    fadeTimersRef.current.forEach(t => clearTimeout(t))
+    fadeTimersRef.current.clear()
   }, [])
 
   const removeToast = React.useCallback((id: string) => {
+    const existing = timersRef.current.get(id)
+    if (existing) {
+      clearTimeout(existing)
+      timersRef.current.delete(id)
+    }
     // Mark as removing to trigger fade-out animation
     setRemovingIds((prev) => new Set(prev).add(id))
 
     // Actually remove after animation completes (500ms)
     const t = setTimeout(() => {
-      timersRef.current.delete(t)
+      fadeTimersRef.current.delete(t)
       setToasts((prev) => prev.filter((toast) => toast.id !== id))
       setRemovingIds((prev) => {
         const next = new Set(prev)
@@ -46,25 +57,49 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         return next
       })
     }, 500)
-    timersRef.current.add(t)
+    fadeTimersRef.current.add(t)
   }, [])
 
-  const addToast = React.useCallback((toast: Omit<Toast, 'id'>) => {
-    const id = Math.random().toString(36).substring(2, 9)
-    setToasts((prev) => [...prev, { ...toast, id }])
-
-    // Auto remove after duration (default 3s for quicker feedback)
-    // Success messages with actionable info get slightly longer (4s)
+  const scheduleAutoRemove = React.useCallback((id: string, toast: Omit<Toast, "id">) => {
+    const existing = timersRef.current.get(id)
+    if (existing) {
+      clearTimeout(existing)
+      timersRef.current.delete(id)
+    }
+    if (toast.loading && toast.duration === undefined) return
     const defaultDuration = toast.action ? 6000 : (toast.variant === 'success' && toast.description ? 4000 : 3000)
     const duration = toast.duration ?? defaultDuration
     if (duration > 0) {
       const t = setTimeout(() => {
-        timersRef.current.delete(t)
+        timersRef.current.delete(id)
         removeToast(id)
       }, duration)
-      timersRef.current.add(t)
+      timersRef.current.set(id, t)
     }
   }, [removeToast])
+
+  const addToast = React.useCallback((toast: Omit<Toast, 'id'>): string => {
+    const id = Math.random().toString(36).substring(2, 9)
+    setToasts((prev) => [...prev, { ...toast, id }])
+    scheduleAutoRemove(id, toast)
+    return id
+  }, [scheduleAutoRemove])
+
+  const updateToast = React.useCallback((id: string, toast: Omit<Toast, 'id'>) => {
+    setRemovingIds((prev) => {
+      if (!prev.has(id)) return prev
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
+    setToasts((prev) => {
+      const exists = prev.some((t) => t.id === id)
+      return exists
+        ? prev.map((t) => (t.id === id ? { ...toast, id } : t))
+        : [...prev, { ...toast, id }]
+    })
+    scheduleAutoRemove(id, toast)
+  }, [scheduleAutoRemove])
 
   // Dev only: lets scripts/screenshots/shoot.cjs show a toast without a real action.
   React.useEffect(() => {
@@ -73,7 +108,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, [addToast])
 
   return (
-    <ToastContext.Provider value={{ toasts, addToast, removeToast }}>
+    <ToastContext.Provider value={{ toasts, addToast, updateToast, removeToast }}>
       {children}
       <ToastContainer toasts={toasts} removingIds={removingIds} removeToast={removeToast} />
     </ToastContext.Provider>
@@ -113,8 +148,14 @@ function ToastItem({ toast, isRemoving, onClose }: { toast: Toast; isRemoving: b
     })
   }, [])
 
-  // Hard pastel blocks with ink text: rose for trouble, mint for done, sky otherwise.
-  const tint = toast.variant === "destructive" ? 'var(--rose)' : toast.variant === "success" ? 'var(--mint)' : 'var(--sky)'
+  // Hard pastel blocks with ink text: rose for trouble, mint for done, butter for live saving, sky otherwise.
+  const tint = toast.variant === "destructive"
+    ? 'var(--rose)'
+    : toast.variant === "success"
+      ? 'var(--mint)'
+      : toast.loading
+        ? 'var(--butter)'
+        : 'var(--sky)'
 
   return (
     <div
@@ -125,20 +166,25 @@ function ToastItem({ toast, isRemoving, onClose }: { toast: Toast; isRemoving: b
       )}
       style={{ background: tint, color: 'var(--ink)', borderRadius: 'var(--brand-radius)' }}
     >
-      <div className="grid gap-1 min-w-0 flex-1">
-        {toast.title && <div className="text-sm font-semibold leading-snug">{toast.title}</div>}
-        {toast.description && (
-          <div className="text-sm leading-snug">{toast.description}</div>
+      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+        {toast.loading && (
+          <Loader2 className="h-4 w-4 animate-spin flex-shrink-0 mt-0.5" aria-hidden />
         )}
-        {toast.action && (
-          <button
-            onClick={() => { toast.action!.onClick(); onClose() }}
-            className="text-sm font-bold mt-1.5 text-left active:opacity-60 transition-opacity min-h-[28px]"
-            style={{ color: 'var(--ink)', textDecoration: 'underline' }}
-          >
-            {toast.action.label}
-          </button>
-        )}
+        <div className="grid gap-1 min-w-0 flex-1">
+          {toast.title && <div className="text-sm font-semibold leading-snug">{toast.title}</div>}
+          {toast.description && (
+            <div className="text-sm leading-snug">{toast.description}</div>
+          )}
+          {toast.action && (
+            <button
+              onClick={() => { toast.action!.onClick(); onClose() }}
+              className="text-sm font-bold mt-1.5 text-left active:opacity-60 transition-opacity min-h-[28px]"
+              style={{ color: 'var(--ink)', textDecoration: 'underline' }}
+            >
+              {toast.action.label}
+            </button>
+          )}
+        </div>
       </div>
       <button
         onClick={onClose}

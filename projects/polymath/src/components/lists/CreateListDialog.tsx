@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { useListStore } from '../../stores/useListStore'
-import { Film, Music, Monitor, Book, MapPin, Gamepad2, Box, Calendar, Quote } from 'lucide-react'
+import { Film, Music, Monitor, Book, MapPin, Gamepad2, Box, Calendar, Quote, Loader2 } from 'lucide-react'
 import {
     BottomSheet,
     BottomSheetContent,
@@ -114,9 +114,9 @@ export function CreateListDialog({ open, onOpenChange }: Props) {
                         <Button
                             type="submit"
                             disabled={!title.trim() || loading}
-                            className="w-full h-12 neon-button font-bold disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
+                            className="w-full h-12 neon-button font-bold inline-flex items-center justify-center gap-2 disabled:opacity-30 disabled:cursor-not-allowed rounded-xl"
                         >
-                            {loading ? 'Creating…' : 'Create list'}
+                            {loading ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Creating…</> : 'Create list'}
                         </Button>
                     </BottomSheetFooter>
                 </form>

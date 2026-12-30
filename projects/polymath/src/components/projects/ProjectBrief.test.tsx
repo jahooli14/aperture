@@ -5,7 +5,7 @@ const post = vi.fn().mockResolvedValue({})
 vi.mock('../../lib/apiClient', () => ({ api: { post: (...a: unknown[]) => post(...a) } }))
 vi.mock('../home/MoveTweak', () => ({ MoveTweak: () => null }))
 vi.mock('../VoiceInput', () => ({ InFieldMic: () => <button aria-label="mic" /> }))
-vi.mock('../ui/toast', () => ({ useToast: () => ({ addToast: vi.fn() }) }))
+vi.mock('../ui/toast', () => ({ useToast: () => ({ addToast: vi.fn(() => 't1'), updateToast: vi.fn() }) }))
 vi.mock('../../stores/useProjectStore', () => ({ useProjectStore: { getState: () => ({ fetchProjects: vi.fn(), allProjects: [] }) } }))
 
 const { ProjectBrief } = await import('./ProjectBrief')

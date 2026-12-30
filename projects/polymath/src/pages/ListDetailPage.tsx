@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useState, useRef, useMemo, memo, useC
 import { createPortal } from 'react-dom'
 import { useParams, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Send, Trash2, Mic, MicOff, Check, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X, MessageSquare } from 'lucide-react'
+import { Send, Trash2, Mic, MicOff, Check, Pencil, Star, SortAsc, ChevronDown, Copy, Brain, Settings2, ToggleLeft, ToggleRight, Search, X, MessageSquare, Loader2 } from 'lucide-react'
 import {
     DndContext,
     DragOverlay,
@@ -296,18 +296,21 @@ const CompletionCelebration = ({
                                 <button
                                     onClick={handleSaveThought}
                                     disabled={savingThought}
-                                    className="on-pastel flex-1 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all"
+                                    className="on-pastel flex-1 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-60"
                                     style={{ background: 'var(--butter)', border: '1.5px solid #11152a', color: '#11152a' }}
                                 >
-                                    {savingThought
-                                        ? 'Saving...'
-                                        : thoughtText.trim() && attachedProjectId
-                                            ? 'Save & attach'
-                                            : attachedProjectId
-                                                ? 'Attach to project'
-                                                : thoughtText.trim()
-                                                    ? 'Save thought'
-                                                    : 'Done'}
+                                    {savingThought ? (
+                                        <>
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                                            <span>Saving…</span>
+                                        </>
+                                    ) : thoughtText.trim() && attachedProjectId
+                                        ? 'Save & attach'
+                                        : attachedProjectId
+                                            ? 'Attach to project'
+                                            : thoughtText.trim()
+                                                ? 'Save thought'
+                                                : 'Done'}
                                 </button>
                                 <button
                                     onClick={onClose}
@@ -1601,19 +1604,26 @@ export default function ListDetailPage() {
 
     const inferredStatus = 'pending' as const
 
+    const [addingItem, setAddingItem] = useState(false)
+
     const handleAddItem = async (e?: React.FormEvent) => {
         e?.preventDefault()
-        if (!inputText.trim() || !id) return
+        if (!inputText.trim() || !id || addingItem) return
 
         const content = inputText.trim()
         setInputText('')
+        setAddingItem(true)
         inputRef.current?.focus()
 
-        await addListItem({
-            list_id: id,
-            content,
-            status: inferredStatus
-        })
+        try {
+            await addListItem({
+                list_id: id,
+                content,
+                status: inferredStatus
+            })
+        } finally {
+            setAddingItem(false)
+        }
     }
 
     const handleVoiceTranscript = async (text: string) => {
@@ -1881,7 +1891,7 @@ export default function ListDetailPage() {
                                             </Button>
                                              <Button
                                                  type="submit"
-                                                 disabled={!inputText.trim()}
+                                                 disabled={addingItem || !inputText.trim()}
                                                  aria-label="Add to list"
                                                  className="rounded-full h-10 w-10 p-0 shrink-0 transition-all disabled:opacity-30"
                                                  style={{
@@ -1889,7 +1899,7 @@ export default function ListDetailPage() {
                                                      color: '#f7f3ea',
                                                  }}
                                              >
-                                                 <Send className="h-4 w-4" />
+                                                 {addingItem ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" />}
                                              </Button>
                                         </div>
                                     </form>

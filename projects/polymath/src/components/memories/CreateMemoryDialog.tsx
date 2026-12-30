@@ -312,7 +312,7 @@ export function CreateMemoryDialog({
       : [{ id: `item_${Date.now()}`, text: '', checked: false }]
   )
   const { createMemory } = useMemoryStore()
-  const { addToast } = useToast()
+  const { addToast, updateToast } = useToast()
   const navigate = useNavigate()
   const { isOnline } = useOfflineStore()
 
@@ -452,6 +452,11 @@ export function CreateMemoryDialog({
     // already adds an optimistic memory at the top of the list.
     resetForm()
 
+    const savingToastId = addToast({
+      title: hadPhotos ? 'Saving note & photo…' : 'Saving note…',
+      loading: true,
+    })
+
     // Run the network work in the background — never block the UI.
     void (async () => {
       try {
@@ -467,7 +472,7 @@ export function CreateMemoryDialog({
         // exact thing I'd close the app over"): every note gets the same
         // plain toast, and only one with words in it is promised a fact.
         if (wasQueued) {
-          addToast({
+          updateToast(savingToastId, {
             title: 'Saved offline',
             description: hadPhotos
               ? 'Note saved. Photo will upload once you\'re back online.'
@@ -479,15 +484,20 @@ export function CreateMemoryDialog({
           // behind the save: say so, as the voice path does.
           const savedId = newMemory.id
           const promised = findWillCome(memoryData.body, !!memoryData.checklist_items?.length)
-          addToast({
+          updateToast(savingToastId, {
             title: 'Kept.',
             description: promised ? FIND_COMING : undefined,
             variant: 'success',
             action: promised ? { label: 'See it', onClick: () => navigate(`/memories?id=${savedId}`) } : undefined,
           })
+        } else {
+          updateToast(savingToastId, {
+            title: 'Kept.',
+            variant: 'success',
+          })
         }
       } catch (error) {
-        addToast({
+        updateToast(savingToastId, {
           title: 'Failed to save',
           description: error instanceof Error ? error.message : 'Try again in a moment.',
           variant: 'destructive',
@@ -498,7 +508,7 @@ export function CreateMemoryDialog({
     return true
   }, [
     hasContent, formData, body, isChecklistMode, checklistItems,
-    selectedFiles, projectId, createMemory, addToast, resetForm, navigate,
+    selectedFiles, projectId, createMemory, addToast, updateToast, resetForm, navigate,
   ])
 
   // Auto-save on close. Closing the sheet IS the save action — no button required.

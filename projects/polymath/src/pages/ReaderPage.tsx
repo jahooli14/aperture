@@ -865,7 +865,7 @@ export function ReaderPage() {
               </p>
               <div className="flex items-center gap-2.5">
                 <button
-                  className="px-3 py-2.5 rounded-xl text-[13px] font-bold flex-1 disabled:opacity-50"
+                  className="px-3 py-2.5 rounded-xl text-[13px] font-bold flex-1 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                   style={{
                     background: 'var(--peach)',
                     border: '1.5px solid var(--ink)',
@@ -875,10 +875,10 @@ export function ReaderPage() {
                   disabled={savingVerdict}
                   onClick={async () => { if (await handleVerdict('good')) goBack() }}
                 >
-                  This was good
+                  {savingVerdict ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving…</> : 'This was good'}
                 </button>
                 <button
-                  className="px-3 py-2.5 rounded-xl text-[13px] font-semibold flex-1 disabled:opacity-50"
+                  className="px-3 py-2.5 rounded-xl text-[13px] font-semibold flex-1 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                   style={{
                     background: 'var(--brand-bg)',
                     border: '1.5px solid var(--edge-bold)',
@@ -887,7 +887,7 @@ export function ReaderPage() {
                   disabled={savingVerdict}
                   onClick={async () => { if (await handleVerdict('not_for_me')) goBack() }}
                 >
-                  Not for me
+                  {savingVerdict ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving…</> : 'Not for me'}
                 </button>
               </div>
               <button

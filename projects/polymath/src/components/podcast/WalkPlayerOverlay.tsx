@@ -458,8 +458,8 @@ export function WalkPlayerOverlay({
             className="min-h-[48px] min-w-[56px] px-3 rounded-full inline-flex items-center justify-center gap-1 font-mono text-[12px] font-semibold transition-transform active:scale-95 disabled:opacity-50"
             style={{ background: 'var(--raised)', border: '1.5px solid var(--edge-bold)', color: 'var(--txt)' }}
           >
-            <Bookmark size={14} aria-hidden />
-            <span>Clip</span>
+            {clipping ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Bookmark size={14} aria-hidden />}
+            <span>{clipping ? 'Saving…' : 'Clip'}</span>
           </button>
         </div>
 

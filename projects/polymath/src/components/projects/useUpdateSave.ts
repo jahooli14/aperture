@@ -66,7 +66,7 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
   // A second tap before the box has emptied must not send it again.
   const lastSent = useRef<{ text: string; at: number } | null>(null)
   const mounted = useRef(true)
-  const { addToast } = useToast()
+  const { addToast, updateToast } = useToast()
   const repeating = !!(project.metadata as { cycle?: unknown } | undefined)?.cycle
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
@@ -105,6 +105,10 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
     const keep = (t: string) => { try { localStorage.setItem(pendingKey, JSON.stringify({ text: t, at: Date.now() })) } catch { /* private window */ } }
     inFlight.current++
     setSaving(true)
+    const savingToastId = addToast({
+      title: `Saving to ${title}…`,
+      loading: true,
+    })
     void saveUpdateInBackground(said, title, repeating, {
       post: t => (api.post('utilities?resource=project-update', { project_id: id, text: t }, { timeout: 60_000 }) as Promise<UpdateReply>)
         .catch((e: unknown) => {
@@ -133,16 +137,23 @@ export function useUpdateSave(project: Project, onAddMade?: () => void, opts: { 
         window.dispatchEvent(new CustomEvent('project-space-changed', { detail: { projectId: id } }))
       },
       toast: t => {
-        // On the project page the brief shows what came back; a toast is only
-        // for something to act on (a ticked row, "Mark it done") or a failure.
-        if (opts.inPlace && t.variant === 'success' && !t.offerDone && !t.description?.startsWith('Ticked')) return
-        addToast({
-        title: t.title,
-        description: t.description,
-        variant: t.variant,
-        action: t.offerDone
-          ? { label: 'Mark it done', onClick: () => { void useProjectStore.getState().updateProject(id, { status: 'completed' }) } }
-          : t.variant === 'success' && onAddMade ? { label: 'Add a photo', onClick: onAddMade } : undefined,
+        // On the project page the brief shows what came back; morph the saving
+        // spinner into a brief confirmation toast (or full actionable toast).
+        if (opts.inPlace && t.variant === 'success' && !t.offerDone && !t.description?.startsWith('Ticked')) {
+          updateToast(savingToastId, {
+            title: t.title,
+            variant: 'success',
+            duration: 2200,
+          })
+          return
+        }
+        updateToast(savingToastId, {
+          title: t.title,
+          description: t.description,
+          variant: t.variant,
+          action: t.offerDone
+            ? { label: 'Mark it done', onClick: () => { void useProjectStore.getState().updateProject(id, { status: 'completed' }) } }
+            : t.variant === 'success' && onAddMade ? { label: 'Add a photo', onClick: onAddMade } : undefined,
         })
       },
     }).finally(() => {

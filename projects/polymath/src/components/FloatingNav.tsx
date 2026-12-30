@@ -67,7 +67,7 @@ export function FloatingNav() {
   const isKeyboardVisible = useKeyboardVisible()
   const { addOptimisticMemory, replaceOptimisticMemory, removeOptimisticMemory, createMemory } = useMemoryStore()
   const { addOfflineCapture } = useOfflineSync()
-  const { addToast } = useToast()
+  const { addToast, updateToast } = useToast()
   const navigate = useNavigate()
   const { user } = useAuthContext()
 
@@ -161,10 +161,10 @@ export function FloatingNav() {
     }
 
     if (imageFile) {
-      addToast({
+      const savingToastId = addToast({
         title: 'Saving note…',
         description: 'Uploading photo.',
-        variant: 'default',
+        loading: true,
       })
       try {
         const created = await createMemory({
@@ -173,7 +173,7 @@ export function FloatingNav() {
           ...(projectId ? { source_reference: { type: 'project' as const, id: projectId } } : {}),
         })
         if (created?.tags?.includes('offline-pending')) {
-          addToast({
+          updateToast(savingToastId, {
             title: 'Queued for sync',
             description: 'Will process when back online.',
             variant: 'default',
@@ -187,7 +187,7 @@ export function FloatingNav() {
         }
         const willFind = Boolean(savedId && findWillCome(text, false))
         if (willFind) waitForFind()
-        addToast({
+        updateToast(savingToastId, {
           title: projectId ? 'Kept on this project.' : 'Kept.',
           description: willFind ? FIND_COMING : undefined,
           variant: 'success',
@@ -195,7 +195,7 @@ export function FloatingNav() {
         })
       } catch (error) {
         console.error('Failed to capture photo note:', error)
-        addToast({
+        updateToast(savingToastId, {
           title: 'Failed to save',
           description: 'Couldn\'t save the note — try again in a moment.',
           variant: 'destructive',
@@ -207,10 +207,10 @@ export function FloatingNav() {
     // IMMEDIATELY show optimistic memory
     const tempId = addOptimisticMemory(text)
 
-    // Show immediate feedback
-    addToast({
+    // Show immediate spinning saving indicator until the server responds
+    const savingToastId = addToast({
       title: 'Saving note…',
-      variant: 'default',
+      loading: true,
     })
 
     try {
@@ -271,7 +271,7 @@ export function FloatingNav() {
         const savedId = data.memory?.id as string | undefined
         const willFind = Boolean(savedId && findWillCome(text, false))
         if (willFind) waitForFind()
-        addToast({
+        updateToast(savingToastId, {
           title: projectId ? 'Kept on this project.' : 'Kept.',
           description: willFind ? FIND_COMING : undefined,
           variant: 'success',
@@ -280,7 +280,7 @@ export function FloatingNav() {
       } else {
         // Offline: queue for later but keep optimistic memory
         await addOfflineCapture(text, projectId ? `project:${projectId}` : null)
-        addToast({
+        updateToast(savingToastId, {
           title: 'Queued for sync',
           description: 'Will process when back online.',
           variant: 'default',
@@ -300,7 +300,7 @@ export function FloatingNav() {
         // True network error - queue for offline sync
         try {
           await addOfflineCapture(text, projectId ? `project:${projectId}` : null)
-          addToast({
+          updateToast(savingToastId, {
             title: 'Queued for sync',
             description: 'Will process when back online.',
             variant: 'default',
@@ -310,7 +310,7 @@ export function FloatingNav() {
           console.error('Failed to queue offline:', offlineError)
           // Remove optimistic memory if complete failure
           removeOptimisticMemory(tempId)
-          addToast({
+          updateToast(savingToastId, {
             title: 'Failed to save',
             description: 'Couldn\'t queue for offline. Try again in a moment.',
             variant: 'destructive',
@@ -319,7 +319,7 @@ export function FloatingNav() {
       } else {
         // API error while online - show the error to user, don't queue
         removeOptimisticMemory(tempId)
-        addToast({
+        updateToast(savingToastId, {
           title: 'Failed to save',
           description: errorMessage.includes('not available')
             ? 'Service is briefly unavailable — try again in a moment.'

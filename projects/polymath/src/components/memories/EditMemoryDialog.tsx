@@ -14,7 +14,7 @@ import {
 import { Input } from '../ui/input'
 import { useMemoryStore } from '../../stores/useMemoryStore'
 import { useToast } from '../ui/toast'
-import { Image as ImageIcon, X, ChevronDown } from 'lucide-react'
+import { Image as ImageIcon, Loader2, X, ChevronDown } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useBodyEditor } from '../../hooks/useBodyEditor'
 
@@ -416,8 +416,9 @@ export function EditMemoryDialog({ memory, open, onOpenChange, onMemoryUpdated }
               type="submit"
               disabled={loading || !body.trim() || uploading}
               variant="tinted"
-              className="w-full touch-manipulation"
+              className="w-full touch-manipulation inline-flex items-center justify-center gap-2"
             >
+              {(uploading || loading) && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {uploading ? 'Uploading…' : loading ? 'Saving…' : 'Save changes'}
             </Button>
             <Button

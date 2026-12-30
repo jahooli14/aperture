@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BookmarkMinus, Check } from 'lucide-react'
+import { BookmarkMinus, Check, Loader2 } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -206,7 +206,7 @@ export function PutDownModal({
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] px-5 rounded-xl text-[14px] font-bold transition-transform active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-60"
+              className="min-h-[44px] px-5 rounded-xl text-[14px] font-bold inline-flex items-center justify-center gap-2 transition-transform active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-60"
               style={{
                 background: '#11152a',
                 color: '#f7f3ea',
@@ -214,7 +214,7 @@ export function PutDownModal({
                 boxShadow: '2px 2px 0 rgba(17, 21, 42, 0.3)',
               }}
             >
-              {saving ? 'Saving…' : likelihood === 'likely' ? 'Pause for later' : 'Put it down'}
+              {saving ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Saving…</> : likelihood === 'likely' ? 'Pause for later' : 'Put it down'}
             </button>
           </div>
         </form>

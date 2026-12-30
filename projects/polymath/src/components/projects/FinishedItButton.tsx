@@ -7,7 +7,7 @@
 
 import { isGraveyard } from '../../utils/projectStatus'
 import { useMemo, useState } from 'react'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight, Check, Loader2 } from 'lucide-react'
 import { api } from '../../lib/apiClient'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useToast } from '../ui/toast'
@@ -122,7 +122,7 @@ export function FinishedItButton({ project }: { project: Project }) {
           className="w-full min-h-[44px] text-[15px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
           style={{ color: 'var(--brand-text-secondary)' }}
         >
-          <Check className="h-4 w-4" />
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
           {saving ? 'Saving…' : 'Finished it'}
         </button>
       ) : (
@@ -160,17 +160,26 @@ export function FinishedItButton({ project }: { project: Project }) {
                 onClick={() => { void finishInto(target) }}
                 className="quiet-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold disabled:opacity-50"
               >
-                <span>Finish into {target.title}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                {saving ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                    <span>Saving…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Finish into {target.title}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </>
+                )}
               </button>
             ))}
             <button
               type="button"
               disabled={saving}
               onClick={() => { void finish() }}
-              className="quiet-pill px-3.5 py-2 text-[13px] font-medium disabled:opacity-50"
+              className="quiet-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium disabled:opacity-50"
             >
-              Just mark Done
+              {saving ? <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Saving…</> : 'Just mark Done'}
             </button>
           </div>
         </div>
