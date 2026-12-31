@@ -32,9 +32,9 @@ export const FORMULA_SHAPES: ReadonlySet<TakeShape> = new Set(['setup_question',
 
 /** What the draft is told each asked shape is. */
 export const SHAPE_BRIEFS: Record<AskedShape, string> = {
-  plain_fact: 'form "fact". One true thing from the world, told straight in one or two sentences. Do NOT add a sentence tying it back to them; the fact must be so plainly about their thing that it needs none.',
-  one_line: 'form "fact". One sentence about their own thing, seen from a new side. No outside fact, no question, no set-up.',
-  bare_question: 'form "thought_experiment". One short question and nothing else: one sentence, no set-up before it, not opening on "If", "When" or "As".',
+  plain_fact: 'form "fact". One surprising, true mechanism or outcome from the world, told straight in one or two sentences, that immediately reframes a live choice in their work. Never stop at a bare encyclopedia summary ("In 1938, X spent 32 days in a cave to study sleep") — deliver the twist, mechanism, or consequence that makes them rethink their own thing. Do NOT add a clumsy "the exact same discipline" bridge sentence.',
+  one_line: 'form "fact". One sharp sentence about a real tension or hidden assumption in their own thing, seen from a new side. No outside fact, no question, no set-up.',
+  bare_question: 'form "thought_experiment". One short question aimed at a real choice or trade-off in their work, and nothing else: one sentence, no set-up before it, not opening on "If", "When" or "As".',
   side_by_side: 'form "fact". Two things of theirs, said months apart, that argue or turn out to be one idea, put next to each other in one or two plain sentences of your own words. The second must change how the first reads. Never two of their lines pasted together, nothing from outside, no question, and don\'t explain what they share. If no two honestly meet, write a "one_line" instead.',
   idea: 'form "idea". One sentence saying what a thing only they would make is.',
 }

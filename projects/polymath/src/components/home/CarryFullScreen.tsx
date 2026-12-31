@@ -20,13 +20,14 @@ interface Props {
   text: string
   form: string | null | undefined
   label: string
+  projectTitle?: string | null
   from: string
   onClose: () => void
   onCarry: () => void
   onSaySomething?: () => void
 }
 
-export function CarryFullScreen({ text, form, label, from, onClose, onCarry, onSaySomething }: Props) {
+export function CarryFullScreen({ text, form, label, projectTitle, from, onClose, onCarry, onSaySomething }: Props) {
   const { seed, question } = splitSeed(text, form)
   const [askShown, setAskShown] = useState(!question)
 
@@ -46,9 +47,16 @@ export function CarryFullScreen({ text, form, label, from, onClose, onCarry, onS
       className="fixed inset-0 z-[200] flex flex-col px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
       style={{ background: 'var(--brand-bg)', color: 'var(--txt)' }}
     >
-      <div className="flex items-center justify-between">
-        <p className="eyebrow">{label}</p>
-        <button type="button" onClick={onClose} aria-label="Close" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full" style={{ color: 'var(--brand-text-secondary)' }}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="eyebrow">{label}</p>
+          {projectTitle && (
+            <p className="text-[14px] font-semibold mt-1 truncate" style={{ color: 'var(--brand-text-secondary)' }}>
+              {projectTitle}
+            </p>
+          )}
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full shrink-0" style={{ color: 'var(--brand-text-secondary)' }}>
           <X className="h-6 w-6" />
         </button>
       </div>

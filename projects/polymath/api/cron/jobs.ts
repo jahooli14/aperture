@@ -388,7 +388,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // means the plain wording.
         const { data: openTake } = await supabase
           .from('sparks')
-          .select('text')
+          .select('id, text')
           .eq('user_id', schedule.user_id)
           .not('shown_at', 'is', null)
           .is('answered_at', null)
@@ -402,7 +402,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           .eq('user_id', schedule.user_id)
           .eq('state', 'live')
           .limit(1)
-        const copy = voiceReminderCopy({ take: openTake?.[0]?.text ?? null, project: liveProject?.[0]?.title ?? null })
+        const takeRow = openTake?.[0] as { id?: string; text?: string | null } | undefined
+        const copy = voiceReminderCopy({ take: takeRow?.text ?? null, project: liveProject?.[0]?.title ?? null })
+        const targetUrl = takeRow?.id ? `/?take=${encodeURIComponent(takeRow.id)}` : '/'
 
         let anySent = false
         for (const sub of subscriptions) {
@@ -413,7 +415,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }, JSON.stringify({
               title: copy.title,
               body: copy.body,
-              url: '/',
+              url: targetUrl,
             }))
             anySent = true
             results.sent++

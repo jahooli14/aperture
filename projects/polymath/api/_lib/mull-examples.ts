@@ -37,13 +37,13 @@ export const GOOD_EXAMPLES: readonly MullExample[] = [
     question: 'Which part of the cello would have to be swapped before next month is a different cello?',
   },
   {
-    move: 'fact -- one true, well-known fact told straight, with no sentence tying it back to them',
+    move: 'fact -- one true, well-known mechanism told straight so the craft consequence is unmistakable',
     evidence: [
       { where: 'note, 5 April 2024', text: 'a good map is one that leaves things out' },
       { where: 'project "Walking guide"', text: 'every route on one folded sheet' },
     ],
-    outside: "Harry Beck's 1933 London Underground (Tube) map kept the order of the stations and dropped the real distances.",
-    question: "Harry Beck's 1933 Tube map kept the order of the stations and dropped the distances.",
+    outside: "Harry Beck's 1933 London Underground (Tube) map dropped real distances and kept only station order; people stopped getting lost once the map stopped being accurate.",
+    question: "Harry Beck's 1933 Tube map dropped real distances and kept only station order. People stopped getting lost once the map stopped being accurate.",
   },
   {
     move: 'side by side -- two things of theirs said apart, put next to each other, nothing explained',
@@ -105,6 +105,10 @@ export const BAD_EXAMPLES: readonly BadExample[] = [
   {
     question: 'A woman spends forty years tuning one cello. If the last string she fits is the one she started with, which year did she actually finish?',
     why: 'Showing off: an invented character and a riddle. Say the real thing plainly or leave it out.',
+  },
+  {
+    question: 'In 1953, a botanist spent six months inside a dark greenhouse measuring fern spores.',
+    why: 'Bare encyclopedia trivia with no twist, mechanism, or consequence. It leaves the reader thinking "so what?" with nothing to turn over about their work.',
   },
 ]
 

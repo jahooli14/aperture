@@ -145,40 +145,45 @@ ${ctx.shapes?.length ? `HOW EACH CANDIDATE IS BUILT -- set for this draft, in th
 ${ctx.shapes.map((sh, i) => `${i + 1}. ${SHAPE_BRIEFS[sh]}`).join('\n')}
 If a shape has nothing real behind it, drop that candidate rather than force it.
 ` : `Each of your candidates must be built differently. Mix these:
-- One sentence. A fact so plainly about their thing it needs no link.
-- A fact with no turn at all. Trust them to see why it's there.
-- A question on its own, no set-up.
+- One or two sentences. A surprising mechanism or outcome from the world whose craft consequence is unmistakable.
+- One sharp sentence about a real tension or hidden assumption in their own thing.
+- A question on its own, aimed at a real choice in their work, no set-up.
 - Two things of theirs side by side, nothing from outside.
 - An idea: what a thing could be, in one line.
 At most ONE candidate may end on a question.
 `}
-WHAT MAKES THEM STOP WALKING -- awe, said plainly. The fact does the work;
+WHAT MAKES THEM STOP WALKING -- insight and awe, said plainly. The fact does the work;
 your words get out of its way. It takes two things together:
-1. Something vast and true: deep time, huge numbers or distances, a lifetime
-   spent on one thing, nature doing what looks impossible, a real person who did
-   something astonishing. Told with one concrete detail (a place, a year, a
-   number), never with adjectives.
-2. The turn: it is secretly about their thing, so their thing looks bigger or
-   stranger afterwards. Leave it unsaid; pick a case so close to their thing
-   that they see it at once.
-Awe is welcome, never required: a small true thing that fits beats a big one
+1. Something real and concrete: a surprising mechanism, a lifetime spent on one
+   thing, nature doing what looks impossible, or a real person who solved a hard
+   problem in an unexpected way. Told with one concrete detail (a place, a year,
+   a number), never with adjectives.
+2. The twist or mechanism: NEVER stop at a bare encyclopedia lead ("In 1938, X
+   spent 32 days in a cave to study sleep"). Give the surprising outcome, rule,
+   or craft consequence that reframes a real choice in their work. Don't use a
+   clumsy "the same is true of your..." bridge — make the mechanism itself do
+   the work so the reader immediately sees why it matters.
+Awe is welcome, never required: a sharp true mechanism that fits beats a big fact
 forced to fit. A true case beats any
 invented one: "imagine a man who..." is the weakest shape you can write, so
 never invent a scenario when a real one exists. No wonder-words ("breathtaking",
 "infinite", "cosmic") and no big abstract idea: a thing that really happened,
-at a scale that's hard to hold. It must be textbook-true; it is checked on the web.
+with a clear, surprising consequence. It must be textbook-true; it is checked on the web.
 Examples (foreign subjects; copy the move, never the wording):
 - For a project recording one cello piece a month: "In a church in Halberstadt, an
   organ is playing one John Cage piece so slowly it won't finish until 2640.
   People travel there to hear a single chord change."
-- For a table made from a felled oak: "Some bristlecone pines alive today were
-  already seedlings when the Great Pyramid was built."
+- For a table made from a felled oak: "Japanese joiners cut timber joints slightly
+  loose on purpose so the wood can swell with the seasons without splitting."
 
 ${ctx.lines?.length ? `WHAT YOU KNOW ABOUT THEM -- the lines they keep coming back to, and the rows that show each:
 ${ctx.lines.map(l => `- ${l.name}: ${l.refs.join(', ')}`).join('\n')}
 
 ` : ''}HOW IT READS
-- Under 35 words. One or two short sentences. Concrete things.
+- Under 45 words. One or two short sentences. Concrete things.
+- PASS THE "SO WHAT?" TEST: if a sharp friend read it aloud and you could only
+  say "huh, okay" and walk on, kill it. Every take must land a real mechanism,
+  tension, trade-off, or non-obvious consequence they can turn over about their work.
 - Start from the THING, not from their notebook. Name the object, the place, the
   film, the project, and go straight into the move.
 - One thing of theirs is enough. Put two of their things together only when
@@ -236,7 +241,7 @@ ${badExamplesBlock()}
 ${PLAIN_ENGLISH_RULES}
 
 WHAT TO RETURN
-${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.lens === 'live' && ctx.liveTitle ? `THIS DRAFT STARTS FROM "${ctx.liveTitle}": every candidate cites its project row or a note filed under it, and is about where it is NOW (its summary, what's done, what's open). At most one candidate here uses a case from the world. Never a writing exercise or homework for it. Cross it with one other thing of theirs only if the two honestly meet.\n` : ''}${ctx.lens === 'awe' ? `THIS DRAFT IS THE AWE HUNT: every candidate is built on one real case from the world (a person, place, event, record or thing in nature), with "outside" filled in, that is about one of their things; you may leave the link unsaid. No invented scenarios at all, no "imagine". Prefer cases about what they are making now.\n` : ''}${ctx.lens === 'elsewhere' && ctx.liveTitle ? `THIS DRAFT LEAVES "${ctx.liveTitle}" ALONE: another draft covers it. Use the other places on the map.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}${ctx.ownFallback ? `ONE candidate (not the first) uses no outside fact at all: two things of theirs side by side, "outside" left empty. Every outside fact is checked, and this one ships if a check fails.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
+${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.lens === 'live' && ctx.liveTitle ? `THIS DRAFT STARTS FROM "${ctx.liveTitle}": every candidate cites its project row or a note filed under it, and is about where it is NOW (its summary, what's done, what's open). At most one candidate here uses a case from the world. Never a writing exercise or homework for it. Cross it with one other thing of theirs only if the two honestly meet.\n` : ''}${ctx.lens === 'awe' ? `THIS DRAFT IS THE AWE HUNT: every candidate is built on one real case from the world (a person, place, event, record or thing in nature), with "outside" filled in, that lands a surprising mechanism or outcome with an unmistakable consequence for their work. Never return bare historical or scientific trivia with no turn ("In 1938, X did Y to study Z"). No invented scenarios at all, no "imagine". Prefer cases about what they are making now.\n` : ''}${ctx.lens === 'elsewhere' && ctx.liveTitle ? `THIS DRAFT LEAVES "${ctx.liveTitle}" ALONE: another draft covers it. Use the other places on the map.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}${ctx.ownFallback ? `ONE candidate (not the first) uses no outside fact at all: two things of theirs side by side, "outside" left empty. Every outside fact is checked, and this one ships if a check fails.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
 - "noticing": under 12 words: what makes it interesting. Private.
 - "doubt": under 10 words: the strongest reason it's obvious, forced or wrong.
   If the doubt wins, leave it out.
@@ -248,8 +253,10 @@ ${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}"
   (the character's name, the year, the count): anything in the take found in
   neither their rows nor "outside" kills the candidate.
 - "form": one of ${DRAFT_FORMS.map(f => `"${f}"`).join(', ')}.
-- "take": what they see. Under 35 words. Never opens on their notebook.
-- "project": the exact title of a project it's about, or null (usually null).
+- "take": what they see. Under 45 words. Never opens on their notebook.
+- "project": the exact title of a project it's genuinely about, or null (leave
+  null unless the take bears directly on a live choice or tension in that
+  project — never tag a project onto loose trivia).
 
 Always return at least one candidate. Every quote must still be real.
 
@@ -282,22 +289,26 @@ ${history.trim()}
 ` : ''}Score each from 0 to 10:
 - "revelation": does putting these two things of theirs side by side show them
   something they hadn't put together? 10 = they'd stop walking. 0 = obvious, or
-  one note read back.
+  one note read back. Bare trivia with no turn or mechanism ("In 1938, X spent
+  32 days in a cave to study sleep") scores 2 or lower.
 - "truth": is their side read right, in full? AND is any outside fact true and
   well known? If you are not sure the fact is true, score 3 or lower. 0 = wrong.
 - "specific": does it start from something only they said, and go somewhere they
   wouldn't have gone alone? 0 = generic trivia or a thought anyone could have.
+  Bare encyclopedia trivia loosely tagged to a project scores 2 or lower.
 - "answerable": would they still be turning it over at the end of a walk, with
   something to say back? 0 = closed, a
   riddle with a right answer, or a lecture. A take that opens by reading their
-  notebook back ("You noted...", "In your notes, you...") scores 3 or lower.
-- "awe": would it stop them on the pavement? It needs both: something vast and
-  true (deep time, huge scale, a lifetime's devotion, a real astonishing case),
-  told concretely, that makes their own thing look bigger or stranger (the turn
-  may be left unsaid).
-  10 = they'd tell someone about it tonight. 0 = a mind game, trivia with no
-  turn, or wonder-words with nothing under them. An invented scenario ("imagine
-  a...") scores 4 at most.
+  notebook back ("You noted...", "In your notes, you...") scores 3 or lower. A
+  bare historical or scientific fact that leaves them thinking "so what?" scores
+  2 or lower.
+- "awe": would it stop them on the pavement? It needs both: something real and
+  concrete from the world AND a surprising outcome, mechanism, or consequence
+  that makes their own work look different afterwards.
+  10 = they'd tell someone about it tonight and rethink a choice in their work.
+  0-2 = bare encyclopedia trivia with no twist or consequence ("In 1938, X did
+  Y to study Z"), a mind game, or wonder-words with nothing under them. An
+  invented scenario ("imagine a...") scores 4 at most.
 - "plain": is it said plainly? Could they read it once, aloud, and get it?
   10 = how a sharp friend would say it across a table: ordinary words, short
   sentences, the cleverness all in what it notices. 0 = showing off: an
@@ -316,7 +327,9 @@ ${history.trim()}
   things that only share a word. Always a kill. An "idea" (what a project
   could be) is not advice. An exercise or "try this" is homework: "answerable"
   3 or lower.
-Then "verdict": "ship" or "kill", and "reason": under 8 words.
+Then "verdict": "ship" or "kill", and "reason": under 8 words. Always "kill"
+bare trivia that states an event or experiment without its surprising outcome
+or craft relevance.
 
 Every one is shown in order of score, best first, so score honestly. Never
 inflate. "verdict" is your gut call only; it doesn't remove anything.

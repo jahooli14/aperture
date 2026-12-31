@@ -13,7 +13,7 @@
  */
 
 import { ThreadTrail } from './ThreadTrail'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { Bookmark, Mic } from 'lucide-react'
 import { VoiceInput } from '../VoiceInput'
@@ -119,6 +119,28 @@ export function StandingQuestion() {
   const [answering, setAnswering] = useState(false)
   const [voiceReplyAutoStart, setVoiceReplyAutoStart] = useState(false)
   const [fullScreen, setFullScreen] = useState(false)
+  const cardRef = useRef<HTMLDivElement | null>(null)
+  const handledTakeParamRef = useRef<string | null>(null)
+
+  const closeFullScreen = () => {
+    setFullScreen(false)
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('take')) {
+      url.searchParams.delete('take')
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+    }
+  }
+
+  useEffect(() => {
+    if (!spark?.id || typeof window === 'undefined') return
+    const takeParam = new URLSearchParams(window.location.search).get('take')
+    if (!takeParam || handledTakeParamRef.current === takeParam) return
+    handledTakeParamRef.current = takeParam
+    setFullScreen(true)
+    cardRef.current?.scrollIntoView?.({ behavior: 'auto', block: 'center' })
+  }, [spark?.id])
+
   const [carryingId, setCarryingId] = useState<string | null>(() => getCarrying())
   const [text, setText] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -616,7 +638,7 @@ export function StandingQuestion() {
 
 
   return reveal(
-    <div className="riso-ticket on-pastel p-4 sm:p-5" style={ticketSurfaceStyle}>
+    <div ref={cardRef} className="riso-ticket on-pastel p-4 sm:p-5" style={ticketSurfaceStyle}>
       {/* 1-line monospace header + truncated project label */}
       <div className="mb-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -886,10 +908,11 @@ export function StandingQuestion() {
           text={spark.text}
           form={spark.form}
           label={`something to think about · ${FORM_LABELS[spark.form ?? ''] ?? 'to mull'}`}
+          projectTitle={projectTitle}
           from={origin.map(x => x.title).filter(Boolean).join(' + ')}
-          onClose={() => setFullScreen(false)}
-          onCarry={() => { setCarrying(spark.id); setCarryingId(spark.id); setFullScreen(false) }}
-          onSaySomething={() => { setFullScreen(false); setStance(null); setAnswering(true) }}
+          onClose={closeFullScreen}
+          onCarry={() => { setCarrying(spark.id); setCarryingId(spark.id); closeFullScreen() }}
+          onSaySomething={() => { closeFullScreen(); setStance(null); setAnswering(true) }}
         />
       )}
 

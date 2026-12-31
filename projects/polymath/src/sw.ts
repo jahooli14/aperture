@@ -321,13 +321,19 @@ self.addEventListener('push', (event: PushEvent) => {
 
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
   event.notification.close()
-  const url = (event.notification.data as { url?: string })?.url || '/'
+  const rawUrl = (event.notification.data as { url?: string })?.url || '/'
+  const targetUrl = new URL(rawUrl, self.location.origin).href
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      const existing = clients.find((c) => new URL(c.url).pathname === url)
-      if (existing) return existing.focus()
-      return self.clients.openWindow(url)
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
+      const existing = clients.find((c) => new URL(c.url).origin === self.location.origin)
+      if (existing) {
+        if (existing.url !== targetUrl && 'navigate' in existing) {
+          await existing.navigate(targetUrl).catch(() => {})
+        }
+        return existing.focus()
+      }
+      return self.clients.openWindow(targetUrl)
     })
   )
 })
