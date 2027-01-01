@@ -327,9 +327,12 @@ describe('a name from the world the draft forgot to put in "outside"', () => {
 
 describe('awe in the judge', () => {
   const base: JudgeScore = { n: 1, revelation: 7, truth: 8, specific: 7, answerable: 7, verdict: 'ship', reason: '' }
-  it('counts double in rank, and is read when given', () => {
-    expect(judgeRank({ ...base, awe: 8 })).toBe(judgeRank(base) + 16)
+  it('counts in rank, and genuine insight outranks plainly-written trivia', () => {
+    expect(judgeRank({ ...base, awe: 8 })).toBe(judgeRank(base) + 8)
     expect(parseJudgeScores({ scores: [{ ...base, awe: 9 }] }, 1).get(1)?.awe).toBe(9)
+    const bareTrivia: JudgeScore = { n: 1, revelation: 2, truth: 10, specific: 2, answerable: 2, plain: 10, awe: 2, verdict: 'kill', reason: 'bare trivia' }
+    const realInsight: JudgeScore = { n: 2, revelation: 8, truth: 9, specific: 8, answerable: 7, plain: 6, awe: 5, verdict: 'ship', reason: 'sharp' }
+    expect(judgeRank(realInsight)).toBeGreaterThan(judgeRank(bareTrivia))
   })
   it('an older judge without it is scored as before', () => {
     expect(parseJudgeScores({ scores: [base] }, 1).get(1)?.awe).toBeUndefined()

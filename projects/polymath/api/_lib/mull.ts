@@ -477,12 +477,14 @@ export function judgePercent(s: JudgeScore): number {
   return Math.max(0, Math.min(100, Math.round(mean * 10 * (s.overreach ? 0.5 : 1))))
 }
 
-/** Revelation counts double: it is the only thing this channel is for.
- *  Awe counts double too (owner, Dec 2026: "make it truly awe inspiring"),
- *  and so does saying it plainly (owner, the next day: clever, "but said
- *  plainly"), so a showing-off take can't win on awe alone. */
+/** Revelation, specificity, and answerability dominate: a plainly-written
+ *  piece of true trivia must never outrank a genuine insight about their work.
+ *  Overreach and judge-killed verdicts are marked down hard. */
 export function judgeRank(s: JudgeScore): number {
-  return 2 * s.revelation + 2 * (s.awe ?? 0) + 2 * (s.plain ?? 0) + s.truth + s.specific + s.answerable - (s.overreach ? 40 : 0)
+  return 4 * s.revelation + 2 * s.specific + 2 * s.answerable
+    + (s.awe ?? 0) + (s.plain ?? 0) + s.truth
+    - (s.overreach ? 55 : 0)
+    - (s.verdict !== 'ship' ? 30 : 0)
 }
 
 /**

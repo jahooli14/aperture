@@ -548,13 +548,17 @@ const tokens = (u: Usage) =>
 async function draft(prompt: string, timeoutMs: number, trace: MullTrace): Promise<Candidate[]> {
   const start = Date.now()
   let usage: Usage = null
+  // Background/nightly bakes (30s budget) have nobody waiting, so let the model
+  // actually reason across the corpus before drafting. Interactive rerolls stay
+  // on 'low' to keep tap latency snappy.
+  const thinkingLevel = timeoutMs >= 20_000 ? 'medium' : 'low'
   try {
     const raw = await generateText(prompt, {
       responseFormat: 'json', model: MODEL, maxTokens: 16384,
-      thinkingLevel: 'low', timeoutMs, onUsage: u => { usage = u },
+      thinkingLevel, timeoutMs, onUsage: u => { usage = u },
     })
     const candidates = readCandidates(parseModelJson(raw))
-    trace.push(`draft: ${candidates.length} candidates in ${Date.now() - start}ms${tokens(usage)}`)
+    trace.push(`draft (${thinkingLevel}): ${candidates.length} candidates in ${Date.now() - start}ms${tokens(usage)}`)
     return candidates
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
@@ -569,7 +573,7 @@ async function judge(grounded: Grounded[], timeoutMs: number, trace: MullTrace, 
   let usage: Usage = null
   try {
     const raw = await generateText(judgePrompt(grounded, liveTitle, history), {
-      responseFormat: 'json', model: MODELS.DEFAULT_CHAT, maxTokens: 4096,
+      responseFormat: 'json', model: MODEL, maxTokens: 4096,
       thinkingLevel: 'low', timeoutMs, onUsage: u => { usage = u },
     })
     const scores = parseJudgeScores(parseModelJson(raw), grounded.length)
@@ -792,7 +796,7 @@ export async function generateMull(
         ? `judge ${s.verdict.toUpperCase()} r${s.revelation} t${s.truth} s${s.specific} a${s.answerable}${s.awe != null ? ` awe${s.awe}` : ''}${s.plain != null ? ` plain${s.plain}` : ''}${s.overreach ? ' OVERREACH' : ''}${mark(depthOf(g, s))}: ${s.reason} -- ${label(g)}`
         : `judge: no score -- ${label(g)}`)
     })
-    ranked = grounded
+    const scored = grounded
       .map((g, i) => ({ g, s: scores.get(i + 1) }))
       .filter((x): x is { g: Grounded; s: JudgeScore } => !!x.s)
       .map(x => {
@@ -811,7 +815,7 @@ export async function generateMull(
         const rested = !!liveId && echo.lastShownProjectId === liveId && touchesProject(x.g.rows, liveId)
         // Where it's from only breaks ties among takes the judge would ship.
         // Measured (Dec 2026): a killed take on the book (awe 3) led over a
-        // shipped one, on bonuses alone. The judge still never blocks.
+        // shipped one, on bonuses alone.
         const lift = x.s.verdict === 'ship' && !rested ? Math.min(MAX_LIFT, Math.round((bonus(d) + (onLive ? LIVE_BONUS : 0)) / 5)) : 0
         const rank = judgeRank(x.s) + lift
           - (oneCircle ? ONE_CIRCLE_PENALTY : 0) - formPenalty(x.g.form, formStats)
@@ -822,7 +826,17 @@ export async function generateMull(
         return { ...x, rank }
       })
       .sort((a, b) => b.rank - a.rank)
-      .map(x => x.g)
+
+    // Never pollute the bank with judge-killed or overreaching takes when
+    // shipped takes exist. Only if every single candidate was killed do we
+    // ship the single least-bad fallback so the card doesn't go empty.
+    const shipped = scored.filter(x => x.s.verdict === 'ship' && !x.s.overreach)
+    if (shipped.length > 0) {
+      ranked = shipped.map(x => x.g)
+    } else {
+      const fallback = scored.find(x => !x.s.overreach) ?? scored[0]
+      ranked = fallback ? [fallback.g] : []
+    }
   } else {
     // No judge, no taste check -- so only the drafter's own first choice,
     // never a queue of unjudged ones banked for days. The deepest crossing

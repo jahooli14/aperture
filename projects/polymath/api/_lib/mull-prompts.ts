@@ -241,10 +241,12 @@ ${badExamplesBlock()}
 ${PLAIN_ENGLISH_RULES}
 
 WHAT TO RETURN
-${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.lens === 'live' && ctx.liveTitle ? `THIS DRAFT STARTS FROM "${ctx.liveTitle}": every candidate cites its project row or a note filed under it, and is about where it is NOW (its summary, what's done, what's open). At most one candidate here uses a case from the world. Never a writing exercise or homework for it. Cross it with one other thing of theirs only if the two honestly meet.\n` : ''}${ctx.lens === 'awe' ? `THIS DRAFT IS THE AWE HUNT: every candidate is built on one real case from the world (a person, place, event, record or thing in nature), with "outside" filled in, that lands a surprising mechanism or outcome with an unmistakable consequence for their work. Never return bare historical or scientific trivia with no turn ("In 1938, X did Y to study Z"). No invented scenarios at all, no "imagine". Prefer cases about what they are making now.\n` : ''}${ctx.lens === 'elsewhere' && ctx.liveTitle ? `THIS DRAFT LEAVES "${ctx.liveTitle}" ALONE: another draft covers it. Use the other places on the map.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}${ctx.ownFallback ? `ONE candidate (not the first) uses no outside fact at all: two things of theirs side by side, "outside" left empty. Every outside fact is checked, and this one ships if a check fails.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
+${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}". If they don't honestly meet, cross the nearest pair that does.\n` : ''}${ctx.seedRef && !ctx.linePair ? `START FROM [${ctx.seedRef}]: your first candidate begins with that row. If nothing genuinely interesting comes from it, start from the nearest row that gives you one; a forced thought is worse than a different start.\n` : ''}${ctx.lens === 'live' && ctx.liveTitle ? `THIS DRAFT STARTS FROM "${ctx.liveTitle}": 1 to 2 candidates cite its project row or a note filed under it (about where it is NOW: its live tension, craft choices, or what's open — crossed with something else of theirs or a real mechanism from another field). The other 2 to 3 candidates MUST come from elsewhere in their notebook (5★ taste, dormant ideas, older notes, or another project) so the bank isn't four takes on the same project. Never a writing exercise or homework.\n` : ''}${ctx.lens === 'awe' ? `THIS DRAFT IS THE AWE HUNT: every candidate is built on one real case from the world (a person, place, event, record or thing in nature), with "outside" filled in, that lands a surprising mechanism or outcome with an unmistakable consequence for their work. Never return bare historical or scientific trivia with no turn ("In 1938, X did Y to study Z"). No invented scenarios at all, no "imagine". Prefer cases about what they are making now.\n` : ''}${ctx.lens === 'elsewhere' && ctx.liveTitle ? `THIS DRAFT LEAVES "${ctx.liveTitle}" ALONE: another draft covers it. Use the other places on the map.\n` : ''}${ctx.spotlight ? `THIS WEEK'S SPOTLIGHT is their idea "${ctx.spotlight.title}" [${ctx.spotlight.ref}]. Lean ONE candidate on it: cite [${ctx.spotlight.ref}] and cross it with something else of theirs. Never say they haven't worked on it.\n` : ''}${ctx.ownFallback ? `ONE candidate (not the first) uses no outside fact at all: two things of theirs side by side, "outside" left empty. Every outside fact is checked, and this one ships if a check fails.\n` : ''}Up to ${ctx.howMany} candidates, best first, each starting from a different row. For each:
 - "noticing": under 12 words: what makes it interesting. Private.
 - "doubt": under 10 words: the strongest reason it's obvious, forced or wrong.
   If the doubt wins, leave it out.
+- "stake": under 15 words: what concrete choice, direction, or blind spot in
+  their work this shifts if true. If nothing would change, drop the candidate.
 - "evidence": the row or rows of theirs it starts from, as { "ref": "N12",
   "quote": "4 to 10 words copied exactly from that row" }. Quotes are checked
   character for character. A wrong one kills the candidate.
@@ -261,7 +263,7 @@ ${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}"
 Always return at least one candidate. Every quote must still be real.
 
 JSON only:
-{ "candidates": [ { "form": "", "noticing": "", "doubt": "", "evidence": [ { "ref": "", "quote": "" } ], "outside": null, "take": "", "project": null } ] }`
+{ "candidates": [ { "form": "", "noticing": "", "doubt": "", "stake": "", "evidence": [ { "ref": "", "quote": "" } ], "outside": null, "take": "", "project": null } ] }`
 }
 
 function rowForJudge(r: CorpusRow): string {
@@ -271,7 +273,7 @@ function rowForJudge(r: CorpusRow): string {
 
 export function judgePrompt(candidates: Grounded[], _liveTitle?: string | null, history = ''): string {
   const list = candidates.map((c, i) =>
-    `#${i + 1}\n  FORM: ${c.form ?? 'take'}\n  SHOWN TO THEM: "${c.question}"\n  WHY IT'S INTERESTING: ${c.noticing || '(none given)'}\n  OUTSIDE FACT IT ADDS: ${c.outside || '(none)'}\n` +
+    `#${i + 1}\n  FORM: ${c.form ?? 'take'}\n  SHOWN TO THEM: "${c.question}"\n  WHY IT'S INTERESTING: ${c.noticing || '(none given)'}\n  WHAT IT SHIFTS (STAKE): ${c.stake || '(none given)'}\n  OUTSIDE FACT IT ADDS: ${c.outside || '(none)'}\n` +
     `  THE WRITER'S OWN DOUBT: ${c.doubt || '(none given)'}\n  BUILT ON:\n${c.rows.map(rowForJudge).join('\n')}`,
   ).join('\n\n')
 

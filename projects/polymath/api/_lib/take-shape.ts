@@ -16,13 +16,14 @@
  * marked down, never banned.
  */
 
-/** Shapes a candidate can be asked for. */
-export const ASKED_SHAPES = ['plain_fact', 'one_line', 'bare_question', 'side_by_side', 'idea'] as const
+/** Shapes a candidate can be asked for. ('idea' was retired from DRAFT_FORMS in Dec 2026.) */
+export const ASKED_SHAPES = ['plain_fact', 'one_line', 'bare_question', 'side_by_side'] as const
 export type AskedShape = (typeof ASKED_SHAPES)[number]
 
 /** Every shape the reader can find, the formula ones included. */
 export type TakeShape =
   | AskedShape
+  | 'idea'           // retired from new drafts; kept so old rows parse cleanly
   | 'plain'          // two or three plain sentences, no bridge, no question
   | 'setup_question' // a set-up sentence, then a question: the formula
   | 'if_question'    // "If X, what Y?" in one breath: the same formula
@@ -36,7 +37,6 @@ export const SHAPE_BRIEFS: Record<AskedShape, string> = {
   one_line: 'form "fact". One sharp sentence about a real tension or hidden assumption in their own thing, seen from a new side. No outside fact, no question, no set-up.',
   bare_question: 'form "thought_experiment". One short question aimed at a real choice or trade-off in their work, and nothing else: one sentence, no set-up before it, not opening on "If", "When" or "As".',
   side_by_side: 'form "fact". Two things of theirs, said months apart, that argue or turn out to be one idea, put next to each other in one or two plain sentences of your own words. The second must change how the first reads. Never two of their lines pasted together, nothing from outside, no question, and don\'t explain what they share. If no two honestly meet, write a "one_line" instead.',
-  idea: 'form "idea". One sentence saying what a thing only they would make is.',
 }
 
 const split = (text: string) => text.trim().split(/(?<=[.!?])\s+(?=["'“A-Z0-9])/).filter(Boolean)

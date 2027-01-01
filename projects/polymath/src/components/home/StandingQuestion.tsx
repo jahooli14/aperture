@@ -909,6 +909,7 @@ export function StandingQuestion() {
           form={spark.form}
           label={`something to think about · ${FORM_LABELS[spark.form ?? ''] ?? 'to mull'}`}
           projectTitle={projectTitle}
+          stake={spark.stake}
           from={origin.map(x => x.title).filter(Boolean).join(' + ')}
           onClose={closeFullScreen}
           onCarry={() => { setCarrying(spark.id); setCarryingId(spark.id); closeFullScreen() }}

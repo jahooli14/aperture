@@ -56,9 +56,9 @@ describe('shapePenalty', () => {
 
 describe('freshShapes and shapesForDraft', () => {
   it('puts shapes not seen lately first, oldest seen last-but-one', () => {
-    const f = freshShapes(['idea', 'bare_question'])
-    expect(f.slice(0, 3)).toEqual(['plain_fact', 'one_line', 'side_by_side'])
-    expect(f.slice(3)).toEqual(['bare_question', 'idea'])
+    const f = freshShapes(['one_line', 'bare_question'])
+    expect(f.slice(0, 2)).toEqual(['plain_fact', 'side_by_side'])
+    expect(f.slice(2)).toEqual(['bare_question', 'one_line'])
   })
   it('deals the shapes round parallel drafts so all are covered', () => {
     const f = freshShapes([])

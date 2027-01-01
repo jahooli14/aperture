@@ -288,10 +288,16 @@ describe('the mull channel, end to end', () => {
     expect(trace.join('\n')).toMatch(/judge KILL .*they already know this/)
   })
 
-  it('puts an overreaching take behind an honest one', async () => {
+  it('drops an overreaching take instead of banking it behind an honest one', async () => {
     respond({ draft: [GREENHOUSE, ONE_TAKE], judge: [ship(1, { overreach: true, revelation: 10 }), ship(2, { revelation: 6 })] })
     const baked = await bakeMull(fakeSupabase(corpus()).client, 'u1')
-    expect(baked.map(b => b.text)).toEqual([ONE_TAKE.question, GREENHOUSE.question])
+    expect(baked.map(b => b.text)).toEqual([ONE_TAKE.question])
+  })
+
+  it('does not bank judge-killed takes behind a shipped one', async () => {
+    respond({ draft: [GREENHOUSE, ONE_TAKE], judge: [ship(1, { verdict: 'kill', revelation: 2, specific: 2, answerable: 2, reason: 'bare trivia' }), ship(2, { revelation: 8 })] })
+    const baked = await bakeMull(fakeSupabase(corpus()).client, 'u1')
+    expect(baked.map(b => b.text)).toEqual([ONE_TAKE.question])
   })
 
   it('orders by the judge, not by the drafter', async () => {

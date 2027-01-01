@@ -21,13 +21,14 @@ interface Props {
   form: string | null | undefined
   label: string
   projectTitle?: string | null
+  stake?: string | null
   from: string
   onClose: () => void
   onCarry: () => void
   onSaySomething?: () => void
 }
 
-export function CarryFullScreen({ text, form, label, projectTitle, from, onClose, onCarry, onSaySomething }: Props) {
+export function CarryFullScreen({ text, form, label, projectTitle, stake, from, onClose, onCarry, onSaySomething }: Props) {
   const { seed, question } = splitSeed(text, form)
   const [askShown, setAskShown] = useState(!question)
 
@@ -79,8 +80,13 @@ export function CarryFullScreen({ text, form, label, projectTitle, from, onClose
             Hold that. Now the question
           </button>
         ))}
+        {stake && (
+          <p className="mt-6 text-[15px] leading-[1.45]" style={{ color: 'var(--brand-text-secondary)', textWrap: 'pretty' }}>
+            <span className="eyebrow mr-2">angle</span>{stake}
+          </p>
+        )}
         {from && (
-          <p className="mt-8 text-[14px]" style={{ color: 'var(--brand-text-muted)' }}>
+          <p className="mt-4 text-[14px]" style={{ color: 'var(--brand-text-muted)' }}>
             <span className="eyebrow mr-2">from</span>{from}
           </p>
         )}
