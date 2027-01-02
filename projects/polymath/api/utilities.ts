@@ -1591,7 +1591,7 @@ async function retireAndRebake(
 > {
   const nowIso = new Date().toISOString()
 
-  const runStandingQuery = async (withDismissed: boolean) => {
+  const runStandingQuery = async (withDismissed: boolean, onlyShown: boolean) => {
     let q = supabase
       .from('sparks')
       .select('id, expires_at')
@@ -1599,12 +1599,19 @@ async function retireAndRebake(
       .eq('type', 'mull')
       .is('answered_at', null)
       .gt('expires_at', nowIso)
+    if (onlyShown) q = q.not('shown_at', 'is', null)
     if (withDismissed) q = q.is('dismissed_at', null)
     return q.order('expires_at', { ascending: true }).limit(1)
   }
-  let { data: current, error: currentErr } = await runStandingQuery(true)
+  let { data: current, error: currentErr } = await runStandingQuery(true, true)
   if (currentErr?.code === '42703') {
-    ;({ data: current } = await runStandingQuery(false))
+    ;({ data: current } = await runStandingQuery(false, true))
+  }
+  if (!current?.length) {
+    ;({ data: current, error: currentErr } = await runStandingQuery(true, false))
+    if (currentErr?.code === '42703') {
+      ;({ data: current } = await runStandingQuery(false, false))
+    }
   }
 
   const retiring = current?.[0] ?? null

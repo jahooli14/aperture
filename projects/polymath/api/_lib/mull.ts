@@ -330,7 +330,7 @@ export function rowNaming(missing: string[], cited: CorpusRow[], corpus: Corpus)
  */
 export function showsOff(text: string, outside?: string | null): string | null {
   const t = text.trim()
-  const asked = /\b(imagine|picture (?:this|a|an|yourself)|what if)\b/i.exec(t)
+  const asked = /\b(imagine|picture (?:this|a|an|yourself))\b/i.exec(t)
   if (asked) return `"${asked[0]}"`
   if (!outside?.trim()) {
     const made = /^(?:a|an|one)\s+(?:[a-z-]+\s+){0,2}(?:man|woman|person|boy|girl|child|stranger|keeper|someone|traveller|traveler|figure)\b[^.?]*\b(?:spends|who|wakes|walks|lives|decides|finds|builds)\b/i.exec(t)

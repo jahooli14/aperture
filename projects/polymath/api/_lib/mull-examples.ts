@@ -37,29 +37,29 @@ export const GOOD_EXAMPLES: readonly MullExample[] = [
     question: 'Which part of the cello would have to be swapped before next month is a different cello?',
   },
   {
-    move: 'fact -- one true, well-known mechanism told straight so the craft consequence is unmistakable',
+    move: 'mechanism + craft turn -- one real design trick from another field + the exact craft question it opens in their work',
     evidence: [
       { where: 'note, 5 April 2024', text: 'a good map is one that leaves things out' },
       { where: 'project "Walking guide"', text: 'every route on one folded sheet' },
     ],
-    outside: "Harry Beck's 1933 London Underground (Tube) map dropped real distances and kept only station order; people stopped getting lost once the map stopped being accurate.",
-    question: "Harry Beck's 1933 Tube map dropped real distances and kept only station order. People stopped getting lost once the map stopped being accurate.",
+    outside: "Harry Beck's 1933 London Underground (Tube) map dropped real distances and kept only station order so riders could read it at a glance.",
+    question: "Harry Beck's 1933 Tube map dropped real distances so riders could read it at a glance. What breaks in the walking guide if you stop drawing it to scale?",
   },
   {
-    move: 'side by side -- two things of theirs said apart, put next to each other, nothing explained',
+    move: 'notebook collision -- two things of theirs that pull in opposite directions + the tension it exposes',
     evidence: [
       { where: 'note, 5 April 2024', text: 'a good map is one that leaves things out' },
       { where: 'note, 9 October 2025', text: 'the guide is too thick to fold now' },
     ],
-    question: 'A good map leaves things out. The walking guide is too thick to fold now.',
+    question: 'A good map leaves things out, yet the walking guide is too thick to fold now. Which whole layer could vanish without anyone getting lost?',
   },
   {
-    move: "idea -- a project only they would make, where two of their things meet",
+    move: "bold reframe -- one sharp claim flipping how they're looking at a project",
     evidence: [
       { where: 'note, 20 August 2025', text: 'the kettle never sounds the same twice' },
       { where: 'project "Cello recordings"', text: 'one piece a month, same cello' },
     ],
-    question: 'A year of the morning kettle, one recording a day, with the cello tuned to whatever note it boils on.',
+    question: 'Tuning the cello to whatever note the morning kettle boils on turns the room into half the instrument.',
   },
 ]
 

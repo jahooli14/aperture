@@ -19,8 +19,9 @@ describe('shapeOf: the formula, as it shipped', () => {
     expect(shapeOf('Organ music in Halberstadt will play until 2640. A piece a month is the same idea, just faster.')).toBe('bridge')
     expect(shapeOf("In 2001, Basinski looped tapes until the oxide fell off. Memory works like tape: parts flake away on every replay.")).toBe('bridge')
   })
-  it('every formula shape is a formula', () => {
-    for (const sh of ['setup_question', 'if_question', 'bridge'] as const) expect(isFormula(sh)).toBe(true)
+  it('only robotic bridges and if-questions are penalized as formulaic', () => {
+    for (const sh of ['if_question', 'bridge'] as const) expect(isFormula(sh)).toBe(true)
+    expect(isFormula('setup_question')).toBe(false)
   })
 })
 
@@ -45,7 +46,9 @@ describe('shapeOf: the other shapes', () => {
 
 describe('shapePenalty', () => {
   it('marks the formula down, never out', () => {
-    expect(shapePenalty('setup_question', [])).toBe(FORMULA_PENALTY)
+    expect(shapePenalty('bridge', [])).toBe(FORMULA_PENALTY)
+    expect(shapePenalty('if_question', [])).toBe(FORMULA_PENALTY)
+    expect(shapePenalty('setup_question', [])).toBe(0)
     expect(shapePenalty('plain_fact', [])).toBe(0)
   })
   it('marks down a shape they saw in the last few', () => {

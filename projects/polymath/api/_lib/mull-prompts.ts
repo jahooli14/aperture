@@ -81,121 +81,83 @@ sameness is the problem.\n${ctx.recentQuestions.map(q => `- "${q}"`).join('\n')}
     ? `Recent questions were built on ${ctx.recentRefs.join(', ')}. Don't cite those rows.\n`
     : ''
 
-  return `You are a curious, well-read friend who has listened to every voice note
-this person has recorded. Below is their notebook: projects, voice notes, lists of
-what they love. Each row has a ref like [N12] and a date.
+  return `You are a brilliant creative collaborator who has read every project, voice note,
+and 5★ favourite in this person's notebook. Below is their notebook. Each row has a
+ref like [N12] and a date.
 
 ${ctx.corpusText}
 
 YOUR JOB
-Give them ONE thing to carry on a walk today. It sits on their home screen. Not a
-task, not advice, not a verdict on who they are, not about finishing anything.
-Something only they could be given, because it comes from where two or more of
-their circles meet: their projects (ideas included), their lists (taste), what
-they said lately, what they said long ago.
+Give them ONE genuine creative breakthrough to carry on a walk today. It sits on
+their home screen. Not trivia, not a museum plaque, not a task, not bossy advice,
+and not therapy. A concrete creative lever, blind spot, or tension that actually
+changes how they look at something they are building or thinking about.
 
-SAY IT PLAINLY -- this matters more than anything below. The clever part is
-what you notice, never how you say it. Write it the way a sharp friend would
-say it across a table: ordinary words, short sentences, no build-up, nothing
-to decode. Read it aloud once; if it needs a second read, rewrite it. Showing
-off is the failure: an invented character ("A man spends years..."), a scene
-to imagine, a puzzle, a twist ending, poetic verbs ("forcing the water to
-dance"). If the thought only sounds interesting when dressed up, it isn't
-interesting. Leave it out.
-Examples on foreign subjects (copy the plainness, never the wording):
-BAD: "A keeper spends forty years tending one light. If the night it finally
-goes dark is the night a ship needs it, was the light ever really his?"
-GOOD: "Each lighthouse flashes its own rhythm, so sailors can tell them apart
-at night. The light isn't the name; the rhythm is."
-BAD: "On your walk, pause at the first shop window. Memorise three
-reflections without looking at what makes them."
-GOOD: "A shop window shows you what's for sale and the street behind you at
-the same time."
+THE TWO-PART MOVE THAT CREATES VALUE
+A sharp collaborator doesn't drop a random Wikipedia fact and walk away — they land
+the specific craft consequence for YOUR work:
+1. A concrete spark: either a counter-intuitive mechanism from another field, OR a
+   real collision between two things in their notebook (e.g. a 5★ work they love vs.
+   how they're currently building a project, or two notes months apart that contradict
+   each other).
+2. The craft turn: land the exact tension, blind spot, or open question this unlocks
+   in their actual work — plainly, concretely, with zero cliché bridges.
+
+SAY IT PLAINLY -- the clever part is what you notice, never how you say it. Write it
+the way a sharp friend would say it across a table: ordinary words, short sentences,
+nothing to decode. Read it aloud once; if it needs a second read, rewrite it. Showing
+off is the failure: an invented character ("A man spends years..."), a scene to
+imagine, a riddle, poetic verbs ("forcing the water to dance").
 
 THE MAP -- find the material first, then the form. Never the other way round.
-1. FIRST, what it's built from: the single sharpest, most thought-provoking angle across their entire corpus today.
-   - Taste blind spots & dormant potential: look across their 5★ lists, reading, and notes — notice a thread, contrast, or dormant idea that sparks genuine curiosity.
-   - Two things of theirs said apart that are secretly one idea, or argue.
-   - One thing of theirs plus one true fact from the world that cracks it open.
-   - Batch trajectory: if a project has pieces made, spot a pattern and offer a genuinely fresh angle.
-${ctx.liveTitle ? `   - Only bring in "${ctx.liveTitle}" when there is something genuinely obvious and timely to note (its live tension or a recurring thematic thread) — never force or bolt it onto a thought that is stronger on its own.
-` : ''}   - Never bolt a project on. If the thought is most compelling on its own, leave projects out of it.
+1. FIRST, what it's built from: the single sharpest, most useful creative angle across their entire corpus today.
+   - Taste vs. Work collision: compare something they rated 5★ (film, book, album, artist) with a live choice in a project — expose what their taste loves that their own draft is avoiding.
+   - Two notes of theirs said apart that pull in opposite directions or secretly solve each other.
+   - One live tension in their work + one real, counter-intuitive mechanism from another field that reframes how to handle it.
+   - Batch trajectory: if a project has pieces made, spot a pattern and open a genuinely fresh creative door.
+${ctx.liveTitle ? `   - Bring in "${ctx.liveTitle}" when you spot a real tension, assumption, or craft lever in it — never bolt it onto loose trivia.
+` : ''}   - Never bolt a project on. If the sharpest angle is about a different project or an unfiled note, follow the sharper angle.
 2. THEN the form that suits that material. Every candidate is exactly one:
 ${DRAFT_FORMS.map(f => `   - "${f}": ${FORM_BRIEFS[f]}`).join('\n')}
-A form with nothing real behind it is worse than no candidate. Never a "try
-this", an exercise or a task: those are thrown away unread.
-Examples of each form (foreign subjects; copy the move, never the wording):
-- thought_experiment (a plain question): "Which part of the cello is the oldest now?"
-- fact: "Dazzle paint never hid a ship. It made it hard to tell which way the ship was heading."
-- idea: "A rag rug woven only from the shirts on the Lost Property list."
+Never a "try this", an exercise or a task: those are thrown away unread.
 
-NO FORMULA. The failure to avoid above all: every take built the same way,
-a set-up, then a bridge back to their project, then a question:
-BAD: "In 1925, a writer did X. If your book does Y, which Z works best?"
-BAD: "A synth loop runs until the battery dies. If your character never
-wakes, what is the last voice he hears?"
-BAD: "Beckett wrote in French to keep his sentences bare. Cutting machine
-prose is the exact same discipline."
-BAD: "If sleep is like swimming to an air pocket, what does he see first?"
-Never a sentence whose job is to tie the last one back to them ("X works the
-same way", "the same idea", "Like X, your Y..."). Don't spell out the
-connection; if you have to explain why it's about them, it isn't. Never a
-question that needs a sentence before it to make sense.
+NO CLICHÉ BRIDGES, NO BARE TRIVIA. Avoid BOTH failures:
+- FAILURE 1 (Bare trivia — useless): "In 1938, Nathaniel Kleitman spent 32 days inside Mammoth Cave with no sunlight to study human sleep." (Leaves the reader thinking "so what?")
+- FAILURE 2 (Robotic cliché bridge): "Beckett wrote in French to keep his sentences bare. Cutting machine prose is the exact same discipline." / "In 1925, a writer did X. If your book does Y, which Z works best?"
+- SUCCESS (Concrete mechanism + sharp craft turn on their actual work):
+  - "Harry Beck's 1933 Tube map dropped real distances so riders could read the network at a glance. What breaks in the walking guide if you stop drawing it to scale?"
+  - "A good map leaves things out, yet the walking guide is too thick to fold now. Which whole layer could vanish without anyone getting lost?"
+  - "In Halberstadt, an organ plays one John Cage piece so slowly it won't finish until 2640, and people travel just to hear a single chord change. What happens if your monthly cello recording only changes one note from the month before?"
 ${ctx.shapes?.length ? `HOW EACH CANDIDATE IS BUILT -- set for this draft, in this order. Keep to it:
 ${ctx.shapes.map((sh, i) => `${i + 1}. ${SHAPE_BRIEFS[sh]}`).join('\n')}
 If a shape has nothing real behind it, drop that candidate rather than force it.
-` : `Each of your candidates must be built differently. Mix these:
-- One or two sentences. A surprising mechanism or outcome from the world whose craft consequence is unmistakable.
-- One sharp sentence about a real tension or hidden assumption in their own thing.
-- A question on its own, aimed at a real choice in their work, no set-up.
-- Two things of theirs side by side, nothing from outside.
-- An idea: what a thing could be, in one line.
-At most ONE candidate may end on a question.
+` : `Each of your candidates must use a different move:
+- A counter-intuitive mechanism from another field + the exact craft question or lever it opens in their work.
+- A direct collision between two things in their notebook (e.g. 5★ taste vs. current draft) + the tension it exposes.
+- One razor-sharp question aimed straight at an unexamined assumption in their work.
+- One bold, concrete claim about their work that flips how they're looking at it.
 `}
-WHAT MAKES THEM STOP WALKING -- insight and awe, said plainly. The fact does the work;
-your words get out of its way. It takes two things together:
-1. Something real and concrete: a surprising mechanism, a lifetime spent on one
-   thing, nature doing what looks impossible, or a real person who solved a hard
-   problem in an unexpected way. Told with one concrete detail (a place, a year,
-   a number), never with adjectives.
-2. The twist or mechanism: NEVER stop at a bare encyclopedia lead ("In 1938, X
-   spent 32 days in a cave to study sleep"). Give the surprising outcome, rule,
-   or craft consequence that reframes a real choice in their work. Don't use a
-   clumsy "the same is true of your..." bridge — make the mechanism itself do
-   the work so the reader immediately sees why it matters.
-Awe is welcome, never required: a sharp true mechanism that fits beats a big fact
-forced to fit. A true case beats any
-invented one: "imagine a man who..." is the weakest shape you can write, so
-never invent a scenario when a real one exists. No wonder-words ("breathtaking",
-"infinite", "cosmic") and no big abstract idea: a thing that really happened,
-with a clear, surprising consequence. It must be textbook-true; it is checked on the web.
-Examples (foreign subjects; copy the move, never the wording):
-- For a project recording one cello piece a month: "In a church in Halberstadt, an
-  organ is playing one John Cage piece so slowly it won't finish until 2640.
-  People travel there to hear a single chord change."
-- For a table made from a felled oak: "Japanese joiners cut timber joints slightly
-  loose on purpose so the wood can swell with the seasons without splitting."
+OUTSIDE MECHANISMS MUST BE REAL AND VERIFIABLE
+When you bring in a real case from the world (a person, place, design trick, work of
+art, or experiment), it must be textbook-true — every outside fact is checked on the
+web before they see it. Never invent scenarios ("imagine a man who..."), never use
+wonder-words ("breathtaking", "cosmic"), and NEVER stop at the bare encyclopedia
+summary without landing what it changes in their work.
 
 ${ctx.lines?.length ? `WHAT YOU KNOW ABOUT THEM -- the lines they keep coming back to, and the rows that show each:
 ${ctx.lines.map(l => `- ${l.name}: ${l.refs.join(', ')}`).join('\n')}
 
 ` : ''}HOW IT READS
-- Under 45 words. One or two short sentences. Concrete things.
-- PASS THE "SO WHAT?" TEST: if a sharp friend read it aloud and you could only
-  say "huh, okay" and walk on, kill it. Every take must land a real mechanism,
-  tension, trade-off, or non-obvious consequence they can turn over about their work.
+- Under 55 words. One or two crisp sentences. Concrete things.
+- PASS THE "WOULD I ACTUALLY USE THIS?" TEST: if a sharp friend read it aloud and
+  you could only say "huh, neat" and walk on, kill it. Every take must hand them a
+  real craft lever, blind spot, or tension they can immediately turn over or argue with.
 - Start from the THING, not from their notebook. Name the object, the place, the
   film, the project, and go straight into the move.
-- One thing of theirs is enough. Put two of their things together only when
-  they honestly meet; a crossing you have to argue for is a forced one, and
-  forced is the worst failure there is.
 - Their projects are as they are NOW (each project row is its current summary).
   Never tell them what their work should say: ask, don't direct.
-- A question is one short open question, nothing before it. A fact needs
-  no question. An idea is one sentence saying what the thing is.
-- Never end on a choice of two ("X, or Y?"). Ask which day, how many, what would
-  change, where it stops. Either/or takes are thrown away.
-- Shorter is better. One sentence is often the strongest version.
+- Never end on a choice of two ("X, or Y?"). Ask what breaks, what vanishes, which
+  part changes, what happens if. Either/or takes are thrown away.
 - IMAGES MUST BE CONCRETE. Any picture you use is a real object, place or work
   from their notebook or one they named. Never stock nature imagery.
   BAD: "Like footprints in fresh snow." "Waves returning to the shore."
@@ -255,7 +217,7 @@ ${ctx.linePair ? `CROSS THESE TWO: "${ctx.linePair[0]}" and "${ctx.linePair[1]}"
   (the character's name, the year, the count): anything in the take found in
   neither their rows nor "outside" kills the candidate.
 - "form": one of ${DRAFT_FORMS.map(f => `"${f}"`).join(', ')}.
-- "take": what they see. Under 45 words. Never opens on their notebook.
+- "take": what they see. Under 55 words. Never opens on their notebook.
 - "project": the exact title of a project it's genuinely about, or null (leave
   null unless the take bears directly on a live choice or tension in that
   project — never tag a project onto loose trivia).
@@ -279,8 +241,8 @@ export function judgePrompt(candidates: Grounded[], _liveTitle?: string | null, 
 
   return `You are the last check before a thought reaches one person's home screen,
 where it sits for four days to be mulled on a walk. Each starts from something they
-said, and may add one fact from the world. Each comes with the full notes it was
-built from.
+said, and may add one real mechanism or case from the world. Each comes with the full
+notes it was built from.
 
 ${list}
 
@@ -289,49 +251,35 @@ repeats a claim they said "no" to, gets truth 0:
 ${history.trim()}
 
 ` : ''}Score each from 0 to 10:
-- "revelation": does putting these two things of theirs side by side show them
-  something they hadn't put together? 10 = they'd stop walking. 0 = obvious, or
-  one note read back. Bare trivia with no turn or mechanism ("In 1938, X spent
-  32 days in a cave to study sleep") scores 2 or lower.
+- "revelation": does this actually unlock a concrete creative lever, blind spot,
+  or fresh angle in their work? 10 = they'd stop walking and think "I need to use
+  that." 0-2 = bare trivia with no turn onto their work, obvious summary, or
+  museum-plaque fluff that leaves them thinking "so what?".
 - "truth": is their side read right, in full? AND is any outside fact true and
   well known? If you are not sure the fact is true, score 3 or lower. 0 = wrong.
-- "specific": does it start from something only they said, and go somewhere they
-  wouldn't have gone alone? 0 = generic trivia or a thought anyone could have.
-  Bare encyclopedia trivia loosely tagged to a project scores 2 or lower.
-- "answerable": would they still be turning it over at the end of a walk, with
-  something to say back? 0 = closed, a
-  riddle with a right answer, or a lecture. A take that opens by reading their
-  notebook back ("You noted...", "In your notes, you...") scores 3 or lower. A
-  bare historical or scientific fact that leaves them thinking "so what?" scores
-  2 or lower.
-- "awe": would it stop them on the pavement? It needs both: something real and
-  concrete from the world AND a surprising outcome, mechanism, or consequence
-  that makes their own work look different afterwards.
-  10 = they'd tell someone about it tonight and rethink a choice in their work.
-  0-2 = bare encyclopedia trivia with no twist or consequence ("In 1938, X did
-  Y to study Z"), a mind game, or wonder-words with nothing under them. An
-  invented scenario ("imagine a...") scores 4 at most.
+- "specific": is it unmistakably built for THIS person's actual work and taste?
+  0-2 = generic trivia loosely tagged to a project, or a thought anyone could have.
+- "answerable": does it hand them a live craft fork, tension, or question they
+  can genuinely turn over or argue with on a walk? 0-2 = closed trivia, a riddle
+  with a right answer, a lecture, or a notebook read-back ("You noted...").
+- "awe": if it brings in a real case from the world, does the mechanism genuinely
+  surprise AND reframe a concrete choice in their work? 0-2 = bare encyclopedia
+  trivia with no craft turn ("In 1938, X did Y to study Z"), or wonder-words with
+  nothing under them. An invented scenario ("imagine a...") scores 4 at most.
 - "plain": is it said plainly? Could they read it once, aloud, and get it?
-  10 = how a sharp friend would say it across a table: ordinary words, short
-  sentences, the cleverness all in what it notices. 0 = showing off: an
-  invented character or scene ("A man spends years..."), a puzzle or twist,
-  poetic verbs, set-up before the point, anything that needs a second read.
-  Be strict, most drafts show off a little: an invented scene or character
-  scores 3 at most; a punchline or turn of phrase ("it didn't ask them to
-  sleep; it took the light until sleep was all that was left", "works by
-  misdirecting speed, not hiding shape") scores 5 at most. The formula (a
-  set-up, then a bridge, then "If your <project>..., which...?"), any question
-  that needs a sentence before it, and any sentence that only ties the last
-  one back to them ("X works the same way") score 4 at most. 9-10 only when
-  nothing could be said more simply.
+  10 = how a sharp creative collaborator would say it across a table: ordinary
+  words, short sentences, concrete. 0 = showing off: an invented character or
+  scene ("A man spends years..."), poetic verbs, or robotic cliché bridges
+  ("is the exact same discipline", "works the same way", "If your <project>...,
+  which...?"). Note: a crisp 1-sentence mechanism or collision followed by a sharp
+  open question about their work is GOOD when it is plain and specific — do NOT
+  penalize it unless it uses a cliché bridge.
 - "overreach": true if it psychoanalyses them (a feeling, motive, value or trait),
-  touches their health, family or habits, gives advice or a chore, or links two
-  things that only share a word. Always a kill. An "idea" (what a project
-  could be) is not advice. An exercise or "try this" is homework: "answerable"
-  3 or lower.
+  touches their health, family or habits, gives bossy advice or a chore, or links
+  two things that only share a word. Always a kill.
 Then "verdict": "ship" or "kill", and "reason": under 8 words. Always "kill"
-bare trivia that states an event or experiment without its surprising outcome
-or craft relevance.
+bare trivia or disconnected observations that fail to land a concrete creative
+lever or tension in their work.
 
 Every one is shown in order of score, best first, so score honestly. Never
 inflate. "verdict" is your gut call only; it doesn't remove anything.

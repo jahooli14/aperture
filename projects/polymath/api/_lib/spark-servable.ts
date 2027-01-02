@@ -11,7 +11,7 @@
  *   sleep..."), and a bank of them would keep showing for days.
  */
 
-export const PLAIN_VOICE_SINCE = '2026-12-06T10:30:00Z'
+export const PLAIN_VOICE_SINCE = '2027-01-02T11:30:00Z'
 
 export function servable(row: { form?: string | null; created_at?: string | null }): boolean {
   if (row.form === 'constraint' || row.form === 'idea') return false

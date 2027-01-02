@@ -29,14 +29,14 @@ export type TakeShape =
   | 'if_question'    // "If X, what Y?" in one breath: the same formula
   | 'bridge'         // a fact, then a sentence tying it back: the formula
 
-export const FORMULA_SHAPES: ReadonlySet<TakeShape> = new Set(['setup_question', 'if_question', 'bridge'])
+export const FORMULA_SHAPES: ReadonlySet<TakeShape> = new Set(['if_question', 'bridge'])
 
 /** What the draft is told each asked shape is. */
 export const SHAPE_BRIEFS: Record<AskedShape, string> = {
-  plain_fact: 'form "fact". One surprising, true mechanism or outcome from the world, told straight in one or two sentences, that immediately reframes a live choice in their work. Never stop at a bare encyclopedia summary ("In 1938, X spent 32 days in a cave to study sleep") — deliver the twist, mechanism, or consequence that makes them rethink their own thing. Do NOT add a clumsy "the exact same discipline" bridge sentence.',
-  one_line: 'form "fact". One sharp sentence about a real tension or hidden assumption in their own thing, seen from a new side. No outside fact, no question, no set-up.',
-  bare_question: 'form "thought_experiment". One short question aimed at a real choice or trade-off in their work, and nothing else: one sentence, no set-up before it, not opening on "If", "When" or "As".',
-  side_by_side: 'form "fact". Two things of theirs, said months apart, that argue or turn out to be one idea, put next to each other in one or two plain sentences of your own words. The second must change how the first reads. Never two of their lines pasted together, nothing from outside, no question, and don\'t explain what they share. If no two honestly meet, write a "one_line" instead.',
+  plain_fact: 'form "fact". A real, counter-intuitive mechanism or design trick from another field (1 sentence), followed by 1 sharp sentence landing the exact craft lever, blind spot, or question it opens in their actual work. Never stop at bare trivia with no turn, and never use a cliché bridge ("is the exact same discipline").',
+  side_by_side: 'form "fact". A direct collision between two real things in their notebook (e.g. a 5★ work they love vs. how they are building a project, or two notes months apart that pull in opposite directions), ending with the concrete tension or question it exposes in their work.',
+  bare_question: 'form "thought_experiment". One razor-sharp question aimed directly at an unexamined assumption, bottleneck, or creative fork in what they are building — concrete, immediate, no fluff, not opening on "If", "When" or "As".',
+  one_line: 'form "fact". One bold, concrete claim about their own work or taste that flips how they are looking at it — sharp enough that they immediately want to argue with it or run with it.',
 }
 
 const split = (text: string) => text.trim().split(/(?<=[.!?])\s+(?=["'“A-Z0-9])/).filter(Boolean)

@@ -194,7 +194,7 @@ export function circlesOf(
 
 /** Rank taken off a take that sits in one circle only: still shown when
  *  nothing better exists, never first over one that crosses. */
-export const ONE_CIRCLE_PENALTY = 4
+export const ONE_CIRCLE_PENALTY = 5
 
 // The formula check (a set-up, a bridge, then a question) lives in
 // take-shape.ts, with the rest of how a take is built.
