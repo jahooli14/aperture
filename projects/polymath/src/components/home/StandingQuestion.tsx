@@ -867,6 +867,18 @@ export function StandingQuestion() {
               </div>
 
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Link
+                  to={spark.project_id ? `/think?project=${encodeURIComponent(spark.project_id)}` : '/think'}
+                  state={{
+                    seedText: [...(spark.earlier ?? []), spark.text].join(' '),
+                    projectId: spark.project_id ?? undefined,
+                    projectTitle: projectTitle ?? undefined,
+                  }}
+                  onClick={() => haptic.light()}
+                  className={quietLink}
+                >
+                  Talk it out
+                </Link>
                 <MakeEpisodeLink
                   request={{ mode: 'custom', prompt: [...(spark.earlier ?? []), spark.text].join('\n'), project_ids: spark.project_id ? [spark.project_id] : [] }}
                   label="Walk episode"

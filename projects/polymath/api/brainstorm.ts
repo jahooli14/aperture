@@ -357,6 +357,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.json(await handleShaping(body as unknown as Parameters<typeof handleShaping>[0], userId))
       case 'project-reveal':
         return res.json(await handleProjectReveal(body as unknown as Parameters<typeof handleProjectReveal>[0], userId))
+      case 'think': {
+        const { runThinkTurn } = await import('./_lib/think.js')
+        return res.json(await runThinkTurn(supabase, userId, {
+          message: typeof body.message === 'string' ? body.message : '',
+          history: Array.isArray(body.history) ? body.history as { role: 'user' | 'model'; content: string }[] : [],
+          projectId: typeof body.projectId === 'string' ? body.projectId : null,
+          seedText: typeof body.seedText === 'string' ? body.seedText : null,
+        }))
+      }
       default:
         return res.status(400).json({ error: `Unknown step: ${body.step}` })
     }

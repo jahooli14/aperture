@@ -7,7 +7,7 @@
  */
 
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronLeft, Headphones, Search, Settings } from 'lucide-react'
+import { ChevronLeft, Headphones, Search, Settings, Sparkles } from 'lucide-react'
 import { headerFor } from '../../lib/navPlaces'
 import { useAuthContext } from '../../contexts/AuthContext'
 import { getActiveMakingId } from '../../lib/vennPodcast'
@@ -168,6 +168,17 @@ export function AppHeader() {
             )}
             {/* Search and Settings live on the four tabs only (Dec 2026, calm
                 pass): a deeper page has its back link and nothing to compete. */}
+            {isTopTab && (
+              <button
+                type="button"
+                className="masthead-action"
+                aria-label="Think with Theseus"
+                title="Think with Theseus"
+                onClick={() => navigate('/think')}
+              >
+                <Sparkles className="h-5 w-5" aria-hidden />
+              </button>
+            )}
             {isTopTab && (
               <button
                 type="button"

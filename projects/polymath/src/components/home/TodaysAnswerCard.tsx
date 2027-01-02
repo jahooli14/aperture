@@ -16,7 +16,7 @@
 
 import { CoverImg } from '../projects/CoverImg'
 import { useEffect, useRef, useState } from 'react'
-import { Headphones, Leaf, Mic, Plus } from 'lucide-react'
+import { Headphones, Leaf, Mic, Plus, Sparkles } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { loadSampleStudio } from '../../lib/sampleStudio'
 import {
@@ -298,6 +298,19 @@ export function TodaysAnswerCard({ hideStandingQuestion = false }: { hideStandin
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Add {unit ? `a ${unit}` : 'piece'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic.light()
+                    navigate(`/think?project=${encodeURIComponent(focusProject.id)}`, {
+                      state: { projectId: focusProject.id, projectTitle: focusProject.title },
+                    })
+                  }}
+                  className="flex-shrink-0 px-3 min-h-[44px] rounded-[12px] font-semibold text-[13px] flex items-center gap-1.5 bg-white/45 text-[#11152a] border-[1.5px] border-[#11152a]/50 hover:border-[#11152a] transition-colors"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Think
                 </button>
               </div>
             </div>

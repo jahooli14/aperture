@@ -50,6 +50,7 @@ const PodcastPage = lazy(lazyRetry(() => import('./pages/PodcastPage').then(m =>
 const LoginPage = lazy(lazyRetry(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage }))))
 const ListenEpisodePage = lazy(lazyRetry(() => import('./pages/ListenEpisodePage').then(m => ({ default: m.ListenEpisodePage }))))
 const SharedPiecePage = lazy(lazyRetry(() => import('./pages/SharedPiecePage').then(m => ({ default: m.SharedPiecePage }))))
+const ThinkPage = lazy(lazyRetry(() => import('./pages/ThinkPage').then(m => ({ default: m.ThinkPage }))))
 
 // Loading fallback component with skeleton
 
@@ -318,6 +319,7 @@ function AppShell() {
                 <Route path="/lists/:id" element={<AnimatedPage page="lists"><ListDetailPage /></AnimatedPage>} />
                 <Route path="/favourites" element={<AnimatedPage page="lists"><FavouritesPage /></AnimatedPage>} />
                 <Route path="/podcast" element={<AnimatedPage page="home"><PodcastPage /></AnimatedPage>} />
+                <Route path="/think" element={<AnimatedPage page="home"><ThinkPage /></AnimatedPage>} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/share-target" element={<ShareTargetFallback />} />
                 <Route path="/listen/:token" element={<ListenEpisodePage />} />
