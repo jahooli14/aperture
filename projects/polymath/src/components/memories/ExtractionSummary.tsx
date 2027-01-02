@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Lightbulb, BookOpen, ListPlus, ArrowRight } from 'lucide-react'
+import { X, Lightbulb, BookOpen, ListPlus, ArrowRight, Sparkles } from 'lucide-react'
 import { useJourneyStore } from '../../stores/useJourneyStore'
 import { useProjectStore } from '../../stores/useProjectStore'
 import { useMemoryStore } from '../../stores/useMemoryStore'
@@ -99,6 +99,21 @@ export function ExtractionSummary() {
     }
   }
 
+  const openThink = () => {
+    haptic.light()
+    setVisible(false)
+    const target = project?.id ? `/think?project=${encodeURIComponent(project.id)}` : '/think'
+    navigate(target, {
+      state: {
+        seedText: capturedBody || capturedTitle || undefined,
+        projectId: project?.id,
+        projectTitle: project?.title,
+      },
+    })
+  }
+
+  const hasSubstance = Boolean(capturedBody && capturedBody.trim().length >= 35)
+
   const line = (() => {
     if (!extraction) return null
     if (category === 'new_project_idea') {
@@ -137,6 +152,15 @@ export function ExtractionSummary() {
           <button onClick={() => { setVisible(false); navigate(`/projects/${project.id}`) }} className="text-xs font-bold underline" style={{ color: 'var(--brand-primary)' }}>
             {project.title}
           </button>
+          {hasSubstance && (
+            <>
+              <span className="text-xs" style={{ color: 'var(--brand-text-muted)' }}>·</span>
+              <button type="button" onClick={openThink} className="text-xs font-bold underline inline-flex items-center gap-1" style={{ color: 'var(--brand-primary)' }}>
+                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                Talk it out →
+              </button>
+            </>
+          )}
         </>
       )
     }
@@ -158,6 +182,19 @@ export function ExtractionSummary() {
           <span className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>Added to your reading queue.</span>
           <button onClick={() => { setVisible(false); navigate('/lists?tab=reading') }} className="text-xs font-bold underline" style={{ color: 'var(--brand-primary)' }}>
             open
+          </button>
+        </>
+      )
+    }
+    if (hasSubstance) {
+      return (
+        <>
+          <Sparkles className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--brand-primary)' }} />
+          <span className="text-xs" style={{ color: 'var(--brand-text-secondary)' }}>
+            {project ? `Connects to ${project.title} —` : 'Kept —'}
+          </span>
+          <button type="button" onClick={openThink} className="text-xs font-bold underline" style={{ color: 'var(--brand-primary)' }}>
+            Talk it out →
           </button>
         </>
       )

@@ -426,12 +426,29 @@ export async function loadTakeBrief(supabase: SupabaseClient, userId: string): P
   return typeof raw === 'string' ? raw.trim().slice(0, 1200) : ''
 }
 
-/** Surface 5★ taste items (plus make/sparked reactions) and stage='idea' building
- *  blocks at the top of the draft context so the model weights them as primary
- *  Venn ingredients. Pure. */
+const NON_CREATIVE_LIST_TYPES = new Set([
+  'place', 'places', 'travel', 'todo', 'task', 'tasks',
+  'shopping', 'groceries', 'errand', 'errands', 'gift', 'gifts',
+  'wishlist', 'restaurant', 'restaurants', 'food', 'skill', 'skills',
+])
+
+const NON_CREATIVE_LIST_TITLE = /\b(places?\s+to\s+go|travel|bucket\s*list|to[\s-]?do|shopping|grocer(?:y|ies)|errands?|gifts?|wish\s*list|restaurants?|cafes?|bars?|hotels?|chores?|to\s+buy|packing)\b/i
+
+/** True when a list_item represents creative/aesthetic taste (books, films,
+ *  music, art, games, essays) rather than a travel bucket-list or utility list. Pure. */
+export function isCreativeTasteRow(r: CorpusRow): boolean {
+  if (r.kind !== 'list_item') return false
+  if (r.listType && NON_CREATIVE_LIST_TYPES.has(r.listType.trim().toLowerCase())) return false
+  if (r.title && NON_CREATIVE_LIST_TITLE.test(r.title)) return false
+  return true
+}
+
+/** Surface 5★ creative taste items (plus make/sparked reactions) and stage='idea'
+ *  building blocks at the top of the draft context so the model weights them as
+ *  primary Venn ingredients without shoehorning travel/utility lists. Pure. */
 export function buildTasteAndIdeaSignals(corpus: Corpus): string {
   const tasteRows = corpus.rows
-    .filter(r => r.kind === 'list_item' && ((r.userRating ?? 0) >= 5 || r.reaction === 'make' || r.reaction === 'sparked'))
+    .filter(r => isCreativeTasteRow(r) && ((r.userRating ?? 0) >= 5 || r.reaction === 'make' || r.reaction === 'sparked'))
     .slice(0, 12)
   const ideaRows = corpus.rows
     .filter(r => r.kind === 'project' && r.stage === 'idea')
@@ -440,7 +457,7 @@ export function buildTasteAndIdeaSignals(corpus: Corpus): string {
   const parts: string[] = []
   if (tasteRows.length > 0) {
     parts.push(
-      `HIGH-SIGNAL TASTE (5★ favourites & make/sparked items — strong aesthetic anchors; cross these with their notes or ideas):\n` +
+      `HIGH-SIGNAL CREATIVE TASTE (5★ favourites & make/sparked works — strong aesthetic anchors; only cross one if it honestly illuminates their work):\n` +
       tasteRows.map(r => `- [${r.ref}] ${r.text} (${r.meta})`).join('\n'),
     )
   }

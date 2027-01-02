@@ -61,6 +61,8 @@ export interface CorpusRow {
   userRating?: number | null
   /** User reaction on list_item rows ('make' | 'sparked' | 'off'). */
   reaction?: string | null
+  /** List type on list_item rows (e.g. 'book' | 'film' | 'music' | 'place' | 'skill'). */
+  listType?: string | null
 }
 
 export interface Corpus {
@@ -270,6 +272,7 @@ export async function loadCorpus(
         kind: 'list_item', id: l.id, captureId: l.id, ref: `L${i + 1}`, projectId: null,
         userRating,
         reaction: reaction || null,
+        listType: typeof l.lists?.type === 'string' ? l.lists.type : null,
         title: l.lists?.title ?? 'a list',
         text: textParts.join(' — '),
         meta: `on their "${l.lists?.title ?? 'list'}" list${stopMeta}${ratingTag}${reaction ? `, reaction: ${reaction}` : ''}, added ${readableDate(l.created_at)}`,

@@ -70,10 +70,31 @@ describe('think: buildThinkPrompt', () => {
     expect(prompt).toContain('Going Analogue')
     expect(prompt).toContain('PROVOCATION THEY ARE RIFFING ON')
     expect(prompt).toContain('What if you cut every explanation of why he sleeps?')
-    expect(prompt).toContain('HIGH-SIGNAL TASTE')
+    expect(prompt).toContain('HIGH-SIGNAL CREATIVE TASTE')
     expect(prompt).toContain('Constraint as craft')
     expect(prompt).toContain('Where is chapter two going wrong?')
     expect(prompt).toContain('"citedRefs"')
     expect(prompt).toContain('"saveDraft"')
+  })
+
+  it('excludes travel and utility lists (e.g. Places to go: Salzburg) from high-signal creative taste', () => {
+    const p1 = makeRow({ ref: 'P1', kind: 'project', id: 'p1', captureId: 'p1', title: 'Going Analogue', text: 'A novel.' })
+    const film = makeRow({ ref: 'L1', kind: 'list_item', id: 'l1', captureId: 'l1', listType: 'film', title: 'Films to watch', text: 'Fantastic Mr. Fox', userRating: 5 })
+    const place = makeRow({ ref: 'L2', kind: 'list_item', id: 'l2', captureId: 'l2', listType: 'place', title: 'Places to go', text: 'Salzburg', userRating: 5 })
+    const todo = makeRow({ ref: 'L3', kind: 'list_item', id: 'l3', captureId: 'l3', listType: 'generic', title: 'To do', text: 'Fix kitchen tap', userRating: 5 })
+    const corpus = makeCorpus([p1, film, place, todo])
+
+    const prompt = buildThinkPrompt({
+      corpus,
+      portrait: null,
+      message: 'Pick one 5★ favourite that challenges Going Analogue',
+      history: [],
+      anchorProject: p1,
+    })
+
+    const tasteSection = prompt.split('HIGH-SIGNAL CREATIVE TASTE')[1]?.split('\n\n')[0] ?? ''
+    expect(tasteSection).toContain('Fantastic Mr. Fox')
+    expect(tasteSection).not.toContain('Salzburg')
+    expect(tasteSection).not.toContain('Fix kitchen tap')
   })
 })
