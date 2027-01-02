@@ -37,11 +37,11 @@ describe('think: resolveThinkSources', () => {
     makeRow({ ref: 'P1', kind: 'project', id: 'p1', captureId: 'p1', title: 'Going Analogue' }),
     makeRow({ ref: 'N1', kind: 'memory', id: 'm1', captureId: 'm1', title: 'One take recording' }),
     makeRow({ ref: 'F1', kind: 'fragment', id: 'f1', captureId: 'm1', title: 'Same capture fragment' }),
-    makeRow({ ref: 'L1', kind: 'list_item', id: 'l1', captureId: 'l1', title: '', text: 'Stalker (Tarkovsky)', userRating: 5 }),
+    makeRow({ ref: 'L1', kind: 'list_item', id: 'l1', captureId: 'l1', title: 'Films to watch', text: 'Stalker (Tarkovsky)', userRating: 5 }),
   ]
   const corpus = makeCorpus(rows)
 
-  it('resolves valid refs, ignores hallucinated refs, and dedupes by captureId', () => {
+  it('resolves valid refs, prefers item text for list_item, ignores hallucinated refs, and dedupes by captureId', () => {
     const out = resolveThinkSources(['[P1]', 'n1', 'F1', 'L1', 'Z99', 123], corpus)
     expect(out.map(s => s.ref)).toEqual(['P1', 'N1', 'L1'])
     expect(out[0]).toMatchObject({ kind: 'project', title: 'Going Analogue', to: '/projects/p1' })
@@ -51,9 +51,9 @@ describe('think: resolveThinkSources', () => {
 })
 
 describe('think: buildThinkPrompt', () => {
-  it('includes anchor project, seed provocation, history, and 5-star taste signals', () => {
+  it('includes anchor project, seed provocation, history, 5-star taste signals, and single-angle rule', () => {
     const p1 = makeRow({ ref: 'P1', kind: 'project', id: 'p1', captureId: 'p1', title: 'Going Analogue', text: 'A novel about an insomniac.' })
-    const l1 = makeRow({ ref: 'L1', kind: 'list_item', id: 'l1', captureId: 'l1', title: '', text: 'Stalker', userRating: 5 })
+    const l1 = makeRow({ ref: 'L1', kind: 'list_item', id: 'l1', captureId: 'l1', title: 'Films to watch', text: 'Stalker', userRating: 5 })
     const corpus = makeCorpus([p1, l1])
 
     const prompt = buildThinkPrompt({
@@ -65,6 +65,7 @@ describe('think: buildThinkPrompt', () => {
       seedText: 'What if you cut every explanation of why he sleeps?',
     })
 
+    expect(prompt).toContain('ONE ANGLE ONLY')
     expect(prompt).toContain('ANCHOR PROJECT FOR THIS SESSION')
     expect(prompt).toContain('Going Analogue')
     expect(prompt).toContain('PROVOCATION THEY ARE RIFFING ON')

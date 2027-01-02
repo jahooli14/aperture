@@ -178,12 +178,12 @@ function ThinkWorkspace() {
     }
     const list: string[] = []
     if (primaryProject?.title) {
-      list.push(`Challenge my current direction on ${primaryProject.title}`)
-      list.push(`Cross my 5★ favourites with ${primaryProject.title} — what am I missing?`)
+      list.push(`What's the biggest blind spot in ${primaryProject.title} right now?`)
+      list.push(`Pick one 5★ favourite that challenges ${primaryProject.title}`)
     } else {
-      list.push('Cross my 5★ favourites with my recent notes — what am I missing?')
+      list.push('Pick one 5★ favourite that challenges what I am building')
     }
-    list.push('What hidden tension keeps showing up across my recent notes?')
+    list.push('What one tension keeps showing up in my recent notes?')
     return list.slice(0, 3)
   }, [seedText, anchorTitle, primaryProject?.title])
 
@@ -609,10 +609,13 @@ function ThinkWorkspace() {
         <div ref={bottomRef} />
       </div>
 
-      {/* Fixed voice + text composer above bottom nav */}
+      {/* Fixed voice + text composer pinned cleanly to the bottom */}
       <div
-        className="fixed left-0 right-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 px-4 pb-2"
-        style={{ pointerEvents: 'none' }}
+        className="fixed left-0 right-0 bottom-0 z-30 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        style={{
+          background: 'linear-gradient(to top, var(--brand-bg) 75%, transparent)',
+          pointerEvents: 'none',
+        }}
       >
         <div
           className="max-w-2xl mx-auto rounded-2xl p-2.5 space-y-2"

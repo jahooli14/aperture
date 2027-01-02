@@ -88,6 +88,7 @@ export function FloatingNav() {
 
   const shouldHide =
     isReaderPage ||
+    location.pathname === '/think' ||
     location.pathname === '/onboarding' ||
     location.pathname === '/login' ||
     location.pathname === '/share-target'
